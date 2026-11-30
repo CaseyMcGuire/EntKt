@@ -255,7 +255,7 @@ object SchemaInspector {
         schemaNames: Map<EntSchema, String>,
     ): ExplainedSchema {
         val id = ExplainedId(
-            type = schema.id().type,
+            type = schema.id.type,
             strategy = idStrategyName(schema),
         )
 

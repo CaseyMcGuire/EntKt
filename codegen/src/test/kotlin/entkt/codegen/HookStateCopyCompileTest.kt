@@ -12,11 +12,11 @@ import kotlin.test.assertEquals
 
 class HookStateCopyCompileTest {
     private class Owner : EntSchema("owners", clientName = "owners") {
-        override fun id() = EntId.long()
+        override val id = EntId.long()
     }
 
     private class Record : EntSchema("records", clientName = "records") {
-        override fun id() = EntId.long()
+        override val id = EntId.long()
         val name by string("name")
         val description by string("description").nullable()
         val createdAt by instant("created_at").immutable()

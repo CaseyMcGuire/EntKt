@@ -19,11 +19,11 @@ import kotlin.test.assertTrue
 
 class ImmutableBelongsToCompileTest {
     private class Owner : EntSchema("owners", clientName = "owners") {
-        override fun id() = EntId.long()
+        override val id = EntId.long()
     }
 
     private class Record : EntSchema("records", clientName = "records") {
-        override fun id() = EntId.string()
+        override val id = EntId.string()
         val title by string("title")
         val owner by belongsTo<Owner>("owner_id").immutable()
         val reviewer by belongsTo<Owner>("reviewer_id").immutable().nullable()
@@ -155,7 +155,7 @@ class ImmutableBelongsToCompileTest {
     }
 
     private class LinkOwner(throughLink: Boolean) : EntSchema("link_owners", clientName = "linkOwners") {
-        override fun id() = EntId.long()
+        override val id = EntId.long()
         val targets by manyToMany<LinkTarget>().apply {
             if (throughLink) throughLink<Link>(Link::owner, Link::target)
             else throughEntity<Link>(Link::owner, Link::target)
@@ -163,11 +163,11 @@ class ImmutableBelongsToCompileTest {
     }
 
     private class LinkTarget : EntSchema("link_targets", clientName = "linkTargets") {
-        override fun id() = EntId.long()
+        override val id = EntId.long()
     }
 
     private class Link(immutableSource: Boolean) : EntSchema("links", clientName = "links") {
-        override fun id() = EntId.long()
+        override val id = EntId.long()
         val owner by belongsTo<LinkOwner>("owner_id").onDelete(OnDelete.CASCADE).apply {
             if (immutableSource) immutable()
         }

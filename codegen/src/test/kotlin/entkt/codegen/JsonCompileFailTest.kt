@@ -20,17 +20,17 @@ import kotlin.test.assertTrue
 data class PlainRect(val x: Int, val y: Int)
 
 private class RectBoard : EntSchema("rect_boards", clientName = "rectBoards") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val rects by json<List<PlainRect>>("rects")
 }
 
 private class BareBoard : EntSchema("bare_boards", clientName = "bareBoards") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val title by string("title")
 }
 
 private class BuiltinArrayBoard : EntSchema("builtin_array_boards", clientName = "builtinArrayBoards") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val booleans by json<BooleanArray>("booleans")
     val bytes by json<ByteArray>("bytes")
     val chars by json<CharArray>("chars")

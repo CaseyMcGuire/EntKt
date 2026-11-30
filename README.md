@@ -16,7 +16,7 @@ first query, see [Getting Started](docs/01-getting-started.md#using-the-gradle-p
 ```kotlin
 // 1. Declare a schema (compile-time source of truth)
 class User : EntSchema("users", clientName = "users") {
-    override fun id() = EntId.uuid()
+    override val id = EntId.uuid()
 
     val name by string("name")
     val email by string("email").unique()

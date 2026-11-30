@@ -9,12 +9,12 @@ import kotlin.test.Test
 import kotlin.test.assertTrue
 
 class Session : EntSchema("sessions", clientName = "sessions") {
-    override fun id() = EntId.string()
+    override val id = EntId.string()
     val token by string("token")
 }
 
 private class CreateEvent : EntSchema("events", clientName = "createEvents") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val title by string("title")
     val createdAt by instant("created_at").defaultNow().immutable()
 }
@@ -25,12 +25,12 @@ private class DefaultedCreateEnum : EntSchema(
     "defaulted_enum_entities",
     clientName = "defaultedCreateEnums",
 ) {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val priority by enum<CreateStatus>("priority").default(CreateStatus.LOW)
 }
 
 class ValidatedEntity : EntSchema("validated_entities", clientName = "validatedEntities") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val name by string("name")
     val age by int("age")
     val nickname by string("nickname").nullable()

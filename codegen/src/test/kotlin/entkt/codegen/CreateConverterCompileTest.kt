@@ -12,11 +12,11 @@ import kotlin.test.assertEquals
 /** Execute generated preparation against final hook states, without a database. */
 class CreateConverterCompileTest {
     private class Owner : EntSchema("owners", clientName = "owners") {
-        override fun id() = EntId.long()
+        override val id = EntId.long()
     }
 
     private class Record : EntSchema("records", clientName = "records") {
-        override fun id() = EntId.string()
+        override val id = EntId.string()
         val title by string("title").immutable()
         val description by string("description").nullable().default("default-description")
         val published by bool("published").default(false)

@@ -65,12 +65,12 @@ class EntktPluginTest {
                 data class PetMeta(val tags: List<String>)
 
                 class Owner : EntSchema("owners", clientName = "owners") {
-                    override fun id() = EntId.int()
+                    override val id = EntId.int()
                     val name by string("name")
                 }
 
                 class Pet : EntSchema("pets", clientName = "pets") {
-                    override fun id() = EntId.int()
+                    override val id = EntId.int()
                     val name by string("name")
                     val age by int("age").nullable()
                     val meta by json<PetMeta>("meta").nullable()
@@ -313,7 +313,7 @@ class EntktPluginTest {
                 data class PetMeta(val tags: List<String>)
 
                 class Pet : EntSchema("pets", clientName = "pets") {
-                    override fun id() = EntId.int()
+                    override val id = EntId.int()
                     val name by string("name")
                     val meta by json<PetMeta>("meta").nullable()
                 }

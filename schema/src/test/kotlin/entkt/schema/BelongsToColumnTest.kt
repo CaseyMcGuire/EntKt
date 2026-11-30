@@ -7,13 +7,13 @@ import kotlin.test.assertFailsWith
 
 class BelongsToColumnTest {
     private class Target : EntSchema("targets", clientName = "targets") {
-        override fun id() = EntId.long()
+        override val id = EntId.long()
     }
 
     @Test
     fun `belongsTo stores the column verbatim regardless of suffix`() {
         class Record : EntSchema("records", clientName = "records") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val problemLanguage by belongsTo<Target>(column = "problem_language_id")
             val writer by belongsTo<Target>("legacy_writer_ref")
             val owner by belongsTo<Target>("owner")
@@ -34,7 +34,7 @@ class BelongsToColumnTest {
     @Test
     fun `a backing field must agree with the declared column`() {
         class Record : EntSchema("records", clientName = "records") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val writer by long("writer_ref")
             val author by belongsTo<Target>("author_id").field(writer)
         }
@@ -46,7 +46,7 @@ class BelongsToColumnTest {
     @Test
     fun `matching backing fields and FK handles describe the same column`() {
         class Record : EntSchema("records", clientName = "records") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val writer by long("writer_ref")
             val author by belongsTo<Target>("writer_ref").field(writer)
             val byAuthor = index("idx_author", author.fk)
@@ -64,7 +64,7 @@ class BelongsToColumnTest {
     @Test
     fun `unique FK duplicate index checks use the literal column`() {
         class Record : EntSchema("records", clientName = "records") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val owner by belongsTo<Target>("owner_ref").unique()
             val byOwner = index("uq_owner", owner.fk).unique()
         }

@@ -43,7 +43,7 @@ internal fun buildEntityDescriptor(resolved: ResolvedQuerySchema): TypeSpec {
         addSuperinterface(
             ENTITY_DESCRIPTOR.parameterizedBy(
                 entityClass,
-                resolved.schema.id().type.toTypeName(),
+                resolved.schema.id.type.toTypeName(),
             ),
         )
         property("entityName", String::class.asClassName()) {
@@ -231,8 +231,8 @@ private fun edgeStorageInitializer(
                 sourceClass,
                 targetClass,
                 junctionEntityClass,
-                resolved.schema.id().type.toTypeName(),
-                edge.edge.target.id().type.toTypeName(),
+                resolved.schema.id.type.toTypeName(),
+                edge.edge.target.id.type.toTypeName(),
                 checkNotNull(join.junctionTable),
                 checkNotNull(join.junctionSourceColumn),
                 checkNotNull(join.junctionTargetColumn),

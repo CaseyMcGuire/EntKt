@@ -14,7 +14,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 private class Attachment : EntSchema("attachments", clientName = "attachments") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val payload by bytes("payload")
     val thumb by bytes("thumb").nullable()
     val label by string("label")
@@ -22,7 +22,7 @@ private class Attachment : EntSchema("attachments", clientName = "attachments") 
 
 private object BinaryNameFixture {
     class Bytes : EntSchema("bytes", clientName = "binaryRecords") {
-        override fun id() = EntId.long()
+        override val id = EntId.long()
         val payload by bytes("payload")
     }
 }

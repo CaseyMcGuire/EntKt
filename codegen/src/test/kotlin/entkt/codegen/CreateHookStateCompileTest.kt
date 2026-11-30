@@ -13,16 +13,16 @@ import kotlin.test.assertTrue
 
 class CreateHookStateCompileTest {
     private class Widget : EntSchema("widgets", clientName = "widgets") {
-        override fun id() = EntId.int()
+        override val id = EntId.int()
         val name by string("name")
     }
 
     private class EmptyWidget : EntSchema("empty_widgets", clientName = "emptyWidgets") {
-        override fun id() = EntId.int()
+        override val id = EntId.int()
     }
 
     private class BeforeCreateHookState : EntSchema("hook_states", clientName = "hookStates") {
-        override fun id() = EntId.int()
+        override val id = EntId.int()
     }
 
     private fun createTypes(beforeSave: String, beforeCreate: String): List<String> = listOf(

@@ -14,7 +14,7 @@ import kotlin.test.assertTrue
 
 class BatchRuleRegistrationCompileTest {
     private class Widget : EntSchema("widgets", clientName = "widgets") {
-        override fun id() = EntId.long()
+        override val id = EntId.long()
         val name by string("name")
     }
 

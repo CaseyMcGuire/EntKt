@@ -296,7 +296,7 @@ internal class EntExplorerGenerator(
         entityClass: ClassName,
         repoProp: String,
     ): FunSpec {
-        val idParse = when (input.schema.id().type) {
+        val idParse = when (input.schema.id.type) {
             FieldType.INT -> CodeBlock.of("id.toIntOrNull() ?: return null")
             FieldType.LONG -> CodeBlock.of("id.toLongOrNull() ?: return null")
             FieldType.UUID -> CodeBlock.of(

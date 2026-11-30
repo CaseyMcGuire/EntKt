@@ -17,7 +17,7 @@ import entkt.schema.EntSchema
  * queryable through `client.memberships`.
  */
 class Membership : EntSchema("memberships", clientName = "memberships") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 
     val group by belongsTo<Group>("group_id").nullable()
     val user by belongsTo<User>("user_id").nullable()

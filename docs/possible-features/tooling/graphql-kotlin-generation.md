@@ -70,7 +70,7 @@ shape lives beside the entity and field definitions:
 
 ```kotlin
 class Session : EntSchema("sessions", clientName = "sessions") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 
     graphql {
         exclude()
@@ -78,7 +78,7 @@ class Session : EntSchema("sessions", clientName = "sessions") {
 }
 
 class User : EntSchema("users", clientName = "users") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 
     val name by string("name")
     val passwordHash by string("password_hash").graphql { exclude() }
@@ -284,7 +284,7 @@ GraphQL behavior to schema definitions rather than central build config:
 
 ```kotlin
 class Session : EntSchema("sessions", clientName = "sessions") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 
     graphql {
         exclude()
@@ -292,7 +292,7 @@ class Session : EntSchema("sessions", clientName = "sessions") {
 }
 
 class User : EntSchema("users", clientName = "users") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 
     val name by string("name")
     val passwordHash by string("password_hash").graphql { exclude() }

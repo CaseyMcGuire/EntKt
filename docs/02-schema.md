@@ -7,7 +7,7 @@ property declarations.
 
 ```kotlin
 class User : EntSchema("users", clientName = "users") {
-    override fun id() = EntId.uuid()
+    override val id = EntId.uuid()
 
     val name by string("name")
     val email by string("email").unique()
@@ -46,7 +46,7 @@ carry a domain-appropriate Kotlin name:
 
 ```kotlin
 class Article : EntSchema("legacy_article_tbl", clientName = "stories") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 
     val publicTitle by string("legacy_title_txt")
     val writer by belongsTo<User>("primary_author")
@@ -108,7 +108,7 @@ class User : EntSchema(
     clientName = "users",
     comment = "People who can sign in to the application.",
 ) {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val name by string("name").comment("The user's display name.")
 }
 ```
@@ -124,7 +124,7 @@ table comments.
 
 ## ID Strategies
 
-Every schema has a primary key. The `id()` method controls how it's
+Every schema has a primary key. The `id` property controls how it's
 generated:
 
 | Strategy | Kotlin type | SQL type (Postgres) | Assignment |
@@ -134,7 +134,7 @@ generated:
 | `EntId.uuid()` | `UUID` | `uuid` | Client-generated on create |
 | `EntId.string()` | `String` | `text` | Caller-provided |
 
-The `id()` method is abstract, so every schema must override it.
+The `id` property is abstract, so every schema must override it.
 
 ## Fields
 
@@ -142,7 +142,7 @@ Fields are declared as property declarations on the schema class:
 
 ```kotlin
 class Ticket : EntSchema("tickets", clientName = "tickets") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
 
     val title by string("title")
     val body by string("body")
@@ -243,7 +243,7 @@ It generates `java.time.LocalDate`, with no time of day or timezone. Use
 import java.time.LocalDate
 
 class CalendarEvent : EntSchema("calendar_events", clientName = "calendarEvents") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 
     val startsOn by date("starts_on")
     val endsOn by date("ends_on").nullable()
@@ -309,7 +309,7 @@ references all use the actual enum type:
 enum class Priority { LOW, MEDIUM, HIGH }
 
 class Ticket : EntSchema("tickets", clientName = "tickets") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
 
     val title by string("title")
     val priority by enum<Priority>("priority").default(Priority.LOW)
@@ -353,13 +353,13 @@ property declarations on the schema class:
 
 ```kotlin
 class User : EntSchema("users", clientName = "users") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 
     val posts by hasMany<Post>()
 }
 
 class Post : EntSchema("posts", clientName = "posts") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 
     val author by belongsTo<User>("author_id").inverse(User::posts)
 }
@@ -380,7 +380,7 @@ related row fails. See [required one-to-one relationships](03-edges.md#required-
 
 ```kotlin
 class User : EntSchema("users", clientName = "users") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 
     val posts by hasMany<Post>()
 }
@@ -395,7 +395,7 @@ the FK nullable.
 
 ```kotlin
 class Post : EntSchema("posts", clientName = "posts") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 
     val author by belongsTo<User>("author_id").inverse(User::posts)
 }
@@ -416,7 +416,7 @@ By default, FK columns use `ON DELETE SET NULL` (nullable) or
 
 ```kotlin
 class Pet : EntSchema("pets", clientName = "pets") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
 
     val owner by belongsTo<Owner>("owner_id").onDelete(OnDelete.CASCADE)
 }
@@ -455,7 +455,7 @@ The throughEntity case (most domain models start here):
 
 ```kotlin
 class User : EntSchema("users", clientName = "users") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 
     val groups by manyToMany<Group>()
         .throughEntity<UserGroup>(UserGroup::user, UserGroup::group)
@@ -472,14 +472,14 @@ junction edge is source vs target:
 
 ```kotlin
 class Person : EntSchema("people", clientName = "persons") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 
     val friends by manyToMany<Person>()
         .throughEntity<Friendship>(Friendship::user, Friendship::friend)
 }
 
 class Friendship : EntSchema("friendships", clientName = "friendships") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 
     val user by belongsTo<Person>("user_id")
     val friend by belongsTo<Person>("friend_id")
@@ -520,13 +520,13 @@ Quick map:
 
 ```kotlin
 class User : EntSchema("users", clientName = "users") {
-    override fun id() = EntId.uuid()
+    override val id = EntId.uuid()
 
     val profile by hasOne<Profile>()
 }
 
 class Profile : EntSchema("profiles", clientName = "profiles") {
-    override fun id() = EntId.uuid()
+    override val id = EntId.uuid()
 
     val user by belongsTo<User>("user_id")
         .inverse(User::profile)
@@ -548,7 +548,7 @@ Generated table shape:
 
 ```kotlin
 class Employee : EntSchema("employees", clientName = "employees") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 
     val mentee by hasOne<Employee>()
     val mentor by belongsTo<Employee>("mentor_id")
@@ -573,13 +573,13 @@ pattern is already bidirectional as soon as you declare the inverse:
 
 ```kotlin
 class User : EntSchema("users", clientName = "users") {
-    override fun id() = EntId.uuid()
+    override val id = EntId.uuid()
 
     val profile by hasOne<Profile>()
 }
 
 class Profile : EntSchema("profiles", clientName = "profiles") {
-    override fun id() = EntId.uuid()
+    override val id = EntId.uuid()
 
     val user by belongsTo<User>("user_id")
         .inverse(User::profile)
@@ -597,13 +597,13 @@ Result:
 
 ```kotlin
 class User : EntSchema("users", clientName = "users") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 
     val posts by hasMany<Post>()
 }
 
 class Post : EntSchema("posts", clientName = "posts") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 
     val author by belongsTo<User>("author_id")
         .inverse(User::posts)
@@ -625,7 +625,7 @@ Generated table shape:
 
 ```kotlin
 class Category : EntSchema("categories", clientName = "categories") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 
     val children by hasMany<Category>()
     val parent by belongsTo<Category>("parent_id")
@@ -646,18 +646,18 @@ This is the same physical pattern as O2M two types, but recursive.
 
 ```kotlin
 class User : EntSchema("users", clientName = "users") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 
     val groups by manyToMany<Group>()
         .throughEntity<UserGroup>(UserGroup::user, UserGroup::group)
 }
 
 class Group : EntSchema("groups", clientName = "groups") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 }
 
 class UserGroup : EntSchema("user_groups", clientName = "userGroups") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 
     val user by belongsTo<User>("user_id")
     val group by belongsTo<Group>("group_id")
@@ -685,14 +685,14 @@ an explicit `EntSchema`.
 
 ```kotlin
 class Person : EntSchema("people", clientName = "persons") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 
     val friends by manyToMany<Person>()
         .throughEntity<Friendship>(Friendship::user, Friendship::friend)
 }
 
 class Friendship : EntSchema("friendships", clientName = "friendships") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 
     val user by belongsTo<Person>("user_id")
     val friend by belongsTo<Person>("friend_id")
@@ -718,21 +718,21 @@ and which is the target — `sourceEdge` first, then `targetEdge`.
 
 ```kotlin
 class User : EntSchema("users", clientName = "users") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 
     val groups by manyToMany<Group>()
         .throughEntity<Membership>(Membership::user, Membership::group)
 }
 
 class Group : EntSchema("groups", clientName = "groups") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 
     val users by manyToMany<User>()
         .throughEntity<Membership>(Membership::group, Membership::user)
 }
 
 class Membership : EntSchema("memberships", clientName = "memberships") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 
     val user by belongsTo<User>("user_id")
     val group by belongsTo<Group>("group_id")
@@ -756,7 +756,7 @@ Each `EntSchema` maps to one database table.
 
 Column generation rules:
 
-- `id()` defines the primary key column type and strategy
+- `id` defines the primary key column type and strategy
 - declared fields become columns in declaration order
 - included mixin fields are inserted where `include(...)` appears
 - `belongsTo(...)` adds a foreign key column unless `.field(handle)` reuses an
@@ -779,7 +779,7 @@ For synthesized FK columns, use `.fk` on the edge declaration:
 
 ```kotlin
 class User : EntSchema("users", clientName = "users") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
 
     val name by string("name")
     val email by string("email")
@@ -792,7 +792,7 @@ class User : EntSchema("users", clientName = "users") {
 
 // FK index using .fk on a belongsTo edge
 class Friendship : EntSchema("friendships", clientName = "friendships") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
 
     val requester by belongsTo<User>("requester")
     val recipient by belongsTo<User>("recipient")
@@ -815,7 +815,7 @@ Partial (conditional) indexes include only rows matching a `WHERE` predicate:
 
 ```kotlin
 class User : EntSchema("users", clientName = "users") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
 
     val email by string("email")
     val active by bool("active").default(true)
@@ -855,7 +855,7 @@ their indexes, so a Postgres-native field looks Postgres-native at the call site
 import entkt.postgres.vector.*   // postgresVector, postgresVectorIndex, VectorMetric
 
 class Article : EntSchema("articles", clientName = "articles") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 
     val title by string("title")
 
@@ -914,7 +914,7 @@ data class PetMetadata(val nickname: String?, val tags: List<String>)
 data class HighlightRect(val page: Int, val x: Double, val y: Double)
 
 class Pet : EntSchema("pets", clientName = "pets") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 
     val name by string("name")
     val metadata by json("pet_metadata", PetMetadata::class).nullable()
@@ -1002,7 +1002,7 @@ class Timestamps(scope: EntMixin.Scope) : EntMixin(scope) {
 }
 
 class User : EntSchema("users", clientName = "users") {
-    override fun id() = EntId.uuid()
+    override val id = EntId.uuid()
 
     val timestamps = include(::Timestamps)
     val name by string("name")

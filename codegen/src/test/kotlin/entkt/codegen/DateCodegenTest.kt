@@ -7,7 +7,7 @@ import kotlin.test.Test
 import kotlin.test.assertContains
 
 private class CalendarEvent : EntSchema("calendar_events", clientName = "calendarEvents") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val startsOn by date("starts_on").default(LocalDate.of(2024, 2, 29))
     val closedOn by date("closed_on").nullable()
     val byStartsOn = index("idx_events_starts_on", startsOn)

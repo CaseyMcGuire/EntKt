@@ -96,7 +96,7 @@ Version locking is explicit schema opt-in:
 
 ```kotlin
 class Post : EntSchema("posts", clientName = "posts") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val version = version("version")
 }
 ```

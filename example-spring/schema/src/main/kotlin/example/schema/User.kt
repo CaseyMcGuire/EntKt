@@ -7,7 +7,7 @@ import entkt.schema.EntSchema
  * A user with a UUID primary key, a unique email, and timestamps.
  */
 class User : EntSchema("users", clientName = "users") {
-    override fun id() = EntId.uuid()
+    override val id = EntId.uuid()
 
     val timestamps = include(::Timestamps)
 

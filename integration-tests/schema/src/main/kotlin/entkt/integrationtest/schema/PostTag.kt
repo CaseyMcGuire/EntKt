@@ -18,7 +18,7 @@ import entkt.schema.OnDelete
  *      `Tag.posts`).
  */
 class PostTag : EntSchema("post_tags", clientName = "postTags") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 
     val post by belongsTo<Post>("post_id").onDelete(OnDelete.CASCADE)
     val tag by belongsTo<Tag>("tag_id").onDelete(OnDelete.CASCADE)

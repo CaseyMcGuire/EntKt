@@ -18,7 +18,7 @@ import kotlin.reflect.typeOf
  *
  * ```kotlin
  * class User : EntSchema("users", clientName = "users") {
- *     override fun id() = EntId.long()
+ *     override val id = EntId.long()
  *     val name by string("name")
  *     val posts by hasMany<Post>()
  * }
@@ -75,7 +75,11 @@ abstract class EntSchema(
      */
     internal val declarationCount: Int get() = _fields.size + _edges.size + _indexes.size
 
-    abstract fun id(): EntId
+    /**
+     * The primary key: its type and how values are assigned. Every schema
+     * declares one, for example `override val id = EntId.long()`.
+     */
+    abstract val id: EntId
 
     @PublishedApi
     internal fun checkNotFinalized() {

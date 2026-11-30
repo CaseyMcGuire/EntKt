@@ -12,13 +12,13 @@ import kotlin.test.assertTrue
 // validation rejects them up front. The bodies avoid the shadowed
 // bare names on purpose.
 private class Int : EntSchema("int_rows", clientName = "intRows") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 
     val label by string("label")
 }
 
 private class MutableSet : EntSchema("mutable_set_rows", clientName = "mutableSetRows") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 
     val label by string("label")
 }
@@ -28,13 +28,13 @@ private class MutableSet : EntSchema("mutable_set_rows", clientName = "mutableSe
 // `matches(...)`, so the guard cannot be derived from any one
 // schema's generated output.
 private class Regex : EntSchema("regex_rows", clientName = "regexRows") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 
     val label by string("label")
 }
 
 private class Plain : EntSchema("plain_rows", clientName = "plainRows") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 
     val label by string("label")
 }

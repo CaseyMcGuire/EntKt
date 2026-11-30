@@ -16,7 +16,7 @@ import kotlin.test.assertTrue
 data class Meta(val nickname: String?, val tags: List<String>)
 
 private class JsonArticle : EntSchema("articles", clientName = "jsonArticles") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val title by string("title")
     val metadata by json("metadata", Meta::class).nullable()
 }
@@ -27,21 +27,21 @@ private class SharedJsonFields(scope: EntMixin.Scope) : EntMixin(scope) {
 }
 
 private class JsonMixinArticle : EntSchema("mixin_articles", clientName = "mixinArticles") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val shared = include(::SharedJsonFields)
 }
 
 // Generic JSON shapes: the full KType must survive into the property type,
 // the column ref, the fromRow cast, and the serializer expression.
 private class JsonBoard : EntSchema("boards", clientName = "jsonBoards") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val rects by json<List<Meta>>("rects")
     val labels by json<Map<String, Meta>>("labels").nullable()
     val sparse by json<List<Meta?>>("sparse")
 }
 
 private class JsonArrayBoard : EntSchema("array_boards", clientName = "jsonArrayBoards") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val booleans by json<BooleanArray>("booleans")
     val bytes by json<ByteArray>("bytes")
     val chars by json<CharArray>("chars")

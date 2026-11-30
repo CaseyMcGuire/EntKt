@@ -16,23 +16,23 @@ import kotlin.test.assertEquals
 class BatchLifecycleCodegenCompileTest {
 
     private class ActionHook : EntSchema("action_hooks", clientName = "actionHooks") {
-        override fun id() = EntId.long()
+        override val id = EntId.long()
     }
 
     private class BatchActionHook : EntSchema("batch_action_hooks", clientName = "batchActionHooks") {
-        override fun id() = EntId.long()
+        override val id = EntId.long()
     }
 
     private class TransformingHook : EntSchema("transforming_hooks", clientName = "transformingHooks") {
-        override fun id() = EntId.long()
+        override val id = EntId.long()
     }
 
     private class BatchTransformingHook : EntSchema("batch_transforming_hooks", clientName = "batchTransformingHooks") {
-        override fun id() = EntId.long()
+        override val id = EntId.long()
     }
 
     private class Widget : EntSchema("widgets", clientName = "widgets") {
-        override fun id() = EntId.int()
+        override val id = EntId.int()
     }
 
     private fun generatedSources(): List<SourceFile> {

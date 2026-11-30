@@ -14,14 +14,14 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 private class VecDdlArticle : EntSchema("articles", clientName = "vecDdlArticles") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val title by string("title")
     val embedding by postgresVector("embedding", 1536).nullable()
     val embHnsw = postgresVectorIndex("idx_articles_embedding_hnsw", embedding).hnsw(VectorMetric.Cosine)
 }
 
 private class VecDdlIvf : EntSchema("ivf_items", clientName = "vecDdlIvfs") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val embedding by postgresVector("embedding", 3)
     val ivf = postgresVectorIndex("idx_ivf_embedding", embedding).ivfflat(VectorMetric.L2, lists = 100)
 }
@@ -84,12 +84,12 @@ class PgVectorDdlTest {
     @Test
     fun `a vector dimension change is classified manual via the type-change path`() {
         class Big : EntSchema("articles", clientName = "bigs") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val title by string("title")
             val embedding by postgresVector("embedding", 3072).nullable()
         }
         class Small : EntSchema("articles", clientName = "smalls") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val title by string("title")
             val embedding by postgresVector("embedding", 1536).nullable()
         }

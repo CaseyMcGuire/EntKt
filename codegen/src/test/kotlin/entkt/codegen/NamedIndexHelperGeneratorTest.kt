@@ -17,11 +17,11 @@ import kotlin.test.assertFalse
 
 class NamedIndexHelperGeneratorTest {
     private class Problem : EntSchema("problems", clientName = "problems") {
-        override fun id() = EntId.long()
+        override val id = EntId.long()
     }
 
     private class TestCase : EntSchema("test_cases", clientName = "testCases") {
-        override fun id() = EntId.long()
+        override val id = EntId.long()
         val problem by belongsTo<Problem>("problem_id")
         val position by int("sort_position")
         val label by string("label")
@@ -70,7 +70,7 @@ class NamedIndexHelperGeneratorTest {
     @Test
     fun `nullable unique and nonunique named helpers keep the existing query-only surface`() {
         class Record : EntSchema("records", clientName = "records") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val nickname by string("nickname").nullable()
             val status by string("status")
             val byNickname by index("uq_nickname", nickname).unique()
@@ -86,7 +86,7 @@ class NamedIndexHelperGeneratorTest {
     @Test
     fun `field-backed FK accessor arguments use the field declaration name`() {
         class Record : EntSchema("records", clientName = "records") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val writer by long("problem_ref")
             val problem by belongsTo<Problem>("problem_ref").field(writer)
             val byWriter by index("idx_problem_ref", problem.fk)
@@ -103,7 +103,7 @@ class NamedIndexHelperGeneratorTest {
     @Test
     fun `named accessor arguments need no stage-local name suffixes`() {
         class Record : EntSchema("records", clientName = "records") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val driver by long("driver_col")
             val driverValue by long("driver_value_col")
             val byDrivers by index("idx_drivers", driver, driverValue)
@@ -116,7 +116,7 @@ class NamedIndexHelperGeneratorTest {
     @Test
     fun `named accessors cannot overload root column helpers`() {
         class Record : EntSchema("records", clientName = "records") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val problem by belongsTo<Problem>("problem_id")
             val position by int("position")
             val problemId by index("idx_problem_position", problem.fk, position)
@@ -134,7 +134,7 @@ class NamedIndexHelperGeneratorTest {
     @Test
     fun `named accessors cannot overload existing namespace members`() {
         class Record : EntSchema("records", clientName = "records") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val duration by long("duration")
             val wait by index("idx_duration", duration)
         }
@@ -145,7 +145,7 @@ class NamedIndexHelperGeneratorTest {
     @Test
     fun `repeated indexed columns cannot produce duplicate accessor parameters`() {
         class Record : EntSchema("records", clientName = "records") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val code by string("code")
             val byCode by index("idx_code_twice", code, code)
         }
@@ -156,7 +156,7 @@ class NamedIndexHelperGeneratorTest {
     @Test
     fun `delegated partial indexes report an error instead of silently dropping the accessor`() {
         class Record : EntSchema("records", clientName = "records") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val code by string("code")
             val byCode by index("idx_code", code).where("active = true")
         }
@@ -173,12 +173,12 @@ class NamedIndexHelperGeneratorTest {
     @Test
     fun `delegated unsupported column types and native indexes are rejected`() {
         class Bytes : EntSchema("blobs", clientName = "blobs") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val payload by bytes("payload")
             val byPayload by index("idx_payload", payload)
         }
         class Vector : EntSchema("vectors", clientName = "vectors") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val embedding by postgresVector("embedding", dimensions = 3)
             val byEmbedding by postgresVectorIndex("idx_embedding", embedding).hnsw(VectorMetric.Cosine)
         }

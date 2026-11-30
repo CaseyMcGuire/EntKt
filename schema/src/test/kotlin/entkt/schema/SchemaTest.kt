@@ -19,14 +19,14 @@ enum class TaskStatus { TODO, IN_PROGRESS, DONE }
 // Example schemas using the typed-handles API
 
 class Car : EntSchema("cars", clientName = "cars") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val model by string("model")
     val year by int("year")
     val price by float("price").nullable()
 }
 
 class User : EntSchema("users", clientName = "users") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val name by string("name")
     val age by int("age").nullable()
     val email by string("email").unique()
@@ -42,7 +42,7 @@ class User : EntSchema("users", clientName = "users") {
 }
 
 class Group : EntSchema("groups", clientName = "groups") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val name by string("name")
 
     val users by manyToMany<User>()
@@ -50,7 +50,7 @@ class Group : EntSchema("groups", clientName = "groups") {
 }
 
 class UserGroup : EntSchema("user_groups", clientName = "userGroups") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val joinedAt by instant("joined_at")
 
     val userId by int("user_id")
@@ -61,13 +61,13 @@ class UserGroup : EntSchema("user_groups", clientName = "userGroups") {
 }
 
 class Task : EntSchema("tasks", clientName = "tasks") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val title by string("title")
     val status by enum<TaskStatus>("status").default(TaskStatus.TODO)
 }
 
 class Company : EntSchema("companies", clientName = "companies") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
 
     val timestamps = include(::Timestamps)
     val softDelete = include { scope -> SoftDelete(scope, "idx_deleted_at") }
@@ -91,7 +91,7 @@ class SoftDelete(
 }
 
 class PostWithMixins : EntSchema("posts", clientName = "postWithMixinses") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 
     val timestamps = include(::Timestamps)
     val softDelete = include { scope -> SoftDelete(scope, "idx_posts_deleted_at") }
@@ -101,7 +101,7 @@ class PostWithMixins : EntSchema("posts", clientName = "postWithMixinses") {
 }
 
 class NoteWithInitMixin : EntSchema("notes", clientName = "noteWithInitMixins") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 
     init {
         include(::Timestamps)
@@ -113,49 +113,49 @@ class NoteWithInitMixin : EntSchema("notes", clientName = "noteWithInitMixins") 
 // Schemas for computed-getter detection tests (must be file-level for forward references)
 
 private class ComputedGetterTarget : EntSchema("targets", clientName = "computedGetterTargets") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val items get() = hasMany<ComputedGetterSource>()
 }
 
 private class ComputedGetterSource : EntSchema("sources", clientName = "computedGetterSources") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val target by belongsTo<ComputedGetterTarget>("target_id").inverse(ComputedGetterTarget::items)
 }
 
 private class M2mSide : EntSchema("sides", clientName = "m2mSides") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
 }
 
 private class ComputedGetterJunction : EntSchema("junctions", clientName = "computedGetterJunctions") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val left get() = belongsTo<M2mSide>("left_id")
     val right by belongsTo<M2mSide>("right_id")
 }
 
 private class ComputedGetterOwner : EntSchema("owners", clientName = "computedGetterOwners") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val sides by manyToMany<M2mSide>()
         .throughEntity<ComputedGetterJunction>(ComputedGetterJunction::left, ComputedGetterJunction::right)
 }
 
 // Fixtures for ref-resolution validation in ManyToManyBuilder.resolve().
 private class M2mTargetA : EntSchema("a", clientName = "m2mTargetAs") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
 }
 private class M2mTargetB : EntSchema("b", clientName = "m2mTargetBs") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
 }
 
 // Junction whose two belongsTo edges both point at M2mTargetA.
 // Using either as sourceEdge from a non-A declaring schema triggers
 // the "not the declaring schema" check.
 private class BadSourceJunction : EntSchema("bad_source_junction", clientName = "badSourceJunctions") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val first by belongsTo<M2mTargetA>("first_id")
     val second by belongsTo<M2mTargetA>("second_id")
 }
 private class WrongSourceTargetOwner : EntSchema("wst_owner", clientName = "wrongSourceTargetOwners") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val bs by manyToMany<M2mTargetB>()
         .throughEntity<BadSourceJunction>(BadSourceJunction::first, BadSourceJunction::second)
 }
@@ -165,22 +165,22 @@ private class WrongSourceTargetOwner : EntSchema("wst_owner", clientName = "wron
 // declared <M2mTargetB>. Exercises the "not the M2M target" check
 // after the source-side check passes.
 private class WrongTargetTargetOwner : EntSchema("wtt_owner", clientName = "wrongTargetTargetOwners") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val bs by manyToMany<M2mTargetB>()
         .throughEntity<BadTargetJunction>(BadTargetJunction::owner, BadTargetJunction::wrongTarget)
 }
 private class BadTargetJunction : EntSchema("bad_target_junction", clientName = "badTargetJunctions") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val owner by belongsTo<WrongTargetTargetOwner>("owner_id")
     val wrongTarget by belongsTo<M2mTargetA>("wrong_target_id")
 }
 
 private class SamePropJunction : EntSchema("same_prop_junction", clientName = "samePropJunctions") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val only by belongsTo<M2mTargetA>("only_id")
 }
 private class SamePropOwner : EntSchema("same_prop_owner", clientName = "samePropOwners") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val xs by manyToMany<M2mTargetA>()
         .throughEntity<SamePropJunction>(SamePropJunction::only, SamePropJunction::only)
 }
@@ -215,7 +215,7 @@ class SchemaTest {
     fun `schema comments are preserved verbatim through finalization`() {
         for (comment in listOf("", " \n\t", "People who can sign in.\nIncludes administrators.")) {
             val schema = object : EntSchema("accounts", clientName = "accounts", comment = comment) {
-                override fun id() = EntId.long()
+                override val id = EntId.long()
                 val name by string("name")
             }
 
@@ -424,9 +424,9 @@ class SchemaTest {
 
     @Test
     fun `onDelete accepted on belongsTo edge`() {
-        class Owner : EntSchema("owners", clientName = "owners") { override fun id() = EntId.int() }
+        class Owner : EntSchema("owners", clientName = "owners") { override val id = EntId.int() }
         class Pet : EntSchema("pets", clientName = "pets") {
-            override fun id() = EntId.int()
+            override val id = EntId.int()
             val owner by belongsTo<Owner>("owner_id").onDelete(OnDelete.CASCADE)
         }
         val ownerSchema = Owner()
@@ -440,9 +440,9 @@ class SchemaTest {
 
     @Test
     fun `onDelete SET_NULL rejected on required edge`() {
-        class Owner : EntSchema("owners", clientName = "owners") { override fun id() = EntId.int() }
+        class Owner : EntSchema("owners", clientName = "owners") { override val id = EntId.int() }
         class Pet : EntSchema("pets", clientName = "pets") {
-            override fun id() = EntId.int()
+            override val id = EntId.int()
             val owner by belongsTo<Owner>("owner_id")
                 .onDelete(OnDelete.SET_NULL)
         }
@@ -457,9 +457,9 @@ class SchemaTest {
 
     @Test
     fun `onDelete SET_NULL accepted on non-required edge`() {
-        class Owner : EntSchema("owners", clientName = "owners") { override fun id() = EntId.int() }
+        class Owner : EntSchema("owners", clientName = "owners") { override val id = EntId.int() }
         class Pet : EntSchema("pets", clientName = "pets") {
-            override fun id() = EntId.int()
+            override val id = EntId.int()
             val owner by belongsTo<Owner>("owner_id").nullable().onDelete(OnDelete.SET_NULL)
         }
         val ownerSchema = Owner()
@@ -474,7 +474,7 @@ class SchemaTest {
     @Test
     fun `manyToMany requires through`() {
         class Owner : EntSchema("owners", clientName = "owners") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val groups by manyToMany<Group>()
         }
         val owner = Owner()
@@ -521,7 +521,7 @@ class SchemaTest {
     @Test
     fun `duplicate semantic indexes are rejected`() {
         class Duped : EntSchema("duped", clientName = "dupeds") {
-            override fun id() = EntId.int()
+            override val id = EntId.int()
             val email by string("email")
             val a = index("idx_a", email)
             val b = index("idx_b", email)
@@ -536,7 +536,7 @@ class SchemaTest {
     @Test
     fun `same columns with different uniqueness are allowed`() {
         class Allowed : EntSchema("allowed", clientName = "alloweds") {
-            override fun id() = EntId.int()
+            override val id = EntId.int()
             val email by string("email")
             val a = index("idx_a", email)
             val b = index("idx_b", email).unique()
@@ -549,7 +549,7 @@ class SchemaTest {
     @Test
     fun `same columns with different where clauses are allowed`() {
         class Allowed : EntSchema("allowed", clientName = "alloweds") {
-            override fun id() = EntId.int()
+            override val id = EntId.int()
             val email by string("email")
             val a = index("idx_a", email).where("active = true")
             val b = index("idx_b", email).where("deleted_at IS NULL")
@@ -562,7 +562,7 @@ class SchemaTest {
     @Test
     fun `explicit unique index duplicating field unique is rejected`() {
         class Duped : EntSchema("duped", clientName = "dupeds") {
-            override fun id() = EntId.int()
+            override val id = EntId.int()
             val email by string("email").unique()
             val idx = index("idx_email", email).unique()
         }
@@ -576,7 +576,7 @@ class SchemaTest {
     @Test
     fun `non-unique index on unique field is allowed`() {
         class Allowed : EntSchema("allowed", clientName = "alloweds") {
-            override fun id() = EntId.int()
+            override val id = EntId.int()
             val email by string("email").unique()
             val idx = index("idx_email", email) // not unique — different shape
         }
@@ -606,7 +606,7 @@ class SchemaTest {
 
     @Test
     fun `schema finalize can only be called once`() {
-        class Solo : EntSchema("solos", clientName = "solos") { override fun id() = EntId.int() }
+        class Solo : EntSchema("solos", clientName = "solos") { override val id = EntId.int() }
         val solo = Solo()
         buildRegistry(solo)
 
@@ -618,7 +618,7 @@ class SchemaTest {
     @Test
     fun `edges cannot be accessed before finalization`() {
         class Unfinalized : EntSchema("unfinalized", clientName = "unfinalizeds") {
-            override fun id() = EntId.int()
+            override val id = EntId.int()
             val something by hasMany<Car>()
         }
         val schema = Unfinalized()
@@ -686,7 +686,7 @@ class SchemaTest {
         for (name in invalid) {
             val err = assertFailsWith<IllegalArgumentException>("expected reject for '$name'") {
                 object : EntSchema("client_name_check", clientName = name) {
-                    override fun id() = EntId.long()
+                    override val id = EntId.long()
                 }
             }
             assertContains(err.message!!, "not a valid generated API name")
@@ -697,7 +697,7 @@ class SchemaTest {
     fun `clientName that is a Kotlin hard keyword is rejected`() {
         val err = assertFailsWith<IllegalArgumentException> {
             object : EntSchema("client_kw_check", clientName = "object") {
-                override fun id() = EntId.long()
+                override val id = EntId.long()
             }
         }
         assertContains(err.message!!, "Kotlin reserved keyword")
@@ -710,19 +710,19 @@ class SchemaTest {
         // derivation from the table. An irregular or intentionally
         // singular term survives exactly as written.
         val irregular = object : EntSchema("people", clientName = "people") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
         }
         assertEquals("people", irregular.clientName)
         assertEquals("people", irregular.tableName)
 
         val divergent = object : EntSchema("legacy_usr_acct", clientName = "accounts") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
         }
         assertEquals("accounts", divergent.clientName)
         assertEquals("legacy_usr_acct", divergent.tableName)
 
         val uncountable = object : EntSchema("news_items", clientName = "news") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
         }
         assertEquals("news", uncountable.clientName)
     }
@@ -733,7 +733,7 @@ class SchemaTest {
         // and SQL only as quoted identifiers, so they are unconstrained
         // by Kotlin's grammar. The declaration names the API.
         val schema = object : EntSchema("object", clientName = "kwCheck") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val category by string("class")
             val whenever by instant("when")
         }
@@ -761,7 +761,7 @@ class SchemaTest {
         )
         for (kw in keywords) {
             val schema = object : EntSchema("kw_$kw", clientName = "kw$kw") {
-                override fun id() = EntId.long()
+                override val id = EntId.long()
                 val f by string(kw)
             }
             assertEquals(kw, schema.fields().single().name, "storage name '$kw' must be accepted")

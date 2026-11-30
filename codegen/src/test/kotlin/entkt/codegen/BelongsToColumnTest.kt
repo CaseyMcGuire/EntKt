@@ -17,7 +17,7 @@ import kotlin.test.assertEquals
 
 class BelongsToColumnTest {
     private class Owner : EntSchema("owners", clientName = "owners") {
-        override fun id() = EntId.long()
+        override val id = EntId.long()
         val records by hasMany<Record>()
         val featuredRecord by hasOne<Record>()
         // A physical FK column may share a name with another relationship.
@@ -25,7 +25,7 @@ class BelongsToColumnTest {
     }
 
     private class Record : EntSchema("records", clientName = "records") {
-        override fun id() = EntId.long()
+        override val id = EntId.long()
         val owner by belongsTo<Owner>(column = "owner_ref").inverse(Owner::records)
         val featuredOwner by belongsTo<Owner>("featured_key").nullable().unique().inverse(Owner::featuredRecord)
         val problemLanguage by belongsTo<Owner>("problem_language_id")
@@ -38,11 +38,11 @@ class BelongsToColumnTest {
     }
 
     private class Tag : EntSchema("tags", clientName = "tags") {
-        override fun id() = EntId.uuid()
+        override val id = EntId.uuid()
     }
 
     private class RecordTag : EntSchema("record_tags", clientName = "recordTags") {
-        override fun id() = EntId.long()
+        override val id = EntId.long()
         val record by belongsTo<Record>("record_ref").onDelete(OnDelete.CASCADE)
         val tag by belongsTo<Tag>("tag_key").onDelete(OnDelete.CASCADE)
         val byPair by index("uq_record_tag", record.fk, tag.fk).unique()

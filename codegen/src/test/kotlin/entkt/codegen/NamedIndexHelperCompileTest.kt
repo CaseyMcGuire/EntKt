@@ -16,11 +16,11 @@ import kotlin.test.assertTrue
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class NamedIndexHelperCompileTest {
     private class Problem : EntSchema("problems", clientName = "problems") {
-        override fun id() = EntId.long()
+        override val id = EntId.long()
     }
 
     private class TestCase : EntSchema("test_cases", clientName = "testCases") {
-        override fun id() = EntId.long()
+        override val id = EntId.long()
         val problem by belongsTo<Problem>("problem_id")
         val position by int("sort_position")
         val status by string("status")

@@ -26,7 +26,7 @@ class Article : EntSchema(
     clientName = "articles",
     comment = "Articles with author attribution and structured metadata.",
 ) {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 
     val title by string("title")
     val notes by string("notes").nullable()

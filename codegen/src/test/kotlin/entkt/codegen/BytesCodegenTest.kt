@@ -7,7 +7,7 @@ import kotlin.test.assertContains
 import kotlin.test.assertFalse
 
 private class BinaryRecord : EntSchema("binary_records", clientName = "binaryRecords") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val payload by bytes("payload")
     val thumbnail by bytes("thumbnail").nullable()
 }

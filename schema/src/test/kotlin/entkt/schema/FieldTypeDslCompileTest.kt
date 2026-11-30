@@ -30,7 +30,7 @@ class FieldTypeDslCompileTest {
             }
 
             class Post : EntSchema("posts", clientName = "posts") {
-                override fun id() = EntId.long()
+                override val id = EntId.long()
                 val title: StringFieldBuilder by string("title").nullable().default("Untitled")
                 val publishedAt: InstantFieldBuilder by instant("published_at").nullable()
                 val audit = include(::AuditFields)
@@ -57,7 +57,7 @@ class FieldTypeDslCompileTest {
             }
 
             class Event : EntSchema("events", clientName = "events") {
-                override fun id() = EntId.long()
+                override val id = EntId.long()
                 val startsOn: DateFieldBuilder by date("starts_on")
                     .nullable().unique().immutable().sensitive().comment("Start date")
                     .default(java.time.LocalDate.of(2024, 2, 29))
@@ -84,7 +84,7 @@ class FieldTypeDslCompileTest {
             val result = compile(
                 """
                 class Event : EntSchema("events", clientName = "events") {
-                    override fun id() = EntId.long()
+                    override val id = EntId.long()
                     val startsOn by date("starts_on").nullable().default($default)
                 }
                 """.trimIndent(),
@@ -102,7 +102,7 @@ class FieldTypeDslCompileTest {
             val result = compile(
                 """
                 class Event : EntSchema("events", clientName = "events") {
-                    override fun id() = EntId.long()
+                    override val id = EntId.long()
                     val startsOn by date("starts_on").$method()
                 }
                 """.trimIndent(),
@@ -119,7 +119,7 @@ class FieldTypeDslCompileTest {
             val result = compile(
                 """
                 class Post : EntSchema("posts", clientName = "posts") {
-                    override fun id() = EntId.long()
+                    override val id = EntId.long()
                     val value by $builder("value")
                 }
                 """.trimIndent(),

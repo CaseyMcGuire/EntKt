@@ -19,12 +19,12 @@ import kotlin.test.assertTrue
 
 // O2O Two Types
 private class O2oUser : EntSchema("o2o_users", clientName = "o2oUsers") {
-    override fun id() = EntId.uuid()
+    override val id = EntId.uuid()
     val profile by hasOne<O2oProfile>()
 }
 
 private class O2oProfile : EntSchema("o2o_profiles", clientName = "o2oProfiles") {
-    override fun id() = EntId.uuid()
+    override val id = EntId.uuid()
     val user by belongsTo<O2oUser>("user_id")
         .inverse(O2oUser::profile)
         .unique()
@@ -32,29 +32,29 @@ private class O2oProfile : EntSchema("o2o_profiles", clientName = "o2oProfiles")
 
 // O2M Two Types
 private class O2mUser : EntSchema("o2m_users", clientName = "o2mUsers") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val posts by hasMany<O2mPost>()
 }
 
 private class O2mPost : EntSchema("o2m_posts", clientName = "o2mPosts") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val author by belongsTo<O2mUser>("author_id")
         .inverse(O2mUser::posts)
 }
 
 // M2M Two Types
 private class M2mUser : EntSchema("m2m_users", clientName = "m2mUsers") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val groups by manyToMany<M2mGroup>()
         .throughEntity<M2mUserGroup>(M2mUserGroup::user, M2mUserGroup::group)
 }
 
 private class M2mGroup : EntSchema("m2m_groups", clientName = "m2mGroups") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 }
 
 private class M2mUserGroup : EntSchema("m2m_user_groups", clientName = "m2mUserGroups") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val user by belongsTo<M2mUser>("user_id")
     val group by belongsTo<M2mGroup>("group_id")
     val byUserGroup = index("idx_m2m_user_groups_user_group", user.fk, group.fk).unique()
@@ -62,13 +62,13 @@ private class M2mUserGroup : EntSchema("m2m_user_groups", clientName = "m2mUserG
 
 // M2M Same Type
 private class M2mPerson : EntSchema("m2m_people", clientName = "m2mPersons") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val friends by manyToMany<M2mPerson>()
         .throughEntity<M2mFriendship>(M2mFriendship::user, M2mFriendship::friend)
 }
 
 private class M2mFriendship : EntSchema("m2m_friendships", clientName = "m2mFriendships") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val user by belongsTo<M2mPerson>("user_id")
     val friend by belongsTo<M2mPerson>("friend_id")
     val byFriendPair = index("idx_m2m_friendships_user_friend", user.fk, friend.fk).unique()
@@ -76,19 +76,19 @@ private class M2mFriendship : EntSchema("m2m_friendships", clientName = "m2mFrie
 
 // M2M Bidirectional
 private class M2mBiUser : EntSchema("m2m_bi_users", clientName = "m2mBiUsers") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val groups by manyToMany<M2mBiGroup>()
         .throughEntity<M2mBiMembership>(M2mBiMembership::user, M2mBiMembership::group)
 }
 
 private class M2mBiGroup : EntSchema("m2m_bi_groups", clientName = "m2mBiGroups") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val users by manyToMany<M2mBiUser>()
         .throughEntity<M2mBiMembership>(M2mBiMembership::group, M2mBiMembership::user)
 }
 
 private class M2mBiMembership : EntSchema("m2m_bi_memberships", clientName = "m2mBiMemberships") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val user by belongsTo<M2mBiUser>("user_id")
     val group by belongsTo<M2mBiGroup>("group_id")
 }
@@ -128,10 +128,10 @@ class PostgresDdlTest {
     @Test
     fun `FK column constraint and index DDL use belongsTo names verbatim`() {
         class Language : EntSchema("languages", clientName = "languages") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
         }
         class Problem : EntSchema("problems", clientName = "problems") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val language by belongsTo<Language>(column = "problem_language_id")
             val fallbackLanguage by belongsTo<Language>("fallback_ref").nullable().unique()
             val byLanguage by index("idx_problem_language", language.fk)
@@ -150,7 +150,7 @@ class PostgresDdlTest {
     @Test
     fun `basic table with auto-increment int id`() {
         class Users : EntSchema("users", clientName = "userses") {
-            override fun id() = EntId.int()
+            override val id = EntId.int()
             val name by string("name")
             val bio by string("bio").nullable()
         }
@@ -173,7 +173,7 @@ class PostgresDdlTest {
     @Test
     fun `bigserial id for AUTO_LONG strategy`() {
         class Events : EntSchema("events", clientName = "eventses") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val name by string("name")
         }
 
@@ -194,7 +194,7 @@ class PostgresDdlTest {
     @Test
     fun `uuid id for CLIENT_UUID strategy`() {
         class Tokens : EntSchema("tokens", clientName = "tokenses") {
-            override fun id() = EntId.uuid()
+            override val id = EntId.uuid()
             val value by string("value")
         }
 
@@ -215,7 +215,7 @@ class PostgresDdlTest {
     @Test
     fun `all field types map to correct SQL types`() {
         class AllTypes : EntSchema("all_types", clientName = "allTypeses") {
-            override fun id() = EntId.int()
+            override val id = EntId.int()
             val aString by string("a_string")
             val aBool by bool("a_bool")
             val anInt by int("an_int")
@@ -256,7 +256,7 @@ class PostgresDdlTest {
     @Test
     fun `column defaults are emitted in CREATE TABLE`() {
         class Defaults : EntSchema("defaults", clientName = "defaultses") {
-            override fun id() = EntId.int()
+            override val id = EntId.int()
             val statusStr by string("status_str").default("active")
             val isActive by bool("is_active").default(true)
             val count by int("count").default(5)
@@ -295,7 +295,7 @@ class PostgresDdlTest {
     @Test
     fun `string default with embedded single quote is escaped`() {
         class Quotes : EntSchema("quotes", clientName = "quoteses") {
-            override fun id() = EntId.int()
+            override val id = EntId.int()
             val label by string("label").default("O'Brien")
         }
 
@@ -365,7 +365,7 @@ class PostgresDdlTest {
     @Test
     fun `unique column generates a unique index`() {
         class Users : EntSchema("users", clientName = "userses") {
-            override fun id() = EntId.int()
+            override val id = EntId.int()
             val email by string("email").unique()
         }
 
@@ -387,10 +387,10 @@ class PostgresDdlTest {
     @Test
     fun `nullable foreign key with default ON DELETE SET NULL`() {
         class Users : EntSchema("users", clientName = "userses") {
-            override fun id() = EntId.int()
+            override val id = EntId.int()
         }
         class Posts : EntSchema("posts", clientName = "postses") {
-            override fun id() = EntId.int()
+            override val id = EntId.int()
             val title by string("title")
             val author by belongsTo<Users>("author_id").nullable()
         }
@@ -419,10 +419,10 @@ class PostgresDdlTest {
     @Test
     fun `required foreign key with default ON DELETE RESTRICT`() {
         class Users : EntSchema("users", clientName = "userses") {
-            override fun id() = EntId.int()
+            override val id = EntId.int()
         }
         class Posts : EntSchema("posts", clientName = "postses") {
-            override fun id() = EntId.int()
+            override val id = EntId.int()
             val author by belongsTo<Users>("author_id")
         }
 
@@ -449,10 +449,10 @@ class PostgresDdlTest {
     @Test
     fun `foreign key with explicit CASCADE`() {
         class Users : EntSchema("users", clientName = "userses") {
-            override fun id() = EntId.int()
+            override val id = EntId.int()
         }
         class Posts : EntSchema("posts", clientName = "postses") {
-            override fun id() = EntId.int()
+            override val id = EntId.int()
             val author by belongsTo<Users>("author_id").onDelete(OnDelete.CASCADE)
         }
 
@@ -479,7 +479,7 @@ class PostgresDdlTest {
     @Test
     fun `composite index`() {
         class Users : EntSchema("users", clientName = "userses") {
-            override fun id() = EntId.int()
+            override val id = EntId.int()
             val firstName by string("first_name")
             val lastName by string("last_name")
             val byName = index("idx_users_name", firstName, lastName)
@@ -504,7 +504,7 @@ class PostgresDdlTest {
     @Test
     fun `unique composite index`() {
         class UserRoles : EntSchema("user_roles", clientName = "userRoleses") {
-            override fun id() = EntId.int()
+            override val id = EntId.int()
             val userId by int("user_id")
             val role by string("role")
             val byUserRole = index("idx_user_roles_unique", userId, role).unique()
@@ -529,7 +529,7 @@ class PostgresDdlTest {
     @Test
     fun `partial index with WHERE clause`() {
         class Users : EntSchema("users", clientName = "userses") {
-            override fun id() = EntId.int()
+            override val id = EntId.int()
             val email by string("email")
             val active by bool("active")
             val byEmailActive = index("idx_users_email_active", email).unique().where("active = true")
@@ -554,7 +554,7 @@ class PostgresDdlTest {
     @Test
     fun `unique column plus composite index on same table`() {
         class Posts : EntSchema("posts", clientName = "postses") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val slug by string("slug").unique()
             val authorId by int("author_id")
             val createdAt by instant("created_at")
@@ -582,13 +582,13 @@ class PostgresDdlTest {
     @Test
     fun `junction table with two foreign keys`() {
         class Users : EntSchema("users", clientName = "userses") {
-            override fun id() = EntId.int()
+            override val id = EntId.int()
         }
         class Groups : EntSchema("groups", clientName = "groupses") {
-            override fun id() = EntId.int()
+            override val id = EntId.int()
         }
         class UserGroups : EntSchema("user_groups", clientName = "userGroupses") {
-            override fun id() = EntId.int()
+            override val id = EntId.int()
             val user by belongsTo<Users>("user_id").onDelete(OnDelete.CASCADE)
             val group by belongsTo<Groups>("group_id").onDelete(OnDelete.CASCADE)
             val byUserGroup = index("idx_user_groups_unique", user.fk, group.fk).unique()
@@ -650,7 +650,7 @@ class PostgresDdlTest {
     @Test
     fun `O2O same type - self-referencing unique FK`() {
         class Employee : EntSchema("employees", clientName = "employees") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val mentee by hasOne<Employee>()
             val mentor by belongsTo<Employee>("mentor_id")
                 .inverse(Employee::mentee)
@@ -699,7 +699,7 @@ class PostgresDdlTest {
     @Test
     fun `O2M same type - self-referencing tree`() {
         class Category : EntSchema("categories", clientName = "categories") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val children by hasMany<Category>()
             val parent by belongsTo<Category>("parent_id")
                 .inverse(Category::children)

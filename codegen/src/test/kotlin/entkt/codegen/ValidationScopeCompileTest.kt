@@ -14,7 +14,7 @@ import kotlin.test.assertTrue
 class ValidationScopeCompileTest {
     // Produces EntityValidationScope, matching the runtime base name.
     private class Entity : EntSchema("entities", clientName = "entities") {
-        override fun id() = EntId.long()
+        override val id = EntId.long()
         val name by string("name")
     }
 

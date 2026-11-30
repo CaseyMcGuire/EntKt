@@ -15,7 +15,7 @@ private fun finalizeVec(vararg schemas: EntSchema) {
 }
 
 private class VecArticle : EntSchema("articles", clientName = "vecArticles") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val title by string("title")
     val embedding by postgresVector("embedding", dimensions = 1536).nullable()
     val embHnsw = postgresVectorIndex("idx_articles_embedding_hnsw", embedding).hnsw(VectorMetric.Cosine)

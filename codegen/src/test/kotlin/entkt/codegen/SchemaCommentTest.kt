@@ -17,12 +17,12 @@ class SchemaCommentTest {
         clientName = "commented",
         comment = comment,
     ) {
-        override fun id() = EntId.long()
+        override val id = EntId.long()
         val name by string("name").comment("Display name.")
     }
 
     private class Uncommented : EntSchema("uncommented", clientName = "uncommented") {
-        override fun id() = EntId.long()
+        override val id = EntId.long()
         val name by string("name")
     }
 

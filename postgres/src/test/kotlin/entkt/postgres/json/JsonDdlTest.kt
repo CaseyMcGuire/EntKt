@@ -17,7 +17,7 @@ import kotlin.test.assertTrue
 private data class Other(val count: Int)
 
 private class JsonDoc : EntSchema("json_docs", clientName = "jsonDocs") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val title by string("title")
     val metadata by json("metadata", Meta::class).nullable()
 }
@@ -54,11 +54,11 @@ class JsonDdlTest {
         // Migrations diff only DB facts (jsonb + nullability), never the Kotlin
         // class or serializer — so swapping the JSON type yields no ops.
         class DocA : EntSchema("json_docs", clientName = "docAs") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val metadata by json("metadata", Meta::class).nullable()
         }
         class DocB : EntSchema("json_docs", clientName = "docBs") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val metadata by json("metadata", Other::class).nullable()
         }
         val result = differ.diff(normalized(DocA()), normalized(DocB()))

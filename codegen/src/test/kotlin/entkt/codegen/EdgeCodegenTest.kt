@@ -25,7 +25,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 
 class Owner : EntSchema("owners", clientName = "owners") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 
     val name by string("name")
 
@@ -33,14 +33,14 @@ class Owner : EntSchema("owners", clientName = "owners") {
 }
 
 class Pet : EntSchema("pets", clientName = "pets") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val name by string("name")
 
     val owner by belongsTo<Owner>("owner_id").inverse(Owner::pets).nullable()
 }
 
 class RequiredPet : EntSchema("required_pets", clientName = "requiredPets") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val name by string("name")
 
     val owner by belongsTo<Owner>("owner_id")
@@ -49,14 +49,14 @@ class RequiredPet : EntSchema("required_pets", clientName = "requiredPets") {
 // ---------- M2M test schemas ----------
 
 class Team : EntSchema("teams", clientName = "teams") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val name by string("name")
 
     val members by manyToMany<Pet>().throughEntity<TeamMember>(TeamMember::team, TeamMember::member)
 }
 
 class TeamMember : EntSchema("team_members", clientName = "teamMembers") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val joinedAt by instant("joined_at")
     val teamId by int("team_id")
     val memberId by int("member_id")
@@ -68,14 +68,14 @@ class TeamMember : EntSchema("team_members", clientName = "teamMembers") {
 // ---------- Self-referential M2M test schemas ----------
 
 class Person : EntSchema("persons", clientName = "persons") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val name by string("name")
 
     val friends by manyToMany<Person>().throughEntity<Friendship>(Friendship::person, Friendship::friend)
 }
 
 class Friendship : EntSchema("friendships", clientName = "friendships") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val createdAt by instant("created_at")
     val personId by int("person_id")
     val friendId by int("friend_id")
@@ -87,14 +87,14 @@ class Friendship : EntSchema("friendships", clientName = "friendships") {
 // ---------- Ambiguous junction test schemas ----------
 
 class Project : EntSchema("projects", clientName = "projects") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val name by string("name")
 
     val assignees by manyToMany<Pet>().throughEntity<ProjectAssignment>(ProjectAssignment::project, ProjectAssignment::assignee)
 }
 
 class ProjectAssignment : EntSchema("project_assignments", clientName = "projectAssignments") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val assignedAt by instant("assigned_at")
     val projectId by int("project_id")
     val assigneeId by int("assignee_id")
@@ -108,14 +108,14 @@ class ProjectAssignment : EntSchema("project_assignments", clientName = "project
 // ---------- Test schemas for "ambiguous ref" test ----------
 
 private class AmbigPostSchema : EntSchema("posts", clientName = "ambigPostSchemas") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val title by string("title")
     val author by belongsTo<AmbigUserSchema>("author_id").inverse(AmbigUserSchema::posts)
     val editor by belongsTo<AmbigUserSchema>("editor_id").inverse(AmbigUserSchema::posts)
 }
 
 private class AmbigUserSchema : EntSchema("users", clientName = "ambigUserSchemas") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val name by string("name")
     val posts by hasMany<AmbigPostSchema>()
 }
@@ -123,7 +123,7 @@ private class AmbigUserSchema : EntSchema("users", clientName = "ambigUserSchema
 // ---------- Test schemas for self-ref M2M "same edge" tests ----------
 
 private class SameEdgeJunctionSchema : EntSchema("friendships", clientName = "sameEdgeJunctionSchemas") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val personId by int("person_id")
     val friendId by int("friend_id")
     val person by belongsTo<SameEdgePersonSchema>("person_id").field(personId)
@@ -131,7 +131,7 @@ private class SameEdgeJunctionSchema : EntSchema("friendships", clientName = "sa
 }
 
 private class SameEdgePersonSchema : EntSchema("persons", clientName = "sameEdgePersonSchemas") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val name by string("name")
     val friends by manyToMany<SameEdgePersonSchema>()
         .throughEntity<SameEdgeJunctionSchema>(SameEdgeJunctionSchema::person, SameEdgeJunctionSchema::person)
@@ -140,38 +140,38 @@ private class SameEdgePersonSchema : EntSchema("persons", clientName = "sameEdge
 // ---------- Test schemas for onDelete / .field() tests ----------
 
 private class FkParentSchema : EntSchema("parents", clientName = "fkParentSchemas") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val name by string("name")
 }
 
 private class FkChildCascadeSchema : EntSchema("children", clientName = "fkChildCascadeSchemas") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val name by string("name")
     val ownerId by long("owner_id")
     val owner by belongsTo<FkParentSchema>("owner_id").field(ownerId).onDelete(OnDelete.CASCADE)
 }
 
 private class FkChildUniqueSchema : EntSchema("children", clientName = "fkChildUniqueSchemas") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val name by string("name")
     val ownerId by long("owner_id")
     val owner by belongsTo<FkParentSchema>("owner_id").unique().field(ownerId)
 }
 
 private class FkChildSetNullSchema : EntSchema("children", clientName = "fkChildSetNullSchemas") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val name by string("name")
     val ownerId by long("owner_id") // non-nullable
     val owner by belongsTo<FkParentSchema>("owner_id").field(ownerId).onDelete(OnDelete.SET_NULL)
 }
 
 private class FkChildTypeMismatchParent : EntSchema("parents", clientName = "fkChildTypeMismatchParents") {
-    override fun id() = EntId.uuid()
+    override val id = EntId.uuid()
     val name by string("name")
 }
 
 private class FkChildTypeMismatchSchema : EntSchema("children", clientName = "fkChildTypeMismatchSchemas") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val name by string("name")
     val ownerId by long("owner_id") // Long field but target uses UUID id
     val owner by belongsTo<FkChildTypeMismatchParent>("owner_id").field(ownerId)
@@ -180,37 +180,37 @@ private class FkChildTypeMismatchSchema : EntSchema("children", clientName = "fk
 // ---------- HasMany / HasOne cardinality test schemas ----------
 
 private class HasManyChildSchema : EntSchema("children", clientName = "hasManyChildSchemas") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val name by string("name")
     val parent by belongsTo<HasManyParentSchema>("parent_id").unique().inverse(HasManyParentSchema::children)
 }
 
 private class HasManyParentSchema : EntSchema("parents", clientName = "hasManyParentSchemas") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val name by string("name")
     val children by hasMany<HasManyChildSchema>()
 }
 
 private class HasOneChildNonUniqueSchema : EntSchema("children", clientName = "hasOneChildNonUniqueSchemas") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val name by string("name")
     val parent by belongsTo<HasOneParentNonUniqueSchema>("parent_id").inverse(HasOneParentNonUniqueSchema::child) // missing .unique()
 }
 
 private class HasOneParentNonUniqueSchema : EntSchema("parents", clientName = "hasOneParentNonUniqueSchemas") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val name by string("name")
     val child by hasOne<HasOneChildNonUniqueSchema>()
 }
 
 private class HasOneChildSchema : EntSchema("children", clientName = "hasOneChildSchemas") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val name by string("name")
     val parent by belongsTo<HasOneParentSchema>("parent_id").unique().inverse(HasOneParentSchema::child)
 }
 
 private class HasOneParentSchema : EntSchema("parents", clientName = "hasOneParentSchemas") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val name by string("name")
     val child by hasOne<HasOneChildSchema>()
 }
@@ -218,13 +218,13 @@ private class HasOneParentSchema : EntSchema("parents", clientName = "hasOnePare
 // ---------- HasOne eager loading test schemas ----------
 
 private class ProfileSchema2 : EntSchema("profiles", clientName = "profileSchema2s") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val bio by string("bio")
     val owner by belongsTo<HasOneEdgesParentSchema>("owner_id").unique().inverse(HasOneEdgesParentSchema::profile)
 }
 
 private class HasOneEdgesParentSchema : EntSchema("parents", clientName = "hasOneEdgesParentSchemas") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val name by string("name")
     val profile by hasOne<ProfileSchema2>()
 }
@@ -232,7 +232,7 @@ private class HasOneEdgesParentSchema : EntSchema("parents", clientName = "hasOn
 // ---------- Schemas for field-backed FK + default ----------
 
 private class DefaultedFkParent : EntSchema("defaulted_parents", clientName = "defaultedFkParents") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val name by string("name")
 }
 
@@ -241,7 +241,7 @@ private class DefaultedFkParent : EntSchema("defaulted_parents", clientName = "d
  * Unset → default fires; required-FK can never be assigned null.
  */
 private class RequiredFkWithDefaultChild : EntSchema("required_default_children", clientName = "requiredFkWithDefaultChilds") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val name by string("name")
     val ownerId by long("owner_id").default(42L)
     val owner by belongsTo<DefaultedFkParent>("owner_id").field(ownerId)
@@ -253,7 +253,7 @@ private class RequiredFkWithDefaultChild : EntSchema("required_default_children"
  * default (explicit-null-wins).
  */
 private class NullableFkWithDefaultChild : EntSchema("nullable_default_children", clientName = "nullableFkWithDefaultChilds") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val name by string("name")
     val ownerId by long("owner_id").nullable().default(42L)
     val owner by belongsTo<DefaultedFkParent>("owner_id").field(ownerId).nullable()
@@ -262,7 +262,7 @@ private class NullableFkWithDefaultChild : EntSchema("nullable_default_children"
 // ---------- Schema for FK comment propagation ----------
 
 private class CommentedFkParent : EntSchema("commented_parents", clientName = "commentedFkParents") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 }
 
 /**
@@ -271,7 +271,7 @@ private class CommentedFkParent : EntSchema("commented_parents", clientName = "c
  * pick that up, matching what scalar fields with `.comment(...)` get.
  */
 private class CommentedFkChild : EntSchema("commented_children", clientName = "commentedFkChilds") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val ownerId by long("owner_id").comment("FK to the owning user")
     val owner by belongsTo<CommentedFkParent>("owner_id").field(ownerId)
 }
@@ -281,14 +281,14 @@ private class CommentedFkChild : EntSchema("commented_children", clientName = "c
  * properties should pick up the edge's comment as KDoc.
  */
 private class ImplicitCommentedFkChild : EntSchema("implicit_commented_children", clientName = "implicitCommentedFkChilds") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val owner by belongsTo<CommentedFkParent>("owner_id").comment("Owner of this row")
 }
 
 // ---------- Schema for sensitive field-backed FK redaction ----------
 
 private class SensitiveFkParent : EntSchema("sensitive_parents", clientName = "sensitiveFkParents") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 }
 
 /**
@@ -296,7 +296,7 @@ private class SensitiveFkParent : EntSchema("sensitive_parents", clientName = "s
  * must redact the FK as `***` instead of printing the value.
  */
 private class SensitiveFkChild : EntSchema("sensitive_children", clientName = "sensitiveFkChilds") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val name by string("name")
     val ownerId by long("owner_id").sensitive()
     val owner by belongsTo<SensitiveFkParent>("owner_id").field(ownerId)
@@ -305,7 +305,7 @@ private class SensitiveFkChild : EntSchema("sensitive_children", clientName = "s
 // ---------- Schema for immutable field-backed FK tests ----------
 
 private class ImmutableFkParent : EntSchema("immutable_parents", clientName = "immutableFkParents") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 }
 
 /**
@@ -314,7 +314,7 @@ private class ImmutableFkParent : EntSchema("immutable_parents", clientName = "i
  * hook-facing update mutation views.
  */
 private class ImmutableFkChild : EntSchema("immutable_children", clientName = "immutableFkChilds") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val name by string("name")
     val ownerId by long("owner_id").immutable()
     val owner by belongsTo<ImmutableFkParent>("owner_id").field(ownerId)
@@ -323,7 +323,7 @@ private class ImmutableFkChild : EntSchema("immutable_children", clientName = "i
 // ---------- Schemas for field-backed nullability mismatch tests ----------
 
 private class NullabilityMismatchParent : EntSchema("nullability_parents", clientName = "nullabilityMismatchParents") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 }
 
 /**
@@ -332,7 +332,7 @@ private class NullabilityMismatchParent : EntSchema("nullability_parents", clien
  * nullable column.
  */
 private class RequiredEdgeNullableFieldChild : EntSchema("required_edge_nullable_field", clientName = "requiredEdgeNullableFieldChilds") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val ownerId by long("owner_id").nullable()
     val owner by belongsTo<NullabilityMismatchParent>("owner_id").field(ownerId)
 }
@@ -343,7 +343,7 @@ private class RequiredEdgeNullableFieldChild : EntSchema("required_edge_nullable
  * NOT NULL column.
  */
 private class NullableEdgeNonNullFieldChild : EntSchema("nullable_edge_nonnull_field", clientName = "nullableEdgeNonNullFieldChilds") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val ownerId by long("owner_id")
     val owner by belongsTo<NullabilityMismatchParent>("owner_id").field(ownerId).nullable()
 }
@@ -356,13 +356,13 @@ private fun finalize(vararg schemas: EntSchema) {
 // ---------- Test schemas for M2M orientation / alias rules ----------
 
 private class M2MUser : EntSchema("m2m_users", clientName = "m2MUsers") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 }
 private class M2MGroup : EntSchema("m2m_groups", clientName = "m2MGroups") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 }
 private class M2MMembership : EntSchema("m2m_memberships", clientName = "m2MMemberships") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val user by belongsTo<M2MUser>("user_id")
     val group by belongsTo<M2MGroup>("group_id")
 }
@@ -370,17 +370,17 @@ private class M2MMembership : EntSchema("m2m_memberships", clientName = "m2MMemb
 // Same-orientation alias: two manyToMany declarations on the same
 // schema with identical (junction, sourceEdge, targetEdge) keys.
 private class M2MAliasGroup : EntSchema("alias_groups", clientName = "m2MAliasGroups") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val members by manyToMany<M2MAliasUser>()
         .throughEntity<M2MAliasMembership>(M2MAliasMembership::group, M2MAliasMembership::user)
     val users by manyToMany<M2MAliasUser>()
         .throughEntity<M2MAliasMembership>(M2MAliasMembership::group, M2MAliasMembership::user)
 }
 private class M2MAliasUser : EntSchema("alias_users", clientName = "m2MAliasUsers") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 }
 private class M2MAliasMembership : EntSchema("alias_memberships", clientName = "m2MAliasMemberships") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val user by belongsTo<M2MAliasUser>("user_id")
     val group by belongsTo<M2MAliasGroup>("group_id")
 }
@@ -388,31 +388,31 @@ private class M2MAliasMembership : EntSchema("alias_memberships", clientName = "
 // Cross-schema pair-swap with throughEntity is allowed (this is the
 // canonical bidirectional traversal pattern).
 private class BiUser : EntSchema("bi_users", clientName = "biUsers") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val groups by manyToMany<BiGroup>()
         .throughEntity<BiMembership>(BiMembership::user, BiMembership::group)
 }
 private class BiGroup : EntSchema("bi_groups", clientName = "biGroups") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val users by manyToMany<BiUser>()
         .throughEntity<BiMembership>(BiMembership::group, BiMembership::user)
 }
 private class BiMembership : EntSchema("bi_memberships", clientName = "biMemberships") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val user by belongsTo<BiUser>("user_id")
     val group by belongsTo<BiGroup>("group_id")
 }
 
 // Self-referential pair-swap on the same schema is allowed.
 private class FollowUser : EntSchema("follow_users", clientName = "followUsers") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val following by manyToMany<FollowUser>()
         .throughEntity<Follow>(Follow::follower, Follow::followed)
     val followers by manyToMany<FollowUser>()
         .throughEntity<Follow>(Follow::followed, Follow::follower)
 }
 private class Follow : EntSchema("follows", clientName = "follows") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val follower by belongsTo<FollowUser>("follower_id")
     val followed by belongsTo<FollowUser>("followed_id")
 }
@@ -421,17 +421,17 @@ private class Follow : EntSchema("follows", clientName = "follows") {
 // junction carries the unique pair index plus a
 // leading-column index for each side's source FK.
 private class LinkUser : EntSchema("link_users", clientName = "linkUsers") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val groups by manyToMany<LinkGroup>()
         .throughLink<LinkMembership>(LinkMembership::user, LinkMembership::group)
 }
 private class LinkGroup : EntSchema("link_groups", clientName = "linkGroups") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val users by manyToMany<LinkUser>()
         .throughLink<LinkMembership>(LinkMembership::group, LinkMembership::user)
 }
 private class LinkMembership : EntSchema("link_memberships", clientName = "linkMemberships") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val user by belongsTo<LinkUser>("user_id").onDelete(OnDelete.CASCADE)
     val group by belongsTo<LinkGroup>("group_id").onDelete(OnDelete.CASCADE)
     val byUserGroup = index("idx_link_memberships_user_group", user.fk, group.fk).unique()
@@ -441,16 +441,16 @@ private class LinkMembership : EntSchema("link_memberships", clientName = "linkM
 // Two same-orientation throughLink aliases over one junction are rejected
 // (two declarations must be pair-swapped, not the same direction).
 private class SameOrientGroup : EntSchema("same_orient_groups", clientName = "sameOrientGroups") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 }
 private class SameOrientMembership : EntSchema("same_orient_memberships", clientName = "sameOrientMemberships") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val user by belongsTo<SameOrientUser>("user_id").onDelete(OnDelete.CASCADE)
     val group by belongsTo<SameOrientGroup>("group_id").onDelete(OnDelete.CASCADE)
     val byUserGroup = index("idx_same_orient_user_group", user.fk, group.fk).unique()
 }
 private class SameOrientUser : EntSchema("same_orient_users", clientName = "sameOrientUsers") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val groups by manyToMany<SameOrientGroup>()
         .throughLink<SameOrientMembership>(SameOrientMembership::user, SameOrientMembership::group)
     val groupsAlias by manyToMany<SameOrientGroup>()
@@ -462,17 +462,17 @@ private class SameOrientUser : EntSchema("same_orient_users", clientName = "same
 // (leading with user_id) is present, so the group side has no group_id
 // leading index.
 private class NoLeadUser : EntSchema("no_lead_users", clientName = "noLeadUsers") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val groups by manyToMany<NoLeadGroup>()
         .throughLink<NoLeadMembership>(NoLeadMembership::user, NoLeadMembership::group)
 }
 private class NoLeadGroup : EntSchema("no_lead_groups", clientName = "noLeadGroups") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val users by manyToMany<NoLeadUser>()
         .throughLink<NoLeadMembership>(NoLeadMembership::group, NoLeadMembership::user)
 }
 private class NoLeadMembership : EntSchema("no_lead_memberships", clientName = "noLeadMemberships") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val user by belongsTo<NoLeadUser>("user_id").onDelete(OnDelete.CASCADE)
     val group by belongsTo<NoLeadGroup>("group_id").onDelete(OnDelete.CASCADE)
     val byUserGroup = index("idx_no_lead_user_group", user.fk, group.fk).unique()
@@ -481,17 +481,17 @@ private class NoLeadMembership : EntSchema("no_lead_memberships", clientName = "
 // Mixed mode (one side throughLink, the other throughEntity) over the
 // same canonical identity is rejected.
 private class MixedLinkUser : EntSchema("mixed_users", clientName = "mixedLinkUsers") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val groups by manyToMany<MixedLinkGroup>()
         .throughLink<MixedLinkMembership>(MixedLinkMembership::user, MixedLinkMembership::group)
 }
 private class MixedLinkGroup : EntSchema("mixed_groups", clientName = "mixedLinkGroups") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val users by manyToMany<MixedLinkUser>()
         .throughEntity<MixedLinkMembership>(MixedLinkMembership::group, MixedLinkMembership::user)
 }
 private class MixedLinkMembership : EntSchema("mixed_memberships", clientName = "mixedLinkMemberships") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val user by belongsTo<MixedLinkUser>("user_id")
     val group by belongsTo<MixedLinkGroup>("group_id")
 }
@@ -499,17 +499,17 @@ private class MixedLinkMembership : EntSchema("mixed_memberships", clientName = 
 // Multi-relationship junction (distinct canonical identities) is
 // allowed even though both share the junction class.
 private class MultiRelProject : EntSchema("multi_rel_projects", clientName = "multiRelProjects") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val assignees by manyToMany<MultiRelPet>()
         .throughEntity<MultiRelAssignment>(MultiRelAssignment::project, MultiRelAssignment::assignee)
     val reviewers by manyToMany<MultiRelPet>()
         .throughEntity<MultiRelAssignment>(MultiRelAssignment::project, MultiRelAssignment::reviewer)
 }
 private class MultiRelPet : EntSchema("multi_rel_pets", clientName = "multiRelPets") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 }
 private class MultiRelAssignment : EntSchema("multi_rel_assignments", clientName = "multiRelAssignments") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val project by belongsTo<MultiRelProject>("project_id")
     val assignee by belongsTo<MultiRelPet>("assignee_id")
     val reviewer by belongsTo<MultiRelPet>("reviewer_id")
@@ -518,18 +518,18 @@ private class MultiRelAssignment : EntSchema("multi_rel_assignments", clientName
 // ---------- Test schemas for throughLink junction-shape rules ----------
 
 private class LinkPost : EntSchema("link_posts", clientName = "linkPosts") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val tags by manyToMany<LinkTag>()
         .throughLink<LinkPostTag>(LinkPostTag::post, LinkPostTag::tag)
 }
 private class LinkTag : EntSchema("link_tags", clientName = "linkTags") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 }
 // Helper-eligible junction: id + 2 FK columns, both non-null, CASCADE,
 // non-partial unique index on (post_id, tag_id). Used as the baseline
 // for "all rules pass" tests.
 private class LinkPostTag : EntSchema("link_post_tags", clientName = "linkPostTags") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val post by belongsTo<LinkPost>("post_id").onDelete(OnDelete.CASCADE)
     val tag by belongsTo<LinkTag>("tag_id").onDelete(OnDelete.CASCADE)
     val pair = index("idx_link_post_tags_post_tag", post.fk, tag.fk).unique()
@@ -537,15 +537,15 @@ private class LinkPostTag : EntSchema("link_post_tags", clientName = "linkPostTa
 
 // Junction with a payload column (violates rule 1).
 private class PayloadLinkPost : EntSchema("payload_link_posts", clientName = "payloadLinkPosts") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val tags by manyToMany<PayloadLinkTag>()
         .throughLink<PayloadLinkPostTag>(PayloadLinkPostTag::post, PayloadLinkPostTag::tag)
 }
 private class PayloadLinkTag : EntSchema("payload_link_tags", clientName = "payloadLinkTags") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 }
 private class PayloadLinkPostTag : EntSchema("payload_link_post_tags", clientName = "payloadLinkPostTags") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val nickname by string("nickname")
     val post by belongsTo<PayloadLinkPost>("post_id").onDelete(OnDelete.CASCADE)
     val tag by belongsTo<PayloadLinkTag>("tag_id").onDelete(OnDelete.CASCADE)
@@ -554,15 +554,15 @@ private class PayloadLinkPostTag : EntSchema("payload_link_post_tags", clientNam
 
 // Junction with a nullable belongsTo (violates rule 2).
 private class NullableLinkPost : EntSchema("nullable_link_posts", clientName = "nullableLinkPosts") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val tags by manyToMany<NullableLinkTag>()
         .throughLink<NullableLinkPostTag>(NullableLinkPostTag::post, NullableLinkPostTag::tag)
 }
 private class NullableLinkTag : EntSchema("nullable_link_tags", clientName = "nullableLinkTags") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 }
 private class NullableLinkPostTag : EntSchema("nullable_link_post_tags", clientName = "nullableLinkPostTags") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val post by belongsTo<NullableLinkPost>("post_id").onDelete(OnDelete.CASCADE).nullable()
     val tag by belongsTo<NullableLinkTag>("tag_id").onDelete(OnDelete.CASCADE)
     val pair = index("idx_nullable_link_post_tags_post_tag", post.fk, tag.fk).unique()
@@ -570,15 +570,15 @@ private class NullableLinkPostTag : EntSchema("nullable_link_post_tags", clientN
 
 // Junction missing OnDelete.CASCADE (violates rule 4).
 private class NoCascadeLinkPost : EntSchema("no_cascade_link_posts", clientName = "noCascadeLinkPosts") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val tags by manyToMany<NoCascadeLinkTag>()
         .throughLink<NoCascadeLinkPostTag>(NoCascadeLinkPostTag::post, NoCascadeLinkPostTag::tag)
 }
 private class NoCascadeLinkTag : EntSchema("no_cascade_link_tags", clientName = "noCascadeLinkTags") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 }
 private class NoCascadeLinkPostTag : EntSchema("no_cascade_link_post_tags", clientName = "noCascadeLinkPostTags") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val post by belongsTo<NoCascadeLinkPost>("post_id").onDelete(OnDelete.RESTRICT)
     val tag by belongsTo<NoCascadeLinkTag>("tag_id").onDelete(OnDelete.CASCADE)
     val pair = index("idx_no_cascade_link_post_tags_post_tag", post.fk, tag.fk).unique()
@@ -586,30 +586,30 @@ private class NoCascadeLinkPostTag : EntSchema("no_cascade_link_post_tags", clie
 
 // Junction without the required unique composite index (violates rule 6).
 private class NoIndexLinkPost : EntSchema("no_index_link_posts", clientName = "noIndexLinkPosts") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val tags by manyToMany<NoIndexLinkTag>()
         .throughLink<NoIndexLinkPostTag>(NoIndexLinkPostTag::post, NoIndexLinkPostTag::tag)
 }
 private class NoIndexLinkTag : EntSchema("no_index_link_tags", clientName = "noIndexLinkTags") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 }
 private class NoIndexLinkPostTag : EntSchema("no_index_link_post_tags", clientName = "noIndexLinkPostTags") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val post by belongsTo<NoIndexLinkPost>("post_id").onDelete(OnDelete.CASCADE)
     val tag by belongsTo<NoIndexLinkTag>("tag_id").onDelete(OnDelete.CASCADE)
 }
 
 // Junction with a partial unique index (violates rule 6).
 private class PartialIdxLinkPost : EntSchema("partial_idx_link_posts", clientName = "partialIdxLinkPosts") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val tags by manyToMany<PartialIdxLinkTag>()
         .throughLink<PartialIdxLinkPostTag>(PartialIdxLinkPostTag::post, PartialIdxLinkPostTag::tag)
 }
 private class PartialIdxLinkTag : EntSchema("partial_idx_link_tags", clientName = "partialIdxLinkTags") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 }
 private class PartialIdxLinkPostTag : EntSchema("partial_idx_link_post_tags", clientName = "partialIdxLinkPostTags") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val post by belongsTo<PartialIdxLinkPost>("post_id").onDelete(OnDelete.CASCADE)
     val tag by belongsTo<PartialIdxLinkTag>("tag_id").onDelete(OnDelete.CASCADE)
     val pair = index("idx_partial_link_post_tags_post_tag", post.fk, tag.fk).unique().where("post_id > 0")
@@ -617,15 +617,15 @@ private class PartialIdxLinkPostTag : EntSchema("partial_idx_link_post_tags", cl
 
 // Junction with the unique index in the wrong order (violates rule 6).
 private class ReverseOrderIdxLinkPost : EntSchema("rev_idx_link_posts", clientName = "reverseOrderIdxLinkPosts") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val tags by manyToMany<ReverseOrderIdxLinkTag>()
         .throughLink<ReverseOrderIdxLinkPostTag>(ReverseOrderIdxLinkPostTag::post, ReverseOrderIdxLinkPostTag::tag)
 }
 private class ReverseOrderIdxLinkTag : EntSchema("rev_idx_link_tags", clientName = "reverseOrderIdxLinkTags") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 }
 private class ReverseOrderIdxLinkPostTag : EntSchema("rev_idx_link_post_tags", clientName = "reverseOrderIdxLinkPostTags") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val post by belongsTo<ReverseOrderIdxLinkPost>("post_id").onDelete(OnDelete.CASCADE)
     val tag by belongsTo<ReverseOrderIdxLinkTag>("tag_id").onDelete(OnDelete.CASCADE)
     // (tag_id, post_id) instead of (post_id, tag_id).
@@ -637,18 +637,18 @@ private class ReverseOrderIdxLinkPostTag : EntSchema("rev_idx_link_post_tags", c
 // Mirrors a multi-tenant link table where the schema author tried to
 // attach a `tenant` edge to the junction.
 private class TenantLink : EntSchema("tenant_link_orgs", clientName = "tenantLinks") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 }
 private class TenantedLinkPost : EntSchema("tenanted_link_posts", clientName = "tenantedLinkPosts") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val tags by manyToMany<TenantedLinkTag>()
         .throughLink<TenantedLinkPostTag>(TenantedLinkPostTag::post, TenantedLinkPostTag::tag)
 }
 private class TenantedLinkTag : EntSchema("tenanted_link_tags", clientName = "tenantedLinkTags") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 }
 private class TenantedLinkPostTag : EntSchema("tenanted_link_post_tags", clientName = "tenantedLinkPostTags") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val post by belongsTo<TenantedLinkPost>("post_id").onDelete(OnDelete.CASCADE)
     val tag by belongsTo<TenantedLinkTag>("tag_id").onDelete(OnDelete.CASCADE)
     val tenant by belongsTo<TenantLink>("tenant_id").onDelete(OnDelete.CASCADE)
@@ -659,17 +659,17 @@ private class TenantedLinkPostTag : EntSchema("tenanted_link_post_tags", clientN
 // the check catches the field-backed case where `scalarFields()`
 // silently filters out the third FK's backing column.
 private class FieldBackedTenantedLinkPost : EntSchema("fb_tenanted_link_posts", clientName = "fieldBackedTenantedLinkPosts") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val tags by manyToMany<FieldBackedTenantedLinkTag>()
         .throughLink<FieldBackedTenantedLinkPostTag>(
             FieldBackedTenantedLinkPostTag::post, FieldBackedTenantedLinkPostTag::tag,
         )
 }
 private class FieldBackedTenantedLinkTag : EntSchema("fb_tenanted_link_tags", clientName = "fieldBackedTenantedLinkTags") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 }
 private class FieldBackedTenantedLinkPostTag : EntSchema("fb_tenanted_link_post_tags", clientName = "fieldBackedTenantedLinkPostTags") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val postIdCol by long("post_id_col")
     val tagIdCol by long("tag_id_col")
     val tenantIdCol by long("tenant_id_col")
@@ -684,15 +684,15 @@ private class FieldBackedTenantedLinkPostTag : EntSchema("fb_tenanted_link_post_
 
 // Junction whose source belongsTo is `.unique()` (violates rule 4a).
 private class UniqueEdgeLinkPost : EntSchema("uniq_edge_link_posts", clientName = "uniqueEdgeLinkPosts") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val tags by manyToMany<UniqueEdgeLinkTag>()
         .throughLink<UniqueEdgeLinkPostTag>(UniqueEdgeLinkPostTag::post, UniqueEdgeLinkPostTag::tag)
 }
 private class UniqueEdgeLinkTag : EntSchema("uniq_edge_link_tags", clientName = "uniqueEdgeLinkTags") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 }
 private class UniqueEdgeLinkPostTag : EntSchema("uniq_edge_link_post_tags", clientName = "uniqueEdgeLinkPostTags") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val post by belongsTo<UniqueEdgeLinkPost>("post_id").unique().onDelete(OnDelete.CASCADE)
     val tag by belongsTo<UniqueEdgeLinkTag>("tag_id").onDelete(OnDelete.CASCADE)
     val pair = index("idx_uniq_edge_link_post_tags_post_tag", post.fk, tag.fk).unique()
@@ -702,15 +702,15 @@ private class UniqueEdgeLinkPostTag : EntSchema("uniq_edge_link_post_tags", clie
 // (violates rule 6a). The required composite is also present so we
 // exercise the new rule, not Rule 6's missing-composite path.
 private class UniqueSingleIdxLinkPost : EntSchema("uniq_single_idx_link_posts", clientName = "uniqueSingleIdxLinkPosts") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val tags by manyToMany<UniqueSingleIdxLinkTag>()
         .throughLink<UniqueSingleIdxLinkPostTag>(UniqueSingleIdxLinkPostTag::post, UniqueSingleIdxLinkPostTag::tag)
 }
 private class UniqueSingleIdxLinkTag : EntSchema("uniq_single_idx_link_tags", clientName = "uniqueSingleIdxLinkTags") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 }
 private class UniqueSingleIdxLinkPostTag : EntSchema("uniq_single_idx_link_post_tags", clientName = "uniqueSingleIdxLinkPostTags") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val post by belongsTo<UniqueSingleIdxLinkPost>("post_id").onDelete(OnDelete.CASCADE)
     val tag by belongsTo<UniqueSingleIdxLinkTag>("tag_id").onDelete(OnDelete.CASCADE)
     val pair = index("idx_uniq_single_idx_link_post_tags_post_tag", post.fk, tag.fk).unique()
@@ -719,15 +719,15 @@ private class UniqueSingleIdxLinkPostTag : EntSchema("uniq_single_idx_link_post_
 
 // Junction with EXPLICIT id strategy (violates rule 5).
 private class ExplicitIdLinkPost : EntSchema("explicit_id_link_posts", clientName = "explicitIdLinkPosts") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val tags by manyToMany<ExplicitIdLinkTag>()
         .throughLink<ExplicitIdLinkPostTag>(ExplicitIdLinkPostTag::post, ExplicitIdLinkPostTag::tag)
 }
 private class ExplicitIdLinkTag : EntSchema("explicit_id_link_tags", clientName = "explicitIdLinkTags") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 }
 private class ExplicitIdLinkPostTag : EntSchema("explicit_id_link_post_tags", clientName = "explicitIdLinkPostTags") {
-    override fun id() = EntId.string() // explicit caller-provided id
+    override val id = EntId.string() // explicit caller-provided id
     val post by belongsTo<ExplicitIdLinkPost>("post_id").onDelete(OnDelete.CASCADE)
     val tag by belongsTo<ExplicitIdLinkTag>("tag_id").onDelete(OnDelete.CASCADE)
     val pair = index("idx_explicit_id_link_post_tags_post_tag", post.fk, tag.fk).unique()

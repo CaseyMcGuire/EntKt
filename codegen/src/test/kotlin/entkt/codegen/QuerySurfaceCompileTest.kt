@@ -16,13 +16,13 @@ import kotlin.test.assertTrue
 /** The full and rule-client query families stay distinct through every composition path. */
 class QuerySurfaceCompileTest {
     private class Group : EntSchema("groups", clientName = "groups") {
-        override fun id() = EntId.long()
+        override val id = EntId.long()
         val members by manyToMany<User>()
             .throughEntity<Membership>(Membership::group, Membership::user)
     }
 
     private class Membership : EntSchema("memberships", clientName = "memberships") {
-        override fun id() = EntId.long()
+        override val id = EntId.long()
         val group by belongsTo<Group>("group_id")
         val user by belongsTo<User>("user_id")
     }

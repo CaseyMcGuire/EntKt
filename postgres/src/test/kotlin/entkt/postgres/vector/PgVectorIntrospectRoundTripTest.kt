@@ -20,13 +20,13 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 private class RtArticle : EntSchema("rt_articles", clientName = "rtArticles") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val embedding by postgresVector("embedding", 3).nullable()
     val hnsw = postgresVectorIndex("idx_rt_articles_hnsw", embedding).hnsw(VectorMetric.Cosine)
 }
 
 private class RtIvf : EntSchema("rt_ivf", clientName = "rtIvfs") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val embedding by postgresVector("embedding", 3).nullable()
     val ivf = postgresVectorIndex("idx_rt_ivf", embedding).ivfflat(VectorMetric.L2, lists = 100)
 }

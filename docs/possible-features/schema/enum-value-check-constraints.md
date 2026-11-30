@@ -176,7 +176,7 @@ For:
 ```kotlin
 enum class Priority { LOW, MEDIUM, HIGH }
 class Ticket : EntSchema("tickets", clientName = "tickets") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val priority by enum<Priority>("priority").default(Priority.LOW)
 }
 ```

@@ -11,7 +11,7 @@ import kotlin.reflect.KClass
 import kotlin.test.Test
 
 private class UpdateDefaultEntity : EntSchema("update_default_entities", clientName = "updateDefaultEntities") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val name by string("name")
     val updatedAt by instant("updated_at").updateDefaultNow()
 }
@@ -20,7 +20,7 @@ private class LongUpdateAssignmentEntity : EntSchema(
     "long_update_assignment_entities",
     clientName = "longUpdateAssignmentEntities",
 ) {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val allowExternalSources by bool("allow_external_sources")
 }
 
@@ -1470,16 +1470,16 @@ class UpdateGeneratorTest {
 // ---------- link-table M2M helpers test schemas (CLIENT_UUID junction) ----------
 
 private class UuidJunctionPost : EntSchema("uuid_junction_posts", clientName = "uuidJunctionPosts") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val tags by manyToMany<UuidJunctionTag>()
         .throughLink<UuidJunctionPostTag>(UuidJunctionPostTag::post, UuidJunctionPostTag::tag)
 }
 private class UuidJunctionTag : EntSchema("uuid_junction_tags", clientName = "uuidJunctionTags") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 }
 private class UuidJunctionPostTag : EntSchema("uuid_junction_post_tags", clientName = "uuidJunctionPostTags") {
     // CLIENT_UUID junction id: caller (or codegen) mints UUID client-side.
-    override fun id() = EntId.uuid()
+    override val id = EntId.uuid()
     val post by belongsTo<UuidJunctionPost>("post_id").onDelete(entkt.schema.OnDelete.CASCADE)
     val tag by belongsTo<UuidJunctionTag>("tag_id").onDelete(entkt.schema.OnDelete.CASCADE)
     val pair = index("idx_uuid_junction_post_tags_pair", post.fk, tag.fk).unique()
@@ -1509,17 +1509,17 @@ private fun makeClientUuidJunctionSchemas(): ClientUuidJunctionSchemas {
 
 // helper-eligible throughLink (Long-id source, UUID-id target)
 private class M2MPost : EntSchema("m2m_posts", clientName = "m2MPosts") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val title by string("title")
     val tags by manyToMany<M2MTag>()
         .throughLink<M2MPostTag>(M2MPostTag::post, M2MPostTag::tag)
 }
 private class M2MTag : EntSchema("m2m_tags", clientName = "m2MTags") {
-    override fun id() = EntId.uuid()
+    override val id = EntId.uuid()
     val name by string("name")
 }
 private class M2MPostTag : EntSchema("m2m_post_tags", clientName = "m2MPostTags") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val post by belongsTo<M2MPost>("post_id").onDelete(entkt.schema.OnDelete.CASCADE)
     val tag by belongsTo<M2MTag>("tag_id").onDelete(entkt.schema.OnDelete.CASCADE)
     val pair = index("idx_m2m_post_tags_pair", post.fk, tag.fk).unique()
@@ -1544,15 +1544,15 @@ private fun makeLinkM2MSchemas(): LinkSchemas {
 
 // throughEntity (must NOT get mutator codegen)
 private class M2MTeam : EntSchema("m2m_teams", clientName = "m2MTeams") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val members by manyToMany<M2MMember>()
         .throughEntity<M2MTeamMembership>(M2MTeamMembership::team, M2MTeamMembership::member)
 }
 private class M2MMember : EntSchema("m2m_members", clientName = "m2MMembers") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 }
 private class M2MTeamMembership : EntSchema("m2m_memberships", clientName = "m2MTeamMemberships") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val joinedAt by instant("joined_at")
     val team by belongsTo<M2MTeam>("team_id")
     val member by belongsTo<M2MMember>("member_id")
@@ -1578,23 +1578,23 @@ private fun makeEntityM2MSchemas(): EntitySchemas {
 // different property names. Mutator naming follows the source edge so
 // the two don't collide.
 private class M2MDoc : EntSchema("m2m_docs", clientName = "m2MDocs") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val tags by manyToMany<M2MLabel>()
         .throughLink<M2MDocTag>(M2MDocTag::doc, M2MDocTag::tag)
     val labels by manyToMany<M2MLabel>()
         .throughLink<M2MDocLabel>(M2MDocLabel::doc, M2MDocLabel::label)
 }
 private class M2MLabel : EntSchema("m2m_labels", clientName = "m2MLabels") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 }
 private class M2MDocTag : EntSchema("m2m_doc_tags", clientName = "m2MDocTags") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val doc by belongsTo<M2MDoc>("doc_id").onDelete(entkt.schema.OnDelete.CASCADE)
     val tag by belongsTo<M2MLabel>("tag_id").onDelete(entkt.schema.OnDelete.CASCADE)
     val pair = index("idx_m2m_doc_tags_pair", doc.fk, tag.fk).unique()
 }
 private class M2MDocLabel : EntSchema("m2m_doc_labels", clientName = "m2MDocLabels") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val doc by belongsTo<M2MDoc>("doc_id").onDelete(entkt.schema.OnDelete.CASCADE)
     val label by belongsTo<M2MLabel>("label_id").onDelete(entkt.schema.OnDelete.CASCADE)
     val pair = index("idx_m2m_doc_labels_pair", doc.fk, label.fk).unique()
@@ -1629,17 +1629,17 @@ private fun makeMultiEdgeSchemas(): MultiEdgeSchemas {
 // both edges resolve to one canonical key, so save() must take exactly one
 // relationship lock whose guard ORs both mutators.
 private class DupJunctionDoc : EntSchema("dup_junction_docs", clientName = "dupJunctionDocs") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val tags by manyToMany<DupJunctionTag>()
         .throughLink<DupJunctionDocTag>(DupJunctionDocTag::doc, DupJunctionDocTag::tag)
     val moreTags by manyToMany<DupJunctionTag>()
         .throughLink<DupJunctionDocTag>(DupJunctionDocTag::doc, DupJunctionDocTag::tag)
 }
 private class DupJunctionTag : EntSchema("dup_junction_tags", clientName = "dupJunctionTags") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 }
 private class DupJunctionDocTag : EntSchema("dup_junction_doc_tags", clientName = "dupJunctionDocTags") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val doc by belongsTo<DupJunctionDoc>("doc_id").onDelete(entkt.schema.OnDelete.CASCADE)
     val tag by belongsTo<DupJunctionTag>("tag_id").onDelete(entkt.schema.OnDelete.CASCADE)
     val pair = index("idx_dup_junction_doc_tags_pair", doc.fk, tag.fk).unique()

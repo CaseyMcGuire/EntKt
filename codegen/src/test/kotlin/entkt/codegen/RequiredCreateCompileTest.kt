@@ -14,11 +14,11 @@ import kotlin.test.assertTrue
 
 class RequiredCreateCompileTest {
     private class Owner : EntSchema("owners", clientName = "owners") {
-        override fun id() = EntId.long()
+        override val id = EntId.long()
     }
 
     private class Record : EntSchema("records", clientName = "records") {
-        override fun id() = EntId.long()
+        override val id = EntId.long()
         val title by string("display_title").immutable()
         val notes by string("notes").nullable()
         val published by bool("published").default(false)
@@ -27,19 +27,19 @@ class RequiredCreateCompileTest {
     }
 
     private class Defaults : EntSchema("defaults", clientName = "defaults") {
-        override fun id() = EntId.uuid()
+        override val id = EntId.uuid()
         val enabled by bool("enabled").default(true)
         val createdAt by instant("created_at").defaultNow()
         val label by string("label").nullable()
     }
 
     private class ExplicitDefaults : EntSchema("explicit_defaults", clientName = "explicitDefaults") {
-        override fun id() = EntId.string()
+        override val id = EntId.string()
         val enabled by bool("enabled").default(true)
     }
 
     private class TypedFields : EntSchema("typed_fields", clientName = "typedFields") {
-        override fun id() = EntId.int()
+        override val id = EntId.int()
         val day by enum<DayOfWeek>("day")
         val date by date("date")
         val payload by bytes("payload")
@@ -47,7 +47,7 @@ class RequiredCreateCompileTest {
     }
 
     private class Backed : EntSchema("backed", clientName = "backed") {
-        override fun id() = EntId.long()
+        override val id = EntId.long()
         val writer by long("writer_id").immutable()
         val author by belongsTo<Owner>("writer_id").field(writer)
         val defaultOwnerId by long("default_owner_id").default(42L)
@@ -55,7 +55,7 @@ class RequiredCreateCompileTest {
     }
 
     private class Names : EntSchema("names", clientName = "names") {
-        override fun id() = EntId.long()
+        override val id = EntId.long()
         val block by string("block_value")
         val create by string("create_value")
     }

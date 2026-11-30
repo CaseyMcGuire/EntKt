@@ -6,7 +6,7 @@ import java.time.LocalDate
 
 /** Date-only fixture with required, nullable, unique, and fixed-default fields. */
 class CalendarEvent : EntSchema("calendar_events", clientName = "calendarEvents") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 
     val name by string("name")
     val startsOn by date("starts_on").unique()

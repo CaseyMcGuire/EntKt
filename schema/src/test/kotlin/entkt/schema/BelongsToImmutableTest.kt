@@ -9,12 +9,12 @@ import kotlin.test.assertTrue
 
 class BelongsToImmutableTest {
     private class Owner : EntSchema("owners", clientName = "owners") {
-        override fun id() = EntId.long()
+        override val id = EntId.long()
         val records by hasMany<Record>()
     }
 
     private class Record : EntSchema("records", clientName = "records") {
-        override fun id() = EntId.long()
+        override val id = EntId.long()
         val owner by belongsTo<Owner>("owner_id").immutable().inverse(Owner::records)
         val reviewer by belongsTo<Owner>("reviewer_id").nullable().unique().immutable().onDelete(OnDelete.SET_NULL)
         val editor by belongsTo<Owner>("editor_id")

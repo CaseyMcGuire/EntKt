@@ -12,7 +12,7 @@ enum class OrderStatus { PENDING, SHIPPED, DELIVERED }
  * group key (region), and a time column for min/max.
  */
 class Order : EntSchema("orders", clientName = "orders") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 
     val quantity by int("quantity")
     val price by double("price")

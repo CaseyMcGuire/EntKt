@@ -11,18 +11,18 @@ import kotlin.test.assertTrue
 
 class MutationGeneratorTest {
     private class Record : EntSchema("records", clientName = "records") {
-        override fun id() = EntId.long()
+        override val id = EntId.long()
         val name by string("name")
         val description by string("description").nullable()
         val createdAt by instant("created_at").immutable()
     }
 
     private class Empty : EntSchema("empty", clientName = "empty") {
-        override fun id() = EntId.long()
+        override val id = EntId.long()
     }
 
     private class ImmutableOnly : EntSchema("immutable_only", clientName = "immutableOnly") {
-        override fun id() = EntId.long()
+        override val id = EntId.long()
         val name by string("name").immutable()
     }
 

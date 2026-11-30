@@ -10,7 +10,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 private class KeywordItem : EntSchema("keyword_items", clientName = "keywordItems") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 
     /** Inverse of [KeywordStorage.related]; storage name is a keyword too. */
     val holder by belongsTo<KeywordStorage>("object").inverse(KeywordStorage::related)
@@ -22,7 +22,7 @@ private class KeywordItem : EntSchema("keyword_items", clientName = "keywordItem
  * vocabularies are exercised against each other.
  */
 private class KeywordStorage : EntSchema("object", clientName = "keywordStorages") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 
     val category by string("class")
     val whenever by instant("when")

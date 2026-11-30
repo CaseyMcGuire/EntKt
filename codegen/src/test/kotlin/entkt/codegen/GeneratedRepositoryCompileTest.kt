@@ -148,7 +148,7 @@ class GeneratedRepositoryCompileTest {
     @Test
     fun `transaction binding type parameter does not shadow an entity named Result`() {
         class Result : EntSchema("results", clientName = "results") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
         }
 
         val result = compile(

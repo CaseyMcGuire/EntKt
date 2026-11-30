@@ -22,7 +22,7 @@ private enum class InspPriority {
 // ── Test schemas ────────────────────────────────────────────────────
 
 private class InspAuthor : EntSchema("authors", clientName = "inspAuthors") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val name by string("name")
     val email by string("email").unique()
     val posts by hasMany<InspPost>()
@@ -30,39 +30,39 @@ private class InspAuthor : EntSchema("authors", clientName = "inspAuthors") {
 }
 
 private class InspPost : EntSchema("posts", clientName = "inspPosts") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val title by string("title")
     val published by bool("published").default(false)
     val author by belongsTo<InspAuthor>("author_id").inverse(InspAuthor::posts)
 }
 
 private class InspProfile : EntSchema("profiles", clientName = "inspProfiles") {
-    override fun id() = EntId.uuid()
+    override val id = EntId.uuid()
     val bio by string("bio").nullable()
     val user by belongsTo<InspProfileUser>("user_id")
         .inverse(InspProfileUser::profile).unique()
 }
 
 private class InspProfileUser : EntSchema("profile_users", clientName = "inspProfileUsers") {
-    override fun id() = EntId.uuid()
+    override val id = EntId.uuid()
     val name by string("name")
     val profile by hasOne<InspProfile>()
 }
 
 private class InspTag : EntSchema("tags", clientName = "inspTags") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val label by string("label")
     val articles by manyToMany<InspArticle>()
         .throughEntity<InspArticleTag>(InspArticleTag::tag, InspArticleTag::article)
 }
 
 private class InspArticle : EntSchema("articles", clientName = "inspArticles") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val title by string("title")
 }
 
 private class InspArticleTag : EntSchema("article_tags", clientName = "inspArticleTags") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val articleId by int("article_id")
     val tagId by int("tag_id")
     val article by belongsTo<InspArticle>("article_id").field(articleId)
@@ -71,17 +71,17 @@ private class InspArticleTag : EntSchema("article_tags", clientName = "inspArtic
 
 // Pair-swapped throughLink fixtures: both declared sides are writable.
 private class InspLinkPost : EntSchema("link_posts", clientName = "inspLinkPosts") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val tags by manyToMany<InspLinkTag>()
         .throughLink<InspLinkPostTag>(InspLinkPostTag::post, InspLinkPostTag::tag)
 }
 private class InspLinkTag : EntSchema("link_tags", clientName = "inspLinkTags") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val posts by manyToMany<InspLinkPost>()
         .throughLink<InspLinkPostTag>(InspLinkPostTag::tag, InspLinkPostTag::post)
 }
 private class InspLinkPostTag : EntSchema("link_post_tags", clientName = "inspLinkPostTags") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val post by belongsTo<InspLinkPost>("post_id").onDelete(OnDelete.CASCADE)
     val tag by belongsTo<InspLinkTag>("tag_id").onDelete(OnDelete.CASCADE)
     val byPost = index("idx_link_post_tags_post_tag", post.fk, tag.fk).unique()
@@ -94,7 +94,7 @@ private class InspTimestamps(scope: EntMixin.Scope) : EntMixin(scope) {
 }
 
 private class InspEvent : EntSchema("events", clientName = "inspEvents") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val timestamps = include(::InspTimestamps)
     val name by string("name")
     val deletedAt by instant("deleted_at").nullable()
@@ -104,24 +104,24 @@ private class InspEvent : EntSchema("events", clientName = "inspEvents") {
 
 // Schema pair for testing edge-driven uniqueness on reused FK fields
 private class InspAccountHolder : EntSchema("account_holders", clientName = "inspAccountHolders") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val account by hasOne<InspAccount>()
 }
 
 private class InspAccount : EntSchema("accounts", clientName = "inspAccounts") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val holderId by int("holder_id") // field itself is NOT .unique()
     val holder by belongsTo<InspAccountHolder>("holder_id")
         .inverse(InspAccountHolder::account).unique().field(holderId)
 }
 
 private class InspCascadeParent : EntSchema("cascade_parents", clientName = "inspCascadeParents") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val children by hasMany<InspCascadeChild>()
 }
 
 private class InspCascadeChild : EntSchema("cascade_children", clientName = "inspCascadeChilds") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val parent by belongsTo<InspCascadeParent>("parent_id")
         .inverse(InspCascadeParent::children)
         .onDelete(OnDelete.CASCADE)
@@ -145,8 +145,8 @@ class SchemaInspectorTest {
 
     @Test
     fun `validate catches duplicate table names`() {
-        class DupA : EntSchema("shared", clientName = "dupAs") { override fun id() = EntId.int() }
-        class DupB : EntSchema("shared", clientName = "dupBs") { override fun id() = EntId.int() }
+        class DupA : EntSchema("shared", clientName = "dupAs") { override val id = EntId.int() }
+        class DupB : EntSchema("shared", clientName = "dupBs") { override val id = EntId.int() }
         val result = SchemaInspector.validate(listOf(
             SchemaInput(DupA()),
             SchemaInput(DupB()),
@@ -158,9 +158,9 @@ class SchemaInspectorTest {
     @Test
     fun `validate catches unresolved inverse`() {
         // hasMany with no matching belongsTo on target
-        class Orphan : EntSchema("orphans", clientName = "orphans") { override fun id() = EntId.int() }
+        class Orphan : EntSchema("orphans", clientName = "orphans") { override val id = EntId.int() }
         class Parent : EntSchema("parents", clientName = "parents") {
-            override fun id() = EntId.int()
+            override val id = EntId.int()
             val orphans by hasMany<Orphan>()
         }
         val result = SchemaInspector.validate(listOf(
@@ -174,10 +174,10 @@ class SchemaInspectorTest {
     @Test
     fun `validate collects multiple errors`() {
         // Two separate schemas each with an unresolved hasMany inverse.
-        class TargetA : EntSchema("target_a", clientName = "targetAs") { override fun id() = EntId.int() }
-        class TargetB : EntSchema("target_b", clientName = "targetBs") { override fun id() = EntId.int() }
+        class TargetA : EntSchema("target_a", clientName = "targetAs") { override val id = EntId.int() }
+        class TargetB : EntSchema("target_b", clientName = "targetBs") { override val id = EntId.int() }
         class BadParent : EntSchema("bad_parents", clientName = "badParents") {
-            override fun id() = EntId.int()
+            override val id = EntId.int()
             val a by hasMany<TargetA>()
             val b by hasMany<TargetB>()
         }
@@ -198,7 +198,7 @@ class SchemaInspectorTest {
         class LongTable : EntSchema(
             "this_table_name_is_deliberately_far_too_long_to_survive_the_postgres_identifier_limit",
             clientName = "longTables",
-        ) { override fun id() = EntId.int() }
+        ) { override val id = EntId.int() }
         val result = SchemaInspector.validate(listOf(SchemaInput(LongTable())))
         assertFalse(result.valid)
         assertContains(result.errors.first(), "truncates")
@@ -208,7 +208,7 @@ class SchemaInspectorTest {
     @Test
     fun `validate rejects column names PostgreSQL would truncate`() {
         class LongColumn : EntSchema("long_columns", clientName = "longColumns") {
-            override fun id() = EntId.int()
+            override val id = EntId.int()
             val f by string(
                 "this_column_name_is_deliberately_far_too_long_to_survive_the_postgres_identifier_limit",
             )
@@ -224,9 +224,9 @@ class SchemaInspectorTest {
         // hasMany with no matching belongsTo — validate catches this,
         // and explain should refuse to render rather than showing a
         // misleading "resolved" shape.
-        class Orphan : EntSchema("orphans", clientName = "orphans") { override fun id() = EntId.int() }
+        class Orphan : EntSchema("orphans", clientName = "orphans") { override val id = EntId.int() }
         class Parent : EntSchema("parents", clientName = "parents") {
-            override fun id() = EntId.int()
+            override val id = EntId.int()
             val orphans by hasMany<Orphan>()
         }
         val err = assertFailsWith<IllegalStateException> {
@@ -296,7 +296,7 @@ class SchemaInspectorTest {
     @Test
     fun `explain uses enum constant name for defaults, not toString`() {
         class Task : EntSchema("tasks", clientName = "tasks") {
-            override fun id() = EntId.int()
+            override val id = EntId.int()
             val priority by enum<InspPriority>("priority").default(InspPriority.LOW)
         }
         val graph = SchemaInspector.explain(listOf(SchemaInput(Task())))
@@ -354,9 +354,9 @@ class SchemaInspectorTest {
 
     @Test
     fun `explain shows nullable FK for optional belongsTo`() {
-        class Target : EntSchema("targets", clientName = "targets") { override fun id() = EntId.int() }
+        class Target : EntSchema("targets", clientName = "targets") { override val id = EntId.int() }
         class Source : EntSchema("sources", clientName = "sources") {
-            override fun id() = EntId.int()
+            override val id = EntId.int()
             val target by belongsTo<Target>("target_id").nullable()
         }
         val graph = SchemaInspector.explain(listOf(
@@ -572,7 +572,7 @@ class SchemaInspectorTest {
 
     @Test
     fun `renderText omits empty sections`() {
-        class Bare : EntSchema("bare", clientName = "bares") { override fun id() = EntId.int() }
+        class Bare : EntSchema("bare", clientName = "bares") { override val id = EntId.int() }
         val graph = SchemaInspector.explain(listOf(SchemaInput(Bare())))
         val text = SchemaInspector.renderText(graph)
 
@@ -652,7 +652,7 @@ class SchemaInspectorTest {
 
     @Test
     fun `renderJson empty schema has empty arrays`() {
-        class Bare : EntSchema("bare", clientName = "bares") { override fun id() = EntId.int() }
+        class Bare : EntSchema("bare", clientName = "bares") { override val id = EntId.int() }
         val graph = SchemaInspector.explain(listOf(SchemaInput(Bare())))
         val json = SchemaInspector.renderJson(graph)
 
@@ -748,12 +748,12 @@ class SchemaInspectorTest {
 }
 
 private class DivergentUser : EntSchema("legacy_user_tbl", clientName = "people") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val displayName by string("legacy_name_txt")
 }
 
 private class DivergentDoc : EntSchema("legacy_doc_tbl", clientName = "stories") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val publicTitle by string("legacy_title_txt")
     val writer by belongsTo<DivergentUser>("legacy_author_id")
 }

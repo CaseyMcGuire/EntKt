@@ -16,7 +16,7 @@ class IndexDelegateBindingTest {
     @Test
     fun `by captures the API name without changing the storage definition`() {
         class Record : EntSchema("records", clientName = "records") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val tenantId by long("tenant_ref")
             val position by int("sort_order")
             val byTenantAndPosition by index("uq_records_tenant_position", tenantId, position).unique()
@@ -36,7 +36,7 @@ class IndexDelegateBindingTest {
     @Test
     fun `ordinary indexes remain unnamed including partial indexes`() {
         class Record : EntSchema("records", clientName = "records") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val status by string("status")
             val byStatus = index("idx_status", status)
             val byActiveStatus = index("idx_active_status", status).where("active = true")
@@ -51,10 +51,10 @@ class IndexDelegateBindingTest {
     @Test
     fun `named indexes can use implicit FK handles`() {
         class Parent : EntSchema("parents", clientName = "parents") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
         }
         class Child : EntSchema("children", clientName = "children") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val parent by belongsTo<Parent>("parent_id")
             val position by int("position")
             val byParentAndPosition by index("uq_parent_position", parent.fk, position).unique()
@@ -69,7 +69,7 @@ class IndexDelegateBindingTest {
     @Test
     fun `named index builder cannot be rebound or modified after finalization`() {
         class Record : EntSchema("records", clientName = "records") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val code by string("code")
             val byCode by index("idx_code", code)
         }
@@ -85,7 +85,7 @@ class IndexDelegateBindingTest {
     fun `one index cannot bind two declaration names`() {
         val error = assertFailsWith<IllegalStateException> {
             object : EntSchema("records", clientName = "records") {
-                override fun id() = EntId.long()
+                override val id = EntId.long()
                 val code by string("code")
                 val byCode by index("idx_code", code)
                 val alsoByCode by byCode
@@ -98,7 +98,7 @@ class IndexDelegateBindingTest {
     fun `private delegated indexes cannot create public accessors`() {
         val error = assertFailsWith<IllegalStateException> {
             object : EntSchema("records", clientName = "records") {
-                override fun id() = EntId.long()
+                override val id = EntId.long()
                 val code by string("code")
                 private val byCode by index("idx_code", code)
             }
@@ -110,7 +110,7 @@ class IndexDelegateBindingTest {
     fun `index names use the same API identifier validation as other declarations`() {
         val error = assertFailsWith<IllegalArgumentException> {
             object : EntSchema("records", clientName = "records") {
-                override fun id() = EntId.long()
+                override val id = EntId.long()
                 val code by string("code")
                 val `by_code` by index("idx_code", code)
             }
@@ -125,7 +125,7 @@ class IndexDelegateBindingTest {
         }
         val error = assertFailsWith<IllegalStateException> {
             object : EntSchema("records", clientName = "records") {
-                override fun id() = EntId.long()
+                override val id = EntId.long()
                 val code by string("code")
                 val holder = Holder(index("idx_code", code))
             }
@@ -141,7 +141,7 @@ class IndexDelegateBindingTest {
     @Test
     fun `mixins contribute named indexes without a prefix or field-namespace conflicts`() {
         class Record : EntSchema("records", clientName = "records") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val codes = include(::Codes)
             // This unindexed field lives on the entity, not in its indexes namespace.
             val byCode by string("unrelated_column")
@@ -155,7 +155,7 @@ class IndexDelegateBindingTest {
     @Test
     fun `host and mixin indexes cannot claim the same accessor name`() {
         class Record : EntSchema("records", clientName = "records") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val codes = include(::Codes)
             val title by string("title")
             val byCode by index("idx_title", title)
@@ -166,7 +166,7 @@ class IndexDelegateBindingTest {
     }
 
     private open class IndexBase : EntSchema("records", clientName = "records") {
-        override fun id() = EntId.long()
+        override val id = EntId.long()
         val codes = include(::Codes)
         val byUniqueCode by index("uq_code", codes.code).unique()
     }
@@ -190,7 +190,7 @@ class IndexDelegateBindingTest {
     fun `a named index inherited from a base mixin is rejected`() {
         val error = assertFailsWith<IllegalStateException> {
             object : EntSchema("records", clientName = "records") {
-                override fun id() = EntId.long()
+                override val id = EntId.long()
                 val codes = include(::InheritedIndexMixin)
             }
         }

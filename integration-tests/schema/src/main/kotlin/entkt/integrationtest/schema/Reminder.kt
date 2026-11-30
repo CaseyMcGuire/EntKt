@@ -16,7 +16,7 @@ import entkt.schema.EntSchema
  * non-null and nullable forwarder shapes.
  */
 class Reminder : EntSchema("reminders", clientName = "reminders") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 
     val body by string("body")
     val assignee by belongsTo<User>("assignee_id").nullable()

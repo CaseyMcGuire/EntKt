@@ -4,7 +4,7 @@ import entkt.schema.EntId
 import entkt.schema.EntSchema
 
 class Tag : EntSchema("tags", clientName = "tags") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 
     val name by string("name").unique()
 

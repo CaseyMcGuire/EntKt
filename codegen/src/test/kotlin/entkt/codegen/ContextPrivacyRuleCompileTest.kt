@@ -229,6 +229,6 @@ class ContextPrivacyRuleCompileTest {
     }
 
     private class ContextPrivacyRule : EntSchema("context_rules", clientName = "contextRules") {
-        override fun id() = EntId.long()
+        override val id = EntId.long()
     }
 }

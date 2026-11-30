@@ -83,7 +83,7 @@ internal class RepoGenerator(
         val validationConfigType = entityValidationConfigType(packageName, schemaName)
         val clientClass = ClassName(packageName, ENT_CLIENT_NAME)
         val ruleClientClass = ClassName(packageName, "ReadOnlyEntClient")
-        val idType = schema.id().type.toTypeName()
+        val idType = schema.id.type.toTypeName()
         val generatedId = idStrategyName(schema) != "EXPLICIT"
         val repositoryBase = (if (generatedId) GENERATED_ID_REPOSITORY else EXPLICIT_ID_REPOSITORY).parameterizedBy(
             viewer, entityClass, idType, createDraftClass, updateDraftClass, queryClass, ruleClientClass,
@@ -199,7 +199,7 @@ internal class RepoGenerator(
                     "Defaults, hooks, privacy, and validation run when the mutation is saved.\n",
             )
             if (explicitId) {
-                parameter("id", schema.id().type.toTypeName())
+                parameter("id", schema.id.type.toTypeName())
             }
             addParameters(requiredFields)
 

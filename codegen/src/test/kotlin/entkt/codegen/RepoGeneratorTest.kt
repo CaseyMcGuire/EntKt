@@ -12,7 +12,7 @@ private fun finalize(vararg schemas: EntSchema) {
 }
 
 private class RepoBytesRecord : EntSchema("repo_bytes_records", clientName = "repoBytesRecords") {
-    override fun id() = entkt.schema.EntId.long()
+    override val id = entkt.schema.EntId.long()
     val payload by bytes("payload")
     val thumbnail by bytes("thumbnail").nullable()
 }

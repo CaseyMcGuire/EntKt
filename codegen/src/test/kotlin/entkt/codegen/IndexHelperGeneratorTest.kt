@@ -39,12 +39,12 @@ private fun countOccurrences(haystack: String, needle: String): Int =
 // ── Fixtures ──────────────────────────────────────────────────────────
 
 private class IdxAuthor : EntSchema("authors", clientName = "idxAuthors") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val name by string("name")
 }
 
 private class IdxPost : EntSchema("posts", clientName = "idxPosts") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val title by string("title")
     val createdAt by instant("created_at")
     val sequence by long("sequence")
@@ -66,48 +66,48 @@ private fun postOutput(): String {
 }
 
 private class IdxEmailUser : EntSchema("users", clientName = "idxEmailUsers") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val email by string("email").unique()
 }
 
 private class IdxNullableUnique : EntSchema("nuniq", clientName = "idxNullableUniques") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val nickname by string("nickname").nullable().unique()
 }
 
 private class IdxNullable : EntSchema("nul", clientName = "idxNullables") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val nickname by string("nickname").nullable()
     val byNick = index("idx_nul_nickname", nickname)
 }
 
 private class IdxFriendship : EntSchema("friendships", clientName = "idxFriendships") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val requesterId by long("requester_id")
     val recipientId by long("recipient_id")
     val byPair = index("idx_friend_pair", requesterId, recipientId).unique()
 }
 
 private class IdxFlags : EntSchema("flags", clientName = "idxFlagses") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val active by bool("active")
     val byActive = index("idx_flags_active", active)
 }
 
 private class IdxBytes : EntSchema("blobs", clientName = "idxByteses") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val data by bytes("data")
     val byData = index("idx_blob_data", data)
 }
 
 private class IdxVec : EntSchema("vecs", clientName = "idxVecs") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val embedding by postgresVector("embedding", dimensions = 8).nullable()
     val byEmb = postgresVectorIndex("idx_vec_emb_hnsw", embedding).hnsw(VectorMetric.Cosine)
 }
 
 private class IdxPlainVec : EntSchema("pvecs", clientName = "idxPlainVecs") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val embedding by postgresVector("embedding", dimensions = 8).nullable()
     val byEmb = index("idx_pvec_emb", embedding)
 }
@@ -116,24 +116,24 @@ private class IdxPlainVec : EntSchema("pvecs", clientName = "idxPlainVecs") {
 private data class IdxMeta(val k: String)
 
 private class IdxJson : EntSchema("jsons", clientName = "idxJsons") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val meta by json("meta", IdxMeta::class)
     val byMeta = index("idx_json_meta", meta)
 }
 
 private class IdxPartial : EntSchema("part", clientName = "idxPartials") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val email by string("email")
     val byEmailLive = index("idx_part_email_live", email).where("deleted_at IS NULL")
 }
 
 private class IdxCollisionTarget : EntSchema("ctargets", clientName = "idxCollisionTargets") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val name by string("name")
 }
 
 private class IdxCollision : EntSchema("collide", clientName = "idxCollisions") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     // An implicit FK is named `${edgeDeclaration}Id`, so edge `owner`
     // generates the helper property `ownerId` on column `owner_id`. The
     // scalar below declares that same name on a different column, so two
@@ -145,19 +145,19 @@ private class IdxCollision : EntSchema("collide", clientName = "idxCollisions") 
 }
 
 private class IdxFbAuthor : EntSchema("fbauthors", clientName = "idxFbAuthors") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val name by string("name")
 }
 
 private class IdxFbPost : EntSchema("fbposts", clientName = "idxFbPosts") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val writer by long("author_id")
     val author by belongsTo<IdxFbAuthor>("author_id").field(writer)
     val byWriter = index("idx_fbposts_writer", writer)
 }
 
 private class IdxNoIndex : EntSchema("plain", clientName = "idxNoIndexes") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val name by string("name")
 }
 
@@ -165,7 +165,7 @@ private class IdxNoIndex : EntSchema("plain", clientName = "idxNoIndexes") {
 // equality stage for `createdAtRange` and the range terminal for
 // `createdAt` both want the nested class "AuthorIdCreatedAtRange".
 private class IdxRangeNameCollision : EntSchema("rnc", clientName = "idxRangeNameCollisions") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val authorId by long("author_id")
     val createdAt by instant("created_at")
     val createdAtRange by instant("created_at_range")
@@ -175,7 +175,7 @@ private class IdxRangeNameCollision : EntSchema("rnc", clientName = "idxRangeNam
 
 // Distinct prefixes (a_b, c) and (a, b_c) both join to "ABC".
 private class IdxPrefixCollision : EntSchema("pc", clientName = "idxPrefixCollisions") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val aB by long("a_b")
     val c by long("c")
     val a by long("a")
@@ -187,7 +187,7 @@ private class IdxPrefixCollision : EntSchema("pc", clientName = "idxPrefixCollis
 // A comparable column named `query` as a non-leading indexed column: its
 // range overload `query { }` clashes with the stage's `query { }` terminal.
 private class IdxQueryColumn : EntSchema("qc", clientName = "idxQueryColumns") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val authorId by long("author_id")
     val query by long("query_col")
     val i = index("idx_qc", authorId, query)
@@ -196,7 +196,7 @@ private class IdxQueryColumn : EntSchema("qc", clientName = "idxQueryColumns") {
 // A column whose property name is the reserved `value`, so the generated
 // equality parameter is suffixed to `valueValue`.
 private class IdxValueColumn : EntSchema("vc", clientName = "idxValueColumns") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val value by long("value_col")
     val i = index("idx_vc", value)
 }
@@ -204,7 +204,7 @@ private class IdxValueColumn : EntSchema("vc", clientName = "idxValueColumns") {
 // Composite index whose prefix column is nullable: helper parameters must
 // still be non-null at every stage.
 private class IdxNullableComposite : EntSchema("ncomp", clientName = "idxNullableComposites") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val tenantId by long("tenant_id").nullable()
     val name by string("name")
     val byTenantName = index("idx_ncomp_tenant_name", tenantId, name)

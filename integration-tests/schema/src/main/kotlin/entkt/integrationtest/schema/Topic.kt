@@ -6,7 +6,7 @@ import entkt.schema.OnDelete
 
 /** M2M target for [Directory.topics]. */
 class Topic : EntSchema("topics", clientName = "topics") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val label by string("label")
 }
 
@@ -15,7 +15,7 @@ class Topic : EntSchema("topics", clientName = "topics") {
  * shape so the M2M is a realistic link table rather than a degenerate one.
  */
 class DirectoryTopic : EntSchema("directory_topics", clientName = "directoryTopics") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 
     val directory by belongsTo<Directory>("directory_id").onDelete(OnDelete.CASCADE)
     val topic by belongsTo<Topic>("topic_id").onDelete(OnDelete.CASCADE)

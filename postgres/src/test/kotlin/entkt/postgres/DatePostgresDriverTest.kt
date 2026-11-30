@@ -14,7 +14,7 @@ import kotlin.test.assertTrue
 
 private class DateDefaultRecord(defaultDate: LocalDate) :
     EntSchema("date_default_records", clientName = "dateDefaultRecords") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val requiredOn by date("required_on").default(defaultDate)
     val optionalOn by date("optional_on").nullable().default(defaultDate)
     val byOptionalOn = index("idx_date_default_records_optional_on", optionalOn)

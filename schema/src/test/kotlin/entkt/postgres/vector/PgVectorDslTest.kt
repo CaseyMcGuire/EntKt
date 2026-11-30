@@ -10,7 +10,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 private class VecSchema : EntSchema("articles", clientName = "vecSchemas") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val title by string("title")
     val embedding by postgresVector("embedding", dimensions = 1536).nullable()
 }
@@ -44,19 +44,19 @@ class PgVectorDslTest {
     fun `dimensions out of 1_16000 throw at declaration`() {
         assertFailsWith<IllegalArgumentException> {
             object : EntSchema("t0", clientName = "t0") {
-                override fun id() = EntId.long()
+                override val id = EntId.long()
                 val e by postgresVector("e", 0)
             }
         }
         assertFailsWith<IllegalArgumentException> {
             object : EntSchema("t1", clientName = "t1") {
-                override fun id() = EntId.long()
+                override val id = EntId.long()
                 val e by postgresVector("e", 16001)
             }
         }
         // 3072 (e.g. OpenAI text-embedding-3-large) is valid.
         object : EntSchema("t2", clientName = "t2") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val e by postgresVector("e", 3072)
         }
     }
@@ -67,7 +67,7 @@ class PgVectorDslTest {
     fun `postgresVectorIndex on a non-vector column is rejected at declaration`() {
         val err = assertFailsWith<IllegalArgumentException> {
             object : EntSchema("nv", clientName = "nv") {
-                override fun id() = EntId.long()
+                override val id = EntId.long()
                 val title by string("title")
                 val i = postgresVectorIndex("i", title).hnsw(VectorMetric.Cosine)
             }
@@ -79,7 +79,7 @@ class PgVectorDslTest {
     fun `postgresVectorIndex on a column wider than 2000 dimensions is rejected`() {
         val err = assertFailsWith<IllegalArgumentException> {
             object : EntSchema("big", clientName = "big") {
-                override fun id() = EntId.long()
+                override val id = EntId.long()
                 val emb by postgresVector("emb", 3072)
                 val i = postgresVectorIndex("i", emb).hnsw(VectorMetric.Cosine)
             }
@@ -91,7 +91,7 @@ class PgVectorDslTest {
     fun `hnsw on a plain index() is rejected`() {
         val err = assertFailsWith<IllegalArgumentException> {
             object : EntSchema("plain", clientName = "plain") {
-                override fun id() = EntId.long()
+                override val id = EntId.long()
                 val emb by postgresVector("emb", 4)
                 val i = index("i", emb).hnsw(VectorMetric.Cosine)
             }
@@ -103,7 +103,7 @@ class PgVectorDslTest {
     fun `ivfflat with non-positive lists is rejected`() {
         val err = assertFailsWith<IllegalArgumentException> {
             object : EntSchema("ivf", clientName = "ivf") {
-                override fun id() = EntId.long()
+                override val id = EntId.long()
                 val emb by postgresVector("emb", 4)
                 val i = postgresVectorIndex("i", emb).ivfflat(VectorMetric.L2, lists = 0)
             }
@@ -114,7 +114,7 @@ class PgVectorDslTest {
     @Test
     fun `unique on a vector index is rejected at build`() {
         val s = object : EntSchema("uqidx", clientName = "uqidx") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val emb by postgresVector("emb", 4)
             val i = postgresVectorIndex("i", emb).hnsw(VectorMetric.Cosine).unique()
         }
@@ -126,7 +126,7 @@ class PgVectorDslTest {
     @Test
     fun `vector index without an access method is rejected at build`() {
         val s = object : EntSchema("noam", clientName = "noam") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val emb by postgresVector("emb", 4)
             val i = postgresVectorIndex("i", emb)
         }
@@ -138,7 +138,7 @@ class PgVectorDslTest {
     @Test
     fun `valid hnsw index builds with its native metadata`() {
         val s = object : EntSchema("okh", clientName = "okh") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val emb by postgresVector("emb", 4)
             val h = postgresVectorIndex("h", emb).hnsw(VectorMetric.Cosine)
         }
@@ -153,7 +153,7 @@ class PgVectorDslTest {
     @Test
     fun `valid ivfflat index builds with its native metadata`() {
         val s = object : EntSchema("okv", clientName = "okv") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val emb by postgresVector("emb", 4)
             val v = postgresVectorIndex("v", emb).ivfflat(VectorMetric.L2, lists = 100)
         }
@@ -169,7 +169,7 @@ class PgVectorDslTest {
         // The dedup key mirrors the migration differ's index identity, so
         // indexes that differ by operator class are distinct, not duplicates.
         val s = object : EntSchema("multi", clientName = "multi") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val emb by postgresVector("emb", 4)
             val cos = postgresVectorIndex("cos", emb).hnsw(VectorMetric.Cosine)
             val l2 = postgresVectorIndex("l2", emb).hnsw(VectorMetric.L2)
@@ -181,7 +181,7 @@ class PgVectorDslTest {
     @Test
     fun `two identical vector indexes on one column are still rejected as duplicates`() {
         val s = object : EntSchema("dup", clientName = "dup") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val emb by postgresVector("emb", 4)
             val a = postgresVectorIndex("a", emb).hnsw(VectorMetric.Cosine)
             val b = postgresVectorIndex("b", emb).hnsw(VectorMetric.Cosine)

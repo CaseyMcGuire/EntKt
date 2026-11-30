@@ -11,19 +11,19 @@ import kotlin.test.assertEquals
 
 class ReadRuntimeNameCollisionCompileTest {
     private class Item : EntSchema("items", clientName = "entities") {
-        override fun id() = EntId.long()
+        override val id = EntId.long()
     }
 
     private class Record : EntSchema("records", clientName = "entity") {
-        override fun id() = EntId.long()
+        override val id = EntId.long()
     }
 
     private class Document : EntSchema("documents", clientName = "viewerContext") {
-        override fun id() = EntId.long()
+        override val id = EntId.long()
     }
 
     private class Entity : EntSchema("entity_rows", clientName = "entityRows") {
-        override fun id() = EntId.long()
+        override val id = EntId.long()
     }
 
     @Test

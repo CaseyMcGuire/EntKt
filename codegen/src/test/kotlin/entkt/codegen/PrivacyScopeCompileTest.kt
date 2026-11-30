@@ -14,7 +14,7 @@ import kotlin.test.assertEquals
 class PrivacyScopeCompileTest {
     // Produces EntityPrivacyScope, matching the runtime base name.
     private class Entity : EntSchema("entities", clientName = "entities") {
-        override fun id() = EntId.long()
+        override val id = EntId.long()
     }
 
     private fun generatedSources(): List<SourceFile> {

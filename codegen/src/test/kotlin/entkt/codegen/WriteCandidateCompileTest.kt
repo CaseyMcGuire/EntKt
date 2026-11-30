@@ -13,20 +13,20 @@ import kotlin.test.assertTrue
 
 class WriteCandidateCompileTest {
     private class Widget : EntSchema("widgets", clientName = "widgets") {
-        override fun id() = EntId.int()
+        override val id = EntId.int()
         val name by string("name")
     }
 
     private class WriteCandidate : EntSchema("write_candidates", clientName = "writeCandidates") {
-        override fun id() = EntId.int()
+        override val id = EntId.int()
     }
 
     private class UpdateRuleInput : EntSchema("update_rule_inputs", clientName = "updateRuleInputs") {
-        override fun id() = EntId.int()
+        override val id = EntId.int()
     }
 
     private class DeleteRuleInput : EntSchema("delete_rule_inputs", clientName = "deleteRuleInputs") {
-        override fun id() = EntId.int()
+        override val id = EntId.int()
     }
 
     private fun mutationTypes(candidate: String): List<String> = listOf(

@@ -21,12 +21,12 @@ A one-to-many relationship is always declared from both sides:
 
 ```kotlin
 class User : EntSchema("users", clientName = "users") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val posts by hasMany<Post>()     // "one" side — no column added to users table
 }
 
 class Post : EntSchema("posts", clientName = "posts") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val author by belongsTo<User>("author_id")  // "many" side — adds author_id column to posts table
         .inverse(User::posts)               // links this edge to User.posts
                                             // required-by-default — author_id is NOT NULL
@@ -49,7 +49,7 @@ reuse a scalar declaration with the same column name:
 
 ```kotlin
 class Post : EntSchema("posts", clientName = "posts") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val writerId by long("writer_id")
     val author by belongsTo<User>("writer_id").inverse(User::posts).field(writerId)
 }
@@ -106,12 +106,12 @@ have exactly one related row at transaction commit:
 
 ```kotlin
 class User : EntSchema("users", clientName = "users") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val profile by hasOne<Profile>().required()
 }
 
 class Profile : EntSchema("profiles", clientName = "profiles") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val user by belongsTo<User>("user_id").unique().inverse(User::profile)
 }
 ```
@@ -165,18 +165,18 @@ comparison):
 
 ```kotlin
 class User : EntSchema("users", clientName = "users") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val groups by manyToMany<Group>()
         .throughEntity<UserGroup>(UserGroup::user, UserGroup::group)
 }
 
 class Group : EntSchema("groups", clientName = "groups") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val name by string("name")
 }
 
 class UserGroup : EntSchema("user_groups", clientName = "userGroups") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val user by belongsTo<User>("user_id")
     val group by belongsTo<Group>("group_id")
 }
@@ -306,13 +306,13 @@ the junction has two edges to the same schema. Use `sourceEdge` and
 
 ```kotlin
 class Person : EntSchema("people", clientName = "persons") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val friends by manyToMany<Person>()
         .throughEntity<Friendship>(Friendship::user, Friendship::friend)
 }
 
 class Friendship : EntSchema("friendships", clientName = "friendships") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val user by belongsTo<Person>("user_id")
     val friend by belongsTo<Person>("friend_id")
 }
@@ -328,13 +328,13 @@ edges to the same target type for different purposes:
 
 ```kotlin
 class Project : EntSchema("projects", clientName = "projects") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val assignees by manyToMany<Pet>()
         .throughEntity<ProjectAssignment>(ProjectAssignment::project, ProjectAssignment::assignee)
 }
 
 class ProjectAssignment : EntSchema("project_assignments", clientName = "projectAssignments") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val project by belongsTo<Project>("project_id")
     val assignee by belongsTo<Pet>("assignee_id")
     val reviewer by belongsTo<Pet>("reviewer_id").nullable()   // different role, same target type

@@ -10,7 +10,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 private class PathUser : EntSchema("path_users", clientName = "pathUsers") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val directories by hasMany<PathDirectory>()
 }
 
@@ -19,7 +19,7 @@ private class PathUser : EntSchema("path_users", clientName = "pathUsers") {
  * differ, so confusing physical storage with relationship identity is visible.
  */
 private class PathDirectory : EntSchema("path_dirs", clientName = "pathDirs") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val curator by belongsTo<PathUser>("legacy_owner_id").nullable().inverse(PathUser::directories)
 }
 

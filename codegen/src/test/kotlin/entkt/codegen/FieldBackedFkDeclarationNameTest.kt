@@ -19,7 +19,7 @@ import kotlin.test.fail
 class FieldBackedFkDeclarationNameTest {
 
     private class Target : EntSchema("targets", clientName = "targets") {
-        override fun id() = EntId.long()
+        override val id = EntId.long()
     }
 
     private fun finalize(vararg schemas: EntSchema): Map<EntSchema, String> {
@@ -38,7 +38,7 @@ class FieldBackedFkDeclarationNameTest {
     @Test
     fun `field-backed FK property name comes from the Kotlin val, not the column`() {
         class Post : EntSchema("posts", clientName = "posts") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             // Backing column is `author_id`; val name is `writer`.
             // Pre-contract-06 the FK property would have been `authorId`;
             // after declaration-name capture it's `writer`.
@@ -59,7 +59,7 @@ class FieldBackedFkDeclarationNameTest {
     @Test
     fun `implicit FK is unchanged — only field-backed FKs follow declaration names`() {
         class Post : EntSchema("posts", clientName = "posts") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val author by belongsTo<Target>("author_id") // no .field(handle)
         }
         val target = Target()
@@ -80,7 +80,7 @@ class FieldBackedFkDeclarationNameTest {
         // already equals toCamelCase(column) — the common case for
         // existing code — keep their FK API name unchanged.
         class Post : EntSchema("posts", clientName = "posts") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val authorId by long("author_id")
             val author by belongsTo<Target>("author_id").field(authorId)
         }
@@ -98,7 +98,7 @@ class FieldBackedFkDeclarationNameTest {
         // self-cast modifier chain, so identity-based capture still
         // matches.
         class Post : EntSchema("posts", clientName = "posts") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val maybeWriter by long("author_id").nullable()
             val author by belongsTo<Target>("author_id").field(maybeWriter)
         }
@@ -122,7 +122,7 @@ class FieldBackedFkDeclarationNameTest {
         // create a public generated member.
         val unbound = kotlin.test.assertFailsWith<IllegalStateException> {
             class Post : EntSchema("posts", clientName = "posts") {
-                override fun id() = EntId.long()
+                override val id = EntId.long()
                 private val hidden = long("author_id")
                 val author by belongsTo<Target>("author_id").field(hidden)
                 init { @Suppress("UNUSED_EXPRESSION") hidden }
@@ -136,7 +136,7 @@ class FieldBackedFkDeclarationNameTest {
 
         val nonPublic = kotlin.test.assertFailsWith<IllegalStateException> {
             object : EntSchema("posts", clientName = "posts") {
-                override fun id() = EntId.long()
+                override val id = EntId.long()
                 private val hidden by long("author_id")
                 init { hidden.fieldName }
             }
@@ -152,7 +152,7 @@ class FieldBackedFkDeclarationNameTest {
         // Sanity check: the declaration-name capture diagnostic must not false-flag
         // schemas that don't use the field-backed form at all.
         class Post : EntSchema("posts", clientName = "posts") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val title by string("title")
             val author by belongsTo<Target>("author_id")
         }
@@ -163,7 +163,7 @@ class FieldBackedFkDeclarationNameTest {
     @Test
     fun `clean field-backed schema with capturable val validates fine`() {
         class Post : EntSchema("posts", clientName = "posts") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val writer by long("author_id")
             val author by belongsTo<Target>("author_id").field(writer)
         }
@@ -184,7 +184,7 @@ class FieldBackedFkDeclarationNameTest {
         // order.
         val ex = kotlin.test.assertFailsWith<IllegalStateException> {
             class Post : EntSchema("posts", clientName = "posts") {
-                override fun id() = EntId.long()
+                override val id = EntId.long()
                 val writer by long("author_id")
                 val alsoWriter = writer
                 init { @Suppress("UNUSED_EXPRESSION") alsoWriter }
@@ -201,7 +201,7 @@ class FieldBackedFkDeclarationNameTest {
     fun `binding one builder to two delegated properties is rejected`() {
         val ex = kotlin.test.assertFailsWith<IllegalStateException> {
             object : EntSchema("posts", clientName = "posts") {
-                override fun id() = EntId.long()
+                override val id = EntId.long()
                 private val shared = long("author_id")
                 val writer by shared
                 val alsoWriter by shared
@@ -220,7 +220,7 @@ class FieldBackedFkDeclarationNameTest {
         // which registers without binding.
         val ex = kotlin.test.assertFailsWith<IllegalStateException> {
             class Post : EntSchema("posts", clientName = "posts") {
-                override fun id() = EntId.long()
+                override val id = EntId.long()
                 var mutableBacking: entkt.schema.LongFieldBuilder = long("author_id")
                 val author by belongsTo<Target>("author_id").field(mutableBacking)
             }
@@ -239,7 +239,7 @@ class FieldBackedFkDeclarationNameTest {
         // that 'inheritedBacking' is not declared on Post itself —
         // V1 binds only the concrete schema class or an included mixin.
         open class BaseSchema(table: String, client: String) : EntSchema(table, client) {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val inheritedBacking by long("author_id")
         }
         class Post : BaseSchema("posts", "posts") {
@@ -263,7 +263,7 @@ class FieldBackedFkDeclarationNameTest {
     @Test
     fun `EntGenerator generate rejects an unbound field-backed FK directly`() {
         class Post : EntSchema("posts", clientName = "posts") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             private val hidden = long("author_id")
             val author by belongsTo<Target>("author_id").field(hidden)
             init { @Suppress("UNUSED_EXPRESSION") hidden }
@@ -286,7 +286,7 @@ class FieldBackedFkDeclarationNameTest {
         // The contract codegen relies on: after finalize, no registered
         // field or edge has a null declaration name.
         class Post : EntSchema("posts", clientName = "posts") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val writer by long("author_id")
             val title by string("legacy_title_txt")
             val author by belongsTo<Target>("author_id").field(writer)

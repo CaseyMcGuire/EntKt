@@ -20,20 +20,20 @@ class BuildMemberManifestTest {
 
     /** Minimal schema with one mutable scalar field. */
     private class Notebook : EntSchema("notebooks", clientName = "notebooks") {
-        override fun id() = EntId.long()
+        override val id = EntId.long()
         val title by string("title")
     }
 
     /** Schema with mutable + immutable scalars + an FK. */
     private class Article : EntSchema("articles", clientName = "articles") {
-        override fun id() = EntId.long()
+        override val id = EntId.long()
         val createdAt by instant("created_at").immutable()
         val title by string("title")
         val author by belongsTo<Author>("author_id")
     }
 
     private class Author : EntSchema("authors", clientName = "authors") {
-        override fun id() = EntId.long()
+        override val id = EntId.long()
         val name by string("name")
     }
 

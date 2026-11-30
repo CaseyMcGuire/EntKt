@@ -142,7 +142,7 @@ Create a Kotlin class that extends `EntSchema`:
 import entkt.schema.*
 
 class User : EntSchema("users", clientName = "users") {
-    override fun id() = EntId.uuid()
+    override val id = EntId.uuid()
 
     val name by string("name")
     val email by string("email").unique()

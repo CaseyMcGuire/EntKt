@@ -48,7 +48,7 @@ class EnumFieldBuilderCompileTest {
             }
 
             class Task : EntSchema("tasks", clientName = "tasks") {
-                override fun id() = EntId.long()
+                override val id = EntId.long()
                 val status: EnumFieldBuilder<Status> by enum<Status>("status")
                     .nullable().unique().sensitive().comment("Current status").default(Status.OPEN)
                 val statuses = include(::StatusFields)
@@ -73,7 +73,7 @@ class EnumFieldBuilderCompileTest {
             val result = compile(
                 """
                 class Task : EntSchema("tasks", clientName = "tasks") {
-                    override fun id() = EntId.long()
+                    override val id = EntId.long()
                     val status by enum<Status>("status")$modifiers.default(Priority.HIGH)
                 }
                 """.trimIndent(),
@@ -101,7 +101,7 @@ class EnumFieldBuilderCompileTest {
         val result = compile(
             """
             class Task : EntSchema("tasks", clientName = "tasks") {
-                override fun id() = EntId.long()
+                override val id = EntId.long()
                 val status by enum<Status>("status")
             }
 

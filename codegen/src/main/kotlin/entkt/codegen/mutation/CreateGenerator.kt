@@ -160,7 +160,7 @@ internal class CreateGenerator(
 
         val entityClass = ClassName(packageName, schemaName)
         val idStrategy = idStrategyName(schema)
-        val idType = schema.id().type.toTypeName()
+        val idType = schema.id.type.toTypeName()
 
         val assignedFieldsType = ClassName("entkt.runtime.mutation", "AssignedFields")
         val typeSpec = classType(className) {

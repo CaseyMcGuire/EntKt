@@ -13,7 +13,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 private class BinaryValueRecord : EntSchema("binary_value_records", clientName = "binaryValueRecords") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val payload by bytes("payload")
     val thumbnail by bytes("thumbnail").nullable()
 }

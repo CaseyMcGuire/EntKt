@@ -9,7 +9,7 @@ import kotlin.test.assertTrue
 private enum class Tier { FREE, PRO }
 
 private class ExplorerUser : EntSchema("explorer_users", clientName = "explorerUsers") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val name by string("name")
     val secret by string("secret").sensitive()
     val tier by enum<Tier>("tier")
@@ -24,12 +24,12 @@ private class ExplorerUser : EntSchema("explorer_users", clientName = "explorerU
  * override.
  */
 private class ConversationAsset : EntSchema("conversation_assets", clientName = "conversationAssets") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val name by string("name")
 }
 
 private class ExplorerPost : EntSchema("explorer_posts", clientName = "explorerPosts") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val title by string("title")
     val author by belongsTo<ExplorerUser>("author_id").inverse(ExplorerUser::posts)
 }

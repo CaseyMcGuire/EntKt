@@ -55,7 +55,7 @@ class MemberCollisionValidationTest {
     @Test
     fun `field 'unset_name' collides with the unset method generated for field 'name'`() {
         class S : EntSchema("s", clientName = "ses") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val name by string("name")
             val unsetName by bool("unset_name")
         }
@@ -72,7 +72,7 @@ class MemberCollisionValidationTest {
     @Test
     fun `field 'copy' collides with the data-class synthesized copy()`() {
         class S : EntSchema("s", clientName = "ses") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val copy by string("copy")
         }
 
@@ -92,7 +92,7 @@ class MemberCollisionValidationTest {
     @Test
     fun `field 'component1' collides with the data-class synthesized component1()`() {
         class S : EntSchema("s", clientName = "ses") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val component1 by string("component1")
             // Some filler to ensure constructor arity reaches >= 1.
             val title by string("title")
@@ -111,7 +111,7 @@ class MemberCollisionValidationTest {
     @Test
     fun `field 'edges' collides with the fixed entity 'edges' accessor`() {
         class S : EntSchema("s", clientName = "ses") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val edges by string("edges")
         }
 
@@ -125,7 +125,7 @@ class MemberCollisionValidationTest {
     @Test
     fun `field 'save_and_load' is valid on an update draft`() {
         class S : EntSchema("s", clientName = "ses") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val saveAndLoad by bool("save_and_load")
         }
 
@@ -139,7 +139,7 @@ class MemberCollisionValidationTest {
     @Test
     fun `field 'dirty_fields' collides with update draft assignment tracking`() {
         class S : EntSchema("s", clientName = "ses") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val dirtyFields by bool("dirty_fields")
         }
 
@@ -149,7 +149,7 @@ class MemberCollisionValidationTest {
     @Test
     fun `field 'assigned_fields' collides with create draft assignment tracking`() {
         class S : EntSchema("s", clientName = "ses") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val assignedFields by bool("assigned_fields")
         }
 
@@ -167,7 +167,7 @@ class MemberCollisionValidationTest {
     @Test
     fun `field 'from_row' collides with the companion 'fromRow' decoder`() {
         class S : EntSchema("s", clientName = "ses") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val fromRow by string("from_row")
         }
 
@@ -187,7 +187,7 @@ class MemberCollisionValidationTest {
     @Test
     fun `diagnostic includes schema name, artifact, member name, and both contributing sources`() {
         class S : EntSchema("s", clientName = "ses") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val name by string("name")
             val unsetName by bool("unset_name")
         }
@@ -220,7 +220,7 @@ class MemberCollisionValidationTest {
     @Test
     fun `field 'pending_edges' collides with the fixed beforeUpdate pendingEdges member`() {
         class S : EntSchema("s", clientName = "ses") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val pendingEdges by string("pending_edges")
         }
 
@@ -290,28 +290,28 @@ class MemberCollisionValidationTest {
         val cases = listOf<Pair<String, () -> Unit>>(
             "_buildBeforeSaveView" to {
                 object : EntSchema("reserved_a", clientName = "reservedAs") {
-                    override fun id() = EntId.long()
+                    override val id = EntId.long()
                     val _buildBeforeSaveView by long("backing_col")
                 }
                 Unit
             },
             "_createMutationView" to {
                 object : EntSchema("reserved_b", clientName = "reservedBs") {
-                    override fun id() = EntId.long()
+                    override val id = EntId.long()
                     val _createMutationView by long("backing_col")
                 }
                 Unit
             },
             "_buildMutationView" to {
                 object : EntSchema("reserved_c", clientName = "reservedCs") {
-                    override fun id() = EntId.long()
+                    override val id = EntId.long()
                     val _buildMutationView by long("backing_col")
                 }
                 Unit
             },
             "_buildEdgeChanges" to {
                 object : EntSchema("reserved_d", clientName = "reservedDs") {
-                    override fun id() = EntId.long()
+                    override val id = EntId.long()
                     val _buildEdgeChanges by long("backing_col")
                 }
                 Unit
@@ -385,11 +385,11 @@ class MemberCollisionValidationTest {
     @Test
     fun `clean schema with scalars + FK + edges produces no collisions`() {
         class Author : EntSchema("authors", clientName = "authors") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val name by string("name")
         }
         class Post : EntSchema("posts", clientName = "posts") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val title by string("title")
             val createdAt by instant("created_at").immutable()
             val author by belongsTo<Author>("author_id")
@@ -408,17 +408,17 @@ class MemberCollisionValidationTest {
 // These live at file level because the hasMany/belongsTo pair is
 // mutually recursive, which local classes cannot express.
 private class CompanionAuthor : EntSchema("companion_authors", clientName = "companionAuthors") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 }
 
 private class CompanionPost : EntSchema("companion_posts", clientName = "companionPosts") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val author by belongsTo<CompanionAuthor>("author_id")
     val authorId by hasMany<CompanionReader>()
 }
 
 private class CompanionReader : EntSchema("companion_readers", clientName = "companionReaders") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val post by belongsTo<CompanionPost>("post_readers_id")
 }
 
@@ -426,12 +426,12 @@ private class CompanionReader : EntSchema("companion_readers", clientName = "com
 // Kotlin declarations, so an edge named after a data-class synthesized
 // member reaches `${Entity}Edges` and breaks generated source.
 private class EdgesCopyTarget : EntSchema("edges_copy_targets", clientName = "edgesCopyTargets") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val owner by belongsTo<EdgesCopyOwner>("owner_id")
 }
 
 private class EdgesCopyOwner : EntSchema("edges_copy_owners", clientName = "edgesCopyOwners") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     // `copy` is synthesized on the Edges data class.
     val copy by hasMany<EdgesCopyTarget>()
 }
@@ -439,29 +439,29 @@ private class EdgesCopyOwner : EntSchema("edges_copy_owners", clientName = "edge
 // Regression fixture for an edge whose load method used to collide with
 // the removed generated `loadEdges` helper.
 private class LoadClashTarget : EntSchema("load_clash_targets", clientName = "loadClashTargets") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val owner by belongsTo<LoadClashOwner>("owner_id").inverse(LoadClashOwner::edges)
 }
 
 private class LoadClashOwner : EntSchema("load_clash_owners", clientName = "loadClashOwners") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val edges by hasMany<LoadClashTarget>()
 }
 
 // Query-artifact collision fixture. An edge declared `limit` generates
 // `queryLimit`, which collides with the runtime base's inherited bounds property.
 private class QueryClashTarget : EntSchema("query_clash_targets", clientName = "queryClashTargets") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val owner by belongsTo<QueryClashOwner>("owner_id").inverse(QueryClashOwner::limit)
 }
 
 private class QueryClashOwner : EntSchema("query_clash_owners", clientName = "queryClashOwners") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val limit by hasMany<QueryClashTarget>()
 }
 
 private class IsPrefix : EntSchema("is_prefix", clientName = "isPrefixes") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val active by bool("active")
     val isActive by bool("is_active")
 }
@@ -469,6 +469,6 @@ private class IsPrefix : EntSchema("is_prefix", clientName = "isPrefixes") {
 // Same pair, but immutable — create-only, never settable after create,
 // so the update surfaces never declare them as `var`.
 private class IsPrefixImmutable : EntSchema("is_prefix_imm", clientName = "isPrefixImmutables") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val label by string("label")
 }

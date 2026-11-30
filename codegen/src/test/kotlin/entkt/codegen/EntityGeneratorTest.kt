@@ -19,53 +19,53 @@ import kotlin.test.assertEquals
 // (reified type params can't reference anonymous/local types from other anonymous objects)
 
 private class IdxParentSchema : EntSchema("parents", clientName = "idxParentSchemas") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val name by string("name")
 }
 
 private class IdxChildSchema : EntSchema("children", clientName = "idxChildSchemas") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val title by string("title")
     val author by belongsTo<IdxParentSchema>("author_id")
     val byAuthor = index("idx_author", author.fk)
 }
 
 private class CollisionParentSchema : EntSchema("parents", clientName = "collisionParentSchemas") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val name by string("name")
 }
 
 private class CollisionChildSchema : EntSchema("children", clientName = "collisionChildSchemas") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val ownerId by int("owner_id")
     val owner by belongsTo<CollisionParentSchema>("owner_id")
 }
 
 private class EdgeCommentTargetSchema : EntSchema("authors", clientName = "edgeCommentTargetSchemas") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val title by string("title")
 }
 
 private class EdgeCommentSourceSchema : EntSchema("posts", clientName = "edgeCommentSourceSchemas") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val name by string("name")
     val author by belongsTo<EdgeCommentTargetSchema>("author_id").comment("The author of this post")
 }
 
 private class CommentPostSchema : EntSchema("posts", clientName = "commentPostSchemas") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val title by string("title")
     val author by belongsTo<CommentAuthorSchema>("author_id").inverse(CommentAuthorSchema::posts)
 }
 
 private class CommentAuthorSchema : EntSchema("authors", clientName = "commentAuthorSchemas") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val name by string("name")
     val posts by hasMany<CommentPostSchema>().comment("All posts authored by this user")
 }
 
 private class BlobSchema : EntSchema("blobs", clientName = "blobSchemas") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val payload by bytes("payload")
     val thumb by bytes("thumb").nullable()
     val label by string("label")
@@ -136,7 +136,7 @@ class EntityGeneratorTest {
                 "${factoryName}_records",
                 clientName = "${factoryName}Records",
             ) {
-                override fun id(): EntId = entId
+                override val id: EntId = entId
             }
             finalize(schema)
 
@@ -224,7 +224,7 @@ class EntityGeneratorTest {
         // Lets callers compose an id filter via the same DSL as other
         // columns — `where(Car.id eq 42)` — instead of falling back to
         // `Predicate.Leaf("id", Op.EQ, 42)`. The id type follows the
-        // schema's `id()` declaration.
+        // schema's `id` declaration.
         val car = Car()
         finalize(car, User())
         val output = generator.generate("Car", car).toString()
@@ -236,7 +236,7 @@ class EntityGeneratorTest {
     }
 
     @Test
-    fun `id column ref type follows the schema's id() declaration`() {
+    fun `id column ref type follows the schema's id declaration`() {
         // User uses EntId.uuid() → GroupableScalarColumn<UUID> (UUID isn't
         // comparable in the entkt query DSL, but is usable as an aggregate
         // group key).
@@ -526,7 +526,7 @@ class EntityGeneratorTest {
     @Test
     fun `sensitive field is redacted in generated toString`() {
         val schema = object : EntSchema("accounts", clientName = "accounts") {
-            override fun id() = EntId.int()
+            override val id = EntId.int()
             val name by string("name")
             val password by string("password").sensitive()
         }
@@ -561,7 +561,7 @@ class EntityGeneratorTest {
     @Test
     fun `field comment emits KDoc on entity property`() {
         val schema = object : EntSchema("commenteds", clientName = "commenteds") {
-            override fun id() = EntId.int()
+            override val id = EntId.int()
             val name by string("name").comment("The user's display name")
         }
         finalize(schema)
@@ -602,7 +602,7 @@ class EntityGeneratorTest {
     @Test
     fun `field comment appears in generated SCHEMA ColumnMetadata`() {
         val schema = object : EntSchema("commenteds", clientName = "commenteds") {
-            override fun id() = EntId.int()
+            override val id = EntId.int()
             val name by string("name").comment("The user's display name")
         }
         finalize(schema)
@@ -669,7 +669,7 @@ class EntityGeneratorTest {
 // the ent explorer) can redact from metadata alone.
 class SensitiveColumnMetadataTest {
     private class Vault : entkt.schema.EntSchema("vaults", clientName = "vaults") {
-        override fun id() = entkt.schema.EntId.long()
+        override val id = entkt.schema.EntId.long()
         val name by string("name")
         val secret by string("secret").sensitive()
     }

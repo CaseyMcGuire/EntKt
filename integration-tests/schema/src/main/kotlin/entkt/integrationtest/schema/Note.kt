@@ -16,7 +16,7 @@ import entkt.schema.EntSchema
  * integration tests pins the rename behavior end-to-end.
  */
 class Note : EntSchema("notes", clientName = "notes") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 
     val body by string("body")
 

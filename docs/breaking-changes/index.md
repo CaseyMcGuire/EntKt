@@ -29,6 +29,15 @@ above it.
 
 ## Unreleased
 
+- **Declare the schema id as a property** (`schema`)
+  `EntSchema.id` is an abstract property instead of the abstract function
+  `id()`, matching how fields, edges, and indexes are declared. A schema
+  still has to declare exactly one id.
+  _Migration:_ in every schema, replace `override fun id() = EntId.long()`
+  with `override val id = EntId.long()`, and likewise for `int()`, `uuid()`,
+  and `string()`. Code that reads a schema's id uses `schema.id` instead of
+  `schema.id()`.
+
 - **Pass action-hook batches without copying them** (`runtime`)
   `runActionHooks` hands every hook the list it was given instead of an
   unmodifiable copy. Batch `afterCreate`, `afterUpdate`, `beforeDelete`, and

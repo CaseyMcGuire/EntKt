@@ -26,7 +26,7 @@ import entkt.schema.EntSchema
  * See `docs/02-schema.md#names`.
  */
 class Directory : EntSchema("legacy_people_tbl", clientName = "people") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 
     /** Kotlin API `publicLabel`; storage column `legacy_label_txt`. */
     val publicLabel by string("legacy_label_txt")

@@ -158,7 +158,7 @@ Given:
 
 ```kotlin
 class Post : EntSchema("posts", clientName = "posts") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val authorId by long("author_id")
     val createdAt by instant("created_at")
     val byAuthorCreated = index("idx_posts_author_created", authorId, createdAt)

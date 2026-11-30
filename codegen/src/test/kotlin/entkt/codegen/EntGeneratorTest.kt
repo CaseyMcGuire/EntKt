@@ -20,19 +20,19 @@ private fun finalize(vararg schemas: EntSchema) {
 
 // M2M test schemas for through.target identity validation
 private class M2mGroupSchema : EntSchema("groups", clientName = "m2mGroupSchemas") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val name by string("name")
     val members by manyToMany<M2mPersonSchema>()
         .throughEntity<M2mMembershipSchema>(M2mMembershipSchema::group, M2mMembershipSchema::person)
 }
 
 private class M2mPersonSchema : EntSchema("persons", clientName = "m2mPersonSchemas") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val name by string("name")
 }
 
 private class M2mMembershipSchema : EntSchema("memberships", clientName = "m2mMembershipSchemas") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val groupId by int("group_id")
     val personId by int("person_id")
     val group by belongsTo<M2mGroupSchema>("group_id").field(groupId)
@@ -45,56 +45,56 @@ private class M2mMembershipSchema : EntSchema("memberships", clientName = "m2mMe
 // file, `Account` + `AccountDescriptor` collide on the generated descriptor,
 // and `Post` + `PostLoadBatchPrivacyRule` collide on a generated top-level alias.
 private class Account : EntSchema("artifact_bases", clientName = "accounts") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val name by string("name").unique()
 }
 
 private class AccountCreateDraft : EntSchema("artifact_suffixed", clientName = "accountCreateDrafts") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val note by string("note")
 }
 
 private class AccountDescriptor : EntSchema("artifact_descriptors", clientName = "accountDescriptors") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val note by string("note")
 }
 
 private class AccountReadQuery : EntSchema("artifact_read_queries", clientName = "accountReadQueries") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
 }
 
 private class AccountReadIndexes : EntSchema("artifact_read_indexes", clientName = "accountReadIndexes") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
 }
 
 private class Post : EntSchema("collide_posts", clientName = "collidePosts") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val name by string("name")
 }
 
 private class PostLoadBatchPrivacyRule : EntSchema("collide_aliases", clientName = "collideAliases") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val note by string("note")
 }
 
 private class Box : EntSchema("boxes_one", clientName = "boxes") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val label by string("label")
 }
 
 private class Boxe : EntSchema("boxes_two", clientName = "boxes") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val label by string("label")
 }
 
 // Reserved generated client capability type names.
 private class EntTransactionClient : EntSchema("reserved_txn", clientName = "reservedTxns") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val label by string("label")
 }
 
 private class EntClientScope : EntSchema("reserved_scope", clientName = "reservedScopes") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val label by string("label")
 }
 
@@ -470,12 +470,12 @@ class EntGeneratorTest {
     @Test
     fun `ensureFinalized rejects duplicate index names across schemas`() {
         class Users : EntSchema("users", clientName = "userses") {
-            override fun id() = EntId.int()
+            override val id = EntId.int()
             val email by string("email")
             val byEmail = index("idx_email", email)
         }
         class Orgs : EntSchema("orgs", clientName = "orgses") {
-            override fun id() = EntId.int()
+            override val id = EntId.int()
             val email by string("email")
             val byEmail = index("idx_email", email)
         }
@@ -495,11 +495,11 @@ class EntGeneratorTest {
     @Test
     fun `ensureFinalized rejects index name colliding with table name`() {
         class Users : EntSchema("users", clientName = "userses") {
-            override fun id() = EntId.int()
+            override val id = EntId.int()
             val email by string("email")
         }
         class Orgs : EntSchema("orgs", clientName = "orgses") {
-            override fun id() = EntId.int()
+            override val id = EntId.int()
             val email by string("email")
             val byEmail = index("users", email)
         }
@@ -519,11 +519,11 @@ class EntGeneratorTest {
     @Test
     fun `ensureFinalized rejects index name colliding with synthesized unique index`() {
         class Users : EntSchema("users", clientName = "userses") {
-            override fun id() = EntId.int()
+            override val id = EntId.int()
             val email by string("email").unique()
         }
         class Orgs : EntSchema("orgs", clientName = "orgses") {
-            override fun id() = EntId.int()
+            override val id = EntId.int()
             val name by string("name")
             // This explicit name matches the synthesized idx_users_email_unique
             val byName = index("idx_users_email_unique", name)
@@ -568,17 +568,17 @@ class EntGeneratorTest {
 
 // `driver` is a fixed member of the generated client.
 private class ReservedClientName : EntSchema("reserved_client", clientName = "driver") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val label by string("label")
 }
 
 // Two schemas claiming the same client property.
 private class DupClientA : EntSchema("dup_client_a", clientName = "records") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val label by string("label")
 }
 
 private class DupClientB : EntSchema("dup_client_b", clientName = "records") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val label by string("label")
 }

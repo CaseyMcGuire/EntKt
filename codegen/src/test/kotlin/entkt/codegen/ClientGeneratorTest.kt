@@ -501,15 +501,15 @@ class ClientGeneratorTest {
         // the client exposes, including irregular and uncountable terms
         // that no pluralizer would produce.
         class Person : EntSchema("people", clientName = "people") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val name by string("name")
         }
         class NewsItem : EntSchema("news_items", clientName = "news") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val headline by string("headline")
         }
         class Audit : EntSchema("audit_log", clientName = "audit") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val action by string("action")
         }
         val schemas = listOf(Person(), NewsItem(), Audit())

@@ -53,7 +53,7 @@ state field:
 
 ```kotlin
 class Friendship : EntSchema("friendships", clientName = "friendships") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 
     val requesterId by long("requester_id")
     val recipientId by long("recipient_id")

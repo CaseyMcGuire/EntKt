@@ -13,7 +13,7 @@ import kotlin.test.assertTrue
 private data class Meta(val nickname: String?, val tags: List<String>)
 
 private class JsonSchema : EntSchema("docs", clientName = "jsonSchemas") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val title by string("title")
     val metadata: JsonFieldBuilder<Meta> by json("metadata", Meta::class).nullable()
     val required: JsonFieldBuilder<Meta> by json<Meta>("required")
@@ -30,7 +30,7 @@ class JsonFieldTest {
     }
 
     private class Document : EntSchema("documents", clientName = "documents") {
-        override fun id() = EntId.long()
+        override val id = EntId.long()
         val shared = include(::JsonFields)
     }
 
@@ -69,7 +69,7 @@ class JsonFieldTest {
         }
         val error = assertFailsWith<IllegalArgumentException> {
             object : EntSchema("bad", clientName = "bad") {
-                override fun id() = EntId.long()
+                override val id = EntId.long()
                 val shared = include(::RawFields)
             }
         }
@@ -83,7 +83,7 @@ class JsonFieldTest {
         }
         val error = assertFailsWith<IllegalArgumentException> {
             object : EntSchema("bad", clientName = "bad") {
-                override fun id() = EntId.long()
+                override val id = EntId.long()
                 val shared = include(::StarFields)
             }
         }
@@ -129,7 +129,7 @@ class JsonFieldTest {
     fun `the KClass overload rejects classes with type parameters`() {
         val err = assertFailsWith<IllegalArgumentException> {
             object : EntSchema("bad", clientName = "bad") {
-                override fun id() = EntId.long()
+                override val id = EntId.long()
                 val m by json("m", List::class)
             }
         }
@@ -141,7 +141,7 @@ class JsonFieldTest {
     fun `a star projection is rejected at registration`() {
         val err = assertFailsWith<IllegalArgumentException> {
             object : EntSchema("bad", clientName = "bad") {
-                override fun id() = EntId.long()
+                override val id = EntId.long()
                 val m by json<List<*>>("m")
             }
         }
@@ -152,7 +152,7 @@ class JsonFieldTest {
     fun `a variance projection is rejected at registration`() {
         val err = assertFailsWith<IllegalArgumentException> {
             object : EntSchema("bad", clientName = "bad") {
-                override fun id() = EntId.long()
+                override val id = EntId.long()
                 val m by json<List<out Meta>>("m")
             }
         }
@@ -162,7 +162,7 @@ class JsonFieldTest {
     @Test
     fun `a json column in an index is rejected at build`() {
         val s = object : EntSchema("idx", clientName = "idx") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val m by json("m", Meta::class).nullable()
             val i = index("idx_m", m)
         }
@@ -176,7 +176,7 @@ class JsonFieldTest {
     @Test
     fun `a unique index over a json column is rejected at build`() {
         val s = object : EntSchema("uidx", clientName = "uidx") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val m by json("m", Meta::class).nullable()
             val i = index("idx_m", m).unique()
         }

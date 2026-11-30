@@ -29,7 +29,7 @@ database-native type is not a converter.
 value class Email(val value: String)
 
 class User : EntSchema("users", clientName = "users") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val email by customScalar("email", Email::class)
         .storedAsText(
             encode = { it.value },

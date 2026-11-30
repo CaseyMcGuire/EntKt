@@ -5,7 +5,7 @@ import entkt.schema.EntSchema
 
 /** Shared schema fixture. Each test creates its own instance before finalizing it. */
 class User : EntSchema("users", clientName = "users") {
-    override fun id() = EntId.uuid()
+    override val id = EntId.uuid()
 
     val createdAt by instant("created_at").immutable()
     val updatedAt by instant("updated_at")

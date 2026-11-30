@@ -15,7 +15,7 @@ class DateFieldTest {
     }
 
     private class Event : EntSchema("events", clientName = "events") {
-        override fun id() = EntId.long()
+        override val id = EntId.long()
         val startsOn by date("starts_on")
             .default(LocalDate.of(2024, 2, 29)).unique().immutable().sensitive().comment("Start date")
         val calendar = include(::CalendarFields)

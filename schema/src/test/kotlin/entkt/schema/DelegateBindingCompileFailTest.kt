@@ -67,7 +67,7 @@ class DelegateBindingCompileFailTest {
         val result = compile(
             """
             class Post : EntSchema("posts", clientName = "posts") {
-                override fun id() = EntId.long()
+                override val id = EntId.long()
                 var title by string("title")
             }
             """.trimIndent(),
@@ -80,10 +80,10 @@ class DelegateBindingCompileFailTest {
         val result = compile(
             """
             class Tag : EntSchema("tags", clientName = "tags") {
-                override fun id() = EntId.long()
+                override val id = EntId.long()
             }
             class Post : EntSchema("posts", clientName = "posts") {
-                override fun id() = EntId.long()
+                override val id = EntId.long()
                 var tags by hasMany<Tag>()
             }
             """.trimIndent(),
@@ -99,10 +99,10 @@ class DelegateBindingCompileFailTest {
         val result = compile(
             """
             class Tag : EntSchema("tags", clientName = "tags") {
-                override fun id() = EntId.long()
+                override val id = EntId.long()
             }
             class Post : EntSchema("posts", clientName = "posts") {
-                override fun id() = EntId.long()
+                override val id = EntId.long()
                 val tag by belongsTo<Tag>("tag_id").field(tagId)
                 val tagId by long("tag_id")
             }
@@ -119,10 +119,10 @@ class DelegateBindingCompileFailTest {
         val result = compile(
             """
             class Tag : EntSchema("tags", clientName = "tags") {
-                override fun id() = EntId.long()
+                override val id = EntId.long()
             }
             class Post : EntSchema("posts", clientName = "posts") {
-                override fun id() = EntId.long()
+                override val id = EntId.long()
                 val title: StringFieldBuilder by string("title").default("Untitled")
                 val tagId: LongFieldBuilder by long("tag_id")
                 val tag: BelongsToBuilder<Tag> by belongsTo<Tag>("tag_id").field(tagId)
@@ -141,17 +141,17 @@ class DelegateBindingCompileFailTest {
         val result = compile(
             """
             class Target : EntSchema("targets", clientName = "targets") {
-                override fun id() = EntId.long()
+                override val id = EntId.long()
             }
             class Owner : EntSchema("owners", clientName = "owners") {
-                override fun id() = EntId.long()
+                override val id = EntId.long()
                 val children: HasManyBuilder<Target> by hasMany<Target>().comment("Children")
                 val primaryChild: HasOneBuilder<Target> by hasOne<Target>()
                 val linkedChildren: ManyToManyBuilder<Target> by manyToMany<Target>()
                     .throughEntity<Link>(Link::owner, Link::target)
             }
             class Link : EntSchema("links", clientName = "links") {
-                override fun id() = EntId.long()
+                override val id = EntId.long()
                 val owner by belongsTo<Owner>("owner_ref")
                 val target by belongsTo<Target>("target_ref")
             }
@@ -166,10 +166,10 @@ class DelegateBindingCompileFailTest {
             val result = compile(
                 """
                 class Target : EntSchema("targets", clientName = "targets") {
-                    override fun id() = EntId.long()
+                    override val id = EntId.long()
                 }
                 class Owner : EntSchema("owners", clientName = "owners") {
-                    override fun id() = EntId.long()
+                    override val id = EntId.long()
                     val related by $builder<Target>("legacy_related")
                 }
                 """.trimIndent(),

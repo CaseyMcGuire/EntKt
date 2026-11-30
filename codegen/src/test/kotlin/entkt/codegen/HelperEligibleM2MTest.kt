@@ -13,19 +13,19 @@ import kotlin.test.assertTrue
 // ---------- Helper-eligible throughLink schemas ----------
 
 private class HePost : EntSchema("he_posts", clientName = "hePosts") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val title by string("title")
     val tags by manyToMany<HeTag>()
         .throughLink<HePostTag>(HePostTag::post, HePostTag::tag)
 }
 
 private class HeTag : EntSchema("he_tags", clientName = "heTags") {
-    override fun id() = EntId.uuid()
+    override val id = EntId.uuid()
     val name by string("name")
 }
 
 private class HePostTag : EntSchema("he_post_tags", clientName = "hePostTags") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val post by belongsTo<HePost>("post_id").onDelete(OnDelete.CASCADE)
     val tag by belongsTo<HeTag>("tag_id").onDelete(OnDelete.CASCADE)
     val pair = index("idx_he_post_tags_post_tag", post.fk, tag.fk).unique()
@@ -34,17 +34,17 @@ private class HePostTag : EntSchema("he_post_tags", clientName = "hePostTags") {
 // ---------- throughEntity schema (must NOT be helper-eligible) ----------
 
 private class HeTeam : EntSchema("he_teams", clientName = "heTeams") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val members by manyToMany<HeMember>()
         .throughEntity<HeMembership>(HeMembership::team, HeMembership::member)
 }
 
 private class HeMember : EntSchema("he_members", clientName = "heMembers") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 }
 
 private class HeMembership : EntSchema("he_memberships", clientName = "heMemberships") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val joinedAt by instant("joined_at")
     val team by belongsTo<HeTeam>("team_id")
     val member by belongsTo<HeMember>("member_id")
@@ -53,7 +53,7 @@ private class HeMembership : EntSchema("he_memberships", clientName = "heMembers
 // ---------- Two helper-eligible throughLink edges on one source ----------
 
 private class HeDoc : EntSchema("he_docs", clientName = "heDocs") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val tags by manyToMany<HeLabel>()
         .throughLink<HeDocTag>(HeDocTag::doc, HeDocTag::tag)
     val labels by manyToMany<HeLabel>()
@@ -61,18 +61,18 @@ private class HeDoc : EntSchema("he_docs", clientName = "heDocs") {
 }
 
 private class HeLabel : EntSchema("he_labels", clientName = "heLabels") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 }
 
 private class HeDocTag : EntSchema("he_doc_tags", clientName = "heDocTags") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val doc by belongsTo<HeDoc>("doc_id").onDelete(OnDelete.CASCADE)
     val tag by belongsTo<HeLabel>("tag_id").onDelete(OnDelete.CASCADE)
     val pair = index("idx_he_doc_tags_doc_tag", doc.fk, tag.fk).unique()
 }
 
 private class HeDocLabel : EntSchema("he_doc_labels", clientName = "heDocLabels") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val doc by belongsTo<HeDoc>("doc_id").onDelete(OnDelete.CASCADE)
     val label by belongsTo<HeLabel>("label_id").onDelete(OnDelete.CASCADE)
     val pair = index("idx_he_doc_labels_doc_label", doc.fk, label.fk).unique()
@@ -186,15 +186,15 @@ class HelperEligibleM2MTest {
 
 // The relationship name is independent of the target type and junction table.
 private class SnakePost : EntSchema("snake_posts", clientName = "snakePosts") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val tags by manyToMany<SnakeLabel>()
         .throughLink<SnakePostLabel>(SnakePostLabel::post, SnakePostLabel::label)
 }
 private class SnakeLabel : EntSchema("snake_labels", clientName = "snakeLabels") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 }
 private class SnakePostLabel : EntSchema("snake_post_labels", clientName = "snakePostLabels") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val post by belongsTo<SnakePost>("post_id").onDelete(OnDelete.CASCADE)
     val label by belongsTo<SnakeLabel>("label_id").onDelete(OnDelete.CASCADE)
     val pair = index("idx_snake_post_labels_pair", post.fk, label.fk).unique()

@@ -320,12 +320,12 @@ entities:
 
 ```kotlin
 class User : EntSchema("users", clientName = "users") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val pinnedPost by belongsTo<Post>("pinned_post").nullable()
 }
 
 class Post : EntSchema("posts", clientName = "posts") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val author by belongsTo<User>("author")
 }
 ```

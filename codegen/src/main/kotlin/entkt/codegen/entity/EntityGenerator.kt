@@ -96,7 +96,7 @@ internal class EntityGenerator(
 
         val typeSpec = classType(className) {
             addModifiers(KModifier.DATA)
-            addSuperinterface(entEntityIdContract(schema.id().type))
+            addSuperinterface(entEntityIdContract(schema.id.type))
             primaryConstructor(buildConstructor(idField, allFields, edgeFks, edgesClass?.let { edgesClassName }))
             addProperty(idField)
             addProperties(allFields.map { buildProperty(it) })
@@ -156,7 +156,7 @@ internal class EntityGenerator(
     ): FunSpec {
         val allFields = scalarFields(schema)
         val edgeFks = computeEdgeFks(schema, schemaNames)
-        val idType = schema.id().type.toTypeName()
+        val idType = schema.id.type.toTypeName()
 
         val body = codeBlock {
             add("return %T(\n", entityClass)
@@ -233,7 +233,7 @@ internal class EntityGenerator(
     }
 
     private fun buildIdProperty(schema: EntSchema): PropertySpec {
-        val idType = schema.id().type.toTypeName()
+        val idType = schema.id.type.toTypeName()
         return property("id", idType) {
             addModifiers(KModifier.OVERRIDE)
             initializer("id")
@@ -310,10 +310,10 @@ internal class EntityGenerator(
      * compose an id filter into a query — e.g. to chain a forward
      * M2M traversal off a single known entity. The id column is
      * always non-null and named "id"; type follows the schema's
-     * `id()` declaration.
+     * `id` declaration.
      */
     private fun buildIdColumnRef(schema: EntSchema, entityClass: ClassName): PropertySpec {
-        val idType = schema.id().type
+        val idType = schema.id.type
         val columnType = columnClassFor(idType, nullable = false, entityClass)
         return property("id", columnType) { initializer("%T(%S)", columnType, "id") }
     }

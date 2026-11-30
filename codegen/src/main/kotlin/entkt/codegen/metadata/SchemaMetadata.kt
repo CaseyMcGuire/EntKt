@@ -56,7 +56,7 @@ private fun jsonMapperExpr(jsonMapper: String): CodeBlock = when (jsonMapper) {
  * caller to supply an id.
  */
 internal fun idStrategyName(schema: EntSchema): String {
-    val id = schema.id()
+    val id = schema.id
     return when {
         id.type == FieldType.UUID -> "CLIENT_UUID"
         id.type == FieldType.INT && id.autoIncrement -> "AUTO_INT"
@@ -165,7 +165,7 @@ internal fun columnMetadataFor(
                 "Edge '${edge.apiName}' (storage '${edge.name}') references .field(\"$f\") but no field " +
                     "with that name exists on the schema",
             )
-        val targetIdType = edge.target.id().type
+        val targetIdType = edge.target.id.type
         if (backingField.type != targetIdType) {
             error(
                 "Edge '${edge.apiName}' (storage '${edge.name}') references .field(\"$f\") of type " +
@@ -209,7 +209,7 @@ internal fun columnMetadataFor(
         add(
             ColumnDescriptor(
                 name = "id",
-                type = schema.id().type,
+                type = schema.id.type,
                 nullable = false,
                 primaryKey = true,
             ),

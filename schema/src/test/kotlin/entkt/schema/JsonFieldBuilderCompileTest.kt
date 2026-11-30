@@ -36,7 +36,7 @@ class JsonFieldBuilderCompileTest {
         val result = compile(
             """
             class Document : EntSchema("documents", clientName = "documents") {
-                override fun id() = EntId.long()
+                override val id = EntId.long()
                 val metadata: JsonFieldBuilder<Metadata> by json("metadata", Metadata::class)
                     .nullable().immutable().sensitive().comment("Metadata")
                 val required: JsonFieldBuilder<Metadata> by json<Metadata>("required")
@@ -68,7 +68,7 @@ class JsonFieldBuilderCompileTest {
             }
 
             class Document : EntSchema("documents", clientName = "documents") {
-                override fun id() = EntId.long()
+                override val id = EntId.long()
                 val shared = include(::SharedInput)
             }
 
@@ -116,7 +116,7 @@ class JsonFieldBuilderCompileTest {
         val result = compile(
             """
             class Document : EntSchema("documents", clientName = "documents") {
-                override fun id() = EntId.long()
+                override val id = EntId.long()
                 val metadata by $declaration.nullable().comment("Metadata")
             }
 

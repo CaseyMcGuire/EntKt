@@ -114,7 +114,7 @@ internal class ReadClientGenerator(
         val queryClass = QuerySurface.ReadOnly.queryClass(packageName, schemaName)
         val indexesClass = QuerySurface.ReadOnly.indexesClass(packageName, schemaName)
         val readSurfaceClass = ClassName(packageName, "${schemaName}ReadSurface")
-        val idType = input.schema.id().type.toTypeName()
+        val idType = input.schema.id.type.toTypeName()
 
         return classType("${schemaName}ReadRepo") {
             addSuperinterface(readSurfaceClass)

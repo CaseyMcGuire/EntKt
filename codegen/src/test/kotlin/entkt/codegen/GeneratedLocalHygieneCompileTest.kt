@@ -11,7 +11,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 private class HygieneTarget : EntSchema("hygiene_targets", clientName = "hygieneTargets") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 }
 
 /**
@@ -22,7 +22,7 @@ private class HygieneTarget : EntSchema("hygiene_targets", clientName = "hygiene
  * source must not shadow or redeclare its own locals because of them.
  */
 private class Hygiene : EntSchema("hygiene", clientName = "hygienes") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 
     val values by string("values_col")
     val candidate by string("candidate_col")

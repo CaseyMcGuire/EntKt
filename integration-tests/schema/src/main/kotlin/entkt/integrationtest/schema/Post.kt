@@ -12,7 +12,7 @@ import entkt.schema.EntSchema
  * (symmetric link-table writes) — both orientations are writable.
  */
 class Post : EntSchema("posts", clientName = "posts") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 
     val title by string("title")
 

@@ -34,7 +34,7 @@ class DelegateBindingTest {
         // No finalize() call — the point is that `by` binds while the
         // property is constructed, not in a later reflective pass.
         class Article : EntSchema("articles", clientName = "articles") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val publicTitle by string("legacy_title_txt")
         }
         val schema = Article()
@@ -44,7 +44,7 @@ class DelegateBindingTest {
     @Test
     fun `declaration name and storage name are independent`() {
         class Article : EntSchema("articles", clientName = "articles") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val publicTitle by string("legacy_title_txt")
             val publishedAt by instant("published_timestamp")
         }
@@ -86,7 +86,7 @@ class DelegateBindingTest {
     @Test
     fun `mixin fields bind inside the mixin without a host-property prefix`() {
         class Article : EntSchema("articles", clientName = "articles") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val timestamps = include(::BindingTimestamps)
             val title by string("title")
         }
@@ -101,10 +101,10 @@ class DelegateBindingTest {
     @Test
     fun `delegate access preserves each builder's concrete static type`() {
         class Target : EntSchema("targets", clientName = "targets") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
         }
         class Post : EntSchema("posts", clientName = "posts") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val title by string("title").default("Untitled")
             val authorId by long("author_id")
             val writer by belongsTo<Target>("author_id").field(authorId).nullable()
@@ -131,7 +131,7 @@ class DelegateBindingTest {
     fun `binding one builder to two properties is rejected at the second binding`() {
         val err = assertFailsWith<IllegalStateException> {
             object : EntSchema("dupes", clientName = "dupes") {
-                override fun id() = EntId.long()
+                override val id = EntId.long()
                 private val shared = string("shared_col")
                 val title by shared
                 val headline by shared
@@ -149,20 +149,20 @@ class DelegateBindingTest {
         for (build in listOf<() -> EntSchema>(
             {
                 object : EntSchema("vis_priv", clientName = "visPriv") {
-                    override fun id() = EntId.long()
+                    override val id = EntId.long()
                     private val hidden by string("hidden_col")
                     init { hidden.fieldName }
                 }
             },
             {
                 object : EntSchema("vis_int", clientName = "visInt") {
-                    override fun id() = EntId.long()
+                    override val id = EntId.long()
                     internal val hidden by string("hidden_col")
                 }
             },
             {
                 object : EntSchema("vis_prot", clientName = "visProt") {
-                    override fun id() = EntId.long()
+                    override val id = EntId.long()
                     protected val hidden by string("hidden_col")
                     init { hidden.fieldName }
                 }
@@ -181,7 +181,7 @@ class DelegateBindingTest {
         // members.
         val upperLeading = assertFailsWith<IllegalArgumentException> {
             object : EntSchema("bad_decl", clientName = "badDecl") {
-                override fun id() = EntId.long()
+                override val id = EntId.long()
                 @Suppress("PropertyName")
                 val Title by string("cls")
             }
@@ -191,7 +191,7 @@ class DelegateBindingTest {
 
         val spaced = assertFailsWith<IllegalArgumentException> {
             object : EntSchema("bad_decl2", clientName = "badDecl2") {
-                override fun id() = EntId.long()
+                override val id = EntId.long()
                 val `my name` by string("cls")
             }
         }
@@ -204,7 +204,7 @@ class DelegateBindingTest {
         // the regex and is caught by the keyword check instead.
         val err = assertFailsWith<IllegalArgumentException> {
             object : EntSchema("kw_decl", clientName = "kwDecl") {
-                override fun id() = EntId.long()
+                override val id = EntId.long()
                 val `class` by string("cls")
             }
         }
@@ -220,7 +220,7 @@ class DelegateBindingTest {
         // the dropped column is observable.
         val err = assertFailsWith<IllegalStateException> {
             object : EntSchema("lazy_host", clientName = "lazyHosts") {
-                override fun id() = EntId.long()
+                override val id = EntId.long()
                 val bad = include(::LazyMixin)
             }
         }
@@ -233,7 +233,7 @@ class DelegateBindingTest {
     fun `an unbound '=' declaration inside a mixin is rejected`() {
         val err = assertFailsWith<IllegalStateException> {
             object : EntSchema("eq_host", clientName = "eqHosts") {
-                override fun id() = EntId.long()
+                override val id = EntId.long()
                 val bad = include(::AssignMixin)
             }
         }
@@ -245,7 +245,7 @@ class DelegateBindingTest {
     fun `a declaration inherited from a base mixin is rejected`() {
         val err = assertFailsWith<IllegalStateException> {
             object : EntSchema("inherit_host", clientName = "inheritHosts") {
-                override fun id() = EntId.long()
+                override val id = EntId.long()
                 val bad = include(::DerivedMixin)
             }
         }
@@ -257,7 +257,7 @@ class DelegateBindingTest {
         // The outer mixin's check must not see the inner mixin's fields
         // as unbound strays, and vice versa.
         class Host : EntSchema("nested_host", clientName = "nestedHosts") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val outer = include(::OuterMixin)
         }
         val schema = Host()
@@ -296,7 +296,7 @@ class DelegateBindingTest {
         // migration, not just a missing API.
         val err = assertFailsWith<IllegalStateException> {
             object : EntSchema("idxcol_host", clientName = "idxcolHosts") {
-                override fun id() = EntId.long()
+                override val id = EntId.long()
                 @Suppress("unused")
                 val hidden: IndexableColumn by lazy { string("hidden_col") }
             }.finalize(emptyMap())
@@ -311,10 +311,10 @@ class DelegateBindingTest {
         // index(...). Separating it from a dropped declaration is done by
         // value, not by type, so this must still validate.
         class Target : EntSchema("fk_targets", clientName = "fkTargets") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
         }
         class Post : EntSchema("fk_posts", clientName = "fkPosts") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val writer by belongsTo<Target>("writer_id")
             val writerFk: IndexableColumn = writer.fk
             val byWriter = index("idx_fk_posts_writer", writerFk)
@@ -360,7 +360,7 @@ class DelegateBindingTest {
         // name a generated API. Schema finalization rejects this in a
         // later step of the RFC — here we only pin the binding state.
         class Post : EntSchema("posts", clientName = "posts") {
-            override fun id() = EntId.long()
+            override val id = EntId.long()
             val bound by string("bound_col")
             val unbound = string("unbound_col")
         }
@@ -376,7 +376,7 @@ class DelegateBindingTest {
         // would skip this property and let the column vanish.
         val err = assertFailsWith<IllegalStateException> {
             object : EntSchema("handle_host", clientName = "handleHosts") {
-                override fun id() = EntId.long()
+                override val id = EntId.long()
                 @Suppress("unused")
                 val hidden: FieldHandle<String> by lazy { string("hidden_col") }
             }.finalize(emptyMap())
@@ -388,7 +388,7 @@ class DelegateBindingTest {
     fun `a handle-typed wrapper delegate in a mixin is rejected`() {
         val err = assertFailsWith<IllegalStateException> {
             object : EntSchema("handle_mixin_host", clientName = "handleMixinHosts") {
-                override fun id() = EntId.long()
+                override val id = EntId.long()
                 val m = include(::HandleLazyMixin)
             }
         }
@@ -416,7 +416,7 @@ private class BindingTimestamps(scope: EntMixin.Scope) : EntMixin(scope) {
 }
 
 private class Article2 : EntSchema("articles2", clientName = "articles2") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val writer by belongsTo<Profile2>("primary_author_id")
     val relatedStories by hasMany<Article2>()
     val mainProfile by hasOne<Profile2>()
@@ -425,11 +425,11 @@ private class Article2 : EntSchema("articles2", clientName = "articles2") {
 }
 
 private class Profile2 : EntSchema("profiles2", clientName = "profiles2") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 }
 
 private class Junction2 : EntSchema("junction2", clientName = "junction2") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val left by belongsTo<Article2>("left_id")
     val right by belongsTo<Profile2>("right_id")
 }
@@ -466,7 +466,7 @@ private class HandleLazyMixin(scope: EntMixin.Scope) : EntMixin(scope) {
 }
 
 private class SmuggleChild : EntSchema("smuggle_children", clientName = "smuggleChildren") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 }
 
 private class EdgeSmugglingMixin(
@@ -477,7 +477,7 @@ private class EdgeSmugglingMixin(
 }
 
 private class EdgeSmugglingHost : EntSchema("smuggle_hosts", clientName = "smuggleHosts") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     private val raw = hasMany<SmuggleChild>()
     val m = include { scope -> EdgeSmugglingMixin(scope, raw) }
 }
@@ -487,7 +487,7 @@ private class VouchTitleMixin(scope: EntMixin.Scope) : EntMixin(scope) {
 }
 
 private class VouchHost : EntSchema("vouch_hosts", clientName = "vouchHosts") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     private val m = include(::VouchTitleMixin)
 
     @Suppress("unused")
@@ -500,7 +500,7 @@ private abstract class LazyBaseSchema(t: String, c: String) : EntSchema(t, c) {
 }
 
 private class LazyBaseHost : LazyBaseSchema("lazy_base", "lazyBases") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val keep by string("keep_col")
 }
 
@@ -515,17 +515,17 @@ private class ForeignEdgeHolder(builder: HasManyBuilder<ForeignChild>) {
 }
 
 private class ForeignChild : EntSchema("foreign_children", clientName = "foreignChildren") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 }
 
 private class ForeignFieldHost : EntSchema("foreign_hosts", clientName = "foreignHosts") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 
     // Deliberately named `title` — the same name the foreign holder binds.
     val title = ForeignBindingHolder(string("legacy_title"))
 }
 
 private class ForeignEdgeHost : EntSchema("foreign_edge_hosts", clientName = "foreignEdgeHosts") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val children = ForeignEdgeHolder(hasMany<ForeignChild>())
 }

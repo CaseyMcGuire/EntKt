@@ -41,7 +41,7 @@ class FieldModifiersCompileTest {
             }
 
             class Document : EntSchema("documents", clientName = "documents") {
-                override fun id() = EntId.long()
+                override val id = EntId.long()
                 val title: StringFieldBuilder by string("title").nullable().unique().default("")
                 val active: BoolFieldBuilder by bool("active").nullable().unique().default(true)
                 val count: IntFieldBuilder by int("count").nullable().unique().default(1)
@@ -78,7 +78,7 @@ class FieldModifiersCompileTest {
                 val result = compile(
                     """
                     class Document : EntSchema("documents", clientName = "documents") {
-                        override fun id() = EntId.long()
+                        override val id = EntId.long()
                         val value by $declaration$modifiers.unique()
                     }
                     """.trimIndent(),

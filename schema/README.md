@@ -60,7 +60,7 @@ class Timestamps(scope: EntMixin.Scope) : EntMixin(scope) {
 }
 
 class Post : EntSchema("posts", clientName = "posts") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 
     val timestamps = include(::Timestamps)
     val title by string("title")

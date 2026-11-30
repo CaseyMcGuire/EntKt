@@ -9,13 +9,13 @@ import kotlin.test.assertTrue
 
 class HasOneRequiredTest {
     private class Owner : EntSchema("owners", clientName = "owners") {
-        override fun id() = EntId.long()
+        override val id = EntId.long()
         val profile by hasOne<Profile>().required().comment("Required at commit")
         val optionalProfile by hasOne<Profile>()
     }
 
     private class Profile : EntSchema("profiles", clientName = "profiles") {
-        override fun id() = EntId.long()
+        override val id = EntId.long()
         val owner by belongsTo<Owner>("owner_id").unique().inverse(Owner::profile)
         val optionalOwner by belongsTo<Owner>("optional_owner_id").nullable().unique()
             .inverse(Owner::optionalProfile)

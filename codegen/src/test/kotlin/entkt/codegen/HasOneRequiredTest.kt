@@ -14,14 +14,14 @@ import kotlin.test.assertFailsWith
 
 class HasOneRequiredTest {
     private class Owner : EntSchema("owners", clientName = "owners") {
-        override fun id() = EntId.long()
+        override val id = EntId.long()
         val profile by hasOne<Profile>().required()
         val preferences by hasOne<Preferences>().required()
         val optionalProfile by hasOne<Profile>()
     }
 
     private class Profile : EntSchema("profiles", clientName = "profiles") {
-        override fun id() = EntId.long()
+        override val id = EntId.long()
         val ownerKey by long("owner_ref")
         val owner by belongsTo<Owner>("owner_ref").field(ownerKey).unique().inverse(Owner::profile)
         val optionalOwner by belongsTo<Owner>("optional_owner_ref").nullable().unique()
@@ -29,7 +29,7 @@ class HasOneRequiredTest {
     }
 
     private class Preferences : EntSchema("preferences", clientName = "preferences") {
-        override fun id() = EntId.long()
+        override val id = EntId.long()
         val owner by belongsTo<Owner>("owner_key").unique().inverse(Owner::preferences)
     }
 
@@ -71,12 +71,12 @@ class HasOneRequiredTest {
     }
 
     private class MissingInverse : EntSchema("missing_inverse", clientName = "missingInverse") {
-        override fun id() = EntId.long()
+        override val id = EntId.long()
         val profile by hasOne<UnlinkedProfile>().required()
     }
 
     private class UnlinkedProfile : EntSchema("unlinked_profiles", clientName = "unlinkedProfiles") {
-        override fun id() = EntId.long()
+        override val id = EntId.long()
     }
 
     @Test
@@ -88,12 +88,12 @@ class HasOneRequiredTest {
     }
 
     private class NonUniqueOwner : EntSchema("non_unique_owners", clientName = "nonUniqueOwners") {
-        override fun id() = EntId.long()
+        override val id = EntId.long()
         val profile by hasOne<NonUniqueProfile>().required()
     }
 
     private class NonUniqueProfile : EntSchema("non_unique_profiles", clientName = "nonUniqueProfiles") {
-        override fun id() = EntId.long()
+        override val id = EntId.long()
         val owner by belongsTo<NonUniqueOwner>("owner_id").inverse(NonUniqueOwner::profile)
     }
 

@@ -148,7 +148,7 @@ internal fun resolveIndexColumns(
 ): Map<String, ResolvedIndexColumn> {
     val map = LinkedHashMap<String, ResolvedIndexColumn>()
 
-    val idType = schema.id().type
+    val idType = schema.id.type
     map["id"] = ResolvedIndexColumn(
         columnName = "id",
         propertyName = "id",

@@ -6,14 +6,14 @@ import kotlin.test.assertTrue
 
 /** Schema fixture that includes the canonical [DeletedAt] mixin. */
 private class DeletableMemo : EntSchema("memos", clientName = "deletableMemos") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val softDelete = include(::DeletedAt)
     val body by string("body")
 }
 
 /** Schema fixture without the mixin, for negative checks. */
 private class PlainMemo : EntSchema("plain_memos", clientName = "plainMemos") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
     val body by string("body")
 }
 

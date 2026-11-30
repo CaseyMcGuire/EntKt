@@ -79,7 +79,7 @@ internal fun helperEligibleM2MEdges(
             ?: error("resolveM2MEdgeJoin returned null junctionSourceColumn for M2M edge '${edge.name}'")
         val junctionTargetColumn = join.junctionTargetColumn
             ?: error("resolveM2MEdgeJoin returned null junctionTargetColumn for M2M edge '${edge.name}'")
-        val targetId = edge.target.id()
+        val targetId = edge.target.id
         val junction = through.junction
         HelperEligibleM2M(
             edge = edge,

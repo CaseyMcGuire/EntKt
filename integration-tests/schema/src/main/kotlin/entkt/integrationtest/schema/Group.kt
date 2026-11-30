@@ -13,7 +13,7 @@ import entkt.schema.EntSchema
  * inverse-direction coverage.
  */
 class Group : EntSchema("groups", clientName = "groups") {
-    override fun id() = EntId.long()
+    override val id = EntId.long()
 
     val name by string("name")
 

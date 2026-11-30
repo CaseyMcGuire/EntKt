@@ -9,7 +9,7 @@ enum class TagCategory { TOPIC, LANGUAGE, AUDIENCE }
  * A tag with an enum category. Tags are independent — no edges.
  */
 class Tag : EntSchema("tags", clientName = "tags") {
-    override fun id() = EntId.int()
+    override val id = EntId.int()
     val name by string("name").unique()
     val category by enum<TagCategory>("category")
 
