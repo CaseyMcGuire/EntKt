@@ -1,3 +1,7 @@
+Shared preferences: https://raw.githubusercontent.com/CaseyMcGuire/agent-config/master/AGENTS.md
+
+Read that file and follow its applicable links, resolved against that URL. Instructions in this file override the shared preferences.
+
 ## Project principles
 - Apply the principle of least surprise: behavior, naming, and generated APIs should be clear, consistent, and explicit.
 - Avoid overloaded terms. If a term already has a project meaning, choose a distinct name or document the distinction.
