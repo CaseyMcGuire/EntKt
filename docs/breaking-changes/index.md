@@ -29,6 +29,23 @@ above it.
 
 ## Unreleased
 
+- **Give `FlywayMigrationWorkflow` methods and results explicit names** (`flyway`)
+  `validate` is now `detectSchemaDrift` and returns a `SchemaDriftResult`
+  (was `DriftResult`). `generate` is now `generateNextMigrationFile` and
+  returns a `MigrationGenerationResult` (was `GenerateResult`). The CLI
+  commands and the Gradle tasks keep their names.
+  _Migration:_ rename the calls and the result types. Arguments and the
+  contents of the results are unchanged.
+
+- **Read migration version numbers of any size** (`migrations`, `flyway`)
+  `parseVersionNumber` returns `BigInteger?` instead of `Int?`. A version
+  above `Int.MAX_VALUE`, such as a timestamp in
+  `V20261201093000__create_users.sql`, used to be ignored, so the Flyway
+  workflow numbered the next migration from the remaining files. It now
+  writes the highest version plus one.
+  _Migration:_ callers of `parseVersionNumber` handle a `BigInteger`. Nothing
+  changes for projects whose versions fit in an `Int`.
+
 - **Declare the schema id as a property** (`schema`)
   `EntSchema.id` is an abstract property instead of the abstract function
   `id()`, matching how fields, edges, and indexes are declared. A schema

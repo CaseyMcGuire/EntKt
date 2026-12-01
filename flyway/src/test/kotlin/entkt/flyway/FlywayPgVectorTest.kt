@@ -47,13 +47,13 @@ class FlywayPgVectorTest {
     fun `default shadow image generates and verifies a vector schema migration`() {
         val dir = tempDir()
         try {
-            val result = FlywayMigrationWorkflow().generate(
+            val result = FlywayMigrationWorkflow().generateNextMigrationFile(
                 schemas = listOf(vectorSchema),
                 migrationsDir = dir,
                 description = "vectors",
                 verify = true,
             )
-            val written = result as GenerateResult.Written
+            val written = result as MigrationGenerationResult.Written
             // verify=true re-applies the migration and re-diffs — passing proves
             // the vector(n) column + hnsw index round-trip with no spurious drift.
             assertEquals(VerificationOutcome.Verified, written.verification)
@@ -73,7 +73,7 @@ class FlywayPgVectorTest {
         try {
             val workflow = FlywayMigrationWorkflow(ShadowDockerConfig(image = "postgres:16-alpine"))
             val ex = assertFailsWith<IllegalStateException> {
-                workflow.generate(schemas = listOf(vectorSchema), migrationsDir = dir, description = "vectors")
+                workflow.generateNextMigrationFile(schemas = listOf(vectorSchema), migrationsDir = dir, description = "vectors")
             }
             assertTrue("vector" in ex.message!!, ex.message ?: "")
             assertTrue("postgres:16-alpine" in ex.message!!, ex.message ?: "")

@@ -105,7 +105,7 @@ fun main(args: Array<String>) {
     try {
         when (command) {
             "validate" -> {
-                val result = workflow.validate(entitySchemas, migrationsDir)
+                val result = workflow.detectSchemaDrift(entitySchemas, migrationsDir)
                 if (result.hasDrift) {
                     println("Schema drift detected:")
                     for (op in result.ops) println("  - ${entkt.migrations.describeOp(op)}")
@@ -116,9 +116,10 @@ fun main(args: Array<String>) {
                 }
             }
             "generate" -> {
-                when (val result = workflow.generate(entitySchemas, migrationsDir, description, manualMode)) {
-                    is GenerateResult.NoChanges -> println("No schema changes detected.")
-                    is GenerateResult.Written -> {
+                val result = workflow.generateNextMigrationFile(entitySchemas, migrationsDir, description, manualMode)
+                when (result) {
+                    is MigrationGenerationResult.NoChanges -> println("No schema changes detected.")
+                    is MigrationGenerationResult.Written -> {
                         println("Generated migration: ${result.filePath}")
                         println("  ${result.ops.size} auto-generated operation(s)")
                         if (result.manual.isNotEmpty()) {
@@ -128,9 +129,16 @@ fun main(args: Array<String>) {
                 }
             }
             "verify" -> {
-                when (val result = workflow.generate(entitySchemas, migrationsDir, description, manualMode, verify = true)) {
-                    is GenerateResult.NoChanges -> println("No schema changes detected.")
-                    is GenerateResult.Written -> {
+                val result = workflow.generateNextMigrationFile(
+                    entitySchemas,
+                    migrationsDir,
+                    description,
+                    manualMode,
+                    verify = true,
+                )
+                when (result) {
+                    is MigrationGenerationResult.NoChanges -> println("No schema changes detected.")
+                    is MigrationGenerationResult.Written -> {
                         println("  ${result.ops.size} auto-generated operation(s)")
                         if (result.manual.isNotEmpty()) {
                             println("  ${result.manual.size} manual operation(s) — see file header")

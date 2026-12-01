@@ -125,6 +125,10 @@ This will:
 
 If your schemas already match the migrated database, no file is written.
 
+The new file's version is the highest existing version plus one. Versions
+can be any size, so a directory that uses timestamps
+(`V20261201093000__create_users.sql`) gets `V20261201093001__...` next.
+
 ### Validating for Drift
 
 ```bash

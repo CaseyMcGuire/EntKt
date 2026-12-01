@@ -120,11 +120,11 @@ class FlywayMigrationWorkflowTest {
         val dir = createTempDir()
         try {
             val e = assertFailsWith<IllegalArgumentException> {
-                createWorkflow().validate(listOf(longTable), dir)
+                createWorkflow().detectSchemaDrift(listOf(longTable), dir)
             }
             assertTrue("truncates" in (e.message ?: ""), "actionable message; was: ${e.message}")
             assertFailsWith<IllegalArgumentException> {
-                createWorkflow().generate(listOf(longTable), dir)
+                createWorkflow().generateNextMigrationFile(listOf(longTable), dir)
             }
         } finally {
             dir.toFile().deleteRecursively()
@@ -135,13 +135,13 @@ class FlywayMigrationWorkflowTest {
     fun `generate creates migration file for new schemas`() {
         val dir = createTempDir()
         try {
-            val result = createWorkflow().generate(
+            val result = createWorkflow().generateNextMigrationFile(
                 schemas = listOf(usersSchema),
                 migrationsDir = dir,
                 description = "initial",
             )
 
-            val written = result as GenerateResult.Written
+            val written = result as MigrationGenerationResult.Written
             assertTrue(written.filePath.toFile().exists())
             assertTrue(written.filePath.fileName.toString().startsWith("V1__"))
             assertTrue(written.ops.isNotEmpty())
@@ -159,20 +159,20 @@ class FlywayMigrationWorkflowTest {
         val dir = createTempDir()
         try {
             // Generate V1 matching usersSchema
-            val first = createWorkflow().generate(
+            val first = createWorkflow().generateNextMigrationFile(
                 schemas = listOf(usersSchema),
                 migrationsDir = dir,
                 description = "initial",
             )
-            assertTrue(first is GenerateResult.Written)
+            assertTrue(first is MigrationGenerationResult.Written)
 
             // Generate again with same schema — should find no drift
-            val second = createWorkflow().generate(
+            val second = createWorkflow().generateNextMigrationFile(
                 schemas = listOf(usersSchema),
                 migrationsDir = dir,
                 description = "no_changes",
             )
-            assertTrue(second is GenerateResult.NoChanges)
+            assertTrue(second is MigrationGenerationResult.NoChanges)
         } finally {
             dir.toFile().deleteRecursively()
         }
@@ -183,19 +183,19 @@ class FlywayMigrationWorkflowTest {
         val dir = createTempDir()
         try {
             // V1: users without bio
-            createWorkflow().generate(
+            createWorkflow().generateNextMigrationFile(
                 schemas = listOf(usersSchema),
                 migrationsDir = dir,
                 description = "initial",
             )
 
             // V2: users with nullable bio column
-            val second = createWorkflow().generate(
+            val second = createWorkflow().generateNextMigrationFile(
                 schemas = listOf(usersSchemaWithBio),
                 migrationsDir = dir,
                 description = "add_bio",
             )
-            val written = second as GenerateResult.Written
+            val written = second as MigrationGenerationResult.Written
             assertTrue(written.filePath.fileName.toString().startsWith("V2__"))
 
             val addColumnOps = written.ops.filterIsInstance<MigrationOp.AddColumn>()
@@ -211,7 +211,7 @@ class FlywayMigrationWorkflowTest {
         val dir = createTempDir()
         try {
             // V1: users without bio
-            createWorkflow().generate(
+            createWorkflow().generateNextMigrationFile(
                 schemas = listOf(usersSchema),
                 migrationsDir = dir,
                 description = "initial",
@@ -219,7 +219,7 @@ class FlywayMigrationWorkflowTest {
 
             // Adding a NOT NULL column requires manual migration
             assertFailsWith<ManualMigrationRequiredException> {
-                createWorkflow().generate(
+                createWorkflow().generateNextMigrationFile(
                     schemas = listOf(usersSchemaWithNotNullBio),
                     migrationsDir = dir,
                     description = "add_notnull_bio",
@@ -236,21 +236,21 @@ class FlywayMigrationWorkflowTest {
         val dir = createTempDir()
         try {
             // V1: users without bio
-            createWorkflow().generate(
+            createWorkflow().generateNextMigrationFile(
                 schemas = listOf(usersSchema),
                 migrationsDir = dir,
                 description = "initial",
             )
 
             // Add NOT NULL column with ACKNOWLEDGE_AND_ADVANCE
-            val result = createWorkflow().generate(
+            val result = createWorkflow().generateNextMigrationFile(
                 schemas = listOf(usersSchemaWithNotNullBio),
                 migrationsDir = dir,
                 description = "add_notnull_bio",
                 manualMode = ManualMode.ACKNOWLEDGE_AND_ADVANCE,
             )
 
-            val written = result as GenerateResult.Written
+            val written = result as MigrationGenerationResult.Written
             assertTrue(written.manual.isNotEmpty())
 
             val content = written.filePath.toFile().readText()
@@ -275,12 +275,12 @@ class FlywayMigrationWorkflowTest {
             // Generating with verify=true applies the DDL to the shadow DB,
             // re-introspects, and re-diffs — so any mismatch between the
             // rendered DEFAULT and the database-reported default surfaces here.
-            val result = createWorkflow().generate(
+            val result = createWorkflow().generateNextMigrationFile(
                 schemas = listOf(settingsSchema),
                 migrationsDir = dir,
                 description = "settings_with_defaults",
                 verify = true,
-            ) as GenerateResult.Written
+            ) as MigrationGenerationResult.Written
 
             val content = result.filePath.toFile().readText()
             assertTrue(content.contains("DEFAULT 'anon'"), content)
@@ -294,12 +294,12 @@ class FlywayMigrationWorkflowTest {
 
             // Re-running against the same schema must find no drift, proving
             // the desired/introspected default forms reconcile.
-            val second = createWorkflow().generate(
+            val second = createWorkflow().generateNextMigrationFile(
                 schemas = listOf(settingsSchema),
                 migrationsDir = dir,
                 description = "no_changes",
             )
-            assertTrue(second is GenerateResult.NoChanges, "unexpected drift: $second")
+            assertTrue(second is MigrationGenerationResult.NoChanges, "unexpected drift: $second")
         } finally {
             dir.toFile().deleteRecursively()
         }
@@ -330,14 +330,14 @@ class FlywayMigrationWorkflowTest {
                 edges = emptyMap(),
             )
 
-            createWorkflow().generate(schemas = listOf(noDefault), migrationsDir = dir, description = "initial")
+            createWorkflow().generateNextMigrationFile(schemas = listOf(noDefault), migrationsDir = dir, description = "initial")
 
-            val result = createWorkflow().generate(
+            val result = createWorkflow().generateNextMigrationFile(
                 schemas = listOf(withDefault),
                 migrationsDir = dir,
                 description = "add_default",
                 verify = true,
-            ) as GenerateResult.Written
+            ) as MigrationGenerationResult.Written
 
             val setDefaults = result.ops.filterIsInstance<MigrationOp.SetColumnDefault>()
             assertEquals(1, setDefaults.size)
@@ -374,13 +374,13 @@ class FlywayMigrationWorkflowTest {
                 edges = emptyMap(),
             )
 
-            createWorkflow().generate(schemas = listOf(base), migrationsDir = dir, description = "initial")
+            createWorkflow().generateNextMigrationFile(schemas = listOf(base), migrationsDir = dir, description = "initial")
 
             // The constant-backfilled unique column would make CREATE UNIQUE
             // INDEX fail on a populated table, so it must be a manual step —
             // the empty shadow DB can't see the conflict.
             val ex = assertFailsWith<ManualMigrationRequiredException> {
-                createWorkflow().generate(
+                createWorkflow().generateNextMigrationFile(
                     schemas = listOf(withUniqueDefaulted),
                     migrationsDir = dir,
                     description = "add_unique_code",
@@ -398,19 +398,19 @@ class FlywayMigrationWorkflowTest {
         val dir = createTempDir()
         try {
             // V1: users
-            createWorkflow().generate(
+            createWorkflow().generateNextMigrationFile(
                 schemas = listOf(usersSchema),
                 migrationsDir = dir,
                 description = "initial",
             )
 
             // Generate and verify V2: add nullable bio
-            val result = createWorkflow().generate(
+            val result = createWorkflow().generateNextMigrationFile(
                 schemas = listOf(usersSchemaWithBio),
                 migrationsDir = dir,
                 description = "add_bio",
                 verify = true,
-            ) as GenerateResult.Written
+            ) as MigrationGenerationResult.Written
 
             assertTrue(result.filePath.toFile().exists(), "Verified file should still exist")
         } finally {
@@ -423,14 +423,14 @@ class FlywayMigrationWorkflowTest {
         val dir = createTempDir()
         try {
             // V1: users without bio
-            createWorkflow().generate(
+            createWorkflow().generateNextMigrationFile(
                 schemas = listOf(usersSchema),
                 migrationsDir = dir,
                 description = "initial",
             )
 
             // Validate with bio added — should detect drift
-            val drift = createWorkflow().validate(
+            val drift = createWorkflow().detectSchemaDrift(
                 schemas = listOf(usersSchemaWithBio),
                 migrationsDir = dir,
             )
@@ -446,7 +446,7 @@ class FlywayMigrationWorkflowTest {
         val dir = createTempDir()
         try {
             // V1: create both users and posts
-            createWorkflow().generate(
+            createWorkflow().generateNextMigrationFile(
                 schemas = listOf(usersSchema, postsSchema),
                 migrationsDir = dir,
                 description = "initial",
@@ -454,7 +454,7 @@ class FlywayMigrationWorkflowTest {
 
             // Validate with only users — posts table was removed from schema
             // but still exists in the shadow DB after migrations
-            val drift = createWorkflow().validate(
+            val drift = createWorkflow().detectSchemaDrift(
                 schemas = listOf(usersSchema),
                 migrationsDir = dir,
             )
@@ -472,14 +472,14 @@ class FlywayMigrationWorkflowTest {
         val dir = createTempDir()
         try {
             // V1: create users
-            createWorkflow().generate(
+            createWorkflow().generateNextMigrationFile(
                 schemas = listOf(usersSchema),
                 migrationsDir = dir,
                 description = "initial",
             )
 
             // Validate with same schema — no drift
-            val drift = createWorkflow().validate(
+            val drift = createWorkflow().detectSchemaDrift(
                 schemas = listOf(usersSchema),
                 migrationsDir = dir,
             )
@@ -496,76 +496,118 @@ class FlywayMigrationWorkflowTest {
         val dir = createTempDir()
         try {
             // Generate V1
-            val first = createWorkflow().generate(
+            val first = createWorkflow().generateNextMigrationFile(
                 schemas = listOf(usersSchema),
                 migrationsDir = dir,
                 description = "create_users",
             )
-            assertTrue((first as GenerateResult.Written).filePath.fileName.toString().startsWith("V1__"))
+            assertTrue((first as MigrationGenerationResult.Written).filePath.fileName.toString().startsWith("V1__"))
 
             // Generate V2
-            val second = createWorkflow().generate(
+            val second = createWorkflow().generateNextMigrationFile(
                 schemas = listOf(usersSchema, postsSchema),
                 migrationsDir = dir,
                 description = "add_posts",
             )
-            assertTrue((second as GenerateResult.Written).filePath.fileName.toString().startsWith("V2__"))
+            assertTrue((second as MigrationGenerationResult.Written).filePath.fileName.toString().startsWith("V2__"))
 
             // Generate V3
-            val third = createWorkflow().generate(
+            val third = createWorkflow().generateNextMigrationFile(
                 schemas = listOf(usersSchemaWithBio, postsSchema),
                 migrationsDir = dir,
                 description = "add_bio",
             )
-            assertTrue((third as GenerateResult.Written).filePath.fileName.toString().startsWith("V3__"))
+            assertTrue((third as MigrationGenerationResult.Written).filePath.fileName.toString().startsWith("V3__"))
         } finally {
             dir.toFile().deleteRecursively()
         }
     }
 
     @Test
-    fun `nextVersion returns V1 for empty directory`() {
+    fun `calculateNextVersion returns V1 for empty directory`() {
         val dir = createTempDir()
         try {
-            assertEquals("V1", FlywayMigrationWorkflow.nextVersion(dir))
+            assertEquals("V1", FlywayMigrationWorkflow.calculateNextVersion(dir))
         } finally {
             dir.toFile().deleteRecursively()
         }
     }
 
     @Test
-    fun `nextVersion increments past existing files`() {
+    fun `calculateNextVersion increments past existing files`() {
         val dir = createTempDir()
         try {
             dir.resolve("V1__init.sql").toFile().writeText("-- v1")
             dir.resolve("V2__add_users.sql").toFile().writeText("-- v2")
-            assertEquals("V3", FlywayMigrationWorkflow.nextVersion(dir))
+            assertEquals("V3", FlywayMigrationWorkflow.calculateNextVersion(dir))
         } finally {
             dir.toFile().deleteRecursively()
         }
     }
 
     @Test
-    fun `nextVersion ignores non-SQL files`() {
+    fun `calculateNextVersion increments past versions too large for Int or Long`() {
+        val dir = createTempDir()
+        try {
+            dir.resolve("V1__init.sql").toFile().writeText("-- v1")
+            dir.resolve("V20261201093000__timestamp.sql").toFile().writeText("-- timestamp")
+            assertEquals("V20261201093001", FlywayMigrationWorkflow.calculateNextVersion(dir))
+
+            dir.resolve("V123456789012345678901234567890__huge.sql").toFile().writeText("-- huge")
+            assertEquals("V123456789012345678901234567891", FlywayMigrationWorkflow.calculateNextVersion(dir))
+        } finally {
+            dir.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `generate numbers the next migration after a timestamp version`() {
+        val dir = createTempDir()
+        try {
+            val first = createWorkflow().generateNextMigrationFile(
+                schemas = listOf(usersSchema),
+                migrationsDir = dir,
+                description = "create_users",
+            ) as MigrationGenerationResult.Written
+            Files.move(first.filePath, dir.resolve("V20261201093000__create_users.sql"))
+
+            // fw_posts references fw_users, so this only verifies if Flyway
+            // applies the new file after the timestamp-versioned one.
+            val second = createWorkflow().generateNextMigrationFile(
+                schemas = listOf(usersSchema, postsSchema),
+                migrationsDir = dir,
+                description = "add_posts",
+                verify = true,
+            ) as MigrationGenerationResult.Written
+
+            assertEquals("V20261201093001__add_posts.sql", second.filePath.fileName.toString())
+            assertEquals(VerificationOutcome.Verified, second.verification)
+        } finally {
+            dir.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `calculateNextVersion ignores non-SQL files`() {
         val dir = createTempDir()
         try {
             dir.resolve("V1__init.sql").toFile().writeText("-- v1")
             dir.resolve("V2.schema.json").toFile().writeText("{}")
             dir.resolve("V5_notes.txt").toFile().writeText("notes")
-            assertEquals("V2", FlywayMigrationWorkflow.nextVersion(dir))
+            assertEquals("V2", FlywayMigrationWorkflow.calculateNextVersion(dir))
         } finally {
             dir.toFile().deleteRecursively()
         }
     }
 
     @Test
-    fun `nextVersion scans nested directories`() {
+    fun `calculateNextVersion scans nested directories`() {
         val dir = createTempDir()
         try {
             dir.resolve("V1__init.sql").toFile().writeText("-- v1")
             val subdir = dir.resolve("sub").toFile().apply { mkdirs() }
             subdir.resolve("V3__nested.sql").writeText("-- v3")
-            assertEquals("V4", FlywayMigrationWorkflow.nextVersion(dir))
+            assertEquals("V4", FlywayMigrationWorkflow.calculateNextVersion(dir))
         } finally {
             dir.toFile().deleteRecursively()
         }
@@ -579,7 +621,7 @@ class FlywayMigrationWorkflowTest {
             dir.resolve("R__refresh_views.sql").toFile().writeText("-- repeatable")
 
             val ex = assertFailsWith<IllegalArgumentException> {
-                createWorkflow().validate(
+                createWorkflow().detectSchemaDrift(
                     schemas = listOf(usersSchema),
                     migrationsDir = dir,
                 )
@@ -593,7 +635,7 @@ class FlywayMigrationWorkflowTest {
 
     @Test
     fun `rejects baseline migrations`() {
-        // nextVersion() numbers only V*.sql, but Flyway replaces all
+        // calculateNextVersion() numbers only V*.sql, but Flyway replaces all
         // versioned migrations at or below the latest baseline on fresh
         // databases — a B above the latest V would make the next generated
         // migration apply on existing databases and be skipped on fresh
@@ -604,7 +646,7 @@ class FlywayMigrationWorkflowTest {
             dir.resolve("B2__baseline.sql").toFile().writeText("-- baseline")
 
             val ex = assertFailsWith<IllegalArgumentException> {
-                createWorkflow().validate(
+                createWorkflow().detectSchemaDrift(
                     schemas = listOf(usersSchema),
                     migrationsDir = dir,
                 )
@@ -624,7 +666,7 @@ class FlywayMigrationWorkflowTest {
             dir.resolve("beforeMigrate.sql").toFile().writeText("-- callback")
 
             val ex = assertFailsWith<IllegalArgumentException> {
-                createWorkflow().validate(
+                createWorkflow().detectSchemaDrift(
                     schemas = listOf(usersSchema),
                     migrationsDir = dir,
                 )
@@ -644,7 +686,7 @@ class FlywayMigrationWorkflowTest {
             dir.resolve("beforeMigrate__reset_sequences.sql").toFile().writeText("-- callback")
 
             val ex = assertFailsWith<IllegalArgumentException> {
-                createWorkflow().validate(
+                createWorkflow().detectSchemaDrift(
                     schemas = listOf(usersSchema),
                     migrationsDir = dir,
                 )
@@ -665,7 +707,7 @@ class FlywayMigrationWorkflowTest {
             subdir.resolve("R__refresh_views.sql").writeText("-- repeatable")
 
             val ex = assertFailsWith<IllegalArgumentException> {
-                createWorkflow().validate(
+                createWorkflow().detectSchemaDrift(
                     schemas = listOf(usersSchema),
                     migrationsDir = dir,
                 )
@@ -685,7 +727,7 @@ class FlywayMigrationWorkflowTest {
             dir.resolve("beforeBaseline.sql").toFile().writeText("-- callback")
 
             val ex = assertFailsWith<IllegalArgumentException> {
-                createWorkflow().validate(
+                createWorkflow().detectSchemaDrift(
                     schemas = listOf(usersSchema),
                     migrationsDir = dir,
                 )
@@ -702,13 +744,13 @@ class FlywayMigrationWorkflowTest {
         val dir = createTempDir()
         try {
             // Generate both users and posts (posts references users)
-            val result = createWorkflow().generate(
+            val result = createWorkflow().generateNextMigrationFile(
                 schemas = listOf(usersSchema, postsSchema),
                 migrationsDir = dir,
                 description = "initial",
             )
 
-            val written = result as GenerateResult.Written
+            val written = result as MigrationGenerationResult.Written
             val content = written.filePath.toFile().readText()
             // users table should appear before posts table in the SQL
             val usersIdx = content.indexOf("fw_users")
@@ -724,7 +766,7 @@ class FlywayMigrationWorkflowTest {
         val dir = createTempDir()
         try {
             // V1: create users and posts
-            createWorkflow().generate(
+            createWorkflow().generateNextMigrationFile(
                 schemas = listOf(usersSchema, postsSchema),
                 migrationsDir = dir,
                 description = "initial",
@@ -733,7 +775,7 @@ class FlywayMigrationWorkflowTest {
             // Validate with only users schema, but exclude fw_posts from management.
             // The workflow should NOT report fw_posts as drift because it's excluded.
             val workflow = FlywayMigrationWorkflow(excludeTables = setOf("fw_posts"))
-            val drift = workflow.validate(
+            val drift = workflow.detectSchemaDrift(
                 schemas = listOf(usersSchema),
                 migrationsDir = dir,
             )

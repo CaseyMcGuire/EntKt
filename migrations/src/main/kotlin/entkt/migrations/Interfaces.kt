@@ -5,6 +5,7 @@ package entkt.migrations
 import entkt.runtime.driver.IdStrategy
 import entkt.schema.ColumnStorage
 import entkt.schema.FieldType
+import java.math.BigInteger
 
 const val MANUAL_STEPS_MARKER = "!! MANUAL STEPS REQUIRED !!"
 
@@ -124,12 +125,12 @@ fun describeOp(op: MigrationOp): String = when (op) {
 }
 
 /**
- * Extract the integer version number from a filename like `V3__foo.sql`.
- * Returns null if the name doesn't match.
+ * Extract the version number from a filename like `V3__foo.sql`, whatever
+ * its size. Returns null if the name doesn't match.
  */
-fun parseVersionNumber(filename: String): Int? {
+fun parseVersionNumber(filename: String): BigInteger? {
     val match = Regex("^V(\\d+)").find(filename) ?: return null
-    return match.groupValues[1].toIntOrNull()
+    return match.groupValues[1].toBigIntegerOrNull()
 }
 
 class ManualMigrationRequiredException(

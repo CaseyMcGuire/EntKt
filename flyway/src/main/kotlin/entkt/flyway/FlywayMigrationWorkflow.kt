@@ -16,6 +16,7 @@ import org.flywaydb.core.Flyway
 import org.postgresql.ds.PGSimpleDataSource
 import org.testcontainers.postgresql.PostgreSQLContainer
 import org.testcontainers.utility.DockerImageName
+import java.math.BigInteger
 import java.nio.file.Path
 import javax.sql.DataSource
 
@@ -46,10 +47,10 @@ class FlywayMigrationWorkflow(
      * migrations, introspects the result, and diffs against the
      * desired schemas.
      */
-    fun validate(
+    fun detectSchemaDrift(
         schemas: List<EntitySchema>,
         migrationsDir: Path,
-    ): DriftResult {
+    ): SchemaDriftResult {
         // Preflight before any database work: a name PostgreSQL would
         // silently truncate must fail here, not after a shadow
         // container has been started and migrations replayed.
@@ -57,7 +58,7 @@ class FlywayMigrationWorkflow(
         rejectUnsupportedMigrations(migrationsDir)
         return withShadowDatabase { dataSource ->
             val diff = diffAgainstShadow(dataSource, schemas, migrationsDir)
-            DriftResult(ops = diff.ops, manual = diff.manual)
+            SchemaDriftResult(ops = diff.ops, manual = diff.manual)
         }
     }
 
@@ -72,14 +73,14 @@ class FlywayMigrationWorkflow(
      *   the newly generated file) and asserts no drift remains. If
      *   verification fails, the generated file is deleted.
      */
-    fun generate(
+    fun generateNextMigrationFile(
         schemas: List<EntitySchema>,
         migrationsDir: Path,
         description: String = "migration",
         manualMode: ManualMode = ManualMode.FAIL,
         verify: Boolean = false,
-    ): GenerateResult {
-        // Same preflight as [validate]: fail on truncatable names
+    ): MigrationGenerationResult {
+        // Same preflight as [detectSchemaDrift]: fail on truncatable names
         // before starting the shadow container.
         requireIdentifiersWithinPostgresLimit(schemas)
         rejectUnsupportedMigrations(migrationsDir)
@@ -92,12 +93,12 @@ class FlywayMigrationWorkflow(
             }
 
             if (diff.ops.isEmpty() && diff.manual.isEmpty()) {
-                return@withShadowDatabase GenerateResult.NoChanges
+                return@withShadowDatabase MigrationGenerationResult.NoChanges
             }
 
             // Write the next migration file
             migrationsDir.toFile().mkdirs()
-            val version = nextVersion(migrationsDir)
+            val version = calculateNextVersion(migrationsDir)
             val slug = description.replace(Regex("[^a-zA-Z0-9_.-]"), "_")
             val filename = "${version}__${slug}.sql"
             val filePath = migrationsDir.resolve(filename)
@@ -128,7 +129,7 @@ class FlywayMigrationWorkflow(
                 }
             }
 
-            GenerateResult.Written(filePath = filePath, ops = diff.ops, manual = diff.manual, verification = verification)
+            MigrationGenerationResult.Written(filePath = filePath, ops = diff.ops, manual = diff.manual, verification = verification)
         }
     }
 
@@ -181,8 +182,8 @@ class FlywayMigrationWorkflow(
         val flyway = configureFlyway(dataSource, migrationsDir)
         flyway.migrate()
 
-        val shadowTables = listManagedTables(dataSource)
-        val introspectionSet = desired.tables.keys + shadowTables
+        val shadowTableNames = fetchManagedTableNames(dataSource)
+        val introspectionSet = desired.tables.keys + shadowTableNames
         val introspector = PostgresIntrospector(dataSource, typeMapper)
         val current = introspector.introspect(introspectionSet)
 
@@ -238,7 +239,7 @@ class FlywayMigrationWorkflow(
      * 2. Remove the Flyway history table
      * 3. Remove any [excludeTables]
      */
-    private fun listManagedTables(dataSource: DataSource): Set<String> {
+    private fun fetchManagedTableNames(dataSource: DataSource): Set<String> {
         val allTables = mutableSetOf<String>()
         dataSource.connection.use { conn ->
             conn.prepareStatement(
@@ -279,9 +280,9 @@ class FlywayMigrationWorkflow(
         }
 
         // Baseline migrations replace all versioned migrations at or below
-        // their version on fresh databases, but nextVersion() numbers only
-        // V*.sql — a baseline above the latest V would make the next
-        // generated migration silently ignored on fresh databases while
+        // their version on fresh databases, but calculateNextVersion()
+        // numbers only V*.sql — a baseline above the latest V would make the
+        // next generated migration silently ignored on fresh databases while
         // existing ones apply it, so old and new deployments diverge.
         val baselines = sqlFiles.filter { BASELINE_MIGRATION_PATTERN.matches(it.name) }
         if (baselines.isNotEmpty()) {
@@ -346,18 +347,18 @@ class FlywayMigrationWorkflow(
             "beforeconnect", "afterconnect",
         )
 
-        internal fun nextVersion(dir: Path): String {
+        internal fun calculateNextVersion(dir: Path): String {
             val root = dir.toFile()
             val maxVersion = if (root.isDirectory) {
                 root.walk()
                     .filter { it.isFile && it.name.endsWith(".sql") }
                     .mapNotNull { parseVersionNumber(it.name) }
                     .maxOrNull()
-                    ?: 0
+                    ?: BigInteger.ZERO
             } else {
-                0
+                BigInteger.ZERO
             }
-            return "V${maxVersion + 1}"
+            return "V${maxVersion + BigInteger.ONE}"
         }
     }
 
