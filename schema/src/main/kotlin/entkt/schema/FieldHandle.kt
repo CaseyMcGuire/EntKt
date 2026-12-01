@@ -7,7 +7,8 @@ package entkt.schema
  *
  * [FieldHandle] extends this with type information for FK validation.
  * [BelongsToBuilder.fk] returns this directly since the synthesized FK
- * column's type is not known until finalization.
+ * column's type is not known until finalization. [EntId] implements it so
+ * a schema's own `id` can be indexed.
  */
 interface IndexableColumn {
     val fieldName: String

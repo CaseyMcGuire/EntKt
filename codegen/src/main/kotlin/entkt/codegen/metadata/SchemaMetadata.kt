@@ -88,11 +88,15 @@ internal fun fieldColumnMap(schema: EntSchema): Map<String, String> {
 }
 
 /**
- * Like [fieldColumnMap] but also includes synthesized edge FK columns.
- * Used for index resolution, where indexes may target edge FK columns.
+ * Like [fieldColumnMap] but also includes the id column and synthesized
+ * edge FK columns. Used for index resolution, where indexes may target
+ * the id or an edge FK column.
  */
 internal fun indexableColumnMap(schema: EntSchema, schemaNames: Map<EntSchema, String>): Map<String, String> {
     val base = fieldColumnMap(schema).toMutableMap()
+    // Add the primary key column so an index can include it.
+    val idColumn = schema.id.fieldName
+    base[idColumn] = idColumn
     for (fk in computeEdgeFks(schema, schemaNames)) {
         base[fk.columnName] = fk.columnName
     }

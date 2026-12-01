@@ -73,3 +73,4 @@ same order that `include(...)` appears.
 ## Indexes
 
 `index("name", field1, field2)` + `.unique()` + `.where(predicate)` (partial indexes).
+A column is a field, an edge's `.fk`, or the schema's `id`.

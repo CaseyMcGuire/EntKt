@@ -77,7 +77,8 @@ abstract class EntSchema(
 
     /**
      * The primary key: its type and how values are assigned. Every schema
-     * declares one, for example `override val id = EntId.long()`.
+     * declares one, for example `override val id = EntId.long()`. Pass it
+     * to `index(...)` to include the id column in an index.
      */
     abstract val id: EntId
 
@@ -544,6 +545,7 @@ abstract class EntSchema(
             edge.resolve(registry, this::class)
         }
         validateIndexDeclarationBindings()
+        validateIndexIdColumns()
         // Freeze all builders so mutations after finalization are rejected
         for (field in _fields) { field.frozen = true }
         for (edge in _edges) { edge.frozen = true }
@@ -596,9 +598,10 @@ abstract class EntSchema(
      * `val x: FieldHandle<String> by lazy { string("col") }` declares a
      * field whose property type mentions no builder at all.
      *
-     * [IndexableColumn] is included even though `belongsTo(...).fk`
-     * legitimately yields one that is not a declaration. That case is
-     * separated by value rather than by type — see [holdsFkColumnHandle].
+     * [IndexableColumn] is included even though `belongsTo(...).fk` and
+     * the schema's [id] are legitimately of that type without being
+     * declarations. Those cases are separated by value rather than by
+     * type — see [holdsColumnReference].
      */
     private fun isDeclarationType(type: KClass<*>): Boolean =
         type.isSubclassOf(FieldBuilder::class) ||
@@ -611,14 +614,15 @@ abstract class EntSchema(
             type == ManyToManyHandle::class
 
     /**
-     * True when [prop] holds an FK column handle (`belongsTo(...).fk`),
-     * which is an [IndexableColumn] but not a declaration — it exists to
-     * be passed to `index(...)`.
+     * True when [prop] holds a reference to a column that another
+     * declaration already provides: an FK column handle
+     * (`belongsTo(...).fk`) or an [EntId]. Both are [IndexableColumn]s
+     * but not declarations — they exist to be passed to `index(...)`.
      *
-     * Distinguishing it by *value* rather than by type is what lets the
+     * Distinguishing them by *value* rather than by type is what lets the
      * unbound-declaration check cover `val x: IndexableColumn by lazy {
      * string("col") }` — which silently drops a column — while still
-     * accepting `val ownerFk = writer.fk`.
+     * accepting `val ownerFk = writer.fk` and `val pk: IndexableColumn = id`.
      *
      * Reads the Java backing field, never a getter, so inspecting a
      * property cannot register a declaration as a side effect. A
@@ -626,12 +630,12 @@ abstract class EntSchema(
      * false and stays subject to the unbound check — which is exactly
      * the `by lazy` case.
      */
-    private fun holdsFkColumnHandle(prop: kotlin.reflect.KProperty1<*, *>): Boolean {
+    private fun holdsColumnReference(prop: kotlin.reflect.KProperty1<*, *>): Boolean {
         val javaField = prop.javaField ?: return false
         return try {
             javaField.isAccessible = true
-            @Suppress("UNCHECKED_CAST")
-            (javaField.get(this) as? IndexableColumn) is FkColumn
+            val value = javaField.get(this)
+            value is FkColumn || value is EntId
         } catch (_: Exception) {
             false
         }
@@ -701,7 +705,7 @@ abstract class EntSchema(
             if (!isDeclarationType(returnType)) continue
             if (prop.name in boundOnSchema) continue
             @Suppress("UNCHECKED_CAST")
-            if (holdsFkColumnHandle(prop as kotlin.reflect.KProperty1<Any, *>)) continue
+            if (holdsColumnReference(prop as kotlin.reflect.KProperty1<Any, *>)) continue
             error(
                 "Schema '$schemaName': property '${prop.name}' holds a schema builder but never " +
                     "bound a declaration name. Declare it directly with `by` — for example " +
@@ -742,6 +746,14 @@ abstract class EntSchema(
                 "Schema '$schemaName': index declaration '$name' is not declared on '$schemaName' itself. " +
                     "Declare it on the concrete schema class or contribute it through an included mixin."
             }
+        }
+    }
+
+    /** An id passed to `index(...)` must be this schema's own. */
+    private fun validateIndexIdColumns() {
+        val schemaName = this::class.simpleName ?: "<anonymous>"
+        for (index in _indexes) {
+            index.validateIdColumns(id, schemaName)
         }
     }
 

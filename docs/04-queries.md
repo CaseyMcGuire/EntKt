@@ -214,6 +214,18 @@ client.posts.indexes
     .all(viewerContext)
 ```
 
+An index that includes the schema's `id`, such as
+`index("idx_posts_author_id_id", authorId, id)`, gets the same stages for
+the id column. That suits paging through one author's posts by id:
+
+```kotlin
+client.posts.indexes
+    .authorId(userId)
+    .id { lt(cursor) }
+    .query { orderBy(Post.id.desc()); limit(50) }
+    .all(viewerContext)
+```
+
 ### The unique terminal
 
 When a bound prefix exactly matches a non-nullable **unique** index, the

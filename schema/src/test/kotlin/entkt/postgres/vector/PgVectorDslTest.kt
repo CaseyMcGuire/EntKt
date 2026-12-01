@@ -76,6 +76,17 @@ class PgVectorDslTest {
     }
 
     @Test
+    fun `postgresVectorIndex on the id is rejected at declaration`() {
+        val err = assertFailsWith<IllegalArgumentException> {
+            object : EntSchema("vid", clientName = "vid") {
+                override val id = EntId.long()
+                val i = postgresVectorIndex("i", id)
+            }
+        }
+        assertTrue("requires a pgvector column" in (err.message ?: ""), err.message ?: "")
+    }
+
+    @Test
     fun `postgresVectorIndex on a column wider than 2000 dimensions is rejected`() {
         val err = assertFailsWith<IllegalArgumentException> {
             object : EntSchema("big", clientName = "big") {

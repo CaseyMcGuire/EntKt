@@ -65,8 +65,36 @@ class IndexBuilder internal constructor(
         this.with = with
     }
 
+    /**
+     * Reject an [EntId] column that is not [schemaId]. Runs at schema
+     * finalization, the first point where the schema's `id` is safe to read.
+     * Ids are compared by value: a schema may declare `id` with a getter, and
+     * then every read returns a new, equal instance.
+     */
+    internal fun validateIdColumns(schemaId: EntId, schemaName: String) {
+        for (column in columns) {
+            if (column !is EntId) {
+                continue
+            }
+            check(column == schemaId) {
+                "Schema '$schemaName': index '$name' includes $column, which is not this schema's id " +
+                    "($schemaId). Pass the schema's own `id` to index(...)."
+            }
+        }
+    }
+
     fun build(): Index {
         require(columns.isNotEmpty()) { "Index must have at least one field" }
+        // The primary key already indexes the id on its own. A second index
+        // over only the id is different from it only when it is partial,
+        // because it then covers fewer rows.
+        val coversOnlyTheId = columns.size == 1 && columns[0] is EntId
+        if (coversOnlyTheId) {
+            require(where != null) {
+                "Index '$name' covers only the id, which the primary key already indexes. " +
+                    "Add another column, or make the index partial with .where(...)"
+            }
+        }
         // Typed JSON columns can't be indexed in V1 (whole-document equality and
         // JSON indexes are deferred); reject them in any index, unique or not.
         val jsonColumn = columns.firstOrNull { (it as? FieldHandle<*>)?.fieldType == FieldType.JSON }

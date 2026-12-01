@@ -330,6 +330,20 @@ class DelegateBindingTest {
     }
 
     @Test
+    fun `the schema id held in an IndexableColumn-typed val is not treated as a declaration`() {
+        // Like `writer.fk`, the id names a column that already exists, so
+        // a second name for it drops nothing.
+        val schema = object : EntSchema("pk_aliases", clientName = "pkAliases") {
+            override val id = EntId.long()
+            val tenantId by long("tenant_id")
+            val pk: IndexableColumn = id
+            val byTenant = index("idx_pk_aliases_tenant_id", tenantId, pk)
+        }
+        finalized(schema)
+        assertEquals(listOf("tenant_id", "id"), schema.indexes().single().fields)
+    }
+
+    @Test
     fun `a foreign object cannot bind a declaration name`() {
         // The delegate receiver is an unrelated class, so the name comes
         // from outside the schema entirely.

@@ -775,7 +775,8 @@ Constraint and index rules:
 ## Indexes
 
 Indexes are declared as property declarations using field handles.
-For synthesized FK columns, use `.fk` on the edge declaration:
+For synthesized FK columns, use `.fk` on the edge declaration. For the
+primary key column, pass the schema's own `id`:
 
 ```kotlin
 class User : EntSchema("users", clientName = "users") {
@@ -799,10 +800,23 @@ class Friendship : EntSchema("friendships", clientName = "friendships") {
 
     val idx = index("idx_requester_recipient", requester.fk, recipient.fk).unique()
 }
+
+// Index that includes the primary key, using the schema's id
+class Post : EntSchema("posts", clientName = "posts") {
+    override val id = EntId.int()
+
+    val author by belongsTo<User>("author_id")
+
+    val byAuthor = index("idx_posts_author_id_id", author.fk, id)
+}
 ```
 
 Single-column unique constraints are simpler -- just use `.unique()` on the
 field directly. The index name is the first argument and is required.
+
+The `id` can sit at any position in the column list. An index on the `id`
+alone is rejected, because the primary key already indexes it, unless it is
+a [partial index](#partial-indexes).
 
 Declared indexes also generate type-safe, index-friendly read helpers under
 the repo's `indexes` namespace

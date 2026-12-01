@@ -148,6 +148,26 @@ class PostgresDdlTest {
     }
 
     @Test
+    fun `an index can include the id column`() {
+        class Chat : EntSchema("chats", clientName = "chats") {
+            override val id = EntId.long()
+        }
+        class Message : EntSchema("messages", clientName = "messages") {
+            override val id = EntId.long()
+            val chat by belongsTo<Chat>("chat_id")
+            val processedAt by instant("processed_at").nullable()
+            val byChat = index("idx_messages_chat_id_id", chat.fk, id)
+            val unprocessed = index("idx_messages_unprocessed", id).where("processed_at IS NULL")
+        }
+        val ddl = renderDdl(Chat(), Message()).joinToString("\n")
+        assertContains(ddl, "CREATE INDEX \"idx_messages_chat_id_id\" ON \"messages\" (\"chat_id\", \"id\")")
+        assertContains(
+            ddl,
+            "CREATE INDEX \"idx_messages_unprocessed\" ON \"messages\" (\"id\") WHERE processed_at IS NULL",
+        )
+    }
+
+    @Test
     fun `basic table with auto-increment int id`() {
         class Users : EntSchema("users", clientName = "userses") {
             override val id = EntId.int()
