@@ -50,43 +50,6 @@ abstract class EntSchema(
     val comment: String? = null,
 ) {
 
-    init {
-        validateName(tableName, "Table")
-        validateApiName(clientName, "Client name")
-    }
-
-    @PublishedApi
-    internal val _fields: MutableList<FieldBuilder<*, *>> = mutableListOf()
-
-    @PublishedApi
-    internal val _edges: MutableList<EdgeBuilderBase> = mutableListOf()
-
-    @PublishedApi
-    internal val _indexes: MutableList<IndexBuilder> = mutableListOf()
-
-    private var _finalized = false
-
-    val isFinalized: Boolean get() = _finalized
-
-    /**
-     * Total number of registered field, edge, and index declarations.
-     * Used by edge resolution to detect computed-getter properties that
-     * create new declarations as a side effect of [KProperty1.get].
-     */
-    internal val declarationCount: Int get() = _fields.size + _edges.size + _indexes.size
-
-    /**
-     * The primary key: its type and how values are assigned. Every schema
-     * declares one, for example `override val id = EntId.long()`. Pass it
-     * to `index(...)` to include the id column in an index.
-     */
-    abstract val id: EntId
-
-    @PublishedApi
-    internal fun checkNotFinalized() {
-        check(!_finalized) { "Schema '${this::class.simpleName}' cannot add declarations after finalization" }
-    }
-
     companion object {
         private val VALID_NAME = Regex("^[a-z][a-z0-9]*(_[a-z0-9]+)*$")
 
@@ -151,10 +114,32 @@ abstract class EntSchema(
         }
     }
 
+    init {
+        validateName(tableName, "Table")
+        validateApiName(clientName, "Client name")
+    }
+
+    private val fieldBuilders: MutableList<FieldBuilder<*, *>> = mutableListOf()
+    private val edgeBuilders: MutableList<EdgeBuilderBase> = mutableListOf()
+    private val indexBuilders: MutableList<IndexBuilder> = mutableListOf()
+
+    var isFinalized: Boolean = false
+        private set
+
+    internal val declarationCount: Int get() = fieldBuilders.size + edgeBuilders.size + indexBuilders.size
+
+    /** The primary key */
+    abstract val id: EntId
+
+    @PublishedApi
+    internal fun checkNotFinalized() {
+        check(!isFinalized) { "Schema '${this::class.simpleName}' cannot add declarations after finalization" }
+    }
+
     // ── Field builder methods ──────────────────────────────────────
 
     private fun <T : FieldBuilder<*, *>> registerField(builder: T): T =
-        builder.also { validateName(it.fieldName, "Field"); checkNotFinalized(); it.declarationOwner = this; _fields.add(it) }
+        builder.also { validateName(it.fieldName, "Field"); checkNotFinalized(); it.declarationOwner = this; fieldBuilders.add(it) }
 
     protected fun string(name: String): StringFieldBuilder = registerField(StringFieldBuilder(name))
     protected fun bool(name: String): BoolFieldBuilder = registerField(BoolFieldBuilder(name))
@@ -199,7 +184,7 @@ abstract class EntSchema(
             checkNotFinalized()
             it.setEnumClass(enumClass)
             it.declarationOwner = this
-            _fields.add(it)
+            fieldBuilders.add(it)
         }
 
     /**
@@ -258,7 +243,7 @@ abstract class EntSchema(
             validateJsonType(name, type)
             it.setJsonType(type)
             it.declarationOwner = this
-            _fields.add(it)
+            fieldBuilders.add(it)
         }
 
     /**
@@ -325,7 +310,7 @@ abstract class EntSchema(
                 ),
             )
             it.declarationOwner = this
-            _fields.add(it)
+            fieldBuilders.add(it)
         }
     }
 
@@ -359,7 +344,7 @@ abstract class EntSchema(
     internal fun <Target : EntSchema> belongsTo(
         column: String,
         target: KClass<Target>,
-    ): BelongsToBuilder<Target> = BelongsToBuilder<Target>(column, target).also { validateName(column, "FK column"); checkNotFinalized(); it.declarationOwner = this; _edges.add(it) }
+    ): BelongsToBuilder<Target> = BelongsToBuilder<Target>(column, target).also { validateName(column, "FK column"); checkNotFinalized(); it.declarationOwner = this; edgeBuilders.add(it) }
 
     /** Declare an inverse to-many relationship named by its delegated Kotlin property. */
     protected inline fun <reified Target : EntSchema> hasMany(): HasManyBuilder<Target> =
@@ -371,7 +356,7 @@ abstract class EntSchema(
     ): HasManyBuilder<Target> = HasManyBuilder<Target>(target).also {
         checkNotFinalized()
         it.declarationOwner = this
-        _edges.add(it)
+        edgeBuilders.add(it)
     }
 
     /** Declare an inverse zero-or-one relationship named by its delegated Kotlin property. */
@@ -384,7 +369,7 @@ abstract class EntSchema(
     ): HasOneBuilder<Target> = HasOneBuilder<Target>(target).also {
         checkNotFinalized()
         it.declarationOwner = this
-        _edges.add(it)
+        edgeBuilders.add(it)
     }
 
     /** Declare a junction-backed relationship named by its delegated Kotlin property. */
@@ -397,7 +382,7 @@ abstract class EntSchema(
     ): ManyToManyBuilder<Target> = ManyToManyBuilder<Target>(target).also {
         checkNotFinalized()
         it.declarationOwner = this
-        _edges.add(it)
+        edgeBuilders.add(it)
     }
 
     // ── Index builder methods ──────────────────────────────────────
@@ -418,7 +403,7 @@ abstract class EntSchema(
                 }
             }
         }
-        return IndexBuilder(name, fields.toList()).also { it.declarationOwner = this; _indexes.add(it) }
+        return IndexBuilder(name, fields.toList()).also { it.declarationOwner = this; indexBuilders.add(it) }
     }
 
     /**
@@ -453,7 +438,7 @@ abstract class EntSchema(
             "postgresVectorIndex('$name') on '${field.fieldName}': pgvector HNSW/IVFFlat indexes " +
                 "support at most 2000 dimensions, but the column is ${native.dimensions}-dimensional"
         }
-        return IndexBuilder(name, listOf(field), isVectorIndex = true).also { it.declarationOwner = this; _indexes.add(it) }
+        return IndexBuilder(name, listOf(field), isVectorIndex = true).also { it.declarationOwner = this; indexBuilders.add(it) }
     }
 
     @PublishedApi internal fun indexForMixin(name: String, vararg fields: IndexableColumn): IndexBuilder =
@@ -490,7 +475,7 @@ abstract class EntSchema(
             .map { it.name }
             .toSet()
 
-        val boundHere: Set<String> = _fields
+        val boundHere: Set<String> = fieldBuilders
             .asSequence()
             .filter { it.declarationMixinClass == mixinClass }
             .mapNotNull { it.declarationName }
@@ -514,7 +499,7 @@ abstract class EntSchema(
 
         // A declaration that bound through this mixin but is declared on
         // a superclass of it — V1 binds only direct declarations.
-        val namedIndexes = _indexes
+        val namedIndexes = indexBuilders
             .filter { it.declarationMixinClass == mixinClass }
             .mapNotNull { it.declarationName }
         for (name in boundHere + namedIndexes) {
@@ -539,18 +524,18 @@ abstract class EntSchema(
      * [edges], or [indexes] are accessed.
      */
     fun finalize(registry: Map<KClass<out EntSchema>, EntSchema>) {
-        check(!_finalized) { "Schema '${this::class.simpleName}' has already been finalized" }
+        check(!isFinalized) { "Schema '${this::class.simpleName}' has already been finalized" }
         validateDeclarationBindings()
-        for (edge in _edges) {
+        for (edge in edgeBuilders) {
             edge.resolve(registry, this::class)
         }
         validateIndexDeclarationBindings()
         validateIndexIdColumns()
         // Freeze all builders so mutations after finalization are rejected
-        for (field in _fields) { field.frozen = true }
-        for (edge in _edges) { edge.frozen = true }
-        for (index in _indexes) { index.frozen = true }
-        _finalized = true
+        for (field in fieldBuilders) { field.frozen = true }
+        for (edge in edgeBuilders) { edge.frozen = true }
+        for (index in indexBuilders) { index.frozen = true }
+        isFinalized = true
     }
 
     /**
@@ -562,13 +547,13 @@ abstract class EntSchema(
      * a declaration name or never bound. Two things still need checking:
      *
      *  1. **Registered but unbound** — `val x = string("col")` builds and
-     *     registers a real field that names nothing. Walking [_fields] and
-     *     [_edges] catches it, including programmatic registration with no
+     *     registers a real field that names nothing. Walking [fieldBuilders] and
+     *     [edgeBuilders] catches it, including programmatic registration with no
      *     property at all.
      *
      *  2. **Declared but never registered** — `val x by lazy { string("col") }`
      *     never runs the builder during construction, so the field is
-     *     absent from [_fields] entirely and (1) cannot see it. Walking the
+     *     absent from [fieldBuilders] entirely and (1) cannot see it. Walking the
      *     class's *declared properties* and looking for builder-typed ones
      *     that never bound catches it. This reads declared return types
      *     only; it never invokes a getter, so a computed getter cannot
@@ -646,8 +631,8 @@ abstract class EntSchema(
 
         // (1) Registered builders that never bound to a property.
         val unbound = buildList {
-            for (f in _fields) if (f.declarationName == null) add("field '${f.fieldName}'")
-            for (e in _edges) if (e.declarationName == null) add("edge '${e.diagnosticName}'")
+            for (f in fieldBuilders) if (f.declarationName == null) add("field '${f.fieldName}'")
+            for (e in edgeBuilders) if (e.declarationName == null) add("edge '${e.diagnosticName}'")
         }
         if (unbound.isNotEmpty()) {
             error(
@@ -675,8 +660,8 @@ abstract class EntSchema(
                 )
             }
         }
-        for (f in _fields) claim(f.declarationName!!, "field '${f.fieldName}'")
-        for (e in _edges) claim(e.declarationName!!, "edge '${e.edgeName}'")
+        for (f in fieldBuilders) claim(f.declarationName!!, "field '${f.fieldName}'")
+        for (e in edgeBuilders) claim(e.declarationName!!, "edge '${e.edgeName}'")
 
         // (2) Builder-typed properties on the concrete class that never
         // bound, and bound declarations with no property on this class.
@@ -692,8 +677,8 @@ abstract class EntSchema(
         // would vouch for an unbound host `val title`, and the host's
         // column would vanish silently.
         val boundOnSchema: Set<String> = buildSet {
-            for (f in _fields) if (!f.declarationFromMixin) f.declarationName?.let { add(it) }
-            for (e in _edges) if (!e.declarationFromMixin) e.declarationName?.let { add(it) }
+            for (f in fieldBuilders) if (!f.declarationFromMixin) f.declarationName?.let { add(it) }
+            for (e in edgeBuilders) if (!e.declarationFromMixin) e.declarationName?.let { add(it) }
         }
 
         // `memberProperties`, not `declaredMemberProperties`: an unbound
@@ -716,8 +701,8 @@ abstract class EntSchema(
         }
 
         for ((name, what) in byDeclaration) {
-            val fromMixin = _fields.any { it.declarationName == name && it.declarationFromMixin } ||
-                _edges.any { it.declarationName == name && it.declarationFromMixin }
+            val fromMixin = fieldBuilders.any { it.declarationName == name && it.declarationFromMixin } ||
+                edgeBuilders.any { it.declarationName == name && it.declarationFromMixin }
             if (fromMixin || name in declaredHere) continue
             error(
                 "Schema '$schemaName': $what is bound to declaration '$name', which is not " +
@@ -736,7 +721,7 @@ abstract class EntSchema(
             .map { it.name }
             .toSet()
         val seen = mutableSetOf<String>()
-        for (index in _indexes) {
+        for (index in indexBuilders) {
             val name = index.declarationName ?: continue
             check(seen.add(name)) {
                 "Schema '$schemaName': index declaration name '$name' is claimed by multiple indexes. " +
@@ -752,7 +737,7 @@ abstract class EntSchema(
     /** An id passed to `index(...)` must be this schema's own. */
     private fun validateIndexIdColumns() {
         val schemaName = this::class.simpleName ?: "<anonymous>"
-        for (index in _indexes) {
+        for (index in indexBuilders) {
             index.validateIdColumns(id, schemaName)
         }
     }
@@ -760,7 +745,7 @@ abstract class EntSchema(
     // ── Accessors (post-finalization) ──────────────────────────────
 
     fun fields(): List<Field> {
-        val built = _fields.map { it.build() }
+        val built = fieldBuilders.map { it.build() }
         val seen = mutableSetOf<String>()
         for (field in built) {
             require(seen.add(field.name)) {
@@ -771,9 +756,9 @@ abstract class EntSchema(
     }
 
     fun edges(): List<Edge> {
-        if (_edges.isEmpty()) return emptyList()
-        check(_finalized) { "Schema '${this::class.simpleName}' must be finalized before accessing edges" }
-        val built = _edges.map { it.build() }
+        if (edgeBuilders.isEmpty()) return emptyList()
+        check(isFinalized) { "Schema '${this::class.simpleName}' must be finalized before accessing edges" }
+        val built = edgeBuilders.map { it.build() }
         val seen = mutableSetOf<String>()
         for (edge in built) {
             require(seen.add(edge.name)) {
@@ -784,7 +769,7 @@ abstract class EntSchema(
     }
 
     fun indexes(): List<Index> {
-        val built = _indexes.map { it.build() }
+        val built = indexBuilders.map { it.build() }
         val seenNames = mutableSetOf<String>()
         val seenShapes = mutableSetOf<List<Any?>>()
 
@@ -807,13 +792,13 @@ abstract class EntSchema(
         // explicit indexes that duplicate a field.unique() or
         // belongsTo().unique() constraint are caught here rather than
         // producing duplicate indexes at migration time.
-        for (field in _fields) {
+        for (field in fieldBuilders) {
             val f = field.build()
             if (f.unique) {
                 seenShapes.add(shapeOf(listOf(f.name), true, null, null, null, null))
             }
         }
-        for (edge in _edges) {
+        for (edge in edgeBuilders) {
             if (edge is BelongsToBuilder<*>) {
                 val e = edge.build()
                 val bt = e.kind as EdgeKind.BelongsTo
