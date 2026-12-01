@@ -82,7 +82,7 @@ abstract class EntSchema(
             "while",
         )
 
-        @PublishedApi internal fun validateName(name: String, kind: String) {
+        internal fun validateName(name: String, kind: String) {
             require(VALID_NAME.matches(name)) {
                 "$kind name '$name' is not valid — names must be lowercase snake_case " +
                     "(letters, digits, single underscores; no leading/trailing/consecutive underscores)"
@@ -99,7 +99,7 @@ abstract class EntSchema(
          * or normalization on these names, so whatever is supplied is
          * exactly what codegen emits.
          */
-        @PublishedApi internal fun validateApiName(name: String, kind: String) {
+        internal fun validateApiName(name: String, kind: String) {
             require(VALID_API_NAME.matches(name)) {
                 "$kind '$name' is not a valid generated API name — it must be a lower-camel " +
                     "Kotlin identifier (a lowercase letter followed by letters and digits; no " +
@@ -131,7 +131,6 @@ abstract class EntSchema(
     /** The primary key */
     abstract val id: EntId
 
-    @PublishedApi
     internal fun checkNotFinalized() {
         check(!isFinalized) { "Schema '${this::class.simpleName}' cannot add declarations after finalization" }
     }
@@ -314,20 +313,20 @@ abstract class EntSchema(
         }
     }
 
-    @PublishedApi internal fun stringForMixin(name: String): StringFieldBuilder = string(name)
-    @PublishedApi internal fun boolForMixin(name: String): BoolFieldBuilder = bool(name)
-    @PublishedApi internal fun intForMixin(name: String): IntFieldBuilder = int(name)
-    @PublishedApi internal fun longForMixin(name: String): LongFieldBuilder = long(name)
-    @PublishedApi internal fun floatForMixin(name: String): FloatFieldBuilder = float(name)
-    @PublishedApi internal fun doubleForMixin(name: String): DoubleFieldBuilder = double(name)
-    @PublishedApi internal fun instantForMixin(name: String): InstantFieldBuilder = instant(name)
-    @PublishedApi internal fun dateForMixin(name: String): DateFieldBuilder = date(name)
-    @PublishedApi internal fun uuidForMixin(name: String): UuidFieldBuilder = uuid(name)
-    @PublishedApi internal fun bytesForMixin(name: String): BytesFieldBuilder = bytes(name)
+    internal fun stringForMixin(name: String): StringFieldBuilder = string(name)
+    internal fun boolForMixin(name: String): BoolFieldBuilder = bool(name)
+    internal fun intForMixin(name: String): IntFieldBuilder = int(name)
+    internal fun longForMixin(name: String): LongFieldBuilder = long(name)
+    internal fun floatForMixin(name: String): FloatFieldBuilder = float(name)
+    internal fun doubleForMixin(name: String): DoubleFieldBuilder = double(name)
+    internal fun instantForMixin(name: String): InstantFieldBuilder = instant(name)
+    internal fun dateForMixin(name: String): DateFieldBuilder = date(name)
+    internal fun uuidForMixin(name: String): UuidFieldBuilder = uuid(name)
+    internal fun bytesForMixin(name: String): BytesFieldBuilder = bytes(name)
     @PublishedApi internal inline fun <reified E : Enum<E>> enumForMixin(name: String): EnumFieldBuilder<E> =
         enum(name, E::class)
 
-    @PublishedApi internal fun <T : Any> jsonForMixin(name: String, klass: KClass<T>): JsonFieldBuilder<T> =
+    internal fun <T : Any> jsonForMixin(name: String, klass: KClass<T>): JsonFieldBuilder<T> =
         json(name, klass)
 
     @PublishedApi internal inline fun <reified T : Any> jsonForMixin(name: String): JsonFieldBuilder<T> =
@@ -441,7 +440,7 @@ abstract class EntSchema(
         return IndexBuilder(name, listOf(field), isVectorIndex = true).also { it.declarationOwner = this; indexBuilders.add(it) }
     }
 
-    @PublishedApi internal fun indexForMixin(name: String, vararg fields: IndexableColumn): IndexBuilder =
+    internal fun indexForMixin(name: String, vararg fields: IndexableColumn): IndexBuilder =
         index(name, *fields)
 
     protected fun <M : EntMixin> include(factory: (EntMixin.Scope) -> M): M {
@@ -512,7 +511,7 @@ abstract class EntSchema(
         }
     }
 
-    @PublishedApi internal fun <M : EntMixin> includeForMixin(factory: (EntMixin.Scope) -> M): M =
+    internal fun <M : EntMixin> includeForMixin(factory: (EntMixin.Scope) -> M): M =
         include(factory)
 
     // ── Finalization ───────────────────────────────────────────────
