@@ -37,8 +37,19 @@ fun scanForSchemas(classpath: Iterable<File>): List<SchemaInput> {
  * inputs are unfinalized — callers must run [ensureFinalized] (or pass
  * them to [SchemaInspector.validate]/[SchemaInspector.explain]) before
  * accessing edges or generating code.
+ *
+ * @throws SchemaCollectionException when the classpath cannot be scanned
+ *   or a schema class cannot be instantiated
  */
 fun collectSchemas(classpath: Iterable<File>): List<SchemaInput> {
+    try {
+        return instantiateSchemasOnClasspath(classpath)
+    } catch (e: Exception) {
+        throw SchemaCollectionException(e.message ?: e.toString(), e)
+    }
+}
+
+private fun instantiateSchemasOnClasspath(classpath: Iterable<File>): List<SchemaInput> {
     val classLoader = URLClassLoader(
         classpath.map { it.toURI().toURL() }.toTypedArray(),
         EntSchema::class.java.classLoader,

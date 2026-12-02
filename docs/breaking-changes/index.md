@@ -29,6 +29,15 @@ above it.
 
 ## Unreleased
 
+- **Throw `SchemaCollectionException` from `collectSchemas`** (`codegen`)
+  `collectSchemas`, and `scanForSchemas` through it, now throws
+  `SchemaCollectionException` for every failure. It used to throw
+  `IllegalStateException` for schemas that could not be loaded and let other
+  exceptions through unchanged. The message is the same, and the original
+  exception is the cause.
+  _Migration:_ catch `SchemaCollectionException` where you caught
+  `IllegalStateException` or `Exception` around these calls.
+
 - **Give `FlywayMigrationWorkflow` methods and results explicit names** (`flyway`)
   `validate` is now `detectSchemaDrift` and returns a `SchemaDriftResult`
   (was `DriftResult`). `generate` is now `generateNextMigrationFile` and
