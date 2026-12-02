@@ -105,15 +105,10 @@ private fun runFlywayCommand(args: Array<String>) {
     }
 
     val entitySchemas = buildEntitySchemas(schemaInputs)
-    val excludeTables = options["exclude-tables"]
-        ?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }?.toSet()
-        ?: emptySet()
-    val workflow = FlywayMigrationWorkflow(shadowDockerConfig, excludeTables)
+    val excludedTableNames = parseExcludedTableNames(options)
+    val workflow = FlywayMigrationWorkflow(shadowDockerConfig, excludedTableNames)
     val description = options["description"] ?: "migration"
-    val manualMode = when (options["manual-mode"]?.uppercase()) {
-        "ACKNOWLEDGE_AND_ADVANCE" -> ManualMode.ACKNOWLEDGE_AND_ADVANCE
-        else -> ManualMode.FAIL
-    }
+    val manualMode = parseManualMode(options)
 
     when (command) {
         "validate" -> runValidateCommand(workflow, entitySchemas, migrationsDir)
@@ -158,6 +153,24 @@ private fun resolveShadowDockerConfig(options: Map<String, String>): ShadowDocke
             ?: System.getenv("ENTKT_FLYWAY_POSTGRES_PASSWORD")
             ?: "postgres",
     )
+}
+
+/** The table names listed in `--exclude-tables`, separated by commas. */
+private fun parseExcludedTableNames(options: Map<String, String>): Set<String> {
+    val commaSeparatedNames = options["exclude-tables"] ?: return emptySet()
+    return commaSeparatedNames
+        .split(",")
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+        .toSet()
+}
+
+/** The mode chosen by `--manual-mode`, or FAIL when it is absent or not recognised. */
+private fun parseManualMode(options: Map<String, String>): ManualMode {
+    return when (options["manual-mode"]?.uppercase()) {
+        "ACKNOWLEDGE_AND_ADVANCE" -> ManualMode.ACKNOWLEDGE_AND_ADVANCE
+        else -> ManualMode.FAIL
+    }
 }
 
 /** Report schema drift, and fail when there is any. */
