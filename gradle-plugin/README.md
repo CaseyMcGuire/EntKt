@@ -12,7 +12,7 @@ into your build.
 
 ## Setup
 
-The examples use EntKt `0.1.0-alpha.4` from Maven Central. Keep the plugin
+The examples use EntKt `0.1.0-alpha.5` from Maven Central. Keep the plugin
 and libraries on the same version. See
 [Getting Started](../docs/01-getting-started.md#using-the-gradle-plugin).
 
@@ -29,8 +29,8 @@ pluginManagement {
 ```kotlin
 // build.gradle.kts
 plugins {
-    id("io.entkt") version "0.1.0-alpha.4"
-    id("io.entkt.flyway") version "0.1.0-alpha.4" // optional
+    id("io.entkt") version "0.1.0-alpha.5"
+    id("io.entkt.flyway") version "0.1.0-alpha.5" // optional
 }
 
 repositories {
@@ -52,14 +52,14 @@ dependencies {
     schemas(project(":schema"))  // your schema module
 
     // Codegen + migration tooling (runs in a separate JVM)
-    entktCodegen("io.entkt:codegen:0.1.0-alpha.4")
-    entktCodegen("io.entkt:postgres:0.1.0-alpha.4")
-    entktCodegen("io.entkt:flyway:0.1.0-alpha.4") // only if using io.entkt.flyway
+    entktCodegen("io.entkt:codegen:0.1.0-alpha.5")
+    entktCodegen("io.entkt:postgres:0.1.0-alpha.5")
+    entktCodegen("io.entkt:flyway:0.1.0-alpha.5") // only if using io.entkt.flyway
 
     // Runtime dependencies for your application
-    implementation("io.entkt:runtime:0.1.0-alpha.4")
-    implementation("io.entkt:postgres:0.1.0-alpha.4")
-    implementation("io.entkt:migrations:0.1.0-alpha.4")
+    implementation("io.entkt:runtime:0.1.0-alpha.5")
+    implementation("io.entkt:postgres:0.1.0-alpha.5")
+    implementation("io.entkt:migrations:0.1.0-alpha.5")
 }
 ```
 

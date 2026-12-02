@@ -29,6 +29,10 @@ above it.
 
 ## Unreleased
 
+## 0.1.0-alpha.5
+
+Upgrade the plugin and all EntKt dependencies together, declare each schema's `id` as a property, and regenerate the client.
+
 - **Throw `SchemaCollectionException` from `collectSchemas`** (`codegen`)
   `collectSchemas`, and `scanForSchemas` through it, now throws
   `SchemaCollectionException` for every failure. It used to throw
