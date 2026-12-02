@@ -1,10 +1,12 @@
 package entkt.flyway
 
+import entkt.codegen.SchemaCollectionException
 import entkt.codegen.SchemaInspector
 import entkt.codegen.buildEntitySchemas
 import entkt.codegen.collectSchemas
 import entkt.migrations.ManualMigrationRequiredException
 import entkt.migrations.ManualMode
+import entkt.runtime.driver.EntitySchema
 import java.io.File
 import java.nio.file.Path
 import kotlin.system.exitProcess
@@ -42,136 +44,85 @@ import kotlin.system.exitProcess
  * - `--manual-mode=<FAIL|ACKNOWLEDGE_AND_ADVANCE>` (default: FAIL)
  */
 fun main(args: Array<String>) {
+    try {
+        runFlywayCommand(args)
+    } catch (failure: FlywayCommandFailure) {
+        exitWithFailure(failure.message)
+    } catch (e: SchemaCollectionException) {
+        exitWithFailure(
+            "Schema collection failed:\n" +
+                "  - ${e.message}",
+        )
+    } catch (e: ManualMigrationRequiredException) {
+        exitWithFailure(e.message)
+    } catch (e: VerificationFailedException) {
+        exitWithFailure(e.message)
+    } catch (e: IllegalArgumentException) {
+        exitWithFailure("Configuration error: ${e.message}")
+    }
+}
+
+/** Print [message] to stderr, if there is one, and exit with a failure. */
+private fun exitWithFailure(message: String?): Nothing {
+    if (message != null) {
+        System.err.println(message)
+    }
+    exitProcess(1)
+}
+
+/**
+ * A step of the command failed. [message] goes to stderr. It is null when
+ * the step has already printed its own report.
+ */
+private class FlywayCommandFailure(message: String?) : RuntimeException(message)
+
+private fun runFlywayCommand(args: Array<String>) {
     if (args.size < 2) {
-        System.err.println("Usage: FlywayMain <validate|generate|verify> <migrationsDir> [options]")
-        exitProcess(1)
+        throw FlywayCommandFailure("Usage: FlywayMain <validate|generate|verify> <migrationsDir> [options]")
     }
 
     val command = args[0]
     val migrationsDir = Path.of(args[1])
     val options = parseOptions(args.drop(2))
-
-    val config = ShadowDockerConfig(
-        image = options["image"]
-            ?: System.getenv("ENTKT_FLYWAY_POSTGRES_IMAGE")
-            ?: ShadowDockerConfig().image,
-        databaseName = options["db"]
-            ?: System.getenv("ENTKT_FLYWAY_POSTGRES_DB")
-            ?: "entkt_shadow",
-        user = options["user"]
-            ?: System.getenv("ENTKT_FLYWAY_POSTGRES_USER")
-            ?: "postgres",
-        password = options["password"]
-            ?: System.getenv("ENTKT_FLYWAY_POSTGRES_PASSWORD")
-            ?: "postgres",
-    )
+    val shadowDockerConfig = resolveShadowDockerConfig(options)
 
     // Scan and validate schemas
     val classpath = System.getProperty("java.class.path")
         .split(File.pathSeparator)
         .map { File(it) }
-    val schemaInputs = try {
-        collectSchemas(classpath)
-    } catch (e: Exception) {
-        System.err.println("Schema collection failed:")
-        System.err.println("  - ${e.message ?: e}")
-        exitProcess(1)
-    }
+    val schemaInputs = collectSchemas(classpath)
     if (schemaInputs.isEmpty()) {
-        System.err.println("No EntSchema classes found on the classpath")
-        exitProcess(1)
+        throw FlywayCommandFailure("No EntSchema classes found on the classpath")
     }
 
     val validation = SchemaInspector.validate(schemaInputs)
     if (!validation.valid) {
-        System.err.println("Schema validation failed:")
+        val messageLines = mutableListOf("Schema validation failed:")
         for (error in validation.errors) {
-            System.err.println("  - $error")
+            messageLines.add("  - $error")
         }
-        exitProcess(1)
+        throw FlywayCommandFailure(messageLines.joinToString("\n"))
     }
 
     val entitySchemas = buildEntitySchemas(schemaInputs)
     val excludeTables = options["exclude-tables"]
         ?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }?.toSet()
         ?: emptySet()
-    val workflow = FlywayMigrationWorkflow(config, excludeTables)
+    val workflow = FlywayMigrationWorkflow(shadowDockerConfig, excludeTables)
     val description = options["description"] ?: "migration"
     val manualMode = when (options["manual-mode"]?.uppercase()) {
         "ACKNOWLEDGE_AND_ADVANCE" -> ManualMode.ACKNOWLEDGE_AND_ADVANCE
         else -> ManualMode.FAIL
     }
 
-    try {
-        when (command) {
-            "validate" -> {
-                val result = workflow.detectSchemaDrift(entitySchemas, migrationsDir)
-                if (result.hasDrift) {
-                    println("Schema drift detected:")
-                    for (op in result.ops) println("  - ${entkt.migrations.describeOp(op)}")
-                    for (op in result.manual) println("  - [manual] ${entkt.migrations.describeOp(op)}")
-                    exitProcess(1)
-                } else {
-                    println("No schema drift detected.")
-                }
-            }
-            "generate" -> {
-                val result = workflow.generateNextMigrationFile(entitySchemas, migrationsDir, description, manualMode)
-                when (result) {
-                    is MigrationGenerationResult.NoChanges -> println("No schema changes detected.")
-                    is MigrationGenerationResult.Written -> {
-                        println("Generated migration: ${result.filePath}")
-                        println("  ${result.ops.size} auto-generated operation(s)")
-                        if (result.manual.isNotEmpty()) {
-                            println("  ${result.manual.size} manual operation(s) — see file header")
-                        }
-                    }
-                }
-            }
-            "verify" -> {
-                val result = workflow.generateNextMigrationFile(
-                    entitySchemas,
-                    migrationsDir,
-                    description,
-                    manualMode,
-                    verify = true,
-                )
-                when (result) {
-                    is MigrationGenerationResult.NoChanges -> println("No schema changes detected.")
-                    is MigrationGenerationResult.Written -> {
-                        println("  ${result.ops.size} auto-generated operation(s)")
-                        if (result.manual.isNotEmpty()) {
-                            println("  ${result.manual.size} manual operation(s) — see file header")
-                        }
-                        when (result.verification) {
-                            VerificationOutcome.Verified ->
-                                println("Generated and verified migration: ${result.filePath}")
-                            VerificationOutcome.SkippedManualOps -> {
-                                System.err.println("Generated migration: ${result.filePath}")
-                                System.err.println("  Verification failed: manual ops require user-authored SQL before the migration can be verified")
-                                exitProcess(1)
-                            }
-                            VerificationOutcome.NotRequested ->
-                                println("Generated migration: ${result.filePath}")
-                        }
-                    }
-                }
-            }
-            else -> {
-                System.err.println("Unknown command: $command")
-                System.err.println("Valid commands: validate, generate, verify")
-                exitProcess(1)
-            }
-        }
-    } catch (e: ManualMigrationRequiredException) {
-        System.err.println(e.message)
-        exitProcess(1)
-    } catch (e: VerificationFailedException) {
-        System.err.println(e.message)
-        exitProcess(1)
-    } catch (e: IllegalArgumentException) {
-        System.err.println("Configuration error: ${e.message}")
-        exitProcess(1)
+    when (command) {
+        "validate" -> runValidateCommand(workflow, entitySchemas, migrationsDir)
+        "generate" -> runGenerateCommand(workflow, entitySchemas, migrationsDir, description, manualMode)
+        "verify" -> runVerifyCommand(workflow, entitySchemas, migrationsDir, description, manualMode)
+        else -> throw FlywayCommandFailure(
+            "Unknown command: $command\n" +
+                "Valid commands: validate, generate, verify",
+        )
     }
 }
 
@@ -189,4 +140,98 @@ private fun parseOptions(args: List<String>): Map<String, String> {
         }
     }
     return options
+}
+
+/** Resolve each setting from its CLI option, then its environment variable, then the default. */
+private fun resolveShadowDockerConfig(options: Map<String, String>): ShadowDockerConfig {
+    return ShadowDockerConfig(
+        image = options["image"]
+            ?: System.getenv("ENTKT_FLYWAY_POSTGRES_IMAGE")
+            ?: ShadowDockerConfig().image,
+        databaseName = options["db"]
+            ?: System.getenv("ENTKT_FLYWAY_POSTGRES_DB")
+            ?: "entkt_shadow",
+        user = options["user"]
+            ?: System.getenv("ENTKT_FLYWAY_POSTGRES_USER")
+            ?: "postgres",
+        password = options["password"]
+            ?: System.getenv("ENTKT_FLYWAY_POSTGRES_PASSWORD")
+            ?: "postgres",
+    )
+}
+
+/** Report schema drift, and fail when there is any. */
+private fun runValidateCommand(
+    workflow: FlywayMigrationWorkflow,
+    entitySchemas: List<EntitySchema>,
+    migrationsDir: Path,
+) {
+    val result = workflow.detectSchemaDrift(entitySchemas, migrationsDir)
+    if (result.hasDrift) {
+        println("Schema drift detected:")
+        for (op in result.ops) println("  - ${entkt.migrations.describeOp(op)}")
+        for (op in result.manual) println("  - [manual] ${entkt.migrations.describeOp(op)}")
+        // The report above is the whole message.
+        throw FlywayCommandFailure(message = null)
+    } else {
+        println("No schema drift detected.")
+    }
+}
+
+/** Write the next migration file and report what was generated. */
+private fun runGenerateCommand(
+    workflow: FlywayMigrationWorkflow,
+    entitySchemas: List<EntitySchema>,
+    migrationsDir: Path,
+    description: String,
+    manualMode: ManualMode,
+) {
+    val result = workflow.generateNextMigrationFile(entitySchemas, migrationsDir, description, manualMode)
+    when (result) {
+        is MigrationGenerationResult.NoChanges -> println("No schema changes detected.")
+        is MigrationGenerationResult.Written -> {
+            println("Generated migration: ${result.filePath}")
+            println("  ${result.ops.size} auto-generated operation(s)")
+            if (result.manual.isNotEmpty()) {
+                println("  ${result.manual.size} manual operation(s) — see file header")
+            }
+        }
+    }
+}
+
+/** Write the next migration file and verify that it brings the schema up to date. */
+private fun runVerifyCommand(
+    workflow: FlywayMigrationWorkflow,
+    entitySchemas: List<EntitySchema>,
+    migrationsDir: Path,
+    description: String,
+    manualMode: ManualMode,
+) {
+    val result = workflow.generateNextMigrationFile(
+        entitySchemas,
+        migrationsDir,
+        description,
+        manualMode,
+        verify = true,
+    )
+    when (result) {
+        is MigrationGenerationResult.NoChanges -> println("No schema changes detected.")
+        is MigrationGenerationResult.Written -> {
+            println("  ${result.ops.size} auto-generated operation(s)")
+            if (result.manual.isNotEmpty()) {
+                println("  ${result.manual.size} manual operation(s) — see file header")
+            }
+            when (result.verification) {
+                VerificationOutcome.Verified ->
+                    println("Generated and verified migration: ${result.filePath}")
+                VerificationOutcome.SkippedManualOps -> throw FlywayCommandFailure(
+                    "Generated migration: ${result.filePath}\n" +
+                        "  Verification failed: manual ops require user-authored SQL " +
+                        "before the migration can be verified",
+                )
+                VerificationOutcome.NotRequested ->
+                    println("Generated migration: ${result.filePath}")
+            }
+        }
+    }
 }
