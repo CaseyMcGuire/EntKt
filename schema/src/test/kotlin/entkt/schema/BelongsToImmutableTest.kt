@@ -16,7 +16,7 @@ class BelongsToImmutableTest {
     private class Record : EntSchema("records", clientName = "records") {
         override val id = EntId.long()
         val owner by belongsTo<Owner>("owner_id").immutable().inverse(Owner::records)
-        val reviewer by belongsTo<Owner>("reviewer_id").nullable().unique().immutable().onDelete(OnDelete.SET_NULL)
+        val reviewer by belongsTo<Owner>("reviewer_id").nullable().uniqueIndex().immutable().onDelete(OnDelete.SET_NULL)
         val editor by belongsTo<Owner>("editor_id")
         val writer by long("writer_id")
         val author by belongsTo<Owner>("writer_id").immutable().field(writer)

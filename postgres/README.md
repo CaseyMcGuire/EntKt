@@ -12,8 +12,8 @@ with `PostgresDriver(dataSource, autoDdl = true)`, it issues
 `BOOL` -> `boolean`, `INT` -> `integer`, `LONG` -> `bigint`, `FLOAT` -> `real`,
 `DOUBLE` -> `double precision`, `INSTANT` -> `timestamptz`, `DATE` -> `date`,
 `UUID` -> `uuid`, `BYTES` -> `bytea`. Primary keys for `AUTO_INT`/`AUTO_LONG` become
-`serial`/`bigserial`. Unique fields and composite indexes emit `UNIQUE`
-constraints and `CREATE INDEX` / `CREATE UNIQUE INDEX` statements.
+`serial`/`bigserial`. Unique fields and composite indexes emit
+`CREATE INDEX` / `CREATE UNIQUE INDEX` statements.
 Partial indexes append `WHERE predicate` when declared via `.where()`.
 
 Schema field defaults are emitted by the migration path, not by `autoDdl`.

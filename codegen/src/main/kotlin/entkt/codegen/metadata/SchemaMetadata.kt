@@ -238,9 +238,9 @@ internal fun columnMetadataFor(
                 }
                 if (field.unique && !edgeRef.unique) {
                     error(
-                        "Edge '${edgeRef.edgeApiName}' (storage '${edgeRef.edgeName}') is not .unique() but its backing field '${field.apiName}' (column '${field.name}') " +
-                            "has a unique constraint — add .unique() to the edge or remove " +
-                            ".unique() from the field",
+                        "Edge '${edgeRef.edgeApiName}' (storage '${edgeRef.edgeName}') does not declare .uniqueIndex() but its backing field '${field.apiName}' (column '${field.name}') " +
+                            "has a unique index — add .uniqueIndex() to the edge or remove " +
+                            ".uniqueIndex() from the field",
                     )
                 }
                 if (edgeRef.onDelete == OnDelete.SET_NULL && !fieldNullable) {
@@ -294,7 +294,7 @@ internal fun columnMetadataFor(
 /**
  * Info carried from a `belongsTo(...).field(handle)` edge to the backing
  * field's [ColumnDescriptor]. Captures the FK reference, ON DELETE action,
- * and whether the edge declared `.unique()`.
+ * and whether the edge declared `.uniqueIndex()`.
  */
 private data class ExplicitFieldEdge(
     /** Storage edge name. */
@@ -381,14 +381,14 @@ internal fun resolveEdgeJoin(
                 error(
                     "hasOne edge '${edge.apiName}' (storage '${edge.name}') requires its " +
                         "inverse belongsTo edge '${inverse.apiName}' (storage " +
-                        "'${inverse.name}') to declare .unique()",
+                        "'${inverse.name}') to declare .uniqueIndex()",
                 )
             }
             if (edge.kind is EdgeKind.HasMany && inverseBt.unique) {
                 error(
                     "hasMany edge '${edge.apiName}' (storage '${edge.name}') found inverse " +
                         "belongsTo edge '${inverse.apiName}' (storage '${inverse.name}') with " +
-                        ".unique() — use hasOne instead of hasMany for one-to-one relationships",
+                        ".uniqueIndex() — use hasOne instead of hasMany for one-to-one relationships",
                 )
             }
             val inverseFieldName = inverseBt.field

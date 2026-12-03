@@ -14,7 +14,7 @@ import kotlin.test.assertTrue
 
 private class DateRecord : EntSchema("date_records", clientName = "dateRecords") {
     override val id = EntId.long()
-    val startsOn by date("starts_on").default(LocalDate.of(2024, 2, 29)).unique()
+    val startsOn by date("starts_on").default(LocalDate.of(2024, 2, 29)).uniqueIndex()
     val endsOn by date("ends_on").nullable()
     val epochOn by date("epoch_on").default(LocalDate.of(0, 1, 1))
 }

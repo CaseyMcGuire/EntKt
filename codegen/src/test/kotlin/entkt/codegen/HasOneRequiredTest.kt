@@ -23,14 +23,14 @@ class HasOneRequiredTest {
     private class Profile : EntSchema("profiles", clientName = "profiles") {
         override val id = EntId.long()
         val ownerKey by long("owner_ref")
-        val owner by belongsTo<Owner>("owner_ref").field(ownerKey).unique().inverse(Owner::profile)
-        val optionalOwner by belongsTo<Owner>("optional_owner_ref").nullable().unique()
+        val owner by belongsTo<Owner>("owner_ref").field(ownerKey).uniqueIndex().inverse(Owner::profile)
+        val optionalOwner by belongsTo<Owner>("optional_owner_ref").nullable().uniqueIndex()
             .inverse(Owner::optionalProfile)
     }
 
     private class Preferences : EntSchema("preferences", clientName = "preferences") {
         override val id = EntId.long()
-        val owner by belongsTo<Owner>("owner_key").unique().inverse(Owner::preferences)
+        val owner by belongsTo<Owner>("owner_key").uniqueIndex().inverse(Owner::preferences)
     }
 
     private fun inputs() = listOf(Owner(), Profile(), Preferences()).map(::SchemaInput)
@@ -102,6 +102,6 @@ class HasOneRequiredTest {
         val error = assertFailsWith<IllegalStateException> {
             buildEntitySchemas(listOf(NonUniqueOwner(), NonUniqueProfile()).map(::SchemaInput))
         }
-        assertContains(error.message!!, "must have .unique()")
+        assertContains(error.message!!, "must have .uniqueIndex()")
     }
 }

@@ -133,7 +133,7 @@ class BelongsToBuilder<Target : EntSchema> internal constructor(
     val fk: IndexableColumn = FkColumn(this)
 
     private var required: Boolean = true
-    private var unique: Boolean = false
+    private var hasUniqueIndex: Boolean = false
     private var immutable: Boolean = false
     @PublishedApi internal var explicitFieldHandle: FieldHandle<*>? = null
     private var onDelete: OnDelete? = null
@@ -145,7 +145,9 @@ class BelongsToBuilder<Target : EntSchema> internal constructor(
     private var resolvedRef: String? = null
 
     fun nullable(): BelongsToBuilder<Target> = apply { checkNotFrozen(); required = false }
-    fun unique(): BelongsToBuilder<Target> = apply { checkNotFrozen(); unique = true }
+
+    /** Adds a unique index on the foreign key column, which makes the relationship one-to-one. */
+    fun uniqueIndex(): BelongsToBuilder<Target> = apply { checkNotFrozen(); hasUniqueIndex = true }
 
     /**
      * Allow assigning this relationship's FK only during creation. Generated update drafts,
@@ -219,17 +221,17 @@ class BelongsToBuilder<Target : EntSchema> internal constructor(
             }
 
             // Validate cardinality agreement between belongsTo and its inverse
-            if (inverseBuilder is HasOneBuilder<*> && !unique) {
+            if (inverseBuilder is HasOneBuilder<*> && !hasUniqueIndex) {
                 error(
                     "Edge '$edgeName': inverse edge '${inverseBuilder.edgeName}' is hasOne, " +
-                        "so this belongsTo must have .unique()"
+                        "so this belongsTo must have .uniqueIndex()"
                 )
             }
-            if (inverseBuilder is HasManyBuilder<*> && unique) {
+            if (inverseBuilder is HasManyBuilder<*> && hasUniqueIndex) {
                 error(
-                    "Edge '$edgeName': belongsTo has .unique() but inverse edge " +
+                    "Edge '$edgeName': belongsTo has .uniqueIndex() but inverse edge " +
                         "'${inverseBuilder.edgeName}' is hasMany — use hasOne on the inverse " +
-                        "or remove .unique() from the belongsTo"
+                        "or remove .uniqueIndex() from the belongsTo"
                 )
             }
 
@@ -252,7 +254,7 @@ class BelongsToBuilder<Target : EntSchema> internal constructor(
             kind = EdgeKind.BelongsTo(
                 column = column,
                 required = required,
-                unique = unique,
+                unique = hasUniqueIndex,
                 field = explicitFieldHandle?.fieldName,
                 onDelete = onDelete,
                 immutable = immutable,

@@ -27,7 +27,7 @@ private class O2oProfile : EntSchema("o2o_profiles", clientName = "o2oProfiles")
     override val id = EntId.uuid()
     val user by belongsTo<O2oUser>("user_id")
         .inverse(O2oUser::profile)
-        .unique()
+        .uniqueIndex()
 }
 
 // O2M Two Types
@@ -133,7 +133,7 @@ class PostgresDdlTest {
         class Problem : EntSchema("problems", clientName = "problems") {
             override val id = EntId.long()
             val language by belongsTo<Language>(column = "problem_language_id")
-            val fallbackLanguage by belongsTo<Language>("fallback_ref").nullable().unique()
+            val fallbackLanguage by belongsTo<Language>("fallback_ref").nullable().uniqueIndex()
             val byLanguage by index("idx_problem_language", language.fk)
         }
         val ddl = renderDdl(Language(), Problem()).joinToString("\n")
@@ -386,7 +386,7 @@ class PostgresDdlTest {
     fun `unique column generates a unique index`() {
         class Users : EntSchema("users", clientName = "userses") {
             override val id = EntId.int()
-            val email by string("email").unique()
+            val email by string("email").uniqueIndex()
         }
 
         val ddl = renderDdl(Users())
@@ -575,7 +575,7 @@ class PostgresDdlTest {
     fun `unique column plus composite index on same table`() {
         class Posts : EntSchema("posts", clientName = "postses") {
             override val id = EntId.long()
-            val slug by string("slug").unique()
+            val slug by string("slug").uniqueIndex()
             val authorId by int("author_id")
             val createdAt by instant("created_at")
             val byAuthorDate = index("idx_posts_author_date", authorId, createdAt)
@@ -674,7 +674,7 @@ class PostgresDdlTest {
             val mentee by hasOne<Employee>()
             val mentor by belongsTo<Employee>("mentor_id")
                 .inverse(Employee::mentee)
-                .unique()
+                .uniqueIndex()
                 .nullable()
         }
 

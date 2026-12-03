@@ -19,7 +19,7 @@ class User : EntSchema("users", clientName = "users") {
     override val id = EntId.uuid()
 
     val name by string("name")
-    val email by string("email").unique()
+    val email by string("email").uniqueIndex()
     val age by int("age").nullable()
     val active by bool("active").default(true)
 

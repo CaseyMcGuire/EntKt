@@ -2,7 +2,7 @@ package entkt.schema
 
 class EnumFieldBuilder<E : Enum<E>> internal constructor(name: String) :
     FieldBuilder<EnumFieldBuilder<E>, E>(name, FieldType.ENUM) {
-    fun unique(): EnumFieldBuilder<E> = apply { setUnique() }
+    fun uniqueIndex(): EnumFieldBuilder<E> = apply { setUniqueIndex() }
 
     /**
      * Set the column default to [value]. The default is rendered into

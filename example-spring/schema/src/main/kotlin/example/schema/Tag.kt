@@ -10,7 +10,7 @@ enum class TagCategory { TOPIC, LANGUAGE, AUDIENCE }
  */
 class Tag : EntSchema("tags", clientName = "tags") {
     override val id = EntId.int()
-    val name by string("name").unique()
+    val name by string("name").uniqueIndex()
     val category by enum<TagCategory>("category")
 
     val posts by manyToMany<Post>()

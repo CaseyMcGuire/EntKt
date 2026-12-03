@@ -301,7 +301,7 @@ When you explicitly opt in with `PostgresDriver(dataSource, autoDdl = true)`,
 - Column definitions with appropriate Postgres types
 - `PRIMARY KEY` on the ID column
 - `NOT NULL` constraints on required columns
-- `UNIQUE` constraints on unique columns
+- `CREATE UNIQUE INDEX` for `uniqueIndex()` columns
 - `CREATE INDEX` / `CREATE UNIQUE INDEX` for composite indexes
 
 Schema field defaults are **not** installed by `autoDdl`. Generated creates

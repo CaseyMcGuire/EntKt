@@ -35,7 +35,7 @@ class User : EntSchema("users", clientName = "users") {
             encode = { it.value },
             decode = { Email(it) },
         )
-        .unique()
+        .uniqueIndex()
 }
 ```
 
@@ -87,5 +87,5 @@ storage scalar type, encode function, decode function.
 - Generated entity/create/update APIs use the domain type.
 - Writes encode before passing values to the driver.
 - Reads decode in `fromRow`.
-- `unique()` and indexes render against the storage column.
+- `uniqueIndex()` and indexes render against the storage column.
 - Decode failures include table and column context.

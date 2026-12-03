@@ -59,7 +59,7 @@ class FieldTypeDslCompileTest {
             class Event : EntSchema("events", clientName = "events") {
                 override val id = EntId.long()
                 val startsOn: DateFieldBuilder by date("starts_on")
-                    .nullable().unique().immutable().sensitive().comment("Start date")
+                    .nullable().uniqueIndex().immutable().sensitive().comment("Start date")
                     .default(java.time.LocalDate.of(2024, 2, 29))
                 val calendar = include(::CalendarFields)
             }

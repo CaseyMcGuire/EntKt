@@ -27,7 +27,7 @@ class BelongsToColumnTest {
     private class Record : EntSchema("records", clientName = "records") {
         override val id = EntId.long()
         val owner by belongsTo<Owner>(column = "owner_ref").inverse(Owner::records)
-        val featuredOwner by belongsTo<Owner>("featured_key").nullable().unique().inverse(Owner::featuredRecord)
+        val featuredOwner by belongsTo<Owner>("featured_key").nullable().uniqueIndex().inverse(Owner::featuredRecord)
         val problemLanguage by belongsTo<Owner>("problem_language_id")
         val raw by belongsTo<Owner>("plain")
         val unusual by belongsTo<Owner>("legacy_id_id").nullable()

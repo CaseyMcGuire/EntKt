@@ -67,12 +67,12 @@ private fun postOutput(): String {
 
 private class IdxEmailUser : EntSchema("users", clientName = "idxEmailUsers") {
     override val id = EntId.long()
-    val email by string("email").unique()
+    val email by string("email").uniqueIndex()
 }
 
 private class IdxNullableUnique : EntSchema("nuniq", clientName = "idxNullableUniques") {
     override val id = EntId.long()
-    val nickname by string("nickname").nullable().unique()
+    val nickname by string("nickname").nullable().uniqueIndex()
 }
 
 private class IdxNullable : EntSchema("nul", clientName = "idxNullables") {

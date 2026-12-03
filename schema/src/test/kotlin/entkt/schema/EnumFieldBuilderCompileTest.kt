@@ -50,7 +50,7 @@ class EnumFieldBuilderCompileTest {
             class Task : EntSchema("tasks", clientName = "tasks") {
                 override val id = EntId.long()
                 val status: EnumFieldBuilder<Status> by enum<Status>("status")
-                    .nullable().unique().sensitive().comment("Current status").default(Status.OPEN)
+                    .nullable().uniqueIndex().sensitive().comment("Current status").default(Status.OPEN)
                 val statuses = include(::StatusFields)
                 val byStatus = index("idx_status", status)
             }

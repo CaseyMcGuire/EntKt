@@ -6,7 +6,7 @@ import entkt.schema.EntSchema
 class Tag : EntSchema("tags", clientName = "tags") {
     override val id = EntId.long()
 
-    val name by string("name").unique()
+    val name by string("name").uniqueIndex()
 
     // symmetric link-table writes: the symmetric reverse of `Post.tags` — same `PostTag` junction,
     // FK pair swapped. Both orientations are writable by default, so this side

@@ -155,7 +155,7 @@ private class FkChildUniqueSchema : EntSchema("children", clientName = "fkChildU
     override val id = EntId.int()
     val name by string("name")
     val ownerId by long("owner_id")
-    val owner by belongsTo<FkParentSchema>("owner_id").unique().field(ownerId)
+    val owner by belongsTo<FkParentSchema>("owner_id").uniqueIndex().field(ownerId)
 }
 
 private class FkChildSetNullSchema : EntSchema("children", clientName = "fkChildSetNullSchemas") {
@@ -182,7 +182,7 @@ private class FkChildTypeMismatchSchema : EntSchema("children", clientName = "fk
 private class HasManyChildSchema : EntSchema("children", clientName = "hasManyChildSchemas") {
     override val id = EntId.int()
     val name by string("name")
-    val parent by belongsTo<HasManyParentSchema>("parent_id").unique().inverse(HasManyParentSchema::children)
+    val parent by belongsTo<HasManyParentSchema>("parent_id").uniqueIndex().inverse(HasManyParentSchema::children)
 }
 
 private class HasManyParentSchema : EntSchema("parents", clientName = "hasManyParentSchemas") {
@@ -194,7 +194,7 @@ private class HasManyParentSchema : EntSchema("parents", clientName = "hasManyPa
 private class HasOneChildNonUniqueSchema : EntSchema("children", clientName = "hasOneChildNonUniqueSchemas") {
     override val id = EntId.int()
     val name by string("name")
-    val parent by belongsTo<HasOneParentNonUniqueSchema>("parent_id").inverse(HasOneParentNonUniqueSchema::child) // missing .unique()
+    val parent by belongsTo<HasOneParentNonUniqueSchema>("parent_id").inverse(HasOneParentNonUniqueSchema::child) // missing .uniqueIndex()
 }
 
 private class HasOneParentNonUniqueSchema : EntSchema("parents", clientName = "hasOneParentNonUniqueSchemas") {
@@ -206,7 +206,7 @@ private class HasOneParentNonUniqueSchema : EntSchema("parents", clientName = "h
 private class HasOneChildSchema : EntSchema("children", clientName = "hasOneChildSchemas") {
     override val id = EntId.int()
     val name by string("name")
-    val parent by belongsTo<HasOneParentSchema>("parent_id").unique().inverse(HasOneParentSchema::child)
+    val parent by belongsTo<HasOneParentSchema>("parent_id").uniqueIndex().inverse(HasOneParentSchema::child)
 }
 
 private class HasOneParentSchema : EntSchema("parents", clientName = "hasOneParentSchemas") {
@@ -220,7 +220,7 @@ private class HasOneParentSchema : EntSchema("parents", clientName = "hasOnePare
 private class ProfileSchema2 : EntSchema("profiles", clientName = "profileSchema2s") {
     override val id = EntId.int()
     val bio by string("bio")
-    val owner by belongsTo<HasOneEdgesParentSchema>("owner_id").unique().inverse(HasOneEdgesParentSchema::profile)
+    val owner by belongsTo<HasOneEdgesParentSchema>("owner_id").uniqueIndex().inverse(HasOneEdgesParentSchema::profile)
 }
 
 private class HasOneEdgesParentSchema : EntSchema("parents", clientName = "hasOneEdgesParentSchemas") {
@@ -682,7 +682,7 @@ private class FieldBackedTenantedLinkPostTag : EntSchema("fb_tenanted_link_post_
     val pair = index("idx_fb_tenanted_link_post_tags_post_tag", post.fk, tag.fk).unique()
 }
 
-// Junction whose source belongsTo is `.unique()` (violates rule 4a).
+// Junction whose source belongsTo declares `.uniqueIndex()` (violates rule 4a).
 private class UniqueEdgeLinkPost : EntSchema("uniq_edge_link_posts", clientName = "uniqueEdgeLinkPosts") {
     override val id = EntId.long()
     val tags by manyToMany<UniqueEdgeLinkTag>()
@@ -693,7 +693,7 @@ private class UniqueEdgeLinkTag : EntSchema("uniq_edge_link_tags", clientName = 
 }
 private class UniqueEdgeLinkPostTag : EntSchema("uniq_edge_link_post_tags", clientName = "uniqueEdgeLinkPostTags") {
     override val id = EntId.long()
-    val post by belongsTo<UniqueEdgeLinkPost>("post_id").unique().onDelete(OnDelete.CASCADE)
+    val post by belongsTo<UniqueEdgeLinkPost>("post_id").uniqueIndex().onDelete(OnDelete.CASCADE)
     val tag by belongsTo<UniqueEdgeLinkTag>("tag_id").onDelete(OnDelete.CASCADE)
     val pair = index("idx_uniq_edge_link_post_tags_post_tag", post.fk, tag.fk).unique()
 }
@@ -1943,7 +1943,7 @@ class EdgeCodegenTest {
                 SchemaInput(UniqueEdgeLinkPostTag()),
             ))
         }
-        assertContains(err.message!!, "is `.unique()`")
+        assertContains(err.message!!, "declares `.uniqueIndex()`")
         assertContains(err.message!!, "1:1")
         assertContains(err.message!!, "'post'")
     }
@@ -2064,7 +2064,7 @@ class EdgeCodegenTest {
         val fkCol = columns.firstOrNull { it.name == "owner_id" }
 
         assertNotNull(fkCol, "Should find owner_id column")
-        assertEquals(true, fkCol.unique, "Edge .unique() should propagate to column")
+        assertEquals(true, fkCol.unique, "Edge .uniqueIndex() should propagate to column")
     }
 
     @Test

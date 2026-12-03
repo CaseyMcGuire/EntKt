@@ -24,7 +24,7 @@ private enum class InspPriority {
 private class InspAuthor : EntSchema("authors", clientName = "inspAuthors") {
     override val id = EntId.long()
     val name by string("name")
-    val email by string("email").unique()
+    val email by string("email").uniqueIndex()
     val posts by hasMany<InspPost>()
     val byEmail = index("idx_authors_email", email)
 }
@@ -40,7 +40,7 @@ private class InspProfile : EntSchema("profiles", clientName = "inspProfiles") {
     override val id = EntId.uuid()
     val bio by string("bio").nullable()
     val user by belongsTo<InspProfileUser>("user_id")
-        .inverse(InspProfileUser::profile).unique()
+        .inverse(InspProfileUser::profile).uniqueIndex()
 }
 
 private class InspProfileUser : EntSchema("profile_users", clientName = "inspProfileUsers") {
@@ -110,9 +110,9 @@ private class InspAccountHolder : EntSchema("account_holders", clientName = "ins
 
 private class InspAccount : EntSchema("accounts", clientName = "inspAccounts") {
     override val id = EntId.int()
-    val holderId by int("holder_id") // field itself is NOT .unique()
+    val holderId by int("holder_id") // field itself is NOT .uniqueIndex()
     val holder by belongsTo<InspAccountHolder>("holder_id")
-        .inverse(InspAccountHolder::account).unique().field(holderId)
+        .inverse(InspAccountHolder::account).uniqueIndex().field(holderId)
 }
 
 private class InspCascadeParent : EntSchema("cascade_parents", clientName = "inspCascadeParents") {
@@ -306,11 +306,11 @@ class SchemaInspectorTest {
 
     @Test
     fun `explain carries edge-driven uniqueness onto reused FK field`() {
-        // holder_id field is NOT declared .unique(), but the edge adds .unique()
+        // holder_id field is NOT declared .uniqueIndex(), but the edge adds .uniqueIndex()
         val graph = SchemaInspector.explain(inputs(InspAccountHolder(), InspAccount()))
         val account = graph.schemas.first { it.schemaName == "InspAccount" }
         val holderId = account.fields.first { it.name == "holder_id" }
-        assertTrue(holderId.unique, "edge .unique() should be reflected on the backing field")
+        assertTrue(holderId.unique, "edge .uniqueIndex() should be reflected on the backing field")
     }
 
     // ── explain: foreign keys ───────────────────────────────────────
@@ -468,7 +468,7 @@ class SchemaInspectorTest {
         assertFalse(explicit.unique)
         assertNull(explicit.where)
 
-        // Synthesized unique index from email.unique()
+        // Synthesized unique index from email.uniqueIndex()
         val synthesized = author.indexes[1]
         assertEquals("idx_authors_email_unique", synthesized.name)
         assertEquals(listOf("email"), synthesized.columns)

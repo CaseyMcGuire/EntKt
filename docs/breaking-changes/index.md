@@ -29,6 +29,14 @@ above it.
 
 ## Unreleased
 
+- **Rename the `unique()` modifier to `uniqueIndex()`** (`schema`)
+  The modifier on scalar and enum fields and on `belongsTo(...)` is now
+  `uniqueIndex()`, because it adds a unique index and not a `UNIQUE`
+  constraint. `index(...).unique()` keeps its name. The database schema,
+  index names, and generated API are unchanged.
+  _Migration:_ replace `.unique()` with `.uniqueIndex()` on field and
+  `belongsTo` declarations. No database migration is needed.
+
 ## 0.1.0-alpha.5
 
 Upgrade the plugin and all EntKt dependencies together, declare each schema's `id` as a property, and regenerate the client.

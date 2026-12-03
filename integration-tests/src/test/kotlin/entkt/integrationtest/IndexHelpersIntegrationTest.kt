@@ -35,7 +35,7 @@ import kotlin.test.assertTrue
  * for the full query surface.
  *
  * Backing indexes: `Article.byAuthorTitle (author_id, title)` and the
- * synthesized unique index from `User.email.unique()`.
+ * synthesized unique index from `User.email.uniqueIndex()`.
  */
 class IndexHelpersIntegrationTest : PostgresTestBase() {
     private var viewerContext = testViewerContext

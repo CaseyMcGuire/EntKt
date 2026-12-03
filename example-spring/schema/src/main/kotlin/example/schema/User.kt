@@ -12,7 +12,7 @@ class User : EntSchema("users", clientName = "users") {
     val timestamps = include(::Timestamps)
 
     val name by string("name")
-    val email by string("email").unique()
+    val email by string("email").uniqueIndex()
     val age by int("age").nullable()
     val active by bool("active").default(true)
 

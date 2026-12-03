@@ -333,7 +333,7 @@ class EntityGeneratorTest {
         finalize(user, Car())
         val output = generator.generate("User", user).toString()
 
-        // email is declared .unique() so the generated ColumnMetadata should carry unique = true
+        // email is declared .uniqueIndex() so the generated ColumnMetadata should carry unique = true
         assert(output.contains("unique = true")) {
             "Should emit unique = true for the email column\n$output"
         }

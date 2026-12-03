@@ -7,7 +7,7 @@ class User : EntSchema("users", clientName = "users") {
     override val id = EntId.long()
 
     val name by string("name")
-    val email by string("email").unique()
+    val email by string("email").uniqueIndex()
     // Exercises the framework-wide .sensitive() display contract end to end
     // (generated toString redaction + the ent explorer's redacted cells).
     val apiToken by string("api_token").nullable().sensitive()

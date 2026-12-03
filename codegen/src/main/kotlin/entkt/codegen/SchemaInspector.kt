@@ -260,7 +260,7 @@ object SchemaInspector {
         )
 
         // Use the resolved column metadata so that edge-driven modifiers
-        // (e.g. belongsTo().field(handle).unique()) are reflected on the
+        // (e.g. belongsTo().field(handle).uniqueIndex()) are reflected on the
         // backing field rather than only on the raw field declaration.
         val columns = columnMetadataFor(schema, schemaNames)
         val columnByName = columns.associateBy { it.name }

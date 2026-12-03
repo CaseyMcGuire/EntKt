@@ -76,7 +76,7 @@ abstract class FieldBuilder<Self : FieldBuilder<Self, V>, V> internal constructo
     }
 
     private var nullable: Boolean = false
-    private var isUnique: Boolean = false
+    private var hasUniqueIndex: Boolean = false
     private var immutable: Boolean = false
     private var sensitive: Boolean = false
     private var default: Any? = null
@@ -97,7 +97,7 @@ abstract class FieldBuilder<Self : FieldBuilder<Self, V>, V> internal constructo
     fun immutable(): Self = apply { checkNotFrozen(); immutable = true }.let { self() }
     fun sensitive(): Self = apply { checkNotFrozen(); sensitive = true }.let { self() }
     protected fun setDefault(value: Any) { checkNotFrozen(); default = value }
-    protected fun setUnique() { checkNotFrozen(); isUnique = true }
+    protected fun setUniqueIndex() { checkNotFrozen(); hasUniqueIndex = true }
     fun comment(text: String): Self = apply { checkNotFrozen(); comment = text }.let { self() }
 
     @PublishedApi
@@ -133,12 +133,12 @@ abstract class FieldBuilder<Self : FieldBuilder<Self, V>, V> internal constructo
         }
         // Backstop internal metadata: native builders do not expose uniqueness.
         val nativeStorage = storage
-        if (nativeStorage is ColumnStorage.Native && isUnique) {
-            error("Field '$fieldName' is a native ${nativeStorage.typeName} column; .unique() is not supported")
+        if (nativeStorage is ColumnStorage.Native && hasUniqueIndex) {
+            error("Field '$fieldName' is a native ${nativeStorage.typeName} column; .uniqueIndex() is not supported")
         }
         // JSON uniqueness and defaults are not exposed by the public builder.
         if (type == FieldType.JSON) {
-            if (isUnique) error("Field '$fieldName' is a JSON column; .unique() is not supported")
+            if (hasUniqueIndex) error("Field '$fieldName' is a JSON column; .uniqueIndex() is not supported")
             if (default != null) error("Field '$fieldName' is a JSON column; defaults are not supported")
         }
         // Non-finite IEEE values (NaN / ±Infinity) have no portable SQL
@@ -159,7 +159,7 @@ abstract class FieldBuilder<Self : FieldBuilder<Self, V>, V> internal constructo
             name = fieldName,
             type = type,
             nullable = nullable,
-            unique = isUnique,
+            unique = hasUniqueIndex,
             immutable = immutable,
             sensitive = sensitive,
             default = default,

@@ -201,7 +201,7 @@ abstract class EntSchema(
      * `List`. Declare generic shapes with the reified overload, which captures
      * the full type: `json<List<HighlightRect>>("rects")`.
      *
-     * Common field modifiers apply; `.unique()` and defaults are not exposed.
+     * Common field modifiers apply; `.uniqueIndex()` and defaults are not exposed.
      * Primary keys and JSON indexes are rejected. Equality/membership/ordering
      * predicates are out of scope in V1 — the generated column ref exposes null checks only.
      *
@@ -788,8 +788,8 @@ abstract class EntSchema(
         ): List<Any?> = listOf(fields, unique, where, using, opclasses, with)
 
         // Pre-populate shapes from synthesized unique indexes so that
-        // explicit indexes that duplicate a field.unique() or
-        // belongsTo().unique() constraint are caught here rather than
+        // explicit indexes that duplicate a field.uniqueIndex() or
+        // belongsTo().uniqueIndex() are caught here rather than
         // producing duplicate indexes at migration time.
         for (field in fieldBuilders) {
             val f = field.build()

@@ -65,7 +65,7 @@ class BelongsToColumnTest {
     fun `unique FK duplicate index checks use the literal column`() {
         class Record : EntSchema("records", clientName = "records") {
             override val id = EntId.long()
-            val owner by belongsTo<Target>("owner_ref").unique()
+            val owner by belongsTo<Target>("owner_ref").uniqueIndex()
             val byOwner = index("uq_owner", owner.fk).unique()
         }
         val record = Record()

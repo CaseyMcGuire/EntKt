@@ -17,8 +17,8 @@ validation section of [Schema](../../02-schema.md#validation-belongs-in-client-p
 Schema declarations are entkt's source of truth for the physical database —
 columns, types, nullability, uniqueness, FKs, and indexes all flow from the
 schema class into DDL and migrations. Validators are declared in the same
-chain (`string("name").unique().maxLength(255)`) but do **not** flow down:
-`.unique()` becomes a database constraint while `.maxLength(255)` becomes
+chain (`string("name").uniqueIndex().maxLength(255)`) but do **not** flow down:
+`.uniqueIndex()` becomes a database index while `.maxLength(255)` becomes
 only an inline check in the generated `save()` paths. From the schema
 author's seat that split is arbitrary — the natural reading of a constraint
 declared on a column is that the *column* enforces it.

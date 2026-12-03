@@ -17,7 +17,7 @@ class DateFieldTest {
     private class Event : EntSchema("events", clientName = "events") {
         override val id = EntId.long()
         val startsOn by date("starts_on")
-            .default(LocalDate.of(2024, 2, 29)).unique().immutable().sensitive().comment("Start date")
+            .default(LocalDate.of(2024, 2, 29)).uniqueIndex().immutable().sensitive().comment("Start date")
         val calendar = include(::CalendarFields)
     }
 
@@ -52,6 +52,6 @@ class DateFieldTest {
         event.finalize(mapOf(Event::class to event))
 
         assertFailsWith<IllegalStateException> { event.startsOn.default(LocalDate.of(2026, 1, 1)) }
-        assertFailsWith<IllegalStateException> { event.calendar.closedOn.unique() }
+        assertFailsWith<IllegalStateException> { event.calendar.closedOn.uniqueIndex() }
     }
 }

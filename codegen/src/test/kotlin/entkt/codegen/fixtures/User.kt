@@ -11,7 +11,7 @@ class User : EntSchema("users", clientName = "users") {
     val updatedAt by instant("updated_at")
     val name by string("name")
     val age by int("age").nullable()
-    val email by string("email").unique()
+    val email by string("email").uniqueIndex()
     val active by bool("active").default(true)
 
     val cars by hasMany<Car>()

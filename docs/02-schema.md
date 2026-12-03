@@ -10,7 +10,7 @@ class User : EntSchema("users", clientName = "users") {
     override val id = EntId.uuid()
 
     val name by string("name")
-    val email by string("email").unique()
+    val email by string("email").uniqueIndex()
 
     val posts by hasMany<Post>()
 }
@@ -225,12 +225,12 @@ These are available on all field types:
 
 | Modifier | Supported field types | Effect |
 |----------|-----------------------|--------|
-| `.unique()` | Scalar and enum fields; not JSON or pgvector | Adds a unique constraint |
+| `.uniqueIndex()` | Scalar and enum fields; not JSON or pgvector | Adds a unique index |
 | `.default(value)` | String, boolean, numeric, date, and enum fields | Type-safe default value for creates |
 | `.defaultNow()` | Instant fields | Set to `Instant.now()` on create |
 | `.updateDefaultNow()` | Instant fields | Default for an unassigned timestamp during an update |
 
-JSON and pgvector fields do not expose `.unique()` or default modifiers,
+JSON and pgvector fields do not expose `.uniqueIndex()` or default modifiers,
 including after chained common modifiers. Unsupported calls fail at compile time.
 
 ### Calendar Dates
@@ -257,7 +257,7 @@ Generated entity properties use `LocalDate` or `LocalDate?` according to
 nullability. Draft setters, hook states, rule candidates, and query predicates
 retain the date type; passing an `Instant` or a string where a date is expected
 is a compile-time error. Dates support equality, membership, range comparisons,
-ordering, `.unique()`, and indexed query helpers. They also work in `EntMixin`s.
+ordering, `.uniqueIndex()`, and indexed query helpers. They also work in `EntMixin`s.
 
 `.default(...)` takes a fixed `LocalDate`. Omitting the field on create uses
 that value; explicit null stays null on a nullable field and fails validation
@@ -370,11 +370,11 @@ class Post : EntSchema("posts", clientName = "posts") {
 `hasMany<Target>()` declares the "one" side of a one-to-many
 relationship. No FK column is added to this entity — the FK lives on
 the target. `hasOne<Target>()` describes a zero-or-one relationship by default
-(the inverse `belongsTo` must have `.unique()`). Both use the delegated
+(the inverse `belongsTo` must have `.uniqueIndex()`). Both use the delegated
 property name as the relationship identifier, without a separate name string.
 
 Add `.required()` to require exactly one related row for every surviving owner
-at transaction commit. The inverse `belongsTo` must still declare `.unique()`.
+at transaction commit. The inverse `belongsTo` must still declare `.uniqueIndex()`.
 Create the owner and related row in the same transaction; committing without the
 related row fails. See [required one-to-one relationships](03-edges.md#required-one-to-one-relationships).
 
@@ -405,7 +405,7 @@ class Post : EntSchema("posts", clientName = "posts") {
 |----------|--------|
 | `.inverse(Target::edge)` | Links to the inverse edge on the target schema |
 | `.nullable()` | FK column is nullable (default is NOT NULL) |
-| `.unique()` | Adds a UNIQUE constraint on the FK column (for 1:1 relationships) |
+| `.uniqueIndex()` | Adds a unique index on the FK column (for 1:1 relationships) |
 | `.field(handle)` | Reuse an existing field declaration as the FK column |
 | `.onDelete(action)` | Set the FK `ON DELETE` action (see below) |
 
@@ -507,8 +507,8 @@ Quick map:
 
 | Pattern | entkt shape | Physical schema result |
 |---------|-------------|------------------------|
-| `O2O Two Types` | `hasOne` + `belongsTo().unique()` | FK column with `UNIQUE` on the dependent table |
-| `O2O Same Type` | self `hasOne` + self `belongsTo().unique()` | self-referencing FK column with `UNIQUE` |
+| `O2O Two Types` | `hasOne` + `belongsTo().uniqueIndex()` | FK column with a unique index on the dependent table |
+| `O2O Same Type` | self `hasOne` + self `belongsTo().uniqueIndex()` | self-referencing FK column with a unique index |
 | `O2O Bidirectional` | same as O2O, with inverse declared | same table shape as O2O; both traversals exposed |
 | `O2M Two Types` | `hasMany` + `belongsTo()` | FK column on the many-side table |
 | `O2M Same Type` | self `hasMany` + self `belongsTo()` | self-referencing FK column on the child rows |
@@ -530,7 +530,7 @@ class Profile : EntSchema("profiles", clientName = "profiles") {
 
     val user by belongsTo<User>("user_id")
         .inverse(User::profile)
-        .unique()
+        .uniqueIndex()
 }
 ```
 
@@ -542,7 +542,7 @@ Generated table shape:
   - `id UUID PRIMARY KEY`
   - `user_id UUID NOT NULL UNIQUE REFERENCES users(id) ON DELETE RESTRICT`
 
-`belongsTo(...).unique()` is what turns the FK from many-to-one into one-to-one.
+`belongsTo(...).uniqueIndex()` is what turns the FK from many-to-one into one-to-one.
 
 ### O2O Same Type
 
@@ -553,7 +553,7 @@ class Employee : EntSchema("employees", clientName = "employees") {
     val mentee by hasOne<Employee>()
     val mentor by belongsTo<Employee>("mentor_id")
         .inverse(Employee::mentee)
-        .unique()
+        .uniqueIndex()
 }
 ```
 
@@ -583,7 +583,7 @@ class Profile : EntSchema("profiles", clientName = "profiles") {
 
     val user by belongsTo<User>("user_id")
         .inverse(User::profile)
-        .unique()
+        .uniqueIndex()
 }
 ```
 
@@ -767,8 +767,8 @@ Column generation rules:
 Constraint and index rules:
 
 - `belongsTo(...)` is required-by-default; `.nullable()` opts in to a nullable FK
-- `.unique()` on `belongsTo(...)` adds a `UNIQUE` constraint on the FK column
-- field-level `.unique()` becomes a single-column unique constraint
+- `.uniqueIndex()` on `belongsTo(...)` adds a unique index on the FK column
+- field-level `.uniqueIndex()` becomes a single-column unique index
 - `index("...", ...)` becomes a named secondary index
 - `index(...).where(...)` becomes a partial index when the driver supports it
 
@@ -811,7 +811,7 @@ class Post : EntSchema("posts", clientName = "posts") {
 }
 ```
 
-Single-column unique constraints are simpler -- just use `.unique()` on the
+Single-column unique indexes are simpler -- just use `.uniqueIndex()` on the
 field directly. The index name is the first argument and is required.
 
 The `id` can sit at any position in the column list. An index on the `id`
@@ -886,7 +886,7 @@ class Article : EntSchema("articles", clientName = "articles") {
   additionally require `<= 2000`, enforced at `postgresVectorIndex(...)`.
 - The generated property type is `PgVector` (from `entkt.postgres.vector`), a
   content-equal wrapper over `FloatArray`; build one with `PgVector.of(floats)`.
-- Common field modifiers apply; `.unique()` and default modifiers are not
+- Common field modifiers apply; `.uniqueIndex()` and default modifiers are not
   exposed on vector fields and fail at compile time.
 - Index metrics are `VectorMetric.Cosine` / `L2` / `InnerProduct`. Use
   `.hnsw(metric)` or `.ivfflat(metric, lists = N)` (with `lists > 0`). Two vector
@@ -985,7 +985,7 @@ A mismatch fails during application startup. With Jackson, register
 - Configure kotlinx behavior with
   `PostgresDriver(dataSource, jsonCodec = KotlinxJsonCodec(Json { ignoreUnknownKeys = true }))`
   (the default is `KotlinxJsonCodec(Json.Default)`).
-- Common field modifiers apply; defaults and `.unique()` are not exposed and
+- Common field modifiers apply; defaults and `.uniqueIndex()` are not exposed and
   fail at compile time. Primary keys and JSON indexes remain unsupported by
   the schema DSL. Database-specific JSON indexes can be added via manual migrations.
 - The generated column ref is a narrow `JsonColumn` -- it exposes **null checks

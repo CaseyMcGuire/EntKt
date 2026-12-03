@@ -12,7 +12,7 @@ For the schema DSL reference (modifiers, syntax), see [Schema](02-schema.md#edge
 |---|---|---|---|
 | One-to-many | `hasMany<Post>()` | Target table | None |
 | Many-to-one | `belongsTo<User>("author_id").inverse(User::posts)` | This table | None |
-| One-to-one | `hasOne<Profile>()` / `belongsTo<User>("user_id").unique()` | BelongsTo side | None |
+| One-to-one | `hasOne<Profile>()` / `belongsTo<User>("user_id").uniqueIndex()` | BelongsTo side | None |
 | Many-to-many | `manyToMany<Group>().throughEntity<UserGroup>(...)` *or* `.throughLink<UserGroup>(...)` | Junction table | Declared separately by the junction schema |
 
 ## One-to-many / many-to-one
@@ -112,7 +112,7 @@ class User : EntSchema("users", clientName = "users") {
 
 class Profile : EntSchema("profiles", clientName = "profiles") {
     override val id = EntId.long()
-    val user by belongsTo<User>("user_id").unique().inverse(User::profile)
+    val user by belongsTo<User>("user_id").uniqueIndex().inverse(User::profile)
 }
 ```
 

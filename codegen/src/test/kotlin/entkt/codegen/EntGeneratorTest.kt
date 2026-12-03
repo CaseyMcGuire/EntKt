@@ -46,7 +46,7 @@ private class M2mMembershipSchema : EntSchema("memberships", clientName = "m2mMe
 // and `Post` + `PostLoadBatchPrivacyRule` collide on a generated top-level alias.
 private class Account : EntSchema("artifact_bases", clientName = "accounts") {
     override val id = EntId.int()
-    val name by string("name").unique()
+    val name by string("name").uniqueIndex()
 }
 
 private class AccountCreateDraft : EntSchema("artifact_suffixed", clientName = "accountCreateDrafts") {
@@ -520,7 +520,7 @@ class EntGeneratorTest {
     fun `ensureFinalized rejects index name colliding with synthesized unique index`() {
         class Users : EntSchema("users", clientName = "userses") {
             override val id = EntId.int()
-            val email by string("email").unique()
+            val email by string("email").uniqueIndex()
         }
         class Orgs : EntSchema("orgs", clientName = "orgses") {
             override val id = EntId.int()

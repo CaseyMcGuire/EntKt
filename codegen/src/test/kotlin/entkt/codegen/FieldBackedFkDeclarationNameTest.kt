@@ -94,7 +94,7 @@ class FieldBackedFkDeclarationNameTest {
 
     @Test
     fun `chained modifiers on the backing val preserve identity for capture`() {
-        // `.nullable().unique()` returns the same builder via the
+        // `.nullable().uniqueIndex()` returns the same builder via the
         // self-cast modifier chain, so identity-based capture still
         // matches.
         class Post : EntSchema("posts", clientName = "posts") {

@@ -1068,7 +1068,7 @@ class SchemaDifferTest {
 
     @Test
     fun `create-table path emits one index per semantic identity`() {
-        // A `.unique()` column merge plus an explicit unique index on
+        // A `.uniqueIndex()` column merge plus an explicit unique index on
         // the same column must not create live twins — and the
         // representative the create path picks must be the SAME one the
         // shared-table diff expects (keep-last), or an unchanged schema

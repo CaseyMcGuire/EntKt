@@ -37,21 +37,21 @@ class FieldModifiersCompileTest {
         val result = compile(
             """
             class AuditFields(scope: EntMixin.Scope) : EntMixin(scope) {
-                val eventKey: StringFieldBuilder by string("event_key").nullable().unique().immutable()
+                val eventKey: StringFieldBuilder by string("event_key").nullable().uniqueIndex().immutable()
             }
 
             class Document : EntSchema("documents", clientName = "documents") {
                 override val id = EntId.long()
-                val title: StringFieldBuilder by string("title").nullable().unique().default("")
-                val active: BoolFieldBuilder by bool("active").nullable().unique().default(true)
-                val count: IntFieldBuilder by int("count").nullable().unique().default(1)
-                val total: LongFieldBuilder by long("total").nullable().unique().default(1L)
-                val score: FloatFieldBuilder by float("score").nullable().unique().default(1f)
-                val ratio: DoubleFieldBuilder by double("ratio").nullable().unique().default(1.0)
-                val createdAt: InstantFieldBuilder by instant("created_at").nullable().unique().defaultNow()
-                val externalId: UuidFieldBuilder by uuid("external_id").nullable().unique().immutable()
-                val payload: BytesFieldBuilder by bytes("payload").nullable().unique().sensitive()
-                val status: EnumFieldBuilder<Status> by enum<Status>("status").nullable().unique().default(Status.OPEN)
+                val title: StringFieldBuilder by string("title").nullable().uniqueIndex().default("")
+                val active: BoolFieldBuilder by bool("active").nullable().uniqueIndex().default(true)
+                val count: IntFieldBuilder by int("count").nullable().uniqueIndex().default(1)
+                val total: LongFieldBuilder by long("total").nullable().uniqueIndex().default(1L)
+                val score: FloatFieldBuilder by float("score").nullable().uniqueIndex().default(1f)
+                val ratio: DoubleFieldBuilder by double("ratio").nullable().uniqueIndex().default(1.0)
+                val createdAt: InstantFieldBuilder by instant("created_at").nullable().uniqueIndex().defaultNow()
+                val externalId: UuidFieldBuilder by uuid("external_id").nullable().uniqueIndex().immutable()
+                val payload: BytesFieldBuilder by bytes("payload").nullable().uniqueIndex().sensitive()
+                val status: EnumFieldBuilder<Status> by enum<Status>("status").nullable().uniqueIndex().default(Status.OPEN)
                 val metadata: JsonFieldBuilder<Metadata> by json<Metadata>("metadata")
                     .nullable().immutable().sensitive().comment("Metadata")
                 val embedding: PgVectorFieldBuilder by postgresVector("embedding", 4)
@@ -79,12 +79,12 @@ class FieldModifiersCompileTest {
                     """
                     class Document : EntSchema("documents", clientName = "documents") {
                         override val id = EntId.long()
-                        val value by $declaration$modifiers.unique()
+                        val value by $declaration$modifiers.uniqueIndex()
                     }
                     """.trimIndent(),
                 )
 
-                assertUniqueUnavailable(result)
+                assertUniqueIndexUnavailable(result)
             }
         }
     }
@@ -94,16 +94,16 @@ class FieldModifiersCompileTest {
         val result = compile(
             """
             fun configure(builder: FieldBuilder<*, *>) {
-                builder.unique()
+                builder.uniqueIndex()
             }
             """.trimIndent(),
         )
 
-        assertUniqueUnavailable(result)
+        assertUniqueIndexUnavailable(result)
     }
 
-    private fun assertUniqueUnavailable(result: JvmCompilationResult) {
+    private fun assertUniqueIndexUnavailable(result: JvmCompilationResult) {
         assertEquals(KotlinCompilation.ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
-        assertTrue(result.messages.contains("Unresolved reference 'unique'"), result.messages)
+        assertTrue(result.messages.contains("Unresolved reference 'uniqueIndex'"), result.messages)
     }
 }

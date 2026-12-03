@@ -9,7 +9,7 @@ class CalendarEvent : EntSchema("calendar_events", clientName = "calendarEvents"
     override val id = EntId.long()
 
     val name by string("name")
-    val startsOn by date("starts_on").unique()
+    val startsOn by date("starts_on").uniqueIndex()
     val endsOn by date("ends_on").nullable()
     val dueOn by date("due_on").default(LocalDate.of(2026, 1, 1))
     val reviewOn by date("review_on").nullable().default(LocalDate.of(2026, 2, 1))

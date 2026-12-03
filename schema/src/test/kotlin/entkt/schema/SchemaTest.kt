@@ -29,7 +29,7 @@ class User : EntSchema("users", clientName = "users") {
     override val id = EntId.int()
     val name by string("name")
     val age by int("age").nullable()
-    val email by string("email").unique()
+    val email by string("email").uniqueIndex()
     val role by enum<Role>("role").default(Role.USER)
     val active by bool("active").default(true)
     val createdAt by instant("created_at").immutable()
@@ -72,7 +72,7 @@ class Company : EntSchema("companies", clientName = "companies") {
     val timestamps = include(::Timestamps)
     val softDelete = include { scope -> SoftDelete(scope, "idx_deleted_at") }
 
-    val name by string("name").unique()
+    val name by string("name").uniqueIndex()
 
     val employees by hasMany<User>()
 }
@@ -563,7 +563,7 @@ class SchemaTest {
     fun `explicit unique index duplicating field unique is rejected`() {
         class Duped : EntSchema("duped", clientName = "dupeds") {
             override val id = EntId.int()
-            val email by string("email").unique()
+            val email by string("email").uniqueIndex()
             val idx = index("idx_email", email).unique()
         }
         val schema = Duped()
@@ -577,7 +577,7 @@ class SchemaTest {
     fun `non-unique index on unique field is allowed`() {
         class Allowed : EntSchema("allowed", clientName = "alloweds") {
             override val id = EntId.int()
-            val email by string("email").unique()
+            val email by string("email").uniqueIndex()
             val idx = index("idx_email", email) // not unique — different shape
         }
         val schema = Allowed()

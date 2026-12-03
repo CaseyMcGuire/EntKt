@@ -16,8 +16,8 @@ class HasOneRequiredTest {
 
     private class Profile : EntSchema("profiles", clientName = "profiles") {
         override val id = EntId.long()
-        val owner by belongsTo<Owner>("owner_id").unique().inverse(Owner::profile)
-        val optionalOwner by belongsTo<Owner>("optional_owner_id").nullable().unique()
+        val owner by belongsTo<Owner>("owner_id").uniqueIndex().inverse(Owner::profile)
+        val optionalOwner by belongsTo<Owner>("optional_owner_id").nullable().uniqueIndex()
             .inverse(Owner::optionalProfile)
     }
 

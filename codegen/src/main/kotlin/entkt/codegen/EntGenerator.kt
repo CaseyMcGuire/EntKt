@@ -338,7 +338,7 @@ private fun validateRelationNames(
         // Synthesized unique-column index names. The Postgres driver
         // emits CREATE UNIQUE INDEX idx_<table>_<col>_unique for every
         // non-PK unique column — including fields that gain uniqueness
-        // from a .unique() edge via .field(handle).
+        // from a .uniqueIndex() edge via .field(handle).
         val columns = columnMetadataFor(input.schema, schemaNames)
         for (col in columns) {
             if (!col.unique || col.primaryKey) continue
@@ -579,26 +579,26 @@ private fun validateThroughLinkJunctions(
                 )
             }
 
-            // Rule 4a: junction belongsTo edges must not be `.unique()` —
+            // Rule 4a: junction belongsTo edges must not declare `.uniqueIndex()` —
             // that would constrain each source/target endpoint to at most
             // one junction row, turning the M2M into 1:1 and breaking
             // helper semantics like repeated `tags.add(...)` calls.
             if (sourceBt.unique) {
                 error(
-                    "$ctx: source junction edge '${sourceJunctionEdge.apiName}' (storage '${sourceJunctionEdge.name}') is `.unique()`; this " +
+                    "$ctx: source junction edge '${sourceJunctionEdge.apiName}' (storage '${sourceJunctionEdge.name}') declares `.uniqueIndex()`; this " +
                         "constrains each ${schemaNames[sourceJunctionEdge.target] ?: sourceJunctionEdge.target.tableName} " +
                         "to at most one junction row, turning the relationship into 1:1 and breaking " +
-                        "M2M helper semantics. Drop `.unique()` (the composite unique pair " +
+                        "M2M helper semantics. Drop `.uniqueIndex()` (the composite unique pair " +
                         "index from Rule 6 already enforces pair uniqueness) or model this " +
                         "relationship as throughEntity / hasOne+belongsTo.",
                 )
             }
             if (targetBt.unique) {
                 error(
-                    "$ctx: target junction edge '${targetJunctionEdge.apiName}' (storage '${targetJunctionEdge.name}') is `.unique()`; this " +
+                    "$ctx: target junction edge '${targetJunctionEdge.apiName}' (storage '${targetJunctionEdge.name}') declares `.uniqueIndex()`; this " +
                         "constrains each ${schemaNames[targetJunctionEdge.target] ?: targetJunctionEdge.target.tableName} " +
                         "to at most one junction row, turning the relationship into 1:1 and breaking " +
-                        "M2M helper semantics. Drop `.unique()` (the composite unique pair " +
+                        "M2M helper semantics. Drop `.uniqueIndex()` (the composite unique pair " +
                         "index from Rule 6 already enforces pair uniqueness) or model this " +
                         "relationship as throughEntity / hasOne+belongsTo.",
                 )
@@ -690,11 +690,11 @@ private fun validateThroughLinkJunctions(
                             "no enforcement on this path. Drop it or use throughEntity.",
                     )
                 }
-                // Note: a `.unique()` on the backing field can't survive
-                // schema finalization unless the belongsTo edge is also
-                // `.unique()` (the existing edge/field consistency check
-                // from to-one FK nullability rejects the mismatch). When the edge IS
-                // `.unique()`, Rule 4a above fires before we ever look
+                // Note: a `.uniqueIndex()` on the backing field can't survive
+                // schema finalization unless the belongsTo edge also declares
+                // `.uniqueIndex()` (the existing edge/field consistency check
+                // from to-one FK nullability rejects the mismatch). When the edge DOES
+                // declare `.uniqueIndex()`, Rule 4a above fires before we ever look
                 // at the backing field — so a separate Rule 3 unique
                 // check would be dead code.
             }
@@ -764,7 +764,7 @@ private fun validateThroughLinkJunctions(
             // column (partial or not). A `unique()` index on just
             // `source_fk` or `target_fk` would force at most one junction
             // row per endpoint — same broken-M2M effect as Rule 4a's
-            // `.unique()` on the belongsTo edge. The contract explicitly
+            // `.uniqueIndex()` on the belongsTo edge. The contract explicitly
             // allows additional non-unique single-column indexes (for
             // join planning), so we only reject the unique single-FK
             // case here.

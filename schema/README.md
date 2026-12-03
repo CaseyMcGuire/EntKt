@@ -23,7 +23,7 @@ There is no automatic "today" default. See
 ## Field modifiers
 
 All fields expose `.nullable()`, `.immutable()`, `.sensitive()`, and `.comment(...)`.
-Scalar and enum fields also expose `.unique()`; JSON and pgvector fields do not.
+Scalar and enum fields also expose `.uniqueIndex()`; JSON and pgvector fields do not.
 String, boolean, numeric, date, and enum fields support typed `.default(value)`.
 Instant fields also support `.defaultNow()` and `.updateDefaultNow()` (emit `Instant.now()`).
 
@@ -44,7 +44,7 @@ on the client. See [Field Validation Rules](../docs/07-validation.md#field-valid
 Relationship names come from the delegated `val`; only `belongsTo` needs a
 column name, which is used verbatim without adding a suffix.
 Modifiers: `.inverse(Target::edge)`, `.nullable()` (`belongsTo` is required by
-default), `.unique()`, `.field(handle)`,
+default), `.uniqueIndex()`, `.field(handle)`,
 `throughLink<Junction>(Junction::src, Junction::tgt)` / `throughEntity<Junction>(...)`,
 `.onDelete(OnDelete.CASCADE | SET_NULL | RESTRICT)`.
 

@@ -24,7 +24,7 @@ class SchemaDiffer {
         for ((name, table) in desiredTables) {
             if (name !in currentTables) {
                 // CreateTable emits columns + PK only; indexes and FKs are separate.
-                // Indexes dedup by semantic key: a `.unique()` column plus an
+                // Indexes dedup by semantic key: a `.uniqueIndex()` column plus an
                 // explicit unique index on the same column are one constraint,
                 // and creating both would seed the duplicate-index shape the
                 // shared-table diff below has to clean up. associateBy keeps
@@ -32,7 +32,7 @@ class SchemaDiffer {
                 // [diffIndexes]' desired side keeps — so the index this path
                 // creates is the one every later diff expects; disagreeing
                 // (e.g. distinctBy's keep-first) would create the unnamed
-                // `.unique()` twin here and then demand its named sibling on
+                // `.uniqueIndex()` twin here and then demand its named sibling on
                 // the very next run.
                 autoOps.add(MigrationOp.CreateTable(table))
                 for (idx in table.indexes.associateBy { indexKey(table, it) }.values) {

@@ -249,7 +249,7 @@ a partial prefix exposes `query()` but not `find()`.
 ### What generates a helper
 
 Helpers come from explicit `index(...)` declarations and the unique
-indexes synthesized by `field.unique()` / `belongsTo(...).unique()`.
+indexes synthesized by `field.uniqueIndex()` / `belongsTo(...).uniqueIndex()`.
 Method names are the generated column-ref property names (e.g.
 `author_id` → `authorId`), never the storage column name. V1 helper
 parameters are non-null, so to query a `NULL` indexed value use the
