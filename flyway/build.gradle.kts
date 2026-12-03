@@ -22,6 +22,8 @@ dependencies {
     testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")
     testImplementation(libs.junit.jupiter.engine)
     testImplementation(libs.testcontainers.junit.jupiter)
+    // Publishes test containers on 127.0.0.1 only, so another local listener cannot shadow them.
+    testRuntimeOnly(project(":testcontainers-loopback"))
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 

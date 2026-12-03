@@ -27,6 +27,8 @@ dependencies {
     testImplementation(libs.junit.jupiter.engine)
     testImplementation(libs.testcontainers.postgresql)
     testImplementation(libs.testcontainers.junit.jupiter)
+    // Publishes test containers on 127.0.0.1 only, so another local listener cannot shadow them.
+    testRuntimeOnly(project(":testcontainers-loopback"))
     testImplementation(libs.postgresql)
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }

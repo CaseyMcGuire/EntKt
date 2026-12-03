@@ -21,3 +21,5 @@ include("flyway")
 include("example-spring")
 include("integration-tests:schema")
 include("integration-tests")
+// Test-only and never published: makes Testcontainers publish ports on 127.0.0.1.
+include("testcontainers-loopback")
