@@ -7,6 +7,7 @@ import entkt.runtime.driver.IdStrategy
 import entkt.runtime.driver.IndexMetadata
 import entkt.runtime.driver.RequiredOneConstraint
 import entkt.schema.FieldType
+import entkt.schema.OnUpdate
 import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -356,5 +357,46 @@ class NormalizedSchemaTest {
         assertEquals(listOf("author_id"), table.foreignKeys[0].columns)
         assertEquals("users", table.foreignKeys[0].targetTable)
         assertEquals(listOf("id"), table.foreignKeys[0].targetColumns)
+        assertEquals(FkAction.NO_ACTION, table.foreignKeys[0].onUpdate)
+    }
+
+    /** A posts schema whose `author_id` FK declares [onUpdate] on a column of the given nullability. */
+    private fun postsWithOnUpdate(onUpdate: OnUpdate, nullable: Boolean) = EntitySchema(
+        table = "posts",
+        idColumn = "id",
+        idStrategy = IdStrategy.AUTO_INT,
+        columns = listOf(
+            ColumnMetadata("id", FieldType.INT, nullable = false, primaryKey = true),
+            ColumnMetadata(
+                "author_id", FieldType.INT, nullable = nullable,
+                references = ForeignKeyRef("users", "id", onUpdate = onUpdate),
+            ),
+        ),
+        edges = emptyMap(),
+    )
+
+    @Test
+    fun `a declared ON UPDATE action is carried into the foreign key`() {
+        val expectedActions = mapOf(
+            OnUpdate.CASCADE to FkAction.CASCADE,
+            OnUpdate.SET_NULL to FkAction.SET_NULL,
+            OnUpdate.RESTRICT to FkAction.RESTRICT,
+            OnUpdate.NO_ACTION to FkAction.NO_ACTION,
+        )
+        for ((onUpdate, expectedAction) in expectedActions) {
+            val schema = postsWithOnUpdate(onUpdate, nullable = true)
+            val table = NormalizedSchema.fromEntitySchemas(listOf(schema), typeMapper).tables.getValue("posts")
+            assertEquals(expectedAction, table.foreignKeys.single().onUpdate, "action for $onUpdate")
+        }
+    }
+
+    @Test
+    fun `ON UPDATE SET NULL is rejected on a NOT NULL column`() {
+        val schema = postsWithOnUpdate(OnUpdate.SET_NULL, nullable = false)
+
+        val error = assertFailsWith<IllegalArgumentException> {
+            NormalizedSchema.fromEntitySchemas(listOf(schema), typeMapper)
+        }
+        assertEquals("ON UPDATE SET NULL is invalid on a NOT NULL column", error.message)
     }
 }

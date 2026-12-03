@@ -9,8 +9,10 @@ import entkt.migrations.MigrationOp
 import entkt.migrations.NormalizedSchema
 import entkt.schema.FieldType
 import entkt.schema.OnDelete
+import entkt.schema.OnUpdate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -124,6 +126,75 @@ class PostgresDdlForeignKeyTest {
         assertEquals("NO ACTION", foreignKey.onDelete)
         assertEquals('a', foreignKey.onDeleteCode)
         assertTrue(foreignKey.sql.endsWith("ON DELETE NO ACTION"), foreignKey.sql)
+    }
+
+    /** The posts schema, with its FK declaring [onUpdate] on a column of the given nullability. */
+    private fun postsWithOnUpdate(onUpdate: OnUpdate, nullable: Boolean): EntitySchema =
+        posts.copy(
+            columns = listOf(
+                ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
+                ColumnMetadata(
+                    "author_id",
+                    FieldType.LONG,
+                    nullable = nullable,
+                    references = ForeignKeyRef("users", "id", OnDelete.CASCADE, onUpdate),
+                ),
+            ),
+        )
+
+    @Test
+    fun `a declared ON UPDATE action is rendered after ON DELETE`() {
+        val foreignKey = ddl.foreignKeysFor(postsWithOnUpdate(OnUpdate.CASCADE, nullable = false)).single()
+
+        assertEquals(
+            "ALTER TABLE \"posts\" ADD CONSTRAINT \"fk_posts_author_id\" " +
+                "FOREIGN KEY (\"author_id\") REFERENCES \"users\"(\"id\") ON DELETE CASCADE ON UPDATE CASCADE",
+            foreignKey.sql,
+        )
+        assertEquals("CASCADE", foreignKey.onUpdate)
+    }
+
+    @Test
+    fun `an FK with no declared ON UPDATE action renders no clause`() {
+        val foreignKey = ddl.foreignKeysFor(posts).single()
+
+        assertFalse(foreignKey.sql.contains("ON UPDATE"), foreignKey.sql)
+        assertEquals("NO ACTION", foreignKey.onUpdate)
+    }
+
+    @Test
+    fun `each ON UPDATE action carries its catalog code`() {
+        // The driver compares this against pg_constraint.confupdtype.
+        val expectedCodes = mapOf(
+            OnUpdate.CASCADE to 'c',
+            OnUpdate.SET_NULL to 'n',
+            OnUpdate.RESTRICT to 'r',
+            OnUpdate.NO_ACTION to 'a',
+        )
+        for ((onUpdate, expectedCode) in expectedCodes) {
+            val foreignKey = ddl.foreignKeysFor(postsWithOnUpdate(onUpdate, nullable = true)).single()
+            assertEquals(expectedCode, foreignKey.onUpdateCode, "code for $onUpdate")
+        }
+    }
+
+    @Test
+    fun `ON UPDATE SET NULL is rejected on a NOT NULL column`() {
+        val error = assertFailsWith<IllegalArgumentException> {
+            ddl.foreignKeysFor(postsWithOnUpdate(OnUpdate.SET_NULL, nullable = false))
+        }
+        assertEquals("ON UPDATE SET NULL is invalid on a NOT NULL column", error.message)
+    }
+
+    @Test
+    fun `auto-DDL and migration DDL agree on a key with an ON UPDATE action`() {
+        val schema = postsWithOnUpdate(OnUpdate.SET_NULL, nullable = true)
+        val autoDdl = ddl.foreignKeysFor(schema).map { it.sql.replace("\"(\"", "\" (\"") }
+        val normalized = NormalizedSchema.fromEntitySchemas(listOf(schema), PostgresTypeMapper())
+        val migrations = normalized.tables.getValue("posts").foreignKeys
+            .flatMap { PostgresSqlRenderer().render(MigrationOp.AddForeignKey("posts", it)) }
+
+        assertEquals(autoDdl, migrations)
+        assertTrue(migrations.single().endsWith("ON DELETE CASCADE ON UPDATE SET NULL"), migrations.single())
     }
 
     @Test

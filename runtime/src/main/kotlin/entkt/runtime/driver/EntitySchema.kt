@@ -3,6 +3,7 @@ package entkt.runtime.driver
 import entkt.schema.ColumnStorage
 import entkt.schema.FieldType
 import entkt.schema.OnDelete
+import entkt.schema.OnUpdate
 
 /**
  * Runtime metadata describing one entity to a [DatabaseDriver]: enough to look
@@ -164,8 +165,8 @@ data class JsonColumnMetadata(
 
 /**
  * Describes a foreign key reference from one column to another table's
- * column. SQL drivers use this to emit `REFERENCES` and `ON DELETE`
- * clauses.
+ * column. SQL drivers use this to emit `REFERENCES`, `ON DELETE` and
+ * `ON UPDATE` clauses.
  */
 data class ForeignKeyRef(
     /** Target table name. */
@@ -178,6 +179,8 @@ data class ForeignKeyRef(
      * (SET NULL for nullable, NO ACTION for required).
      */
     val onDelete: OnDelete? = null,
+    /** Referential action when the referenced row's key changes. */
+    val onUpdate: OnUpdate = OnUpdate.NO_ACTION,
 )
 
 /**

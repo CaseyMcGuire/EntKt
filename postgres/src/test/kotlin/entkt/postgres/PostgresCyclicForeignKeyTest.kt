@@ -6,6 +6,7 @@ import entkt.runtime.driver.ForeignKeyRef
 import entkt.runtime.driver.IdStrategy
 import entkt.schema.FieldType
 import entkt.schema.OnDelete
+import entkt.schema.OnUpdate
 import org.postgresql.util.PSQLException
 import javax.sql.DataSource
 import kotlin.test.Test
@@ -246,6 +247,64 @@ class PostgresCyclicForeignKeyTest {
             foreignKeyNames("cyc_orphans"),
             "the rejected batch must not have created the unrelated table's constraints",
         )
+    }
+
+    /** Which of the two tables exist in the database. */
+    private fun existingTables(): List<String> =
+        dataSource.connection.use { conn ->
+            conn.createStatement().use { stmt ->
+                stmt.executeQuery(
+                    "SELECT table_name FROM information_schema.tables " +
+                        "WHERE table_schema = 'public' AND table_name IN ('cyc_posts', 'cyc_users') " +
+                        "ORDER BY table_name",
+                ).use { rs ->
+                    val names = mutableListOf<String>()
+                    while (rs.next()) {
+                        names.add(rs.getString(1))
+                    }
+                    names
+                }
+            }
+        }
+
+    /** The posts schema, with its required `author_id` referencing users through [authorReference]. */
+    private fun postsReferencingAuthorThrough(authorReference: ForeignKeyRef): EntitySchema =
+        CYC_POSTS.copy(
+            columns = listOf(
+                ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
+                ColumnMetadata("author_id", FieldType.LONG, nullable = false, references = authorReference),
+            ),
+        )
+
+    @Test
+    fun `a batch with ON UPDATE SET NULL on a required column creates nothing`() {
+        dropAll()
+        val invalidPosts = postsReferencingAuthorThrough(
+            ForeignKeyRef("cyc_users", "id", OnDelete.CASCADE, OnUpdate.SET_NULL),
+        )
+
+        assertFailsWith<IllegalArgumentException> {
+            PostgresDriver(dataSource, autoDdl = true).registerAll(listOf(invalidPosts, CYC_USERS))
+        }
+
+        assertEquals(emptyList(), existingTables(), "the rejected batch must not have created its tables")
+        // With nothing left behind, the corrected batch registers cleanly.
+        PostgresDriver(dataSource, autoDdl = true).registerAll(listOf(CYC_POSTS, CYC_USERS))
+        assertEquals(listOf("fk_cyc_posts_author_id"), foreignKeyNames("cyc_posts"))
+    }
+
+    @Test
+    fun `a batch with ON DELETE SET NULL on a required column creates nothing`() {
+        dropAll()
+        val invalidPosts = postsReferencingAuthorThrough(ForeignKeyRef("cyc_users", "id", OnDelete.SET_NULL))
+
+        assertFailsWith<IllegalArgumentException> {
+            PostgresDriver(dataSource, autoDdl = true).registerAll(listOf(invalidPosts, CYC_USERS))
+        }
+
+        assertEquals(emptyList(), existingTables(), "the rejected batch must not have created its tables")
+        PostgresDriver(dataSource, autoDdl = true).registerAll(listOf(CYC_POSTS, CYC_USERS))
+        assertEquals(listOf("fk_cyc_posts_author_id"), foreignKeyNames("cyc_posts"))
     }
 
     /** Counts borrowed connections so a test can assert "no I/O". */

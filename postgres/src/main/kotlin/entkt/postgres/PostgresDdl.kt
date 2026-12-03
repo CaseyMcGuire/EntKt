@@ -3,6 +3,7 @@ package entkt.postgres
 import entkt.runtime.driver.ColumnMetadata
 import entkt.runtime.driver.EntitySchema
 import entkt.runtime.driver.IdStrategy
+import entkt.schema.OnUpdate
 
 /**
  * The DDL for one foreign key constraint, produced by
@@ -29,6 +30,10 @@ internal data class ForeignKeyDdl(
      * comparing against a constraint already in the catalog.
      */
     val onDeleteCode: Char,
+    /** `ON UPDATE` action as SQL, e.g. `CASCADE`. */
+    val onUpdate: String,
+    /** `pg_constraint.confupdtype` code matching [onUpdate]. */
+    val onUpdateCode: Char,
     /** Derived column-FK or required-inverse constraint name. */
     val constraintName: String,
     /**
@@ -137,17 +142,26 @@ internal class PostgresDdl {
             val ref = col.references ?: return@mapNotNull null
             val name = constraintNameFor(schema.table, col.name)
             val onDelete = ref.onDelete.toSql(col.nullable)
+            val onUpdate = ref.onUpdate.toSql(col.nullable)
+            // A key with no ON UPDATE clause is NO ACTION.
+            val onUpdateClause = if (ref.onUpdate == OnUpdate.NO_ACTION) {
+                ""
+            } else {
+                " ON UPDATE $onUpdate"
+            }
             ForeignKeyDdl(
                 table = schema.table,
                 column = col.name,
                 targetTable = ref.table,
                 targetColumn = ref.column,
                 onDelete = onDelete,
-                onDeleteCode = confDeleteTypeFor(onDelete),
+                onDeleteCode = catalogActionCodeFor(onDelete),
+                onUpdate = onUpdate,
+                onUpdateCode = catalogActionCodeFor(onUpdate),
                 constraintName = name,
                 sql = "ALTER TABLE ${quote(schema.table)} ADD CONSTRAINT ${quote(name)} " +
                     "FOREIGN KEY (${quote(col.name)}) REFERENCES ${quote(ref.table)}(${quote(ref.column)}) " +
-                    "ON DELETE $onDelete",
+                    "ON DELETE $onDelete$onUpdateClause",
             )
         } + schema.requiredOneConstraints.map { constraint ->
             val name = typeMapper.normalizeIdentifier(constraint.constraintName(schema.table))
@@ -158,6 +172,8 @@ internal class PostgresDdl {
                 targetColumn = constraint.targetColumn,
                 onDelete = "NO ACTION",
                 onDeleteCode = 'a',
+                onUpdate = "NO ACTION",
+                onUpdateCode = 'a',
                 constraintName = name,
                 sql = "ALTER TABLE ${quote(schema.table)} ADD CONSTRAINT ${quote(name)} " +
                     "FOREIGN KEY (${quote(schema.idColumn)}) " +
@@ -169,17 +185,17 @@ internal class PostgresDdl {
         }
 
     /**
-     * Map an `ON DELETE` clause to the `pg_constraint.confdeltype` code
-     * Postgres stores for it, so a rendered constraint can be compared
-     * against one already in the catalog.
+     * Map a referential action to the code Postgres stores for it in
+     * `pg_constraint.confdeltype` and `confupdtype`, so a rendered
+     * constraint can be compared against one already in the catalog.
      */
-    private fun confDeleteTypeFor(onDelete: String): Char = when (onDelete) {
+    private fun catalogActionCodeFor(action: String): Char = when (action) {
         "CASCADE" -> 'c'
         "SET NULL" -> 'n'
         "RESTRICT" -> 'r'
         "SET DEFAULT" -> 'd'
         "NO ACTION" -> 'a'
-        else -> error("Unmapped ON DELETE action '$onDelete' — cannot verify against pg_constraint")
+        else -> error("Unmapped referential action '$action' — cannot verify against pg_constraint")
     }
 
     /**

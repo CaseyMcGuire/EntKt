@@ -234,6 +234,9 @@ class PostgresDriver(
             for (schema in fresh.values) validateSchema(schema)
 
             if (autoDdl) {
+                // Rendering rejects an invalid action, so render every
+                // foreign key before creating any table.
+                val foreignKeysPerSchema = fresh.values.map { schema -> ddl.foreignKeysFor(schema) }
                 // (3.5) Guard pre-existing tables. `CREATE TABLE IF NOT
                 // EXISTS` is a silent no-op on an existing table
                 // whatever its shape, so body drift has to be detected
@@ -256,8 +259,7 @@ class PostgresDriver(
                         }
                         // (5) Now that every table in the batch exists, the
                         // constraints between them all resolve.
-                        for (schema in fresh.values) {
-                            val foreignKeys = ddl.foreignKeysFor(schema)
+                        for (foreignKeys in foreignKeysPerSchema) {
                             for (fk in foreignKeys) ensureForeignKey(conn, stmt, fk, foreignKeys)
                         }
                     }
@@ -588,7 +590,7 @@ class PostgresDriver(
                 columnCount == 1 &&
                 columnName == fk.column &&
                 targetColumn == fk.targetColumn &&
-                updateCode == NO_ACTION &&
+                updateCode == fk.onUpdateCode &&
                 validated &&
                 deferrable == fk.deferrable &&
                 deferred == fk.initiallyDeferred &&

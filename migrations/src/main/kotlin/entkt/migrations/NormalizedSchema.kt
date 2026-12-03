@@ -4,6 +4,7 @@ import entkt.runtime.driver.EntitySchema
 import entkt.runtime.driver.IdStrategy
 import entkt.schema.FieldType
 import entkt.schema.OnDelete
+import entkt.schema.OnUpdate
 import java.time.LocalDate
 import java.time.temporal.ChronoField
 import java.util.Locale
@@ -76,6 +77,7 @@ data class NormalizedSchema(
                             targetTable = col.references!!.table,
                             targetColumns = listOf(col.references!!.column),
                             onDelete = resolveDslOnDelete(col.references!!.onDelete, col.nullable),
+                            onUpdate = resolveDslOnUpdate(col.references!!.onUpdate, col.nullable),
                         )
                     }
 
@@ -712,9 +714,10 @@ private fun sqlDateLiteral(value: LocalDate): String {
 
 /**
  * SQL referential action as PostgreSQL's catalog reports it. Wider
- * than the DSL's [OnDelete]: hand-written migrations can use an action
- * (`SET DEFAULT`) the DSL never declares, and the differ must see it
- * exactly rather than collapse it into an inferred near-equivalent.
+ * than the DSL's [OnDelete] and [OnUpdate]: hand-written migrations
+ * can use an action (`SET DEFAULT`) the DSL never declares, and the
+ * differ must see it exactly rather than collapse it into an inferred
+ * near-equivalent.
  */
 enum class FkAction { NO_ACTION, RESTRICT, CASCADE, SET_NULL, SET_DEFAULT }
 
@@ -743,7 +746,7 @@ data class NormalizedForeignKey(
     val onDelete: FkAction,
     /** Actual or explicitly derived constraint name; null uses the ordinary column-FK name. */
     val constraintName: String? = null,
-    /** ON UPDATE action; entkt only ever creates the default. */
+    /** The resolved ON UPDATE action. NO_ACTION unless the schema declares another. */
     val onUpdate: FkAction = FkAction.NO_ACTION,
     val matchType: FkMatchType = FkMatchType.SIMPLE,
     val deferrable: Boolean = false,
@@ -807,4 +810,19 @@ internal fun resolveDslOnDelete(onDelete: OnDelete?, columnNullable: Boolean): F
     OnDelete.RESTRICT -> FkAction.RESTRICT
     OnDelete.NO_ACTION -> FkAction.NO_ACTION
     null -> if (columnNullable) FkAction.SET_NULL else FkAction.NO_ACTION
+}
+
+/**
+ * Resolve a DSL [OnUpdate] into the exact [FkAction] the rendered
+ * constraint will carry. SET NULL on a NOT NULL column is rejected
+ * here, as in [resolveDslOnDelete].
+ */
+internal fun resolveDslOnUpdate(onUpdate: OnUpdate, columnNullable: Boolean): FkAction = when (onUpdate) {
+    OnUpdate.CASCADE -> FkAction.CASCADE
+    OnUpdate.SET_NULL -> {
+        require(columnNullable) { "ON UPDATE SET NULL is invalid on a NOT NULL column" }
+        FkAction.SET_NULL
+    }
+    OnUpdate.RESTRICT -> FkAction.RESTRICT
+    OnUpdate.NO_ACTION -> FkAction.NO_ACTION
 }

@@ -7,10 +7,10 @@ import kotlin.test.assertTrue
 /**
  * The differ must hold introspected FKs to the same standard the
  * auto-DDL guard applies: a hand-written constraint with NOT VALID,
- * DEFERRABLE, MATCH FULL, a non-default ON UPDATE, or another ON DELETE
- * action is not the FK entkt would create, and comparing it equal
- * would let `migrate validate` report no drift for rules nobody
- * declared. RESTRICT and NO ACTION are different actions.
+ * DEFERRABLE, MATCH FULL, or an ON UPDATE or ON DELETE action the
+ * schema did not declare is not the FK entkt would create, and
+ * comparing it equal would let `migrate validate` report no drift for
+ * rules nobody declared. RESTRICT and NO ACTION are different actions.
  */
 class FkSemanticsDiffTest {
 
@@ -102,6 +102,28 @@ class FkSemanticsDiffTest {
     @Test
     fun `ON UPDATE CASCADE is drift`() {
         assertDropAndReAdd(diff(introspectedFk(onUpdate = FkAction.CASCADE)))
+    }
+
+    @Test
+    fun `a declared ON UPDATE action matches the same action in the database`() {
+        val declaredCascade = desiredFk.copy(onUpdate = FkAction.CASCADE)
+        assertNoDrift(differ.diff(
+            NormalizedSchema(mapOf("posts" to postsTable(declaredCascade))),
+            NormalizedSchema(mapOf("posts" to postsTable(introspectedFk(onUpdate = FkAction.CASCADE)))),
+        ))
+    }
+
+    @Test
+    fun `ON UPDATE NO ACTION is drift against a declared ON UPDATE action`() {
+        val declaredCascade = desiredFk.copy(onUpdate = FkAction.CASCADE)
+        val result = differ.diff(
+            NormalizedSchema(mapOf("posts" to postsTable(declaredCascade))),
+            NormalizedSchema(mapOf("posts" to postsTable(introspectedFk(onUpdate = FkAction.NO_ACTION)))),
+        )
+
+        assertDropAndReAdd(result)
+        val added = result.ops.filterIsInstance<MigrationOp.AddForeignKey>().single()
+        assertEquals(FkAction.CASCADE, added.fk.onUpdate)
     }
 
     @Test

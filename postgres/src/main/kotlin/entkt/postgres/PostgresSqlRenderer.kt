@@ -1,5 +1,6 @@
 package entkt.postgres
 
+import entkt.migrations.FkAction
 import entkt.migrations.MigrationOp
 import entkt.migrations.MigrationSqlRenderer
 import entkt.migrations.NormalizedColumn
@@ -112,6 +113,12 @@ class PostgresSqlRenderer(
     ): List<String> {
         val constraintName = truncateIdentifier(fk.constraintName ?: "fk_${table}_${fk.columns.joinToString("_")}")
         val onDelete = fk.onDelete.toSql()
+        // A key with no ON UPDATE clause is NO ACTION.
+        val onUpdate = if (fk.onUpdate == FkAction.NO_ACTION) {
+            ""
+        } else {
+            " ON UPDATE ${fk.onUpdate.toSql()}"
+        }
         val timing = if (fk.deferrable) {
             if (fk.initiallyDeferred) " DEFERRABLE INITIALLY DEFERRED" else " DEFERRABLE INITIALLY IMMEDIATE"
         } else {
@@ -122,7 +129,7 @@ class PostgresSqlRenderer(
         return listOf(
             "ALTER TABLE ${quote(table)} ADD CONSTRAINT ${quote(constraintName)} " +
                 "FOREIGN KEY ($cols) REFERENCES ${quote(fk.targetTable)} ($targetCols) " +
-                "ON DELETE $onDelete$timing",
+                "ON DELETE $onDelete$onUpdate$timing",
         )
     }
 

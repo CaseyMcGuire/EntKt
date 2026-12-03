@@ -16,7 +16,7 @@ enum class OnDelete {
     CASCADE,
     /** Set the FK column to NULL when the parent is deleted. Only valid on nullable edges. */
     SET_NULL,
-    /** Prevent deletion of the parent while children exist. */
+    /** Like [NO_ACTION], but one statement cannot delete the parent and insert the same key again. */
     RESTRICT,
     /** Prevent deletion of the parent while children exist. This is what a bare `REFERENCES` means. */
     NO_ACTION,
