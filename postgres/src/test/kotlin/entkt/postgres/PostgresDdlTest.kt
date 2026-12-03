@@ -437,7 +437,7 @@ class PostgresDdlTest {
     }
 
     @Test
-    fun `required foreign key with default ON DELETE RESTRICT`() {
+    fun `required foreign key with default ON DELETE NO ACTION`() {
         class Users : EntSchema("users", clientName = "userses") {
             override val id = EntId.int()
         }
@@ -460,7 +460,7 @@ class PostgresDdlTest {
                   "author_id" integer NOT NULL
                 )
                 """.trimIndent(),
-                """ALTER TABLE "posts" ADD CONSTRAINT "fk_posts_author_id" FOREIGN KEY ("author_id") REFERENCES "users" ("id") ON DELETE RESTRICT""",
+                """ALTER TABLE "posts" ADD CONSTRAINT "fk_posts_author_id" FOREIGN KEY ("author_id") REFERENCES "users" ("id") ON DELETE NO ACTION""",
             ),
             ddl,
         )
@@ -493,6 +493,40 @@ class PostgresDdlTest {
                 """ALTER TABLE "posts" ADD CONSTRAINT "fk_posts_author_id" FOREIGN KEY ("author_id") REFERENCES "users" ("id") ON DELETE CASCADE""",
             ),
             ddl,
+        )
+    }
+
+    @Test
+    fun `foreign key with explicit RESTRICT`() {
+        class Users : EntSchema("users", clientName = "userses") {
+            override val id = EntId.int()
+        }
+        class Posts : EntSchema("posts", clientName = "postses") {
+            override val id = EntId.int()
+            val author by belongsTo<Users>("author_id").onDelete(OnDelete.RESTRICT)
+        }
+
+        val ddl = renderDdl(Users(), Posts())
+        assertEquals(
+            """ALTER TABLE "posts" ADD CONSTRAINT "fk_posts_author_id" FOREIGN KEY ("author_id") REFERENCES "users" ("id") ON DELETE RESTRICT""",
+            ddl.last(),
+        )
+    }
+
+    @Test
+    fun `foreign key with explicit NO ACTION`() {
+        class Users : EntSchema("users", clientName = "userses") {
+            override val id = EntId.int()
+        }
+        class Posts : EntSchema("posts", clientName = "postses") {
+            override val id = EntId.int()
+            val author by belongsTo<Users>("author_id").onDelete(OnDelete.NO_ACTION)
+        }
+
+        val ddl = renderDdl(Users(), Posts())
+        assertEquals(
+            """ALTER TABLE "posts" ADD CONSTRAINT "fk_posts_author_id" FOREIGN KEY ("author_id") REFERENCES "users" ("id") ON DELETE NO ACTION""",
+            ddl.last(),
         )
     }
 
@@ -661,7 +695,7 @@ class PostgresDdlTest {
                 )
                 """.trimIndent(),
                 """CREATE UNIQUE INDEX "idx_o2o_profiles_user_id_unique" ON "o2o_profiles" ("user_id")""",
-                """ALTER TABLE "o2o_profiles" ADD CONSTRAINT "fk_o2o_profiles_user_id" FOREIGN KEY ("user_id") REFERENCES "o2o_users" ("id") ON DELETE RESTRICT""",
+                """ALTER TABLE "o2o_profiles" ADD CONSTRAINT "fk_o2o_profiles_user_id" FOREIGN KEY ("user_id") REFERENCES "o2o_users" ("id") ON DELETE NO ACTION""",
             ),
             ddl,
         )
@@ -710,7 +744,7 @@ class PostgresDdlTest {
                   "author_id" bigint NOT NULL
                 )
                 """.trimIndent(),
-                """ALTER TABLE "o2m_posts" ADD CONSTRAINT "fk_o2m_posts_author_id" FOREIGN KEY ("author_id") REFERENCES "o2m_users" ("id") ON DELETE RESTRICT""",
+                """ALTER TABLE "o2m_posts" ADD CONSTRAINT "fk_o2m_posts_author_id" FOREIGN KEY ("author_id") REFERENCES "o2m_users" ("id") ON DELETE NO ACTION""",
             ),
             ddl,
         )
@@ -764,8 +798,8 @@ class PostgresDdlTest {
                 )
                 """.trimIndent(),
                 """CREATE UNIQUE INDEX "idx_m2m_user_groups_user_group" ON "m2m_user_groups" ("user_id", "group_id")""",
-                """ALTER TABLE "m2m_user_groups" ADD CONSTRAINT "fk_m2m_user_groups_user_id" FOREIGN KEY ("user_id") REFERENCES "m2m_users" ("id") ON DELETE RESTRICT""",
-                """ALTER TABLE "m2m_user_groups" ADD CONSTRAINT "fk_m2m_user_groups_group_id" FOREIGN KEY ("group_id") REFERENCES "m2m_groups" ("id") ON DELETE RESTRICT""",
+                """ALTER TABLE "m2m_user_groups" ADD CONSTRAINT "fk_m2m_user_groups_user_id" FOREIGN KEY ("user_id") REFERENCES "m2m_users" ("id") ON DELETE NO ACTION""",
+                """ALTER TABLE "m2m_user_groups" ADD CONSTRAINT "fk_m2m_user_groups_group_id" FOREIGN KEY ("group_id") REFERENCES "m2m_groups" ("id") ON DELETE NO ACTION""",
             ),
             ddl,
         )
@@ -789,8 +823,8 @@ class PostgresDdlTest {
                 )
                 """.trimIndent(),
                 """CREATE UNIQUE INDEX "idx_m2m_friendships_user_friend" ON "m2m_friendships" ("user_id", "friend_id")""",
-                """ALTER TABLE "m2m_friendships" ADD CONSTRAINT "fk_m2m_friendships_user_id" FOREIGN KEY ("user_id") REFERENCES "m2m_people" ("id") ON DELETE RESTRICT""",
-                """ALTER TABLE "m2m_friendships" ADD CONSTRAINT "fk_m2m_friendships_friend_id" FOREIGN KEY ("friend_id") REFERENCES "m2m_people" ("id") ON DELETE RESTRICT""",
+                """ALTER TABLE "m2m_friendships" ADD CONSTRAINT "fk_m2m_friendships_user_id" FOREIGN KEY ("user_id") REFERENCES "m2m_people" ("id") ON DELETE NO ACTION""",
+                """ALTER TABLE "m2m_friendships" ADD CONSTRAINT "fk_m2m_friendships_friend_id" FOREIGN KEY ("friend_id") REFERENCES "m2m_people" ("id") ON DELETE NO ACTION""",
             ),
             ddl,
         )
@@ -818,8 +852,8 @@ class PostgresDdlTest {
                   "group_id" bigint NOT NULL
                 )
                 """.trimIndent(),
-                """ALTER TABLE "m2m_bi_memberships" ADD CONSTRAINT "fk_m2m_bi_memberships_user_id" FOREIGN KEY ("user_id") REFERENCES "m2m_bi_users" ("id") ON DELETE RESTRICT""",
-                """ALTER TABLE "m2m_bi_memberships" ADD CONSTRAINT "fk_m2m_bi_memberships_group_id" FOREIGN KEY ("group_id") REFERENCES "m2m_bi_groups" ("id") ON DELETE RESTRICT""",
+                """ALTER TABLE "m2m_bi_memberships" ADD CONSTRAINT "fk_m2m_bi_memberships_user_id" FOREIGN KEY ("user_id") REFERENCES "m2m_bi_users" ("id") ON DELETE NO ACTION""",
+                """ALTER TABLE "m2m_bi_memberships" ADD CONSTRAINT "fk_m2m_bi_memberships_group_id" FOREIGN KEY ("group_id") REFERENCES "m2m_bi_groups" ("id") ON DELETE NO ACTION""",
             ),
             ddl,
         )

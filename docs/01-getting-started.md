@@ -366,7 +366,7 @@ Fields:
 Foreign Keys:
 | Column    | References | Nullable | On Delete | Source Edge |
 |-----------|------------|----------|-----------|-------------|
-| author_id | users.id   | NOT NULL | RESTRICT  | author      |
+| author_id | users.id   | NOT NULL | NO_ACTION | author      |
 
 Edges:
 | Name   | Kind      | Target | Details                     |

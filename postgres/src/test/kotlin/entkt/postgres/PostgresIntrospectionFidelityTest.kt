@@ -30,9 +30,10 @@ import kotlin.test.assertTrue
  *  - An INVALID index (failed `CREATE INDEX CONCURRENTLY`) is ignored
  *    by the planner and enforces nothing; it must never satisfy a
  *    declaration.
- *  - A plain hand-written `REFERENCES` (server default `NO ACTION`)
- *    is behaviorally identical to the immediate `RESTRICT` a required
- *    edge resolves to; auto-DDL must accept it like the differ does.
+ *  - `NO ACTION` and `RESTRICT` are different actions: auto-DDL must
+ *    accept a plain hand-written `REFERENCES` for an edge that
+ *    resolves to `NO ACTION`, and reject either action in place of
+ *    the other like the differ does.
  */
 class PostgresIntrospectionFidelityTest {
 
@@ -215,21 +216,19 @@ class PostgresIntrospectionFidelityTest {
         )
     }
 
-    // ---------- NO ACTION ≡ RESTRICT ----------
+    // ---------- NO ACTION vs RESTRICT ----------
 
-    @Test
-    fun `auto-DDL accepts a hand-written NO ACTION FK for a required RESTRICT edge`() {
-        // Plain REFERENCES defaults to ON DELETE NO ACTION; under the
-        // derived constraint name it must reconcile with the RESTRICT a
-        // required edge resolves to — migrate validate already treats
-        // the two as one constraint.
-        exec(
-            "CREATE TABLE fidelity_fk_parent (id bigserial PRIMARY KEY)",
-            "CREATE TABLE fidelity_fk_child (id bigserial PRIMARY KEY, " +
-                "parent_id bigint NOT NULL, " +
-                "CONSTRAINT fk_fidelity_fk_child_parent_id FOREIGN KEY (parent_id) " +
-                "REFERENCES fidelity_fk_parent (id))",
-        )
+    /** Creates the parent and child tables with [onDeleteClause] appended to the child's FK. */
+    private fun createForeignKeyTables(onDeleteClause: String) = exec(
+        "CREATE TABLE fidelity_fk_parent (id bigserial PRIMARY KEY)",
+        "CREATE TABLE fidelity_fk_child (id bigserial PRIMARY KEY, " +
+            "parent_id bigint NOT NULL, " +
+            "CONSTRAINT fk_fidelity_fk_child_parent_id FOREIGN KEY (parent_id) " +
+            "REFERENCES fidelity_fk_parent (id)$onDeleteClause)",
+    )
+
+    /** The parent and child schemas, with the child's required FK declaring [onDelete]. */
+    private fun foreignKeySchemas(onDelete: OnDelete?): List<EntitySchema> {
         val parent = EntitySchema(
             table = "fidelity_fk_parent",
             idColumn = "id",
@@ -247,13 +246,42 @@ class PostgresIntrospectionFidelityTest {
                     "parent_id",
                     FieldType.LONG,
                     nullable = false,
-                    references = ForeignKeyRef("fidelity_fk_parent", "id", OnDelete.RESTRICT),
+                    references = ForeignKeyRef("fidelity_fk_parent", "id", onDelete),
                 ),
             ),
             edges = emptyMap(),
         )
+        return listOf(parent, child)
+    }
 
-        PostgresDriver(dataSource, autoDdl = true).registerAll(listOf(parent, child))
+    @Test
+    fun `auto-DDL accepts a plain hand-written REFERENCES for a required edge with no declared action`() {
+        // Plain REFERENCES is ON DELETE NO ACTION, which is what the edge resolves to.
+        createForeignKeyTables(onDeleteClause = "")
+
+        PostgresDriver(dataSource, autoDdl = true).registerAll(foreignKeySchemas(onDelete = null))
+    }
+
+    @Test
+    fun `auto-DDL rejects a RESTRICT FK for an edge that resolves to NO ACTION`() {
+        createForeignKeyTables(onDeleteClause = " ON DELETE RESTRICT")
+
+        val error = assertFailsWith<IllegalStateException> {
+            PostgresDriver(dataSource, autoDdl = true).registerAll(foreignKeySchemas(onDelete = null))
+        }
+        assertTrue(error.message!!.contains("NO ACTION"), "states the wanted action; got: ${error.message}")
+        assertTrue(error.message!!.contains("RESTRICT"), "states the existing action; got: ${error.message}")
+    }
+
+    @Test
+    fun `auto-DDL rejects a NO ACTION FK for an edge that declares RESTRICT`() {
+        createForeignKeyTables(onDeleteClause = "")
+
+        val error = assertFailsWith<IllegalStateException> {
+            PostgresDriver(dataSource, autoDdl = true).registerAll(foreignKeySchemas(onDelete = OnDelete.RESTRICT))
+        }
+        assertTrue(error.message!!.contains("RESTRICT"), "states the wanted action; got: ${error.message}")
+        assertTrue(error.message!!.contains("NO ACTION"), "states the existing action; got: ${error.message}")
     }
 
     // ---------- UNIQUE NULLS NOT DISTINCT fidelity ----------

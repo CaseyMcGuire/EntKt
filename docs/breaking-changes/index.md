@@ -29,6 +29,19 @@ above it.
 
 ## Unreleased
 
+- **Default a required `belongsTo` to `ON DELETE NO ACTION`** (`schema`, `postgres`, `migrations`)
+  A required `belongsTo` with no `.onDelete(...)` now renders `ON DELETE NO
+  ACTION`, which is what a bare `REFERENCES` means, instead of `ON DELETE
+  RESTRICT`. `OnDelete.NO_ACTION` is new, and `OnDelete.RESTRICT` stays as an
+  explicit choice. The two are no longer treated as the same action:
+  generated migrations and `autoDdl` compare `ON DELETE` and `ON UPDATE`
+  actions exactly. Explain output shows `NO_ACTION`.
+  _Migration:_ a database whose required keys were created as `RESTRICT` now
+  reports drift. Either let the next generated migration replace each key
+  with a `NO ACTION` one (the drop is a manual step), or declare
+  `.onDelete(OnDelete.RESTRICT)` on those edges to keep them. Handle
+  `OnDelete.NO_ACTION` in any exhaustive `when`.
+
 - **Rename the `unique()` modifier to `uniqueIndex()`** (`schema`)
   The modifier on scalar and enum fields and on `belongsTo(...)` is now
   `uniqueIndex()`, because it adds a unique index and not a `UNIQUE`

@@ -107,6 +107,26 @@ class PostgresDdlForeignKeyTest {
     }
 
     @Test
+    fun `required FK without an explicit action defaults to NO ACTION`() {
+        val schema = posts.copy(
+            columns = listOf(
+                ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
+                ColumnMetadata(
+                    "author_id",
+                    FieldType.LONG,
+                    nullable = false,
+                    references = ForeignKeyRef("users", "id"),
+                ),
+            ),
+        )
+
+        val foreignKey = ddl.foreignKeysFor(schema).single()
+        assertEquals("NO ACTION", foreignKey.onDelete)
+        assertEquals('a', foreignKey.onDeleteCode)
+        assertTrue(foreignKey.sql.endsWith("ON DELETE NO ACTION"), foreignKey.sql)
+    }
+
+    @Test
     fun `a schema with no FK columns produces no constraints`() {
         val schema = posts.copy(
             columns = listOf(ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true)),

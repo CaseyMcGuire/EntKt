@@ -412,7 +412,7 @@ class Post : EntSchema("posts", clientName = "posts") {
 ### ON DELETE Actions
 
 By default, FK columns use `ON DELETE SET NULL` (nullable) or
-`ON DELETE RESTRICT` (required). Use `.onDelete()` to override:
+`ON DELETE NO ACTION` (required). Use `.onDelete()` to override:
 
 ```kotlin
 class Pet : EntSchema("pets", clientName = "pets") {
@@ -426,7 +426,8 @@ class Pet : EntSchema("pets", clientName = "pets") {
 |--------|--------|
 | `OnDelete.CASCADE` | Delete child rows when the parent is deleted |
 | `OnDelete.SET_NULL` | Set the FK column to NULL (only valid on nullable edges) |
-| `OnDelete.RESTRICT` | Prevent deletion of the parent while children exist |
+| `OnDelete.NO_ACTION` | Prevent deletion of the parent while children exist. This is what a bare `REFERENCES` means |
+| `OnDelete.RESTRICT` | Like `NO_ACTION`, but one statement cannot delete the parent and insert the same key again. PostgreSQL 18 and later report a blocked delete as SQLSTATE `23001` instead of `23503` |
 
 `PostgresDriver` enforces these actions via `REFERENCES ... ON DELETE`
 in the generated DDL. The migration system detects changes to
@@ -540,7 +541,7 @@ Generated table shape:
   - `id UUID PRIMARY KEY`
 - `profiles`
   - `id UUID PRIMARY KEY`
-  - `user_id UUID NOT NULL UNIQUE REFERENCES users(id) ON DELETE RESTRICT`
+  - `user_id UUID NOT NULL UNIQUE REFERENCES users(id) ON DELETE NO ACTION`
 
 `belongsTo(...).uniqueIndex()` is what turns the FK from many-to-one into one-to-one.
 
@@ -616,7 +617,7 @@ Generated table shape:
   - `id BIGINT PRIMARY KEY`
 - `posts`
   - `id BIGINT PRIMARY KEY`
-  - `author_id BIGINT NOT NULL REFERENCES users(id) ON DELETE RESTRICT`
+  - `author_id BIGINT NOT NULL REFERENCES users(id) ON DELETE NO ACTION`
 
 `hasMany(...)` adds no local column. The FK lives on `posts` because
 `belongsTo(...)` owns the relationship.
@@ -674,8 +675,8 @@ Generated table shape:
   - `id BIGINT PRIMARY KEY`
 - `user_groups`
   - `id BIGINT PRIMARY KEY`
-  - `user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE RESTRICT`
-  - `group_id BIGINT NOT NULL REFERENCES groups(id) ON DELETE RESTRICT`
+  - `user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE NO ACTION`
+  - `group_id BIGINT NOT NULL REFERENCES groups(id) ON DELETE NO ACTION`
   - `UNIQUE INDEX idx_user_groups_user_group (user_id, group_id)`
 
 `manyToMany(...)` never creates an implicit join table. The junction is always
@@ -707,8 +708,8 @@ Generated table shape:
   - `id BIGINT PRIMARY KEY`
 - `friendships`
   - `id BIGINT PRIMARY KEY`
-  - `user_id BIGINT NOT NULL REFERENCES people(id) ON DELETE RESTRICT`
-  - `friend_id BIGINT NOT NULL REFERENCES people(id) ON DELETE RESTRICT`
+  - `user_id BIGINT NOT NULL REFERENCES people(id) ON DELETE NO ACTION`
+  - `friend_id BIGINT NOT NULL REFERENCES people(id) ON DELETE NO ACTION`
 
 The property references passed to `throughEntity(...)` (or
 `throughLink(...)`) disambiguate which junction edge is the source

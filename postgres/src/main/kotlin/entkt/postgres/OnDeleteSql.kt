@@ -6,7 +6,7 @@ import entkt.schema.OnDelete
 /**
  * Map an [OnDelete] action (or null) to its SQL `ON DELETE` clause value.
  * When the action is null, the default is inferred from column nullability:
- * `SET NULL` for nullable FKs, `RESTRICT` for required ones.
+ * `SET NULL` for nullable FKs, `NO ACTION` for required ones.
  */
 internal fun OnDelete?.toSql(columnNullable: Boolean = false): String = when (this) {
     OnDelete.CASCADE -> "CASCADE"
@@ -17,7 +17,8 @@ internal fun OnDelete?.toSql(columnNullable: Boolean = false): String = when (th
         "SET NULL"
     }
     OnDelete.RESTRICT -> "RESTRICT"
-    null -> if (columnNullable) "SET NULL" else "RESTRICT"
+    OnDelete.NO_ACTION -> "NO ACTION"
+    null -> if (columnNullable) "SET NULL" else "NO ACTION"
 }
 
 /**

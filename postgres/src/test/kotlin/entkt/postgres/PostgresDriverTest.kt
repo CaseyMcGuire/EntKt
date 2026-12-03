@@ -1026,7 +1026,7 @@ class PostgresDriverTest {
     }
 
     @Test
-    fun `required FK emits REFERENCES with ON DELETE RESTRICT`() {
+    fun `required FK emits REFERENCES with ON DELETE NO ACTION`() {
         val parentSchema = EntitySchema(
             table = "fk_req_parents",
             idColumn = "id",
@@ -1058,6 +1058,20 @@ class PostgresDriverTest {
                 it.execute("TRUNCATE TABLE \"fk_req_children\", \"fk_req_parents\" RESTART IDENTITY")
             }
         }
+
+        // pg_constraint stores NO ACTION as 'a' and RESTRICT as 'r'.
+        val storedDeleteAction = dataSource.connection.use { conn ->
+            conn.createStatement().use { statement ->
+                statement.executeQuery(
+                    "SELECT confdeltype FROM pg_constraint " +
+                        "WHERE conrelid = 'fk_req_children'::regclass AND contype = 'f'",
+                ).use { rows ->
+                    rows.next()
+                    rows.getString(1)
+                }
+            }
+        }
+        assertEquals("a", storedDeleteAction)
 
         val parent = driver.insert("fk_req_parents", mapOf("name" to "Alice"))
         driver.insert("fk_req_children", mapOf("parent_id" to parent["id"]))

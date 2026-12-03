@@ -593,7 +593,7 @@ class SchemaDifferTest {
         assertEquals(listOf("author_id"), dropFks[0].columns)
         val addFks = result.ops.filterIsInstance<MigrationOp.AddForeignKey>()
         assertEquals(1, addFks.size)
-        assertEquals(FkAction.RESTRICT, addFks[0].fk.onDelete)
+        assertEquals(FkAction.NO_ACTION, addFks[0].fk.onDelete)
     }
 
     @Test

@@ -175,7 +175,7 @@ data class ForeignKeyRef(
     /**
      * Referential action when the referenced row is deleted.
      * `null` means the driver infers from column nullability
-     * (SET NULL for nullable, RESTRICT for required).
+     * (SET NULL for nullable, NO ACTION for required).
      */
     val onDelete: OnDelete? = null,
 )

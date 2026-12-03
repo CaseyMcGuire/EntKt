@@ -7,11 +7,10 @@ import kotlin.test.assertTrue
 /**
  * The differ must hold introspected FKs to the same standard the
  * auto-DDL guard applies: a hand-written constraint with NOT VALID,
- * DEFERRABLE, MATCH FULL, a non-default ON UPDATE, or ON DELETE
- * SET DEFAULT is not the FK entkt would create, and comparing it equal
+ * DEFERRABLE, MATCH FULL, a non-default ON UPDATE, or another ON DELETE
+ * action is not the FK entkt would create, and comparing it equal
  * would let `migrate validate` report no drift for rules nobody
- * declared. Immediate RESTRICT and NO ACTION stay equivalent — the two
- * behave identically for the non-deferred constraints entkt creates.
+ * declared. RESTRICT and NO ACTION are different actions.
  */
 class FkSemanticsDiffTest {
 
@@ -31,11 +30,11 @@ class FkSemanticsDiffTest {
         columns = listOf("author_id"),
         targetTable = "users",
         targetColumns = listOf("id"),
-        onDelete = FkAction.RESTRICT,
+        onDelete = FkAction.NO_ACTION,
     )
 
     private fun introspectedFk(
-        onDelete: FkAction = FkAction.RESTRICT,
+        onDelete: FkAction = FkAction.NO_ACTION,
         onUpdate: FkAction = FkAction.NO_ACTION,
         matchType: FkMatchType = FkMatchType.SIMPLE,
         deferrable: Boolean = false,
@@ -73,12 +72,26 @@ class FkSemanticsDiffTest {
 
     @Test
     fun `matching immediate constraint reports no drift`() {
-        assertNoDrift(diff(introspectedFk(onDelete = FkAction.RESTRICT)))
+        assertNoDrift(diff(introspectedFk(onDelete = FkAction.NO_ACTION)))
     }
 
     @Test
-    fun `NO ACTION compares equal to the RESTRICT entkt renders`() {
-        assertNoDrift(diff(introspectedFk(onDelete = FkAction.NO_ACTION)))
+    fun `RESTRICT is drift against the NO ACTION entkt renders`() {
+        assertDropAndReAdd(diff(introspectedFk(onDelete = FkAction.RESTRICT)))
+    }
+
+    @Test
+    fun `NO ACTION is drift against a declared RESTRICT`() {
+        val declaredRestrict = desiredFk.copy(onDelete = FkAction.RESTRICT)
+        assertDropAndReAdd(differ.diff(
+            NormalizedSchema(mapOf("posts" to postsTable(declaredRestrict))),
+            NormalizedSchema(mapOf("posts" to postsTable(introspectedFk(onDelete = FkAction.NO_ACTION)))),
+        ))
+    }
+
+    @Test
+    fun `ON UPDATE RESTRICT is drift`() {
+        assertDropAndReAdd(diff(introspectedFk(onUpdate = FkAction.RESTRICT)))
     }
 
     @Test
@@ -186,7 +199,7 @@ class FkSemanticsDiffTest {
         // Postgres allows several live FKs on identical endpoints; all
         // are enforced. A matching constraint must not hide a CASCADE
         // twin nobody declared, whichever order introspection returns.
-        val matching = introspectedFk(onDelete = FkAction.RESTRICT)
+        val matching = introspectedFk(onDelete = FkAction.NO_ACTION)
         val cascadeTwin = introspectedFk(onDelete = FkAction.CASCADE)
             .copy(constraintName = "zz_extra_cascade")
 

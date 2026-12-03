@@ -457,8 +457,7 @@ class PostgresIntrospector(
                             constraintName = rs.getString("constraint_name"),
                             // The exact catalog action — never lossily
                             // mapped through the DSL's OnDelete, where
-                            // SET DEFAULT has no representation and NO
-                            // ACTION would collapse into RESTRICT.
+                            // SET DEFAULT has no representation.
                             onDelete = fkActionFor(rs.getString("delete_code")),
                             onUpdate = fkActionFor(rs.getString("update_code")),
                             matchType = matchTypeFor(rs.getString("match_code")),

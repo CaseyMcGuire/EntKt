@@ -326,7 +326,7 @@ class SchemaInspectorTest {
         assertEquals("authors", fk.targetTable)
         assertEquals("id", fk.targetColumn)
         assertFalse(fk.nullable)
-        assertEquals("RESTRICT", fk.onDelete)
+        assertEquals("NO_ACTION", fk.onDelete)
         assertEquals("author", fk.sourceEdge)
     }
 
@@ -561,7 +561,7 @@ class SchemaInspectorTest {
         assertContains(text, "Foreign Keys:")
         assertContains(text, "| author_id")
         assertContains(text, "authors.id")
-        assertContains(text, "RESTRICT")
+        assertContains(text, "NO_ACTION")
         assertContains(text, "| belongsTo")
         assertContains(text, "fk=author_id")
 
@@ -619,7 +619,7 @@ class SchemaInspectorTest {
         // FK on Post
         assertContains(json, "\"column\": \"author_id\"")
         assertContains(json, "\"targetTable\": \"authors\"")
-        assertContains(json, "\"onDelete\": \"RESTRICT\"")
+        assertContains(json, "\"onDelete\": \"NO_ACTION\"")
 
         // Edge
         assertContains(json, "\"kind\": \"belongsTo\"")

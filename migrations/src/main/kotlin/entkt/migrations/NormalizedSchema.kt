@@ -712,10 +712,9 @@ private fun sqlDateLiteral(value: LocalDate): String {
 
 /**
  * SQL referential action as PostgreSQL's catalog reports it. Wider
- * than the DSL's [OnDelete]: hand-written migrations can use actions
- * (`NO ACTION`, `SET DEFAULT`) the DSL never declares, and the differ
- * must see them exactly rather than collapse them into an inferred
- * near-equivalent.
+ * than the DSL's [OnDelete]: hand-written migrations can use an action
+ * (`SET DEFAULT`) the DSL never declares, and the differ must see it
+ * exactly rather than collapse it into an inferred near-equivalent.
  */
 enum class FkAction { NO_ACTION, RESTRICT, CASCADE, SET_NULL, SET_DEFAULT }
 
@@ -735,7 +734,7 @@ data class NormalizedForeignKey(
     val targetColumns: List<String>,
     /**
      * The resolved ON DELETE action. Always exact: entity-derived FKs
-     * resolve the DSL default (SET_NULL for nullable columns, RESTRICT
+     * resolve the DSL default (SET_NULL for nullable columns, NO_ACTION
      * for required ones) at construction in [NormalizedSchema.fromEntitySchemas];
      * introspected FKs carry the catalog code verbatim. One
      * representation means no contradictory declared-vs-exact state
@@ -794,7 +793,7 @@ private fun requireIdentifierFits(kind: String, label: String, identifier: Strin
 /**
  * Resolve a DSL [OnDelete] (or its absence) into the exact [FkAction]
  * the rendered constraint will carry: an undeclared action defaults to
- * SET NULL on nullable columns and RESTRICT on required ones, matching
+ * SET NULL on nullable columns and NO ACTION on required ones, matching
  * what the DDL renderers emit. SET NULL on a NOT NULL column is
  * rejected here — normalization is where column nullability is last in
  * scope, so the renderer never needs to re-derive it.
@@ -806,5 +805,6 @@ internal fun resolveDslOnDelete(onDelete: OnDelete?, columnNullable: Boolean): F
         FkAction.SET_NULL
     }
     OnDelete.RESTRICT -> FkAction.RESTRICT
-    null -> if (columnNullable) FkAction.SET_NULL else FkAction.RESTRICT
+    OnDelete.NO_ACTION -> FkAction.NO_ACTION
+    null -> if (columnNullable) FkAction.SET_NULL else FkAction.NO_ACTION
 }

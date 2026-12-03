@@ -577,20 +577,18 @@ class PostgresDriver(
          * a `DEFERRABLE` one moves enforcement to commit time, and an
          * `ON UPDATE` action fires on parent-key updates the schema never
          * asked to cascade. Accepting any of them would report success
-         * for a constraint enforcing rules nobody declared. The one
-         * deliberate equivalence is [restrictLikeEquivalent]: immediate
-         * `RESTRICT` ≡ `NO ACTION`, matching the migration differ.
+         * for a constraint enforcing rules nobody declared.
          */
         fun matches(fk: ForeignKeyDdl): Boolean =
             isForeignKey &&
                 targetMatches &&
-                restrictLikeEquivalent(deleteCode, fk.onDeleteCode, deferrable || fk.deferrable) &&
+                deleteCode == fk.onDeleteCode &&
                 // Every FK this driver renders is single-column; a
                 // composite one under the same name is a mismatch.
                 columnCount == 1 &&
                 columnName == fk.column &&
                 targetColumn == fk.targetColumn &&
-                restrictLikeEquivalent(updateCode, NO_ACTION, deferrable || fk.deferrable) &&
+                updateCode == NO_ACTION &&
                 validated &&
                 deferrable == fk.deferrable &&
                 deferred == fk.initiallyDeferred &&
@@ -638,26 +636,8 @@ class PostgresDriver(
             /** `confupdtype` / `confdeltype` code for `NO ACTION`. */
             const val NO_ACTION = 'a'
 
-            /** `confupdtype` / `confdeltype` code for `RESTRICT`. */
-            const val RESTRICT = 'r'
-
             /** `confmatchtype` code for `MATCH SIMPLE`. */
             const val MATCH_SIMPLE = 's'
-
-            /**
-             * Immediate `RESTRICT` and `NO ACTION` behave identically
-             * for non-deferrable constraints
-             * (deferrability is compared strictly alongside), and
-             * [entkt.migrations.SchemaDiffer] deliberately equates
-             * them — so a plain hand-written `REFERENCES` (server
-             * default `NO ACTION`) must not fail registration against
-             * the `RESTRICT` a required edge resolves to while
-             * `migrate validate` calls the same database in sync.
-             */
-            fun restrictLikeEquivalent(a: Char, b: Char, deferrable: Boolean): Boolean =
-                a == b || (!deferrable && a in RESTRICT_LIKE_CODES && b in RESTRICT_LIKE_CODES)
-
-            val RESTRICT_LIKE_CODES = setOf(NO_ACTION, RESTRICT)
         }
     }
 

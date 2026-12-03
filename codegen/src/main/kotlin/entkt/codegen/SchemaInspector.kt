@@ -314,7 +314,7 @@ object SchemaInspector {
                 !bt.required
             }
             val effectiveOnDelete = bt.onDelete
-                ?: if (nullable) OnDelete.SET_NULL else OnDelete.RESTRICT
+                ?: if (nullable) OnDelete.SET_NULL else OnDelete.NO_ACTION
             ExplainedForeignKey(
                 column = fkColumn,
                 propertyName = computeEdgeFks(schema, schemaNames)

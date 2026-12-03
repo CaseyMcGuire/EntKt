@@ -349,13 +349,13 @@ for the DSL reference. The table mapping:
 
 | Edge declaration | FK constraint |
 |---|---|
-| `belongsTo<User>("author_id")` | `REFERENCES users(id) ON DELETE RESTRICT` |
+| `belongsTo<User>("author_id")` | `REFERENCES users(id) ON DELETE NO ACTION` |
 | `belongsTo<User>("author_id").nullable()` | `REFERENCES users(id) ON DELETE SET NULL` |
 | `belongsTo<User>("owner_id").onDelete(CASCADE)` | `REFERENCES users(id) ON DELETE CASCADE` |
 
 `belongsTo(...)` is required by default; add `.nullable()` to declare an
 nullable relationship. When no explicit `.onDelete()` is set, the default
-is inferred from nullability: `SET NULL` for nullable FKs, `RESTRICT` for
+is inferred from nullability: `SET NULL` for nullable FKs, `NO ACTION` for
 required FKs.
 
 `PostgresDriver` enforces these actions with foreign-key constraints.

@@ -7,6 +7,9 @@ package entkt.schema
  * ```kotlin
  * val owner by belongsTo<Owner>("owner_id").onDelete(OnDelete.CASCADE)
  * ```
+ *
+ * An edge with no `.onDelete(...)` uses [NO_ACTION] when it is required and [SET_NULL] when
+ * it is nullable.
  */
 enum class OnDelete {
     /** Delete the child row when the parent is deleted. */
@@ -15,4 +18,6 @@ enum class OnDelete {
     SET_NULL,
     /** Prevent deletion of the parent while children exist. */
     RESTRICT,
+    /** Prevent deletion of the parent while children exist. This is what a bare `REFERENCES` means. */
+    NO_ACTION,
 }
