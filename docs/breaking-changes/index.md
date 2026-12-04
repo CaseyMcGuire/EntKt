@@ -29,6 +29,10 @@ above it.
 
 ## Unreleased
 
+## 0.1.0-alpha.6
+
+Upgrade the plugin and all EntKt dependencies together, rename `.unique()` on fields and `belongsTo` to `.uniqueIndex()`, and regenerate the client. A database whose required keys were created as `ON DELETE RESTRICT` reports drift until the keys are replaced or the edges declare `.onDelete(OnDelete.RESTRICT)`.
+
 - **Add `.onUpdate(...)` to `belongsTo`** (`schema`, `codegen`, `postgres`, `migrations`)
   A `belongsTo` can declare its foreign key's `ON UPDATE` action with the new
   `OnUpdate` enum. An edge that declares none keeps `NO ACTION` and renders
