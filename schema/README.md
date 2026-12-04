@@ -46,7 +46,8 @@ column name, which is used verbatim without adding a suffix.
 Modifiers: `.inverse(Target::edge)`, `.nullable()` (`belongsTo` is required by
 default), `.uniqueIndex()`, `.field(handle)`,
 `throughLink<Junction>(Junction::src, Junction::tgt)` / `throughEntity<Junction>(...)`,
-`.onDelete(OnDelete.CASCADE | SET_NULL | RESTRICT | NO_ACTION)`.
+`.onDelete(OnDelete.CASCADE | SET_NULL | RESTRICT | NO_ACTION)`,
+`.onUpdate(OnUpdate.CASCADE | SET_NULL | RESTRICT | NO_ACTION)`.
 
 ## Reusable mixins
 

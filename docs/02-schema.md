@@ -408,6 +408,7 @@ class Post : EntSchema("posts", clientName = "posts") {
 | `.uniqueIndex()` | Adds a unique index on the FK column (for 1:1 relationships) |
 | `.field(handle)` | Reuse an existing field declaration as the FK column |
 | `.onDelete(action)` | Set the FK `ON DELETE` action (see below) |
+| `.onUpdate(action)` | Set the FK `ON UPDATE` action (see below) |
 
 ### ON DELETE Actions
 
@@ -433,6 +434,36 @@ class Pet : EntSchema("pets", clientName = "pets") {
 in the generated DDL. The migration system detects changes to
 `onDelete` and generates the appropriate `DROP CONSTRAINT` / `ADD
 CONSTRAINT` ops.
+
+### ON UPDATE Actions
+
+An `ON UPDATE` action applies when the id of the referenced row changes.
+A FK column declares none by default, which is `ON UPDATE NO ACTION`.
+Use `.onUpdate()` to declare one:
+
+```kotlin
+class Pet : EntSchema("pets", clientName = "pets") {
+    override val id = EntId.int()
+
+    val owner by belongsTo<Owner>("owner_id").onUpdate(OnUpdate.CASCADE)
+}
+```
+
+| Action | Effect |
+|--------|--------|
+| `OnUpdate.CASCADE` | Update the FK column of child rows to the parent's new id |
+| `OnUpdate.SET_NULL` | Set the FK column to NULL (only valid on nullable edges) |
+| `OnUpdate.NO_ACTION` | Prevent changing the parent's id while children reference it. This is what a bare `REFERENCES` means |
+| `OnUpdate.RESTRICT` | Like `NO_ACTION`, but one statement cannot change the parent's id and insert the old id again |
+
+The generated update API never changes a row's id, so these actions only
+apply to SQL run outside entkt. Declare one when the database already has
+a key with that action: migrations and `autoDdl` compare the action
+exactly, and report a key whose action differs from the schema.
+
+The generated DDL adds `ON UPDATE ...` to the constraint only when the
+action is not `NO_ACTION`. The migration system detects changes to
+`onUpdate` the same way it does for `onDelete`.
 
 ### Many-to-Many
 

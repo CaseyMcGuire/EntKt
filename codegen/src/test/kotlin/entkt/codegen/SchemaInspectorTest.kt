@@ -5,6 +5,7 @@ import entkt.schema.EntMixin
 import entkt.schema.EntSchema
 import entkt.schema.FieldType
 import entkt.schema.OnDelete
+import entkt.schema.OnUpdate
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -327,6 +328,7 @@ class SchemaInspectorTest {
         assertEquals("id", fk.targetColumn)
         assertFalse(fk.nullable)
         assertEquals("NO_ACTION", fk.onDelete)
+        assertEquals("NO_ACTION", fk.onUpdate)
         assertEquals("author", fk.sourceEdge)
     }
 
@@ -350,6 +352,23 @@ class SchemaInspectorTest {
         val child = graph.schemas.first { it.schemaName == "InspCascadeChild" }
         val fk = child.foreignKeys[0]
         assertEquals("CASCADE", fk.onDelete)
+    }
+
+    @Test
+    fun `explain shows a declared onUpdate`() {
+        class Target : EntSchema("targets", clientName = "targets") { override val id = EntId.int() }
+        class Source : EntSchema("sources", clientName = "sources") {
+            override val id = EntId.int()
+            val target by belongsTo<Target>("target_id").onUpdate(OnUpdate.CASCADE)
+        }
+        val graph = SchemaInspector.explain(listOf(
+            SchemaInput(Target()),
+            SchemaInput(Source()),
+        ))
+        val source = graph.schemas.first { it.schemaName == "Source" }
+        val fk = source.foreignKeys[0]
+        assertEquals("CASCADE", fk.onUpdate)
+        assertContains(SchemaInspector.renderJson(graph), "\"onUpdate\": \"CASCADE\"")
     }
 
     @Test
@@ -561,7 +580,8 @@ class SchemaInspectorTest {
         assertContains(text, "Foreign Keys:")
         assertContains(text, "| author_id")
         assertContains(text, "authors.id")
-        assertContains(text, "NO_ACTION")
+        assertContains(text, "| On Delete | On Update |")
+        assertContains(text, "| NO_ACTION | NO_ACTION |")
         assertContains(text, "| belongsTo")
         assertContains(text, "fk=author_id")
 
@@ -620,6 +640,7 @@ class SchemaInspectorTest {
         assertContains(json, "\"column\": \"author_id\"")
         assertContains(json, "\"targetTable\": \"authors\"")
         assertContains(json, "\"onDelete\": \"NO_ACTION\"")
+        assertContains(json, "\"onUpdate\": \"NO_ACTION\"")
 
         // Edge
         assertContains(json, "\"kind\": \"belongsTo\"")

@@ -359,3 +359,15 @@ is inferred from nullability: `SET NULL` for nullable FKs, `NO ACTION` for
 required FKs.
 
 `PostgresDriver` enforces these actions with foreign-key constraints.
+
+## ON UPDATE actions
+
+A FK column can also carry an action for when the id of the referenced row
+changes. None is declared by default, which is `ON UPDATE NO ACTION`. See
+[Schema — ON UPDATE Actions](02-schema.md#on-update-actions) for the DSL
+reference. The table mapping:
+
+| Edge declaration | FK constraint |
+|---|---|
+| `belongsTo<User>("author_id")` | `REFERENCES users(id) ON DELETE NO ACTION` |
+| `belongsTo<User>("author_id").onUpdate(CASCADE)` | `REFERENCES users(id) ON DELETE NO ACTION ON UPDATE CASCADE` |

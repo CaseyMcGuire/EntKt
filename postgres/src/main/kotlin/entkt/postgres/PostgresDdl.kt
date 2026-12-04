@@ -3,7 +3,6 @@ package entkt.postgres
 import entkt.runtime.driver.ColumnMetadata
 import entkt.runtime.driver.EntitySchema
 import entkt.runtime.driver.IdStrategy
-import entkt.schema.OnUpdate
 
 /**
  * The DDL for one foreign key constraint, produced by
@@ -144,7 +143,7 @@ internal class PostgresDdl {
             val onDelete = ref.onDelete.toSql(col.nullable)
             val onUpdate = ref.onUpdate.toSql(col.nullable)
             // A key with no ON UPDATE clause is NO ACTION.
-            val onUpdateClause = if (ref.onUpdate == OnUpdate.NO_ACTION) {
+            val onUpdateClause = if (onUpdate == "NO ACTION") {
                 ""
             } else {
                 " ON UPDATE $onUpdate"

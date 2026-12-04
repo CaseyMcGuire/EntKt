@@ -472,6 +472,72 @@ class SchemaTest {
     }
 
     @Test
+    fun `onUpdate accepted on belongsTo edge`() {
+        class Owner : EntSchema("owners", clientName = "owners") { override val id = EntId.int() }
+        class Pet : EntSchema("pets", clientName = "pets") {
+            override val id = EntId.int()
+            val owner by belongsTo<Owner>("owner_id").onUpdate(OnUpdate.CASCADE)
+        }
+        val ownerSchema = Owner()
+        val petSchema = Pet()
+        buildRegistry(ownerSchema, petSchema)
+
+        val edge = petSchema.edges()[0]
+        val kind = edge.kind as EdgeKind.BelongsTo
+        assertEquals(OnUpdate.CASCADE, kind.onUpdate)
+    }
+
+    @Test
+    fun `an edge with no onUpdate declares no update action`() {
+        class Owner : EntSchema("owners", clientName = "owners") { override val id = EntId.int() }
+        class Pet : EntSchema("pets", clientName = "pets") {
+            override val id = EntId.int()
+            val owner by belongsTo<Owner>("owner_id")
+        }
+        val ownerSchema = Owner()
+        val petSchema = Pet()
+        buildRegistry(ownerSchema, petSchema)
+
+        val edge = petSchema.edges()[0]
+        val kind = edge.kind as EdgeKind.BelongsTo
+        assertNull(kind.onUpdate)
+    }
+
+    @Test
+    fun `onUpdate SET_NULL rejected on required edge`() {
+        class Owner : EntSchema("owners", clientName = "owners") { override val id = EntId.int() }
+        class Pet : EntSchema("pets", clientName = "pets") {
+            override val id = EntId.int()
+            val owner by belongsTo<Owner>("owner_id")
+                .onUpdate(OnUpdate.SET_NULL)
+        }
+        val ownerSchema = Owner()
+        val petSchema = Pet()
+        buildRegistry(ownerSchema, petSchema)
+
+        val error = assertFailsWith<IllegalStateException> {
+            petSchema.edges()
+        }
+        assertContains(error.message!!, "onUpdate SET_NULL is incompatible with required edges")
+    }
+
+    @Test
+    fun `onUpdate SET_NULL accepted on non-required edge`() {
+        class Owner : EntSchema("owners", clientName = "owners") { override val id = EntId.int() }
+        class Pet : EntSchema("pets", clientName = "pets") {
+            override val id = EntId.int()
+            val owner by belongsTo<Owner>("owner_id").nullable().onUpdate(OnUpdate.SET_NULL)
+        }
+        val ownerSchema = Owner()
+        val petSchema = Pet()
+        buildRegistry(ownerSchema, petSchema)
+
+        val edge = petSchema.edges()[0]
+        val kind = edge.kind as EdgeKind.BelongsTo
+        assertEquals(OnUpdate.SET_NULL, kind.onUpdate)
+    }
+
+    @Test
     fun `manyToMany requires through`() {
         class Owner : EntSchema("owners", clientName = "owners") {
             override val id = EntId.long()

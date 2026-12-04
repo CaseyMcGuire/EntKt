@@ -3,7 +3,12 @@ package entkt.schema
 /**
  * Referential action applied when the key of a referenced row changes.
  *
- * A foreign key with no declared action uses [NO_ACTION].
+ * Used on `belongsTo` edge declarations to control the FK `ON UPDATE` clause:
+ * ```kotlin
+ * val owner by belongsTo<Owner>("owner_id").onUpdate(OnUpdate.CASCADE)
+ * ```
+ *
+ * An edge with no `.onUpdate(...)` uses [NO_ACTION].
  */
 enum class OnUpdate {
     /** Update the FK column of the child rows to the parent's new key. */

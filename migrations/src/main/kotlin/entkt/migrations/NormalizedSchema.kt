@@ -813,11 +813,12 @@ internal fun resolveDslOnDelete(onDelete: OnDelete?, columnNullable: Boolean): F
 }
 
 /**
- * Resolve a DSL [OnUpdate] into the exact [FkAction] the rendered
- * constraint will carry. SET NULL on a NOT NULL column is rejected
- * here, as in [resolveDslOnDelete].
+ * Resolve a DSL [OnUpdate] (or its absence) into the exact [FkAction]
+ * the rendered constraint will carry: an undeclared action is NO
+ * ACTION. SET NULL on a NOT NULL column is rejected here, as in
+ * [resolveDslOnDelete].
  */
-internal fun resolveDslOnUpdate(onUpdate: OnUpdate, columnNullable: Boolean): FkAction = when (onUpdate) {
+internal fun resolveDslOnUpdate(onUpdate: OnUpdate?, columnNullable: Boolean): FkAction = when (onUpdate) {
     OnUpdate.CASCADE -> FkAction.CASCADE
     OnUpdate.SET_NULL -> {
         require(columnNullable) { "ON UPDATE SET NULL is invalid on a NOT NULL column" }
@@ -825,4 +826,5 @@ internal fun resolveDslOnUpdate(onUpdate: OnUpdate, columnNullable: Boolean): Fk
     }
     OnUpdate.RESTRICT -> FkAction.RESTRICT
     OnUpdate.NO_ACTION -> FkAction.NO_ACTION
+    null -> FkAction.NO_ACTION
 }

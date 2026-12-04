@@ -8,6 +8,7 @@ import entkt.migrations.NormalizedSchema
 import entkt.schema.EntId
 import entkt.schema.EntSchema
 import entkt.schema.OnDelete
+import entkt.schema.OnUpdate
 import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -526,6 +527,23 @@ class PostgresDdlTest {
         val ddl = renderDdl(Users(), Posts())
         assertEquals(
             """ALTER TABLE "posts" ADD CONSTRAINT "fk_posts_author_id" FOREIGN KEY ("author_id") REFERENCES "users" ("id") ON DELETE NO ACTION""",
+            ddl.last(),
+        )
+    }
+
+    @Test
+    fun `foreign key with a declared ON UPDATE action`() {
+        class Users : EntSchema("users", clientName = "userses") {
+            override val id = EntId.int()
+        }
+        class Posts : EntSchema("posts", clientName = "postses") {
+            override val id = EntId.int()
+            val author by belongsTo<Users>("author_id").onDelete(OnDelete.CASCADE).onUpdate(OnUpdate.CASCADE)
+        }
+
+        val ddl = renderDdl(Users(), Posts())
+        assertEquals(
+            """ALTER TABLE "posts" ADD CONSTRAINT "fk_posts_author_id" FOREIGN KEY ("author_id") REFERENCES "users" ("id") ON DELETE CASCADE ON UPDATE CASCADE""",
             ddl.last(),
         )
     }

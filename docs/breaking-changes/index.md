@@ -29,6 +29,16 @@ above it.
 
 ## Unreleased
 
+- **Add `.onUpdate(...)` to `belongsTo`** (`schema`, `codegen`, `postgres`, `migrations`)
+  A `belongsTo` can declare its foreign key's `ON UPDATE` action with the new
+  `OnUpdate` enum. An edge that declares none keeps `NO ACTION` and renders
+  the same SQL as before. Explain output gains an `On Update` column in the
+  text table and an `onUpdate` key in JSON. `ExplainedForeignKey` gains
+  `onUpdate` as its last property, and `EdgeKind.BelongsTo` gains `onUpdate`
+  before `immutable`.
+  _Migration:_ a tool that reads the explain text table by column position
+  needs the new column. Pass `immutable` to `EdgeKind.BelongsTo` by name.
+
 - **Default a required `belongsTo` to `ON DELETE NO ACTION`** (`schema`, `postgres`, `migrations`)
   A required `belongsTo` with no `.onDelete(...)` now renders `ON DELETE NO
   ACTION`, which is what a bare `REFERENCES` means, instead of `ON DELETE

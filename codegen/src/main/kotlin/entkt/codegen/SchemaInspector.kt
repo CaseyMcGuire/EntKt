@@ -15,6 +15,7 @@ import entkt.schema.EdgeKind
 import entkt.schema.EntSchema
 import entkt.schema.ManyToManyThrough
 import entkt.schema.OnDelete
+import entkt.schema.OnUpdate
 
 /**
  * Shared schema inspection layer. Validates and explains the resolved
@@ -315,6 +316,7 @@ object SchemaInspector {
             }
             val effectiveOnDelete = bt.onDelete
                 ?: if (nullable) OnDelete.SET_NULL else OnDelete.NO_ACTION
+            val effectiveOnUpdate = bt.onUpdate ?: OnUpdate.NO_ACTION
             ExplainedForeignKey(
                 column = fkColumn,
                 propertyName = computeEdgeFks(schema, schemaNames)
@@ -324,6 +326,7 @@ object SchemaInspector {
                 targetColumn = "id",
                 nullable = nullable,
                 onDelete = effectiveOnDelete.name,
+                onUpdate = effectiveOnUpdate.name,
                 sourceEdge = edge.name,
                 sourceEdgeApiName = edge.apiName,
             )
@@ -519,10 +522,11 @@ object SchemaInspector {
                     "${fk.targetTable}.${fk.targetColumn}",
                     if (fk.nullable) "NULL" else "NOT NULL",
                     fk.onDelete,
+                    fk.onUpdate,
                     fk.sourceEdge,
                 )
             }
-            sb.append(renderTable(listOf("Column", "References", "Nullable", "On Delete", "Source Edge"), rows))
+            sb.append(renderTable(listOf("Column", "References", "Nullable", "On Delete", "On Update", "Source Edge"), rows))
         }
 
         if (schema.edges.isNotEmpty()) {
@@ -648,7 +652,7 @@ object SchemaInspector {
         sb.appendLine("$indent  \"foreignKeys\": [")
         for ((i, fk) in schema.foreignKeys.withIndex()) {
             val comma = if (i < schema.foreignKeys.lastIndex) "," else ""
-            sb.appendLine("$indent    { \"column\": ${jsonString(fk.column)}, \"targetTable\": ${jsonString(fk.targetTable)}, \"targetColumn\": ${jsonString(fk.targetColumn)}, \"nullable\": ${fk.nullable}, \"onDelete\": ${jsonString(fk.onDelete)}, \"propertyName\": ${jsonString(fk.propertyName)}, \"sourceEdge\": ${jsonString(fk.sourceEdge)}, \"sourceEdgeApiName\": ${jsonString(fk.sourceEdgeApiName)} }$comma")
+            sb.appendLine("$indent    { \"column\": ${jsonString(fk.column)}, \"targetTable\": ${jsonString(fk.targetTable)}, \"targetColumn\": ${jsonString(fk.targetColumn)}, \"nullable\": ${fk.nullable}, \"onDelete\": ${jsonString(fk.onDelete)}, \"onUpdate\": ${jsonString(fk.onUpdate)}, \"propertyName\": ${jsonString(fk.propertyName)}, \"sourceEdge\": ${jsonString(fk.sourceEdge)}, \"sourceEdgeApiName\": ${jsonString(fk.sourceEdgeApiName)} }$comma")
         }
         sb.appendLine("$indent  ],")
 

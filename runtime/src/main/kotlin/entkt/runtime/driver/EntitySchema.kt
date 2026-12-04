@@ -179,8 +179,11 @@ data class ForeignKeyRef(
      * (SET NULL for nullable, NO ACTION for required).
      */
     val onDelete: OnDelete? = null,
-    /** Referential action when the referenced row's key changes. */
-    val onUpdate: OnUpdate = OnUpdate.NO_ACTION,
+    /**
+     * Referential action when the referenced row's key changes.
+     * `null` means none is declared, which is NO ACTION.
+     */
+    val onUpdate: OnUpdate? = null,
 )
 
 /**

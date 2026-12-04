@@ -60,8 +60,8 @@ class PostgresForeignKeyOnUpdateTest {
     @BeforeTest
     fun dropTables() = exec("DROP TABLE IF EXISTS onupdate_child, onupdate_parent CASCADE")
 
-    /** The child schema, with its required FK declaring [onUpdate]. */
-    private fun child(onUpdate: OnUpdate): EntitySchema = EntitySchema(
+    /** The child schema, with its required FK declaring [onUpdate], or no action when it is null. */
+    private fun child(onUpdate: OnUpdate?): EntitySchema = EntitySchema(
         table = "onupdate_child",
         idColumn = "id",
         idStrategy = IdStrategy.AUTO_LONG,
@@ -77,7 +77,7 @@ class PostgresForeignKeyOnUpdateTest {
         edges = emptyMap(),
     )
 
-    private fun register(onUpdate: OnUpdate) =
+    private fun register(onUpdate: OnUpdate?) =
         PostgresDriver(dataSource, autoDdl = true).registerAll(listOf(parent, child(onUpdate)))
 
     /** Creates both tables by hand, with [onUpdateClause] appended to the child's plain `REFERENCES`. */
@@ -116,7 +116,7 @@ class PostgresForeignKeyOnUpdateTest {
 
     @Test
     fun `a parent key change is blocked when no action is declared`() {
-        register(OnUpdate.NO_ACTION)
+        register(onUpdate = null)
         exec(
             "INSERT INTO onupdate_parent (id) VALUES (1)",
             "INSERT INTO onupdate_child (id, parent_id) VALUES (10, 1)",

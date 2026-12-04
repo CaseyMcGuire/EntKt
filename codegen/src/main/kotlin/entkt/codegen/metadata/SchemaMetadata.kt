@@ -17,6 +17,7 @@ import entkt.schema.EdgeKind
 import entkt.schema.EntSchema
 import entkt.schema.FieldType
 import entkt.schema.OnDelete
+import entkt.schema.OnUpdate
 
 internal val ENTITY_SCHEMA = ClassName("entkt.runtime.driver", "EntitySchema")
 internal val VIEWER_CONTEXT = ClassName("entkt.runtime.privacy", "ViewerContext")
@@ -28,6 +29,7 @@ private val REQUIRED_ONE_CONSTRAINT = ClassName("entkt.runtime.driver", "Require
 internal val ID_STRATEGY = ClassName("entkt.runtime.driver", "IdStrategy")
 internal val FIELD_TYPE = ClassName("entkt.schema", "FieldType")
 internal val ON_DELETE = ClassName("entkt.schema", "OnDelete")
+internal val ON_UPDATE = ClassName("entkt.schema", "OnUpdate")
 internal val COLUMN_STORAGE_NATIVE = ClassName("entkt.schema", "ColumnStorage").nestedClass("Native")
 internal val JSON_COLUMN_METADATA = ClassName("entkt.runtime.driver", "JsonColumnMetadata")
 internal val JSON_MAPPER_IDS = ClassName("entkt.runtime.driver", "JsonMapperIds")
@@ -119,6 +121,8 @@ internal data class ColumnDescriptor(
     val references: Pair<String, String>? = null,
     /** Referential action on delete for FK columns. */
     val onDelete: OnDelete? = null,
+    /** Referential action on update for FK columns. */
+    val onUpdate: OnUpdate? = null,
     /** Documentation comment from the schema DSL, if any. */
     val comment: String? = null,
     /** True when the schema field was marked `.sensitive()`. */
@@ -157,7 +161,8 @@ internal fun columnMetadataFor(
 
     // Edges with .field(handle) re-use a declared field as their FK
     // column. Build a lookup so the declared field picks up the FK
-    // reference, onDelete action, and unique constraint from the edge.
+    // reference, onDelete and onUpdate actions, and unique constraint
+    // from the edge.
     val fieldsByName = fields.associateBy { it.name }
     val explicitFieldEdges = mutableMapOf<String, ExplicitFieldEdge>()
     for (edge in schema.edges()) {
@@ -197,7 +202,15 @@ internal fun columnMetadataFor(
         }
         val existing = explicitFieldEdges.put(
             f,
-            ExplicitFieldEdge(edge.name, edge.apiName, edge.target.tableName, belongsTo.onDelete, belongsTo.required, belongsTo.unique),
+            ExplicitFieldEdge(
+                edgeName = edge.name,
+                edgeApiName = edge.apiName,
+                targetTable = edge.target.tableName,
+                onDelete = belongsTo.onDelete,
+                onUpdate = belongsTo.onUpdate,
+                required = belongsTo.required,
+                unique = belongsTo.unique,
+            ),
         )
         if (existing != null) {
             error(
@@ -259,6 +272,7 @@ internal fun columnMetadataFor(
                     unique = field.unique || (edgeRef?.unique == true),
                     references = edgeRef?.let { it.targetTable to "id" },
                     onDelete = edgeRef?.onDelete,
+                    onUpdate = edgeRef?.onUpdate,
                     comment = field.comment,
                     sensitive = field.sensitive,
                     default = field.default,
@@ -276,6 +290,7 @@ internal fun columnMetadataFor(
                     unique = fk.unique,
                     references = fk.targetTable to "id",
                     onDelete = fk.onDelete,
+                    onUpdate = fk.onUpdate,
                     default = fk.default,
                 ),
             )
@@ -293,8 +308,8 @@ internal fun columnMetadataFor(
 
 /**
  * Info carried from a `belongsTo(...).field(handle)` edge to the backing
- * field's [ColumnDescriptor]. Captures the FK reference, ON DELETE action,
- * and whether the edge declared `.uniqueIndex()`.
+ * field's [ColumnDescriptor]. Captures the FK reference, ON DELETE and
+ * ON UPDATE actions, and whether the edge declared `.uniqueIndex()`.
  */
 private data class ExplicitFieldEdge(
     /** Storage edge name. */
@@ -303,6 +318,7 @@ private data class ExplicitFieldEdge(
     val edgeApiName: String,
     val targetTable: String,
     val onDelete: OnDelete?,
+    val onUpdate: OnUpdate?,
     val required: Boolean,
     val unique: Boolean,
 )
@@ -510,13 +526,14 @@ internal fun entitySchemaCodeBlock(
                         col.nullable, col.primaryKey, col.unique)
                 if (col.references != null) {
                     val (refTable, refCol) = col.references
+                    add(", references = %T(table = %S, column = %S", FOREIGN_KEY_REF, refTable, refCol)
                     if (col.onDelete != null) {
-                        add(", references = %T(table = %S, column = %S, onDelete = %T.%L)",
-                            FOREIGN_KEY_REF, refTable, refCol, ON_DELETE, col.onDelete.name)
-                    } else {
-                        add(", references = %T(table = %S, column = %S)",
-                            FOREIGN_KEY_REF, refTable, refCol)
+                        add(", onDelete = %T.%L", ON_DELETE, col.onDelete.name)
                     }
+                    if (col.onUpdate != null) {
+                        add(", onUpdate = %T.%L", ON_UPDATE, col.onUpdate.name)
+                    }
+                    add(")")
                 }
                 if (col.comment != null) {
                     add(", comment = %S", col.comment)

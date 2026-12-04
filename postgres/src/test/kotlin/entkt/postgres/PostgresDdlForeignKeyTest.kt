@@ -128,8 +128,8 @@ class PostgresDdlForeignKeyTest {
         assertTrue(foreignKey.sql.endsWith("ON DELETE NO ACTION"), foreignKey.sql)
     }
 
-    /** The posts schema, with its FK declaring [onUpdate] on a column of the given nullability. */
-    private fun postsWithOnUpdate(onUpdate: OnUpdate, nullable: Boolean): EntitySchema =
+    /** The posts schema, with its FK declaring [onUpdate] (or none when null) on a column of the given nullability. */
+    private fun postsWithOnUpdate(onUpdate: OnUpdate?, nullable: Boolean): EntitySchema =
         posts.copy(
             columns = listOf(
                 ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
@@ -155,11 +155,14 @@ class PostgresDdlForeignKeyTest {
     }
 
     @Test
-    fun `an FK with no declared ON UPDATE action renders no clause`() {
-        val foreignKey = ddl.foreignKeysFor(posts).single()
+    fun `an FK with no ON UPDATE action, or with NO_ACTION, renders no clause`() {
+        for (onUpdate in listOf(null, OnUpdate.NO_ACTION)) {
+            val foreignKey = ddl.foreignKeysFor(postsWithOnUpdate(onUpdate, nullable = false)).single()
 
-        assertFalse(foreignKey.sql.contains("ON UPDATE"), foreignKey.sql)
-        assertEquals("NO ACTION", foreignKey.onUpdate)
+            assertFalse(foreignKey.sql.contains("ON UPDATE"), "sql for $onUpdate: ${foreignKey.sql}")
+            assertEquals("NO ACTION", foreignKey.onUpdate, "action for $onUpdate")
+            assertEquals('a', foreignKey.onUpdateCode, "code for $onUpdate")
+        }
     }
 
     @Test

@@ -59,6 +59,7 @@ data class ExplainedForeignKey(
     val sourceEdge: String,
     /** Kotlin declaration name of that edge. */
     val sourceEdgeApiName: String,
+    val onUpdate: String,
 )
 
 data class ExplainedEdge(

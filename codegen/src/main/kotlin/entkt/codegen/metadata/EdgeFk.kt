@@ -6,6 +6,7 @@ import entkt.schema.EntSchema
 import entkt.schema.Field
 import entkt.schema.FieldType
 import entkt.schema.OnDelete
+import entkt.schema.OnUpdate
 
 /**
  * A foreign-key surface derived from a `belongsTo` edge. The FK column
@@ -31,6 +32,7 @@ data class EdgeFk(
     val required: Boolean,
     val unique: Boolean = false,
     val onDelete: OnDelete? = null,
+    val onUpdate: OnUpdate? = null,
     /**
      * `true` when the FK column was declared as an explicit scalar
      * field via `belongsTo(...).field(handle)`. The same column must
@@ -129,6 +131,7 @@ fun computeEdgeFks(
                     required = belongsTo.required,
                     unique = belongsTo.unique,
                     onDelete = belongsTo.onDelete,
+                    onUpdate = belongsTo.onUpdate,
                     isFieldBacked = true,
                     default = backingField?.default,
                     immutable = belongsTo.immutable || backingField?.immutable == true,
@@ -147,6 +150,7 @@ fun computeEdgeFks(
                     required = belongsTo.required,
                     unique = belongsTo.unique,
                     onDelete = belongsTo.onDelete,
+                    onUpdate = belongsTo.onUpdate,
                     immutable = belongsTo.immutable,
                     comment = edge.comment,
                 )

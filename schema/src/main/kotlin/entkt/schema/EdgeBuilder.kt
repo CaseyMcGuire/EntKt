@@ -137,6 +137,7 @@ class BelongsToBuilder<Target : EntSchema> internal constructor(
     private var immutable: Boolean = false
     @PublishedApi internal var explicitFieldHandle: FieldHandle<*>? = null
     private var onDelete: OnDelete? = null
+    private var onUpdate: OnUpdate? = null
     private var inverseRef: KProperty1<Target, *>? = null
     private var comment: String? = null
 
@@ -173,7 +174,12 @@ class BelongsToBuilder<Target : EntSchema> internal constructor(
         }
         explicitFieldHandle = handle
     }
+    /** Sets the FK's `ON DELETE` action, which applies when the referenced row is deleted. */
     fun onDelete(action: OnDelete): BelongsToBuilder<Target> = apply { checkNotFrozen(); onDelete = action }
+
+    /** Sets the FK's `ON UPDATE` action, which applies when the referenced row's key changes. */
+    fun onUpdate(action: OnUpdate): BelongsToBuilder<Target> = apply { checkNotFrozen(); onUpdate = action }
+
     fun comment(text: String): BelongsToBuilder<Target> = apply { checkNotFrozen(); comment = text }
 
     fun inverse(prop: KProperty1<Target, HasManyHandle<*>>): BelongsToBuilder<Target> = apply {
@@ -248,6 +254,12 @@ class BelongsToBuilder<Target : EntSchema> internal constructor(
                     "edge '$edgeName' cannot be both required (NOT NULL) and SET_NULL on delete",
             )
         }
+        if (onUpdate == OnUpdate.SET_NULL && required) {
+            error(
+                "onUpdate SET_NULL is incompatible with required edges — " +
+                    "edge '$edgeName' cannot be both required (NOT NULL) and SET_NULL on update",
+            )
+        }
         return Edge(
             name = edgeName,
             target = target,
@@ -257,6 +269,7 @@ class BelongsToBuilder<Target : EntSchema> internal constructor(
                 unique = hasUniqueIndex,
                 field = explicitFieldHandle?.fieldName,
                 onDelete = onDelete,
+                onUpdate = onUpdate,
                 immutable = immutable,
             ),
             ref = resolvedRef,

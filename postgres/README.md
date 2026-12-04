@@ -23,7 +23,9 @@ inserts rely on defaults installed in the database by migrations.
 Edge FK columns emit a separate
 `ALTER TABLE ... ADD CONSTRAINT fk_<table>_<column> FOREIGN KEY ...
 ON DELETE ...` (CASCADE, SET_NULL, RESTRICT, or NO_ACTION — defaults inferred from
-nullability) rather than an inline `REFERENCES`. An inline constraint
+nullability) rather than an inline `REFERENCES`. An edge that declares
+`.onUpdate(...)` with CASCADE, SET_NULL, or RESTRICT adds `ON UPDATE ...` to
+the same statement; NO_ACTION adds nothing. An inline constraint
 would require the target table to already exist, which is unsatisfiable
 for mutually-referencing entities, so `registerAll()` runs two passes
 over the batch: every table, then every constraint. Ordering within the

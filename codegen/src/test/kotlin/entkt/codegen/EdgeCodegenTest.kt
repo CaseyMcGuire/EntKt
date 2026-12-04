@@ -16,6 +16,7 @@ import entkt.schema.EntId
 import entkt.schema.EntSchema
 import entkt.schema.ManyToManyThrough
 import entkt.schema.OnDelete
+import entkt.schema.OnUpdate
 import java.util.UUID
 import kotlin.reflect.KClass
 import kotlin.test.Test
@@ -163,6 +164,26 @@ private class FkChildSetNullSchema : EntSchema("children", clientName = "fkChild
     val name by string("name")
     val ownerId by long("owner_id") // non-nullable
     val owner by belongsTo<FkParentSchema>("owner_id").field(ownerId).onDelete(OnDelete.SET_NULL)
+}
+
+private class FkChildOnUpdateSchema : EntSchema("children", clientName = "fkChildOnUpdateSchemas") {
+    override val id = EntId.int()
+    val name by string("name")
+    val owner by belongsTo<FkParentSchema>("owner_id").onDelete(OnDelete.CASCADE).onUpdate(OnUpdate.CASCADE)
+}
+
+private class FkChildFieldBackedOnUpdateSchema : EntSchema("children", clientName = "fkChildFieldBackedOnUpdateSchemas") {
+    override val id = EntId.int()
+    val name by string("name")
+    val ownerId by long("owner_id")
+    val owner by belongsTo<FkParentSchema>("owner_id").field(ownerId).onUpdate(OnUpdate.CASCADE)
+}
+
+private class FkChildOnUpdateSetNullSchema : EntSchema("children", clientName = "fkChildOnUpdateSetNullSchemas") {
+    override val id = EntId.int()
+    val name by string("name")
+    val ownerId by long("owner_id") // non-nullable
+    val owner by belongsTo<FkParentSchema>("owner_id").field(ownerId).onUpdate(OnUpdate.SET_NULL)
 }
 
 private class FkChildTypeMismatchParent : EntSchema("parents", clientName = "fkChildTypeMismatchParents") {
@@ -2076,6 +2097,81 @@ class EdgeCodegenTest {
         assertFailsWith<IllegalStateException> {
             columnMetadataFor(child, names)
         }
+    }
+
+    // ---------- onUpdate ----------
+
+    @Test
+    fun `onUpdate propagates to the FK column`() {
+        val parent = FkParentSchema()
+        val child = FkChildOnUpdateSchema()
+        finalize(parent, child)
+        val names = mapOf<EntSchema, String>(parent to "Parent", child to "Child")
+        val fkCol = columnMetadataFor(child, names).single { it.name == "owner_id" }
+
+        assertEquals(OnUpdate.CASCADE, fkCol.onUpdate)
+    }
+
+    @Test
+    fun `onUpdate propagates through explicit field edges`() {
+        val parent = FkParentSchema()
+        val child = FkChildFieldBackedOnUpdateSchema()
+        finalize(parent, child)
+        val names = mapOf<EntSchema, String>(parent to "Parent", child to "Child")
+        val fkCol = columnMetadataFor(child, names).single { it.name == "owner_id" }
+
+        assertEquals(OnUpdate.CASCADE, fkCol.onUpdate)
+    }
+
+    @Test
+    fun `a column with no declared onUpdate carries none`() {
+        val parent = FkParentSchema()
+        val child = FkChildCascadeSchema()
+        finalize(parent, child)
+        val names = mapOf<EntSchema, String>(parent to "Parent", child to "Child")
+        val fkCol = columnMetadataFor(child, names).single { it.name == "owner_id" }
+
+        assertEquals(null, fkCol.onUpdate)
+    }
+
+    @Test
+    fun `onUpdate SET_NULL rejected on non-nullable explicit field`() {
+        val parent = FkParentSchema()
+        val child = FkChildOnUpdateSetNullSchema()
+        finalize(parent, child)
+        val names = mapOf<EntSchema, String>(parent to "Parent", child to "Child")
+        assertFailsWith<IllegalStateException> {
+            columnMetadataFor(child, names)
+        }
+    }
+
+    /** The generated entity source for [child], with runs of whitespace collapsed so line wrapping cannot matter. */
+    private fun generatedEntitySource(parent: EntSchema, child: EntSchema): String {
+        finalize(parent, child)
+        val names = mapOf(parent to "Parent", child to "Child")
+        val source = EntityGenerator("com.example.ent").generate("Child", child, names).toString()
+        return source.replace(Regex("\\s+"), " ")
+    }
+
+    @Test
+    fun `generated SCHEMA carries a declared onUpdate after onDelete`() {
+        val source = generatedEntitySource(FkParentSchema(), FkChildOnUpdateSchema())
+
+        assertContains(
+            source,
+            "references = ForeignKeyRef(table = \"parents\", column = \"id\", " +
+                "onDelete = OnDelete.CASCADE, onUpdate = OnUpdate.CASCADE)",
+        )
+    }
+
+    @Test
+    fun `generated SCHEMA has no onUpdate argument when none is declared`() {
+        val source = generatedEntitySource(FkParentSchema(), FkChildCascadeSchema())
+
+        assertContains(
+            source,
+            "references = ForeignKeyRef(table = \"parents\", column = \"id\", onDelete = OnDelete.CASCADE)",
+        )
     }
 
     // ---------- explicit .field() validation ----------
