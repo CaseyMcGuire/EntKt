@@ -570,16 +570,54 @@ class SchemaTest {
     }
 
     @Test
-    fun `belongsTo rejects a constraint name that is not snake_case`() {
+    fun `belongsTo accepts any constraint name PostgreSQL accepts`() {
+        class Owner : EntSchema("owners", clientName = "owners") { override val id = EntId.int() }
+        class Pet(foreignKeyName: String) : EntSchema("pets", clientName = "pets") {
+            override val id = EntId.int()
+            val owner by belongsTo<Owner>("owner_id", constraintName = foreignKeyName)
+        }
+        val existingDatabaseNames = listOf(
+            "fk_wiki_users_user_id__id",
+            "FK_Pet_Owner",
+            "pets to owners.v2\$",
+            "has \"quotes\"",
+            "ключ",
+        )
+
+        for (name in existingDatabaseNames) {
+            val ownerSchema = Owner()
+            val petSchema = Pet(name)
+            buildRegistry(ownerSchema, petSchema)
+
+            val kind = petSchema.edges()[0].kind as EdgeKind.BelongsTo
+            assertEquals(name, kind.constraintName)
+        }
+    }
+
+    @Test
+    fun `belongsTo rejects an empty constraint name`() {
         class Owner : EntSchema("owners", clientName = "owners") { override val id = EntId.int() }
         class Pet : EntSchema("pets", clientName = "pets") {
             override val id = EntId.int()
-            val owner by belongsTo<Owner>("owner_id", constraintName = "FK_Pet_Owner")
+            val owner by belongsTo<Owner>("owner_id", constraintName = "")
         }
 
         val error = assertFailsWith<IllegalArgumentException> { Pet() }
 
-        assertContains(error.message!!, "Foreign key name 'FK_Pet_Owner' is not valid")
+        assertEquals("Foreign key name must not be empty", error.message)
+    }
+
+    @Test
+    fun `belongsTo rejects a constraint name with a NUL character`() {
+        class Owner : EntSchema("owners", clientName = "owners") { override val id = EntId.int() }
+        class Pet : EntSchema("pets", clientName = "pets") {
+            override val id = EntId.int()
+            val owner by belongsTo<Owner>("owner_id", constraintName = "fk_pet\u0000owner")
+        }
+
+        val error = assertFailsWith<IllegalArgumentException> { Pet() }
+
+        assertEquals("Foreign key name must not contain a NUL character", error.message)
     }
 
     @Test

@@ -105,6 +105,17 @@ class PostgresForeignKeyConstraintNameTest {
     }
 
     @Test
+    fun `a name that is not a plain identifier is created and matched exactly`() {
+        val unusualName = "Wiki \"Users\" key__1"
+
+        register(constraintName = unusualName)
+        register(constraintName = unusualName)
+
+        assertEquals(listOf(unusualName), foreignKeyNames())
+        assertNoDrift(diffAgainstDatabase(constraintName = unusualName))
+    }
+
+    @Test
     fun `registering again with the same declared name is a no-op`() {
         register(constraintName = "fk_child_to_parent")
         register(constraintName = "fk_child_to_parent")
@@ -317,6 +328,16 @@ class PostgresForeignKeyConstraintNameTest {
 
         assertEquals(listOf("fk_child_to_parent"), foreignKeyNames())
         assertNoDrift(diffAgainstDatabase(constraintName = "fk_child_to_parent"))
+    }
+
+    @Test
+    fun `a generated migration creates a name that is not a plain identifier`() {
+        val unusualName = "Wiki \"Users\" key__1"
+
+        apply(diffAgainstDatabase(constraintName = unusualName).ops)
+
+        assertEquals(listOf(unusualName), foreignKeyNames())
+        assertNoDrift(diffAgainstDatabase(constraintName = unusualName))
     }
 
     @Test

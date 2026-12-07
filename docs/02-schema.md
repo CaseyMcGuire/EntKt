@@ -480,12 +480,16 @@ class Pet : EntSchema("pets", clientName = "pets") {
 }
 ```
 
-The name follows the rules for table and column names (lowercase
-snake_case). No other constraint on the table may share it: another
-foreign key, the reverse key of a required `hasOne`
-(`required_one_<table>_<edge>`), or the primary key (`<table>_pkey`). A
-name longer than PostgreSQL's 63 bytes is shortened with a hash suffix, as
-an index name is.
+Any name PostgreSQL accepts for a constraint is allowed, and it is used
+exactly as written. entkt quotes it, so case, repeated underscores and
+other characters are kept: `fk_wiki_users_user_id__id` and `FK_Users` both
+work. A constraint that was created without quotes is stored in lowercase,
+so declare it in lowercase.
+
+No other constraint on the table may share the name: another foreign key,
+the reverse key of a required `hasOne` (`required_one_<table>_<edge>`), or
+the primary key (`<table>_pkey`). A name longer than PostgreSQL's 63 bytes
+is shortened with a hash suffix, as an index name is.
 
 The schema is the source of truth for the name. When the database has the
 same key under another name, generated migrations report drift and replace

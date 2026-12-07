@@ -89,6 +89,11 @@ abstract class EntSchema(
             }
         }
 
+        internal fun validateConstraintName(name: String) {
+            require(name.isNotEmpty()) { "Foreign key name must not be empty" }
+            require('\u0000' !in name) { "Foreign key name must not contain a NUL character" }
+        }
+
         /**
          * Validate a name that becomes a generated Kotlin identifier
          * verbatim, as opposed to [validateName], which validates a
@@ -337,6 +342,7 @@ abstract class EntSchema(
     /**
      * Declare a relationship stored in exactly [column]; no FK suffix is added.
      * [constraintName] names its foreign key, which is `fk_<table>_<column>` when omitted.
+     * It is used exactly as written, and may be any name PostgreSQL accepts for a constraint.
      */
     protected inline fun <reified Target : EntSchema> belongsTo(
         column: String,
@@ -351,7 +357,7 @@ abstract class EntSchema(
     ): BelongsToBuilder<Target> {
         validateName(column, "FK column")
         if (constraintName != null) {
-            validateName(constraintName, "Foreign key")
+            validateConstraintName(constraintName)
         }
         checkNotFinalized()
         val builder = BelongsToBuilder<Target>(column, target, constraintName)

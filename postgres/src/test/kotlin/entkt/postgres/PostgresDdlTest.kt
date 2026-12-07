@@ -566,6 +566,23 @@ class PostgresDdlTest {
     }
 
     @Test
+    fun `foreign key with a declared constraint name that is not snake_case`() {
+        class Users : EntSchema("users", clientName = "userses") {
+            override val id = EntId.int()
+        }
+        class Posts : EntSchema("posts", clientName = "postses") {
+            override val id = EntId.int()
+            val author by belongsTo<Users>("author_id", constraintName = "fk_wiki_users_user_id__id")
+        }
+
+        val ddl = renderDdl(Users(), Posts())
+        assertEquals(
+            """ALTER TABLE "posts" ADD CONSTRAINT "fk_wiki_users_user_id__id" FOREIGN KEY ("author_id") REFERENCES "users" ("id") ON DELETE NO ACTION""",
+            ddl.last(),
+        )
+    }
+
+    @Test
     fun `composite index`() {
         class Users : EntSchema("users", clientName = "userses") {
             override val id = EntId.int()
