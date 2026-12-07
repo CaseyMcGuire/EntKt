@@ -119,6 +119,7 @@ internal class FkColumn(
 class BelongsToBuilder<Target : EntSchema> internal constructor(
     val column: String,
     @PublishedApi internal val targetClass: KClass<Target>,
+    private val constraintName: String? = null,
 ) : BelongsToHandle<Target>, EdgeBuilderBase(column) {
 
     /**
@@ -271,6 +272,7 @@ class BelongsToBuilder<Target : EntSchema> internal constructor(
                 onDelete = onDelete,
                 onUpdate = onUpdate,
                 immutable = immutable,
+                constraintName = constraintName,
             ),
             ref = resolvedRef,
             comment = comment,

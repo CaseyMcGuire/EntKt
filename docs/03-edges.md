@@ -371,3 +371,14 @@ reference. The table mapping:
 |---|---|
 | `belongsTo<User>("author_id")` | `REFERENCES users(id) ON DELETE NO ACTION` |
 | `belongsTo<User>("author_id").onUpdate(CASCADE)` | `REFERENCES users(id) ON DELETE NO ACTION ON UPDATE CASCADE` |
+
+## Foreign key names
+
+A `belongsTo` names its constraint `fk_<table>_<column>`, or whatever
+`constraintName` it is given. The database's key must carry that name. See
+[Schema — Foreign Key Names](02-schema.md#foreign-key-names).
+
+| Edge declaration | Constraint name |
+|---|---|
+| `belongsTo<User>("author_id")` on `posts` | `fk_posts_author_id` |
+| `belongsTo<User>("author_id", constraintName = "fk_post_author")` | `fk_post_author` |

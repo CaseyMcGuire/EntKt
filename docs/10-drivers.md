@@ -311,7 +311,9 @@ raw driver inserts must be installed through the [migration path](09-migrations.
 Foreign keys are then added as separate
 `ALTER TABLE ... ADD CONSTRAINT fk_<table>_<column> FOREIGN KEY ...
 ON DELETE ...` statements (action from schema metadata, or inferred from
-nullability), matching the naming the migration path uses.
+nullability), matching the naming the migration path uses. An edge that
+declares `constraintName` uses that name instead. A key already in the
+database must carry the schema's name.
 
 They are split out of `CREATE TABLE` so that ordering within a batch
 doesn't matter. An inline `REFERENCES` requires the target table to

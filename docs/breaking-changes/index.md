@@ -29,6 +29,20 @@ above it.
 
 ## Unreleased
 
+- **Hold every foreign key to its name** (`schema`, `codegen`, `postgres`, `migrations`)
+  The schema is now the source of truth for a foreign key's name. For a
+  `belongsTo` that is `fk_<table>_<column>`, or the new optional
+  `constraintName` argument (`belongsTo<User>("user_id", constraintName =
+  "fk_chat_user")`). For the reverse key of a required `hasOne` it is
+  `required_one_<table>_<edge>`. An equivalent key under another name used to
+  be accepted. Generated migrations now report it as drift and replace it, and
+  `autoDdl` refuses it and prints the rename to run. Explain output gains a
+  `Constraint` column and a `constraintName` JSON key.
+  _Migration:_ for each `belongsTo` key whose name differs, either declare
+  the name it has with `constraintName`, or rename it with `ALTER TABLE
+  <table> RENAME CONSTRAINT <old> TO <new>`. The reverse key of a required
+  `hasOne` has no such argument: rename it to `required_one_<table>_<edge>`.
+
 ## 0.1.0-alpha.6
 
 Upgrade the plugin and all EntKt dependencies together, rename `.unique()` on fields and `belongsTo` to `.uniqueIndex()`, and regenerate the client. A database whose required keys were created as `ON DELETE RESTRICT` reports drift until the keys are replaced or the edges declare `.onDelete(OnDelete.RESTRICT)`.

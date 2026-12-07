@@ -60,6 +60,8 @@ data class ExplainedForeignKey(
     /** Kotlin declaration name of that edge. */
     val sourceEdgeApiName: String,
     val onUpdate: String,
+    /** The constraint's name: the declared one, or the derived default. */
+    val constraintName: String,
 )
 
 data class ExplainedEdge(

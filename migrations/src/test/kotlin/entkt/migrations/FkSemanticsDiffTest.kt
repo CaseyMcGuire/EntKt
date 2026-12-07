@@ -127,6 +127,52 @@ class FkSemanticsDiffTest {
     }
 
     @Test
+    fun `a named key matches a live key with that name`() {
+        val named = desiredFk.copy(constraintName = "fk_posts_author_id")
+        assertNoDrift(differ.diff(
+            NormalizedSchema(mapOf("posts" to postsTable(named))),
+            NormalizedSchema(mapOf("posts" to postsTable(introspectedFk()))),
+        ))
+    }
+
+    @Test
+    fun `a named key is drift against the same key under another name`() {
+        val named = desiredFk.copy(constraintName = "fk_post_author")
+        val result = differ.diff(
+            NormalizedSchema(mapOf("posts" to postsTable(named))),
+            NormalizedSchema(mapOf("posts" to postsTable(introspectedFk()))),
+        )
+
+        assertDropAndReAdd(result)
+        val dropped = result.manual.filterIsInstance<MigrationOp.DropForeignKey>().single()
+        assertEquals("fk_posts_author_id", dropped.constraintName)
+        val added = result.ops.filterIsInstance<MigrationOp.AddForeignKey>().single()
+        assertEquals("fk_post_author", added.fk.constraintName)
+    }
+
+    @Test
+    fun `a desired key with no name is satisfied under any name`() {
+        assertNoDrift(diff(introspectedFk().copy(constraintName = "legacy_author_key")))
+    }
+
+    @Test
+    fun `among identical twins the one carrying the name survives`() {
+        val desired = desiredFk.copy(constraintName = "fk_post_author")
+        val named = introspectedFk().copy(constraintName = "fk_post_author")
+        val twin = introspectedFk().copy(constraintName = "aa_legacy_author_key")
+
+        for (liveKeys in listOf(listOf(named, twin), listOf(twin, named))) {
+            val result = differ.diff(
+                NormalizedSchema(mapOf("posts" to postsTable(desired))),
+                NormalizedSchema(mapOf("posts" to postsTable(named).copy(foreignKeys = liveKeys))),
+            )
+            assertTrue(result.ops.isEmpty(), "the named key should not be re-added; got ${result.ops}")
+            val drops = result.manual.filterIsInstance<MigrationOp.DropForeignKey>()
+            assertEquals(listOf<String?>("aa_legacy_author_key"), drops.map { it.constraintName })
+        }
+    }
+
+    @Test
     fun `MATCH FULL is drift`() {
         assertDropAndReAdd(diff(introspectedFk(matchType = FkMatchType.FULL)))
     }

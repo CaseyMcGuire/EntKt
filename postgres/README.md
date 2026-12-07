@@ -25,7 +25,9 @@ Edge FK columns emit a separate
 ON DELETE ...` (CASCADE, SET_NULL, RESTRICT, or NO_ACTION — defaults inferred from
 nullability) rather than an inline `REFERENCES`. An edge that declares
 `.onUpdate(...)` with CASCADE, SET_NULL, or RESTRICT adds `ON UPDATE ...` to
-the same statement; NO_ACTION adds nothing. An inline constraint
+the same statement; NO_ACTION adds nothing. An edge that declares
+`constraintName` uses that name in place of `fk_<table>_<column>`, and a
+key already in the database must carry the schema's name. An inline constraint
 would require the target table to already exist, which is unsatisfiable
 for mutually-referencing entities, so `registerAll()` runs two passes
 over the batch: every table, then every constraint. Ordering within the

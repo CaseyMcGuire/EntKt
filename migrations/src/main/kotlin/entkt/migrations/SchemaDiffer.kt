@@ -365,10 +365,11 @@ class SchemaDiffer {
                 autoOps.add(MigrationOp.AddForeignKey(table, fk))
                 continue
             }
-            val matched = currentFks.firstOrNull { fkSemanticsMatch(fk, it) }
+            val matched = currentFks.firstOrNull { fkSemanticsMatch(fk, it) && carriesDesiredName(fk, it) }
             if (matched == null) {
-                // Constraint semantics changed — drop every constraint
-                // on these endpoints (manual) and add the new one (auto).
+                // Constraint semantics or its name changed — drop every
+                // constraint on these endpoints (manual) and add the new
+                // one (auto).
                 for (currentFk in currentFks) {
                     manualOps.add(MigrationOp.DropForeignKey(table, currentFk.columns, currentFk.constraintName))
                 }
@@ -398,7 +399,7 @@ class SchemaDiffer {
      * attribute beyond their (already matched) endpoints. Everything
      * the catalog reports — both actions, MATCH type, deferrability,
      * and `NOT VALID` — must equal what entkt would create: the
-     * auto-DDL guard ([entkt.postgres] `ensureForeignKey`) rejects
+     * auto-DDL guard ([entkt.postgres] `createOrVerifyForeignKey`) rejects
      * those same twins as constraints "enforcing rules nobody
      * declared", and the migration validator must not be blinder than
      * the driver.
@@ -410,6 +411,12 @@ class SchemaDiffer {
             desired.deferrable == current.deferrable &&
             desired.initiallyDeferred == current.initiallyDeferred &&
             desired.validated == current.validated
+
+    /** A desired key that names its constraint is satisfied only by a live key with that name. */
+    private fun carriesDesiredName(desired: NormalizedForeignKey, current: NormalizedForeignKey): Boolean {
+        val desiredName = desired.constraintName ?: return true
+        return desiredName == current.constraintName
+    }
 
     /**
      * Sort ops in dependency order:

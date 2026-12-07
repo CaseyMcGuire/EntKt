@@ -58,8 +58,8 @@ class PostgresIdIndexTest {
     fun `a declared index on a foreign key and the id matches a hand-written one`() {
         exec(
             "CREATE TABLE idindex_chats (id bigserial PRIMARY KEY)",
-            "CREATE TABLE idindex_messages (id bigserial PRIMARY KEY, " +
-                "chat_id bigint NOT NULL REFERENCES idindex_chats (id))",
+            "CREATE TABLE idindex_messages (id bigserial PRIMARY KEY, chat_id bigint NOT NULL, " +
+                "CONSTRAINT fk_idindex_messages_chat_id FOREIGN KEY (chat_id) REFERENCES idindex_chats (id))",
             "CREATE INDEX idindex_messages_chat_id_id_idx ON idindex_messages (chat_id, id)",
         )
 

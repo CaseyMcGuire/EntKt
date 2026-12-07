@@ -10,6 +10,8 @@ sealed interface EdgeKind {
         val onDelete: OnDelete? = null,
         val onUpdate: OnUpdate? = null,
         val immutable: Boolean = false,
+        /** Declared name of the foreign key constraint; null uses `fk_<table>_<column>`. */
+        val constraintName: String? = null,
     ) : EdgeKind
 
     data object HasMany : EdgeKind

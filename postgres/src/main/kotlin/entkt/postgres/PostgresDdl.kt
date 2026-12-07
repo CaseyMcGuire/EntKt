@@ -2,6 +2,7 @@ package entkt.postgres
 
 import entkt.runtime.driver.ColumnMetadata
 import entkt.runtime.driver.EntitySchema
+import entkt.runtime.driver.findConstraintNameClashes
 import entkt.runtime.driver.IdStrategy
 
 /**
@@ -33,11 +34,11 @@ internal data class ForeignKeyDdl(
     val onUpdate: String,
     /** `pg_constraint.confupdtype` code matching [onUpdate]. */
     val onUpdateCode: Char,
-    /** Derived column-FK or required-inverse constraint name. */
+    /** The name the key must have: declared or derived for a column FK, derived for a required inverse. */
     val constraintName: String,
     /**
      * Plain `ALTER TABLE ... ADD CONSTRAINT`. Applying this idempotently
-     * is the driver's job — see `PostgresDriver.ensureForeignKey`, which
+     * is the driver's job — see `PostgresDriver.createOrVerifyForeignKey`, which
      * reconciles against the catalog first because `ADD CONSTRAINT` has
      * no `IF NOT EXISTS` form.
      */
@@ -50,7 +51,7 @@ internal data class ForeignKeyDdl(
  * One index the schema declares, in both structured and executable
  * form. The structured fields exist for reconciliation:
  * `CREATE INDEX IF NOT EXISTS` skips on a name match without comparing
- * definitions, so `PostgresDriver.ensureIndex` compares these against
+ * definitions, so `PostgresDriver.createOrVerifyIndex` compares these against
  * `pg_index` before trusting the name — the index-side analogue of
  * [ForeignKeyDdl]'s `pg_constraint` fields.
  */
@@ -132,14 +133,22 @@ internal class PostgresDdl {
      *
      * The rendered statement is a plain `ADD CONSTRAINT`, which is not
      * idempotent — registration is routinely replayed across driver
-     * instances and test runs, so `PostgresDriver.ensureForeignKey`
+     * instances and test runs, so `PostgresDriver.createOrVerifyForeignKey`
      * reconciles against `pg_constraint` before running it. The
      * structured fields here are what that comparison needs.
      */
-    fun foreignKeysFor(schema: EntitySchema): List<ForeignKeyDdl> =
+    fun foreignKeysFor(schema: EntitySchema): List<ForeignKeyDdl> {
+        // PostgreSQL forbids two constraints with one name on a table.
+        val nameClashes = schema.findConstraintNameClashes(typeMapper::normalizeIdentifier)
+        require(nameClashes.isEmpty()) { nameClashes.joinToString("\n") }
+        return renderForeignKeysFor(schema)
+    }
+
+    /** One [ForeignKeyDdl] per FK column, then one per required inverse. */
+    private fun renderForeignKeysFor(schema: EntitySchema): List<ForeignKeyDdl> =
         schema.columns.mapNotNull { col ->
             val ref = col.references ?: return@mapNotNull null
-            val name = constraintNameFor(schema.table, col.name)
+            val name = typeMapper.normalizeIdentifier(ref.resolveConstraintName(schema.table, col.name))
             val onDelete = ref.onDelete.toSql(col.nullable)
             val onUpdate = ref.onUpdate.toSql(col.nullable)
             // A key with no ON UPDATE clause is NO ACTION.
@@ -198,14 +207,6 @@ internal class PostgresDdl {
     }
 
     /**
-     * Constraint name for an FK column, matching
-     * [PostgresSqlRenderer]'s `fk_<table>_<column>` convention so the
-     * auto-DDL and migration paths converge on the same schema.
-     */
-    private fun constraintNameFor(table: String, column: String): String =
-        typeMapper.normalizeIdentifier("fk_${table}_$column")
-
-    /**
      * Build structured `CREATE [UNIQUE] INDEX IF NOT EXISTS` DDL for
      * both composite indexes declared via [EntitySchema.indexes] and
      * single-column unique constraints from [ColumnMetadata.unique].
@@ -216,7 +217,7 @@ internal class PostgresDdl {
      * Each entry carries the declared attributes alongside the
      * executable [IndexDdl.sql], because `IF NOT EXISTS` alone is not a
      * safe idempotent apply: Postgres skips on a *name* match without
-     * comparing the definition. `PostgresDriver.ensureIndex` uses the
+     * comparing the definition. `PostgresDriver.createOrVerifyIndex` uses the
      * structured fields to reconcile against `pg_index` — the same
      * arrangement [foreignKeysFor] has with `pg_constraint`.
      */

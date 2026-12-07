@@ -33,6 +33,8 @@ data class EdgeFk(
     val unique: Boolean = false,
     val onDelete: OnDelete? = null,
     val onUpdate: OnUpdate? = null,
+    /** Declared name of the foreign key constraint, if any. */
+    val constraintName: String? = null,
     /**
      * `true` when the FK column was declared as an explicit scalar
      * field via `belongsTo(...).field(handle)`. The same column must
@@ -132,6 +134,7 @@ fun computeEdgeFks(
                     unique = belongsTo.unique,
                     onDelete = belongsTo.onDelete,
                     onUpdate = belongsTo.onUpdate,
+                    constraintName = belongsTo.constraintName,
                     isFieldBacked = true,
                     default = backingField?.default,
                     immutable = belongsTo.immutable || backingField?.immutable == true,
@@ -151,6 +154,7 @@ fun computeEdgeFks(
                     unique = belongsTo.unique,
                     onDelete = belongsTo.onDelete,
                     onUpdate = belongsTo.onUpdate,
+                    constraintName = belongsTo.constraintName,
                     immutable = belongsTo.immutable,
                     comment = edge.comment,
                 )

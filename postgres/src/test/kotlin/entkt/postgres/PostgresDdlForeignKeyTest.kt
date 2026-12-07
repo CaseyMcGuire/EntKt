@@ -200,6 +200,92 @@ class PostgresDdlForeignKeyTest {
         assertTrue(migrations.single().endsWith("ON DELETE CASCADE ON UPDATE SET NULL"), migrations.single())
     }
 
+    /** The posts schema, with its FK declaring [constraintName], or none when it is null. */
+    private fun postsWithConstraintName(constraintName: String?): EntitySchema =
+        posts.copy(
+            columns = listOf(
+                ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
+                ColumnMetadata(
+                    "author_id",
+                    FieldType.LONG,
+                    nullable = false,
+                    references = ForeignKeyRef("users", "id", OnDelete.CASCADE, constraintName = constraintName),
+                ),
+            ),
+        )
+
+    @Test
+    fun `a declared constraint name replaces the derived one`() {
+        val foreignKey = ddl.foreignKeysFor(postsWithConstraintName("fk_post_author")).single()
+
+        assertEquals("fk_post_author", foreignKey.constraintName)
+        assertEquals(
+            "ALTER TABLE \"posts\" ADD CONSTRAINT \"fk_post_author\" " +
+                "FOREIGN KEY (\"author_id\") REFERENCES \"users\"(\"id\") ON DELETE CASCADE",
+            foreignKey.sql,
+        )
+    }
+
+    @Test
+    fun `an FK with no declared constraint name derives one`() {
+        val foreignKey = ddl.foreignKeysFor(postsWithConstraintName(null)).single()
+
+        assertEquals("fk_posts_author_id", foreignKey.constraintName)
+    }
+
+    @Test
+    fun `auto-DDL and migration DDL agree on a declared constraint name`() {
+        val schema = postsWithConstraintName("fk_post_author")
+        val autoDdl = ddl.foreignKeysFor(schema).map { it.sql.replace("\"(\"", "\" (\"") }
+        val normalized = NormalizedSchema.fromEntitySchemas(listOf(schema), PostgresTypeMapper())
+        val migrations = normalized.tables.getValue("posts").foreignKeys
+            .flatMap { PostgresSqlRenderer().render(MigrationOp.AddForeignKey("posts", it)) }
+
+        assertEquals(autoDdl, migrations)
+        assertTrue(migrations.single().contains("ADD CONSTRAINT \"fk_post_author\""), migrations.single())
+    }
+
+    @Test
+    fun `both paths shorten a declared constraint name over 63 bytes the same way`() {
+        val schema = postsWithConstraintName("fk_" + "a".repeat(80))
+        val autoDdlName = ddl.foreignKeysFor(schema).single().constraintName
+        val normalized = NormalizedSchema.fromEntitySchemas(listOf(schema), PostgresTypeMapper())
+        val migrationName = normalized.tables.getValue("posts").foreignKeys.single().constraintName
+
+        assertEquals(autoDdlName, migrationName)
+        assertTrue(autoDdlName.toByteArray(Charsets.UTF_8).size <= 63, "fits PostgreSQL's limit: $autoDdlName")
+    }
+
+    @Test
+    fun `two foreign keys that resolve to one name are rejected`() {
+        // author_id declares the name editor_id gets by default.
+        val schema = posts.copy(
+            columns = listOf(
+                ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
+                ColumnMetadata(
+                    "author_id",
+                    FieldType.LONG,
+                    nullable = false,
+                    references = ForeignKeyRef("users", "id", constraintName = "fk_posts_editor_id"),
+                ),
+                ColumnMetadata(
+                    "editor_id",
+                    FieldType.LONG,
+                    nullable = false,
+                    references = ForeignKeyRef("users", "id"),
+                ),
+            ),
+        )
+
+        val error = assertFailsWith<IllegalArgumentException> { ddl.foreignKeysFor(schema) }
+
+        assertEquals(
+            "Table 'posts' would have 2 constraints named 'fk_posts_editor_id': the foreign key on author_id and " +
+                "the foreign key on editor_id — a constraint's name must be unique within its table",
+            error.message,
+        )
+    }
+
     @Test
     fun `a schema with no FK columns produces no constraints`() {
         val schema = posts.copy(

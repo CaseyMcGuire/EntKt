@@ -334,16 +334,31 @@ abstract class EntSchema(
 
     // ── Edge builder methods ───────────────────────────────────────
 
-    /** Declare a relationship stored in exactly [column]; no FK suffix is added. */
+    /**
+     * Declare a relationship stored in exactly [column]; no FK suffix is added.
+     * [constraintName] names its foreign key, which is `fk_<table>_<column>` when omitted.
+     */
     protected inline fun <reified Target : EntSchema> belongsTo(
         column: String,
-    ): BelongsToBuilder<Target> = belongsTo(column, Target::class)
+        constraintName: String? = null,
+    ): BelongsToBuilder<Target> = belongsTo(column, Target::class, constraintName)
 
     @PublishedApi
     internal fun <Target : EntSchema> belongsTo(
         column: String,
         target: KClass<Target>,
-    ): BelongsToBuilder<Target> = BelongsToBuilder<Target>(column, target).also { validateName(column, "FK column"); checkNotFinalized(); it.declarationOwner = this; edgeBuilders.add(it) }
+        constraintName: String? = null,
+    ): BelongsToBuilder<Target> {
+        validateName(column, "FK column")
+        if (constraintName != null) {
+            validateName(constraintName, "Foreign key")
+        }
+        checkNotFinalized()
+        val builder = BelongsToBuilder<Target>(column, target, constraintName)
+        builder.declarationOwner = this
+        edgeBuilders.add(builder)
+        return builder
+    }
 
     /** Declare an inverse to-many relationship named by its delegated Kotlin property. */
     protected inline fun <reified Target : EntSchema> hasMany(): HasManyBuilder<Target> =

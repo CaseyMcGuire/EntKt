@@ -538,6 +538,51 @@ class SchemaTest {
     }
 
     @Test
+    fun `belongsTo accepts a constraint name`() {
+        class Owner : EntSchema("owners", clientName = "owners") { override val id = EntId.int() }
+        class Pet : EntSchema("pets", clientName = "pets") {
+            override val id = EntId.int()
+            val owner by belongsTo<Owner>("owner_id", constraintName = "fk_pet_owner")
+        }
+        val ownerSchema = Owner()
+        val petSchema = Pet()
+        buildRegistry(ownerSchema, petSchema)
+
+        val edge = petSchema.edges()[0]
+        val kind = edge.kind as EdgeKind.BelongsTo
+        assertEquals("fk_pet_owner", kind.constraintName)
+    }
+
+    @Test
+    fun `an edge with no constraint name declares none`() {
+        class Owner : EntSchema("owners", clientName = "owners") { override val id = EntId.int() }
+        class Pet : EntSchema("pets", clientName = "pets") {
+            override val id = EntId.int()
+            val owner by belongsTo<Owner>("owner_id")
+        }
+        val ownerSchema = Owner()
+        val petSchema = Pet()
+        buildRegistry(ownerSchema, petSchema)
+
+        val edge = petSchema.edges()[0]
+        val kind = edge.kind as EdgeKind.BelongsTo
+        assertNull(kind.constraintName)
+    }
+
+    @Test
+    fun `belongsTo rejects a constraint name that is not snake_case`() {
+        class Owner : EntSchema("owners", clientName = "owners") { override val id = EntId.int() }
+        class Pet : EntSchema("pets", clientName = "pets") {
+            override val id = EntId.int()
+            val owner by belongsTo<Owner>("owner_id", constraintName = "FK_Pet_Owner")
+        }
+
+        val error = assertFailsWith<IllegalArgumentException> { Pet() }
+
+        assertContains(error.message!!, "Foreign key name 'FK_Pet_Owner' is not valid")
+    }
+
+    @Test
     fun `manyToMany requires through`() {
         class Owner : EntSchema("owners", clientName = "owners") {
             override val id = EntId.long()

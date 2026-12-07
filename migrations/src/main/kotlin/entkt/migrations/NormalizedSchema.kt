@@ -2,6 +2,7 @@ package entkt.migrations
 
 import entkt.runtime.driver.EntitySchema
 import entkt.runtime.driver.IdStrategy
+import entkt.runtime.driver.findConstraintNameClashes
 import entkt.schema.FieldType
 import entkt.schema.OnDelete
 import entkt.schema.OnUpdate
@@ -34,6 +35,11 @@ data class NormalizedSchema(
             // going through SchemaInspector.validate (the CLI path's
             // structured check) or the workflow entry preflight.
             requireIdentifiersWithinPostgresLimit(schemas)
+            // PostgreSQL forbids two constraints with one name on a table.
+            for (schema in schemas) {
+                val nameClashes = schema.findConstraintNameClashes(typeMapper::normalizeIdentifier)
+                require(nameClashes.isEmpty()) { nameClashes.joinToString("\n") }
+            }
             val tables = schemas.associate { schema ->
                 val columns = schema.columns.map { col ->
                     NormalizedColumn(
@@ -72,11 +78,13 @@ data class NormalizedSchema(
                 val foreignKeys = schema.columns
                     .filter { it.references != null }
                     .map { col ->
+                        val constraintName = col.references!!.resolveConstraintName(schema.table, col.name)
                         NormalizedForeignKey(
                             columns = listOf(col.name),
                             targetTable = col.references!!.table,
                             targetColumns = listOf(col.references!!.column),
                             onDelete = resolveDslOnDelete(col.references!!.onDelete, col.nullable),
+                            constraintName = typeMapper.normalizeIdentifier(constraintName),
                             onUpdate = resolveDslOnUpdate(col.references!!.onUpdate, col.nullable),
                         )
                     }
@@ -744,7 +752,13 @@ data class NormalizedForeignKey(
      * and no inference at comparison time.
      */
     val onDelete: FkAction,
-    /** Actual or explicitly derived constraint name; null uses the ordinary column-FK name. */
+    /**
+     * The constraint's name: the actual one for an introspected key, the
+     * declared or derived one for a key built from entity schemas. A
+     * desired key with a name is satisfied only by a live key carrying
+     * it, so the name must fit PostgreSQL's 63 bytes as written. Null
+     * names no requirement and renders as `fk_<table>_<columns>`.
+     */
     val constraintName: String? = null,
     /** The resolved ON UPDATE action. NO_ACTION unless the schema declares another. */
     val onUpdate: FkAction = FkAction.NO_ACTION,
@@ -758,6 +772,9 @@ data class NormalizedForeignKey(
         require(columns.isNotEmpty()) { "foreign key must reference at least one column" }
         require(columns.size == targetColumns.size) {
             "foreign key columns ($columns) and target columns ($targetColumns) must pair ordinally"
+        }
+        if (constraintName != null) {
+            requireIdentifierFits("foreign key", constraintName)
         }
     }
 }

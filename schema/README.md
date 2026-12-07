@@ -38,7 +38,8 @@ on the client. See [Field Validation Rules](../docs/07-validation.md#field-valid
 
 ## Edges
 
-`belongsTo<Target>(column)` (FK-owning side), `hasMany<Target>()` (one-to-many),
+`belongsTo<Target>(column)` (FK-owning side; an optional `constraintName` names its
+foreign key), `hasMany<Target>()` (one-to-many),
 `hasOne<Target>()` (zero-or-one; `.required()` requires one at transaction commit),
 `manyToMany<Target>()` (via junction).
 Relationship names come from the delegated `val`; only `belongsTo` needs a

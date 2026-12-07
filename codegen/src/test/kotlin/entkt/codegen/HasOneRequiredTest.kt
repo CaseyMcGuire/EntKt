@@ -35,6 +35,35 @@ class HasOneRequiredTest {
 
     private fun inputs() = listOf(Owner(), Profile(), Preferences()).map(::SchemaInput)
 
+    private class Manager : EntSchema("managers", clientName = "managers") {
+        override val id = EntId.long()
+    }
+
+    private class Account : EntSchema("accounts", clientName = "accounts") {
+        override val id = EntId.long()
+        val profile by hasOne<AccountProfile>().required()
+
+        // Declares the name EntKt derives for the reverse key of `profile`.
+        val manager by belongsTo<Manager>("manager_id", constraintName = "required_one_accounts_profile")
+    }
+
+    private class AccountProfile : EntSchema("account_profiles", clientName = "accountProfiles") {
+        override val id = EntId.long()
+        val account by belongsTo<Account>("account_id").uniqueIndex().inverse(Account::profile)
+    }
+
+    @Test
+    fun `validation reports a foreign key named like the reverse key of a required hasOne`() {
+        val result = SchemaInspector.validate(listOf(Manager(), Account(), AccountProfile()).map(::SchemaInput))
+
+        assertEquals(false, result.valid)
+        assertContains(
+            result.errors.single(),
+            "Table 'accounts' would have 2 constraints named 'required_one_accounts_profile': " +
+                "the foreign key on manager_id and the reverse key of required hasOne 'profile'",
+        )
+    }
+
     private val expected = listOf(
         RequiredOneConstraint("profile", "profiles", "owner_ref"),
         RequiredOneConstraint("preferences", "preferences", "owner_key"),

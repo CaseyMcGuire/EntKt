@@ -123,6 +123,8 @@ internal data class ColumnDescriptor(
     val onDelete: OnDelete? = null,
     /** Referential action on update for FK columns. */
     val onUpdate: OnUpdate? = null,
+    /** Declared foreign key constraint name for FK columns, if any. */
+    val constraintName: String? = null,
     /** Documentation comment from the schema DSL, if any. */
     val comment: String? = null,
     /** True when the schema field was marked `.sensitive()`. */
@@ -208,6 +210,7 @@ internal fun columnMetadataFor(
                 targetTable = edge.target.tableName,
                 onDelete = belongsTo.onDelete,
                 onUpdate = belongsTo.onUpdate,
+                constraintName = belongsTo.constraintName,
                 required = belongsTo.required,
                 unique = belongsTo.unique,
             ),
@@ -273,6 +276,7 @@ internal fun columnMetadataFor(
                     references = edgeRef?.let { it.targetTable to "id" },
                     onDelete = edgeRef?.onDelete,
                     onUpdate = edgeRef?.onUpdate,
+                    constraintName = edgeRef?.constraintName,
                     comment = field.comment,
                     sensitive = field.sensitive,
                     default = field.default,
@@ -291,6 +295,7 @@ internal fun columnMetadataFor(
                     references = fk.targetTable to "id",
                     onDelete = fk.onDelete,
                     onUpdate = fk.onUpdate,
+                    constraintName = fk.constraintName,
                     default = fk.default,
                 ),
             )
@@ -308,8 +313,9 @@ internal fun columnMetadataFor(
 
 /**
  * Info carried from a `belongsTo(...).field(handle)` edge to the backing
- * field's [ColumnDescriptor]. Captures the FK reference, ON DELETE and
- * ON UPDATE actions, and whether the edge declared `.uniqueIndex()`.
+ * field's [ColumnDescriptor]. Captures the FK reference, its declared
+ * constraint name, ON DELETE and ON UPDATE actions, and whether the edge
+ * declared `.uniqueIndex()`.
  */
 private data class ExplicitFieldEdge(
     /** Storage edge name. */
@@ -319,6 +325,7 @@ private data class ExplicitFieldEdge(
     val targetTable: String,
     val onDelete: OnDelete?,
     val onUpdate: OnUpdate?,
+    val constraintName: String?,
     val required: Boolean,
     val unique: Boolean,
 )
@@ -532,6 +539,9 @@ internal fun entitySchemaCodeBlock(
                     }
                     if (col.onUpdate != null) {
                         add(", onUpdate = %T.%L", ON_UPDATE, col.onUpdate.name)
+                    }
+                    if (col.constraintName != null) {
+                        add(", constraintName = %S", col.constraintName)
                     }
                     add(")")
                 }

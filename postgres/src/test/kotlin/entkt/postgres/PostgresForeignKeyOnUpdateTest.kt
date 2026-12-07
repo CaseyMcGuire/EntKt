@@ -80,11 +80,12 @@ class PostgresForeignKeyOnUpdateTest {
     private fun register(onUpdate: OnUpdate?) =
         PostgresDriver(dataSource, autoDdl = true).registerAll(listOf(parent, child(onUpdate)))
 
-    /** Creates both tables by hand, with [onUpdateClause] appended to the child's plain `REFERENCES`. */
+    /** Creates both tables by hand, with [onUpdateClause] appended to the child's key. */
     private fun createTablesByHand(onUpdateClause: String) = exec(
         "CREATE TABLE onupdate_parent (id bigserial PRIMARY KEY)",
-        "CREATE TABLE onupdate_child (id bigserial PRIMARY KEY, " +
-            "parent_id bigint NOT NULL REFERENCES onupdate_parent (id)$onUpdateClause)",
+        "CREATE TABLE onupdate_child (id bigserial PRIMARY KEY, parent_id bigint NOT NULL, " +
+            "CONSTRAINT fk_onupdate_child_parent_id FOREIGN KEY (parent_id) " +
+            "REFERENCES onupdate_parent (id)$onUpdateClause)",
     )
 
     /** The `pg_constraint.confupdtype` code of each foreign key on the child table. */

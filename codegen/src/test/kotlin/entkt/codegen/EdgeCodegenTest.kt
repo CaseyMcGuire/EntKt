@@ -186,6 +186,20 @@ private class FkChildOnUpdateSetNullSchema : EntSchema("children", clientName = 
     val owner by belongsTo<FkParentSchema>("owner_id").field(ownerId).onUpdate(OnUpdate.SET_NULL)
 }
 
+private class FkChildConstraintNameSchema : EntSchema("children", clientName = "fkChildConstraintNameSchemas") {
+    override val id = EntId.int()
+    val name by string("name")
+    val owner by belongsTo<FkParentSchema>("owner_id", constraintName = "fk_child_owner").onDelete(OnDelete.CASCADE)
+}
+
+private class FkChildFieldBackedConstraintNameSchema :
+    EntSchema("children", clientName = "fkChildFieldBackedConstraintNameSchemas") {
+    override val id = EntId.int()
+    val name by string("name")
+    val ownerId by long("owner_id")
+    val owner by belongsTo<FkParentSchema>("owner_id", constraintName = "fk_child_owner").field(ownerId)
+}
+
 private class FkChildTypeMismatchParent : EntSchema("parents", clientName = "fkChildTypeMismatchParents") {
     override val id = EntId.uuid()
     val name by string("name")
@@ -2171,6 +2185,52 @@ class EdgeCodegenTest {
         assertContains(
             source,
             "references = ForeignKeyRef(table = \"parents\", column = \"id\", onDelete = OnDelete.CASCADE)",
+        )
+    }
+
+    // ---------- constraintName ----------
+
+    @Test
+    fun `a declared constraint name propagates to the FK column`() {
+        val parent = FkParentSchema()
+        val child = FkChildConstraintNameSchema()
+        finalize(parent, child)
+        val names = mapOf<EntSchema, String>(parent to "Parent", child to "Child")
+        val fkCol = columnMetadataFor(child, names).single { it.name == "owner_id" }
+
+        assertEquals("fk_child_owner", fkCol.constraintName)
+    }
+
+    @Test
+    fun `a declared constraint name propagates through explicit field edges`() {
+        val parent = FkParentSchema()
+        val child = FkChildFieldBackedConstraintNameSchema()
+        finalize(parent, child)
+        val names = mapOf<EntSchema, String>(parent to "Parent", child to "Child")
+        val fkCol = columnMetadataFor(child, names).single { it.name == "owner_id" }
+
+        assertEquals("fk_child_owner", fkCol.constraintName)
+    }
+
+    @Test
+    fun `a column with no declared constraint name carries none`() {
+        val parent = FkParentSchema()
+        val child = FkChildCascadeSchema()
+        finalize(parent, child)
+        val names = mapOf<EntSchema, String>(parent to "Parent", child to "Child")
+        val fkCol = columnMetadataFor(child, names).single { it.name == "owner_id" }
+
+        assertEquals(null, fkCol.constraintName)
+    }
+
+    @Test
+    fun `generated SCHEMA carries a declared constraint name`() {
+        val source = generatedEntitySource(FkParentSchema(), FkChildConstraintNameSchema())
+
+        assertContains(
+            source,
+            "references = ForeignKeyRef(table = \"parents\", column = \"id\", " +
+                "onDelete = OnDelete.CASCADE, constraintName = \"fk_child_owner\")",
         )
     }
 

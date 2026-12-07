@@ -391,7 +391,8 @@ class User : EntSchema("users", clientName = "users") {
 `belongsTo<Target>(column)` declares the FK-owning side. The string is the
 exact FK column name on the current entity; no `_id` suffix is added.
 These relationships are required by default; add `.nullable()` to make
-the FK nullable.
+the FK nullable. An optional `constraintName` argument names the foreign
+key (see [Foreign Key Names](#foreign-key-names)).
 
 ```kotlin
 class Post : EntSchema("posts", clientName = "posts") {
@@ -464,6 +465,34 @@ exactly, and report a key whose action differs from the schema.
 The generated DDL adds `ON UPDATE ...` to the constraint only when the
 action is not `NO_ACTION`. The migration system detects changes to
 `onUpdate` the same way it does for `onDelete`.
+
+### Foreign Key Names
+
+Each `belongsTo` creates one foreign key constraint, named
+`fk_<table>_<column>`. Pass `constraintName` to choose the name:
+
+```kotlin
+class Pet : EntSchema("pets", clientName = "pets") {
+    override val id = EntId.int()
+
+    // fk_pets_owner_id without the argument.
+    val owner by belongsTo<Owner>("owner_id", constraintName = "fk_pet_owner")
+}
+```
+
+The name follows the rules for table and column names (lowercase
+snake_case). No other constraint on the table may share it: another
+foreign key, the reverse key of a required `hasOne`
+(`required_one_<table>_<edge>`), or the primary key (`<table>_pkey`). A
+name longer than PostgreSQL's 63 bytes is shortened with a hash suffix, as
+an index name is.
+
+The schema is the source of truth for the name. When the database has the
+same key under another name, generated migrations report drift and replace
+the key, and `autoDdl` stops and prints the `ALTER TABLE ... RENAME
+CONSTRAINT` to run. To keep a name the database already uses, declare it
+with `constraintName`. The reverse key of a required `hasOne` takes no
+name: one under another name has to be renamed.
 
 ### Many-to-Many
 

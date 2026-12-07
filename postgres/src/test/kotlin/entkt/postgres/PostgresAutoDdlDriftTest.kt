@@ -209,7 +209,7 @@ class PostgresAutoDdlDriftTest {
 
     @Test
     fun `a matching body with a missing index still registers and creates the index`() {
-        // Index reconciliation belongs to ensureIndex (absent → create),
+        // Index reconciliation belongs to createOrVerifyIndex (absent → create),
         // not the body guard — a compatible table lacking a declared
         // index must not be reported as drift.
         createRaw("""CREATE TABLE "$table" (id bigserial PRIMARY KEY, title text NOT NULL, note text)""")

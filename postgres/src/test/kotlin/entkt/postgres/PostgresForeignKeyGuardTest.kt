@@ -123,7 +123,7 @@ class PostgresForeignKeyGuardTest {
         }
 
     @Test
-    fun `an equivalent foreign key under another name is accepted without a duplicate`() {
+    fun `an equivalent foreign key under another name fails with the rename to run`() {
         dropAll()
         registerAll()
         // Re-home the constraint under Postgres's default naming — the
@@ -134,10 +134,16 @@ class PostgresForeignKeyGuardTest {
                 "FOREIGN KEY (author_id) REFERENCES guard_users(id) ON DELETE CASCADE",
         )
 
-        PostgresDriver(dataSource, autoDdl = true)
-            .registerAll(listOf(GUARD_POSTS, GUARD_USERS, GUARD_TENANTS))
+        val ex = assertFailsWith<IllegalStateException> { registerAll() }
 
-        // The declaration is already enforced; no derived-name twin.
+        assertTrue(
+            ex.message!!.contains(
+                "ALTER TABLE \"guard_posts\" RENAME CONSTRAINT \"guard_posts_author_id_fkey\" " +
+                    "TO \"fk_guard_posts_author_id\"",
+            ),
+            "gives the rename to run; got: ${ex.message}",
+        )
+        // The schema's name is free, but creating it would double-enforce the endpoints.
         assertEquals(1, endpointFkCount(), "must not double-enforce the endpoints")
         assertEquals(null, constraintDef("guard_posts", "fk_guard_posts_author_id"))
     }

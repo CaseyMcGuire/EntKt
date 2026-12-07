@@ -180,7 +180,7 @@ fun buildEntitySchemas(inputs: List<SchemaInput>): List<EntitySchema> {
     }
 }
 
-private fun buildEntitySchema(
+internal fun buildEntitySchema(
     name: String,
     schema: EntSchema,
     schemaNames: Map<EntSchema, String>,
@@ -201,7 +201,7 @@ private fun buildEntitySchema(
                 nullable = col.nullable,
                 primaryKey = col.primaryKey,
                 unique = col.unique,
-                references = col.references?.let { (t, c) -> ForeignKeyRef(t, c, col.onDelete, col.onUpdate) },
+                references = col.references?.let { (t, c) -> ForeignKeyRef(t, c, col.onDelete, col.onUpdate, col.constraintName) },
                 comment = col.comment,
                 sensitive = col.sensitive,
                 default = col.default,

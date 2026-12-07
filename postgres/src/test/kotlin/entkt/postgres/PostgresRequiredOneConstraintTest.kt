@@ -191,13 +191,19 @@ class PostgresRequiredOneConstraintTest {
     }
 
     @Test
-    fun `an equivalent constraint under another name is not duplicated`() {
+    fun `an equivalent constraint under another name fails with the rename to run`() {
         registeredDriver()
         execute(
             "ALTER TABLE required_users RENAME CONSTRAINT required_one_required_users_profile TO custom_required_profile",
         )
-        registeredDriver()
-        assertNoDrift()
+
+        val error = assertFailsWith<IllegalStateException> { registeredDriver() }
+
+        assertContains(
+            error.message!!,
+            "ALTER TABLE \"required_users\" RENAME CONSTRAINT \"custom_required_profile\" " +
+                "TO \"required_one_required_users_profile\"",
+        )
     }
 
     @Test

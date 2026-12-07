@@ -11,6 +11,8 @@ import entkt.codegen.metadata.resolveEdgeJoin
 import entkt.codegen.metadata.resolveM2MEdgeJoin
 import entkt.codegen.query.indexHelperPathsByName
 import entkt.codegen.query.indexHelperTree
+import entkt.runtime.driver.ForeignKeyRef
+import entkt.runtime.driver.findConstraintNameClashes
 import entkt.schema.EdgeKind
 import entkt.schema.EntSchema
 import entkt.schema.ManyToManyThrough
@@ -103,6 +105,7 @@ object SchemaInspector {
         schemaNames: Map<EntSchema, String>,
         errors: MutableList<String>,
     ) {
+        val errorCountBeforeThisSchema = errors.size
         val columns = try {
             columnMetadataFor(input.schema, schemaNames)
         } catch (e: Exception) {
@@ -127,6 +130,7 @@ object SchemaInspector {
         for (col in columns) {
             checkIdentifierLength("column", input.name, col.name, errors)
         }
+
 
         // Resolve edges — guard the edges() accessor so that duplicate
         // edge names or broken finalization state doesn't skip the rest.
@@ -186,6 +190,19 @@ object SchemaInspector {
             indexHelperTree(input.schema, schemaNames)
         } catch (e: Exception) {
             errors.add(e.message ?: e.toString())
+        }
+
+        // Constraint names are checked on the entity schema the migration path builds, and only
+        // for a schema that is otherwise valid, so an earlier error is not reported twice.
+        if (errors.size == errorCountBeforeThisSchema) {
+            try {
+                val entitySchema = buildEntitySchema(input.name, input.schema, schemaNames)
+                for (clash in entitySchema.findConstraintNameClashes(::normalizeIdentifier)) {
+                    errors.add("${input.name}: $clash")
+                }
+            } catch (e: Exception) {
+                errors.add(e.message ?: e.toString())
+            }
         }
     }
 
@@ -329,6 +346,7 @@ object SchemaInspector {
                 onUpdate = effectiveOnUpdate.name,
                 sourceEdge = edge.name,
                 sourceEdgeApiName = edge.apiName,
+                constraintName = foreignKeyConstraintName(schema.tableName, fkColumn, bt.constraintName),
             )
         }
     }
@@ -524,9 +542,15 @@ object SchemaInspector {
                     fk.onDelete,
                     fk.onUpdate,
                     fk.sourceEdge,
+                    fk.constraintName,
                 )
             }
-            sb.append(renderTable(listOf("Column", "References", "Nullable", "On Delete", "On Update", "Source Edge"), rows))
+            sb.append(
+                renderTable(
+                    listOf("Column", "References", "Nullable", "On Delete", "On Update", "Source Edge", "Constraint"),
+                    rows,
+                ),
+            )
         }
 
         if (schema.edges.isNotEmpty()) {
@@ -652,7 +676,7 @@ object SchemaInspector {
         sb.appendLine("$indent  \"foreignKeys\": [")
         for ((i, fk) in schema.foreignKeys.withIndex()) {
             val comma = if (i < schema.foreignKeys.lastIndex) "," else ""
-            sb.appendLine("$indent    { \"column\": ${jsonString(fk.column)}, \"targetTable\": ${jsonString(fk.targetTable)}, \"targetColumn\": ${jsonString(fk.targetColumn)}, \"nullable\": ${fk.nullable}, \"onDelete\": ${jsonString(fk.onDelete)}, \"onUpdate\": ${jsonString(fk.onUpdate)}, \"propertyName\": ${jsonString(fk.propertyName)}, \"sourceEdge\": ${jsonString(fk.sourceEdge)}, \"sourceEdgeApiName\": ${jsonString(fk.sourceEdgeApiName)} }$comma")
+            sb.appendLine("$indent    { \"column\": ${jsonString(fk.column)}, \"targetTable\": ${jsonString(fk.targetTable)}, \"targetColumn\": ${jsonString(fk.targetColumn)}, \"nullable\": ${fk.nullable}, \"onDelete\": ${jsonString(fk.onDelete)}, \"onUpdate\": ${jsonString(fk.onUpdate)}, \"propertyName\": ${jsonString(fk.propertyName)}, \"sourceEdge\": ${jsonString(fk.sourceEdge)}, \"sourceEdgeApiName\": ${jsonString(fk.sourceEdgeApiName)}, \"constraintName\": ${jsonString(fk.constraintName)} }$comma")
         }
         sb.appendLine("$indent  ],")
 
@@ -717,6 +741,15 @@ object SchemaInspector {
         }
         sb.append('"')
         return sb.toString()
+    }
+
+    /**
+     * The name of the foreign key on [column] of [table]: [declaredName], or the default,
+     * shortened the way the database stores it.
+     */
+    private fun foreignKeyConstraintName(table: String, column: String, declaredName: String?): String {
+        val constraintName = declaredName ?: ForeignKeyRef.defaultConstraintName(table, column)
+        return normalizeIdentifier(constraintName)
     }
 
     /**

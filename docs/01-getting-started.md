@@ -364,9 +364,9 @@ Fields:
 | published  | BOOL   | NOT NULL, DEFAULT false |
 
 Foreign Keys:
-| Column    | References | Nullable | On Delete | On Update | Source Edge |
-|-----------|------------|----------|-----------|-----------|-------------|
-| author_id | users.id   | NOT NULL | NO_ACTION | NO_ACTION | author      |
+| Column    | References | Nullable | On Delete | On Update | Source Edge | Constraint         |
+|-----------|------------|----------|-----------|-----------|-------------|--------------------|
+| author_id | users.id   | NOT NULL | NO_ACTION | NO_ACTION | author      | fk_posts_author_id |
 
 Edges:
 | Name   | Kind      | Target | Details                     |

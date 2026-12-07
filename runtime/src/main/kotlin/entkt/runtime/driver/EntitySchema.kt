@@ -184,7 +184,21 @@ data class ForeignKeyRef(
      * `null` means none is declared, which is NO ACTION.
      */
     val onUpdate: OnUpdate? = null,
-)
+    /**
+     * Name of the foreign key constraint.
+     * `null` means none is declared, and [resolveConstraintName] derives one.
+     */
+    val constraintName: String? = null,
+) {
+    companion object {
+        /** The name a foreign key on [table].[column] gets when the schema declares none. */
+        fun defaultConstraintName(table: String, column: String): String = "fk_${table}_$column"
+    }
+
+    /** The constraint's name on [table].[column]: the declared [constraintName], or the default. */
+    fun resolveConstraintName(table: String, column: String): String =
+        constraintName ?: defaultConstraintName(table, column)
+}
 
 /**
  * A composite index on one or more columns. Single-column unique

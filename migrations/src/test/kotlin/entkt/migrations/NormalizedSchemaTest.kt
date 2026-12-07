@@ -358,6 +358,98 @@ class NormalizedSchemaTest {
         assertEquals("users", table.foreignKeys[0].targetTable)
         assertEquals(listOf("id"), table.foreignKeys[0].targetColumns)
         assertEquals(FkAction.NO_ACTION, table.foreignKeys[0].onUpdate)
+        assertEquals("fk_posts_author_id", table.foreignKeys[0].constraintName)
+    }
+
+    @Test
+    fun `two foreign keys that resolve to one name are rejected`() {
+        // author_id declares the name editor_id gets by default.
+        val schema = EntitySchema(
+            table = "posts",
+            idColumn = "id",
+            idStrategy = IdStrategy.AUTO_INT,
+            columns = listOf(
+                ColumnMetadata("id", FieldType.INT, nullable = false, primaryKey = true),
+                ColumnMetadata(
+                    "author_id", FieldType.INT, nullable = false,
+                    references = ForeignKeyRef("users", "id", constraintName = "fk_posts_editor_id"),
+                ),
+                ColumnMetadata(
+                    "editor_id", FieldType.INT, nullable = false,
+                    references = ForeignKeyRef("users", "id"),
+                ),
+            ),
+            edges = emptyMap(),
+        )
+
+        val error = assertFailsWith<IllegalArgumentException> {
+            NormalizedSchema.fromEntitySchemas(listOf(schema), typeMapper)
+        }
+
+        assertEquals(
+            "Table 'posts' would have 2 constraints named 'fk_posts_editor_id': the foreign key on author_id and " +
+                "the foreign key on editor_id — a constraint's name must be unique within its table",
+            error.message,
+        )
+    }
+
+    @Test
+    fun `a foreign key named like the primary key is rejected`() {
+        val schema = EntitySchema(
+            table = "posts",
+            idColumn = "id",
+            idStrategy = IdStrategy.AUTO_INT,
+            columns = listOf(
+                ColumnMetadata("id", FieldType.INT, nullable = false, primaryKey = true),
+                ColumnMetadata(
+                    "author_id", FieldType.INT, nullable = false,
+                    references = ForeignKeyRef("users", "id", constraintName = "posts_pkey"),
+                ),
+            ),
+            edges = emptyMap(),
+        )
+
+        val error = assertFailsWith<IllegalArgumentException> {
+            NormalizedSchema.fromEntitySchemas(listOf(schema), typeMapper)
+        }
+
+        assertContains(error.message!!, "the primary key and the foreign key on author_id")
+    }
+
+    @Test
+    fun `a foreign key name over 63 bytes is rejected`() {
+        // The differ compares this name with the one the database reports, which is never longer.
+        val error = assertFailsWith<IllegalArgumentException> {
+            NormalizedForeignKey(
+                columns = listOf("author_id"),
+                targetTable = "users",
+                targetColumns = listOf("id"),
+                onDelete = FkAction.NO_ACTION,
+                constraintName = "fk_" + "a".repeat(75),
+            )
+        }
+
+        assertContains(error.message!!, "is 78 bytes")
+    }
+
+    @Test
+    fun `a declared constraint name is carried into the foreign key`() {
+        val schema = EntitySchema(
+            table = "posts",
+            idColumn = "id",
+            idStrategy = IdStrategy.AUTO_INT,
+            columns = listOf(
+                ColumnMetadata("id", FieldType.INT, nullable = false, primaryKey = true),
+                ColumnMetadata(
+                    "author_id", FieldType.INT, nullable = false,
+                    references = ForeignKeyRef("users", "id", constraintName = "fk_post_author"),
+                ),
+            ),
+            edges = emptyMap(),
+        )
+        val table = NormalizedSchema.fromEntitySchemas(listOf(schema), typeMapper).tables.getValue("posts")
+
+        assertEquals("fk_post_author", table.foreignKeys.single().constraintName)
     }
 
     /** A posts schema whose `author_id` FK declares [onUpdate] on a column of the given nullability. */

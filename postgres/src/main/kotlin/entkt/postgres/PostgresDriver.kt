@@ -255,12 +255,12 @@ class PostgresDriver(
                                 .distinct()
                             for (ext in extensions) stmt.execute("CREATE EXTENSION IF NOT EXISTS ${quote(ext)}")
                             stmt.execute(ddl.createTableSql(schema))
-                            for (idx in ddl.indexesFor(schema)) ensureIndex(conn, stmt, idx)
+                            for (idx in ddl.indexesFor(schema)) createOrVerifyIndex(conn, stmt, idx)
                         }
                         // (5) Now that every table in the batch exists, the
                         // constraints between them all resolve.
                         for (foreignKeys in foreignKeysPerSchema) {
-                            for (fk in foreignKeys) ensureForeignKey(conn, stmt, fk, foreignKeys)
+                            for (fk in foreignKeys) createOrVerifyForeignKey(conn, stmt, fk, foreignKeys)
                         }
                     }
                 }
@@ -283,7 +283,7 @@ class PostgresDriver(
      * [PostgresIntrospector] / [SchemaDiffer]), so what auto-DDL calls
      * drift is exactly what a generated migration would try to change.
      * Two deliberate exclusions: index and FK differences belong to
-     * [ensureIndex] / [ensureForeignKey], which have the same guard
+     * [createOrVerifyIndex] / [createOrVerifyForeignKey], which have the same guard
      * semantics; and column DEFAULTs are not compared at all — the
      * generated runtime `SCHEMA` literal intentionally carries no
      * default expressions, so a live default has nothing to be compared
@@ -359,9 +359,10 @@ class PostgresDriver(
      *
      * `ADD CONSTRAINT` has no `IF NOT EXISTS`, so an idempotent apply has
      * to consult `pg_constraint` first — and the name alone can't answer
-     * the question. Constraint names here are fully derived
-     * (`fk_<table>_<column>`), so editing an edge's target or its
-     * `onDelete` produces a *different* constraint under the *same* name.
+     * the question. A constraint keeps its name when its edge changes
+     * (`fk_<table>_<column>` unless the schema declares one), so editing
+     * an edge's target or its `onDelete` produces a *different*
+     * constraint under the *same* name.
      * Skipping on a name match would then leave the old constraint in
      * place while registration reported success, which is how a schema
      * ends up quietly enforcing rules nobody declared. Same for an
@@ -372,31 +373,65 @@ class PostgresDriver(
      * actually there. Reconciling the difference is a migration's job,
      * not auto-DDL's.
      *
-     * A free derived name is not proof of absence either: the same
-     * constraint may live under another name — Postgres's own default
+     * A free name is not proof of absence either: the same constraint
+     * may live under another name — Postgres's own default
      * (`<table>_<column>_fkey`) on a hand-written `REFERENCES`, or a
-     * DBA's choice. Creating the derived-name constraint anyway would
+     * DBA's choice. Creating the schema's constraint anyway would
      * silently double-enforce the endpoints (and the migration differ
      * would then flag the twin it just created), so the endpoints are
-     * checked before any create: an equivalent constraint under any
-     * name satisfies the declaration; a different one fails loudly.
+     * checked before any create. The schema is the source of truth for
+     * the name: the same constraint under another name fails with the
+     * rename to run, a second copy beside the named one fails with the
+     * drop to run, and a different one fails loudly.
      */
-    private fun ensureForeignKey(
+    private fun createOrVerifyForeignKey(
         conn: java.sql.Connection,
         stmt: java.sql.Statement,
         fk: ForeignKeyDdl,
         declarations: List<ForeignKeyDdl>,
     ) {
         val existing = findConstraint(conn, fk)
-        check(existing == null || existing.matches(fk)) {
+        checkNameIsNotHeldByAnotherConstraint(fk, existing)
+        val sameColumn = findSourceColumnConstraints(conn, fk)
+        checkColumnHasNoUndeclaredForeignKey(conn, fk, declarations, sameColumn)
+        checkForeignKeyHasNoOtherName(fk, keyHasSchemaName = existing != null, sameColumn)
+        if (sameColumn.none { (_, constraint) -> constraint.matches(fk) }) createForeignKey(stmt, fk)
+    }
+
+    /**
+     * Fails when the constraint that holds [fk]'s name in the database, [existing], is not the
+     * key [fk] describes.
+     */
+    private fun checkNameIsNotHeldByAnotherConstraint(fk: ForeignKeyDdl, existing: ExistingConstraint?) {
+        if (existing == null || existing.matches(fk)) {
+            return
+        }
+        // Dropping would be the wrong advice here: the holder can be the table's primary key.
+        check(existing.isForeignKey) {
+            "Table '${fk.table}' already uses the name '${fk.constraintName}' for a constraint that is " +
+                "not a foreign key, such as its primary key. Auto-DDL will not alter it — rename that " +
+                "constraint, or give this foreign key another name (constraintName on a belongsTo).\n" +
+                "  schema wants: ${fk.sql}"
+        }
+        error(
             "Table '${fk.table}' already has a constraint named '${fk.constraintName}', but it is not " +
                 "the one this schema describes. Auto-DDL will not alter an existing constraint — drop it, " +
                 "or move this schema onto the migration path.\n" +
                 "  schema wants: ${fk.sql}\n" +
-                "  database has: ${existing!!.describe()}"
-        }
+                "  database has: ${existing.describe()}",
+        )
+    }
 
-        val sameColumn = findSourceColumnConstraints(conn, fk)
+    /**
+     * Fails when [fk]'s column carries a foreign key that this schema does not describe: one that
+     * is neither [fk] nor the key of another of the [declarations] on that column.
+     */
+    private fun checkColumnHasNoUndeclaredForeignKey(
+        conn: java.sql.Connection,
+        fk: ForeignKeyDdl,
+        declarations: List<ForeignKeyDdl>,
+        sameColumn: List<Pair<String, ExistingConstraint>>,
+    ) {
         // Several required hasOne edges may legitimately constrain the same
         // owner id. Allow only peers matching another declared constraint;
         // an undeclared target or an immediate twin is still schema drift.
@@ -420,7 +455,48 @@ class PostgresDriver(
                     "  database has: [$name] ${constraint.describe()}"
                 }
         }
-        if (sameColumn.none { (_, constraint) -> constraint.matches(fk) }) createForeignKey(stmt, fk)
+    }
+
+    /**
+     * Fails when the key [fk] describes is in the database under a name other than the schema's.
+     * The schema is the source of truth for the name, and auto-DDL neither renames nor drops a
+     * constraint. With [keyHasSchemaName] false the key is misnamed; with it true the other one
+     * is a surplus copy.
+     */
+    private fun checkForeignKeyHasNoOtherName(
+        fk: ForeignKeyDdl,
+        keyHasSchemaName: Boolean,
+        sameColumn: List<Pair<String, ExistingConstraint>>,
+    ) {
+        val otherNames = sameColumn
+            .filter { (name, constraint) -> constraint.matches(fk) && name != fk.constraintName }
+            .map { (name, _) -> name }
+
+        if (otherNames.isEmpty()) {
+            return
+        }
+
+        if (keyHasSchemaName) {
+            val dropStatements = otherNames.joinToString("\n") { copyName ->
+                "  drop with: ALTER TABLE ${quote(fk.table)} DROP CONSTRAINT ${quote(copyName)}"
+            }
+            error(
+                "Table '${fk.table}' has the foreign key this schema describes on (${fk.column}) as " +
+                    "'${fk.constraintName}', and a second copy of it under another name. The schema " +
+                    "describes one key, and auto-DDL will not drop a constraint.\n" +
+                    dropStatements,
+            )
+        }
+
+        val liveName = otherNames.first()
+        error(
+            "Table '${fk.table}' already has the foreign key this schema describes on (${fk.column}), " +
+                "but under the name '$liveName' instead of '${fk.constraintName}'. The schema is the " +
+                "source of truth for the name, and auto-DDL will not rename a constraint.\n" +
+                "  rename with: ALTER TABLE ${quote(fk.table)} RENAME CONSTRAINT ${quote(liveName)} " +
+                "TO ${quote(fk.constraintName)}\n" +
+                "  or, for a belongsTo key, keep the name by declaring it: constraintName = \"$liveName\"",
+        )
     }
 
     /** Execute the `ADD CONSTRAINT`, sharpening a missing-target error. */
@@ -656,12 +732,12 @@ class PostgresDriver(
      * Executing the DDL blindly would then report success while the old
      * definition stayed in force — for a non-unique → unique flip, that
      * means duplicates stay permitted while registration claims the
-     * constraint exists. Same policy as [ensureForeignKey]: absent →
+     * constraint exists. Same policy as [createOrVerifyForeignKey]: absent →
      * create; present and equivalent → nothing to do; present and
      * different → fail, saying what was wanted and what is there.
      * Reconciling the difference is a migration's job, not auto-DDL's.
      */
-    private fun ensureIndex(conn: java.sql.Connection, stmt: java.sql.Statement, idx: IndexDdl) {
+    private fun createOrVerifyIndex(conn: java.sql.Connection, stmt: java.sql.Statement, idx: IndexDdl) {
         when (val existing = findIndex(conn, idx)) {
             null -> stmt.execute(idx.sql)
             else -> {

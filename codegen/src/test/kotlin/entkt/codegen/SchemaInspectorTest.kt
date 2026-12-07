@@ -329,6 +329,7 @@ class SchemaInspectorTest {
         assertFalse(fk.nullable)
         assertEquals("NO_ACTION", fk.onDelete)
         assertEquals("NO_ACTION", fk.onUpdate)
+        assertEquals("fk_posts_author_id", fk.constraintName)
         assertEquals("author", fk.sourceEdge)
     }
 
@@ -369,6 +370,65 @@ class SchemaInspectorTest {
         val fk = source.foreignKeys[0]
         assertEquals("CASCADE", fk.onUpdate)
         assertContains(SchemaInspector.renderJson(graph), "\"onUpdate\": \"CASCADE\"")
+    }
+
+    @Test
+    fun `explain shows a declared constraint name`() {
+        class Target : EntSchema("targets", clientName = "targets") { override val id = EntId.int() }
+        class Source : EntSchema("sources", clientName = "sources") {
+            override val id = EntId.int()
+            val target by belongsTo<Target>("target_id", constraintName = "fk_source_target")
+        }
+        val graph = SchemaInspector.explain(listOf(
+            SchemaInput(Target()),
+            SchemaInput(Source()),
+        ))
+        val source = graph.schemas.first { it.schemaName == "Source" }
+        val fk = source.foreignKeys[0]
+        assertEquals("fk_source_target", fk.constraintName)
+        assertContains(SchemaInspector.renderJson(graph), "\"constraintName\": \"fk_source_target\"")
+    }
+
+    @Test
+    fun `validate reports two foreign keys that resolve to one name`() {
+        class Target : EntSchema("targets", clientName = "targets") { override val id = EntId.int() }
+        // The first edge declares the name the second one gets by default.
+        class Source : EntSchema("sources", clientName = "sources") {
+            override val id = EntId.int()
+            val first by belongsTo<Target>("first_id", constraintName = "fk_sources_second_id")
+            val second by belongsTo<Target>("second_id")
+        }
+        val result = SchemaInspector.validate(listOf(
+            SchemaInput(Target()),
+            SchemaInput(Source()),
+        ))
+
+        assertFalse(result.valid)
+        assertContains(
+            result.errors.single(),
+            "Source: Table 'sources' would have 2 constraints named 'fk_sources_second_id': " +
+                "the foreign key on first_id and the foreign key on second_id",
+        )
+    }
+
+    @Test
+    fun `validate reports a foreign key named like the primary key`() {
+        class Target : EntSchema("targets", clientName = "targets") { override val id = EntId.int() }
+        class Source : EntSchema("sources", clientName = "sources") {
+            override val id = EntId.int()
+            val target by belongsTo<Target>("target_id", constraintName = "sources_pkey")
+        }
+        val result = SchemaInspector.validate(listOf(
+            SchemaInput(Target()),
+            SchemaInput(Source()),
+        ))
+
+        assertFalse(result.valid)
+        assertContains(
+            result.errors.single(),
+            "Table 'sources' would have 2 constraints named 'sources_pkey': " +
+                "the primary key and the foreign key on target_id",
+        )
     }
 
     @Test
@@ -581,6 +641,8 @@ class SchemaInspectorTest {
         assertContains(text, "| author_id")
         assertContains(text, "authors.id")
         assertContains(text, "| On Delete | On Update |")
+        assertContains(text, "| Constraint")
+        assertContains(text, "| fk_posts_author_id")
         assertContains(text, "| NO_ACTION | NO_ACTION |")
         assertContains(text, "| belongsTo")
         assertContains(text, "fk=author_id")
@@ -641,6 +703,7 @@ class SchemaInspectorTest {
         assertContains(json, "\"targetTable\": \"authors\"")
         assertContains(json, "\"onDelete\": \"NO_ACTION\"")
         assertContains(json, "\"onUpdate\": \"NO_ACTION\"")
+        assertContains(json, "\"constraintName\": \"fk_posts_author_id\"")
 
         // Edge
         assertContains(json, "\"kind\": \"belongsTo\"")
