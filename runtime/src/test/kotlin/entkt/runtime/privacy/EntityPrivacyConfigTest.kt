@@ -8,12 +8,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-private typealias TestPrivacyConfig = EntityPrivacyConfig<
-    BatchPrivacyRule<TestViewer, TestRuleClient, String>,
-    BatchPrivacyRule<TestViewer, TestRuleClient, String>,
-    BatchPrivacyRule<TestViewer, TestRuleClient, String>,
-    BatchPrivacyRule<TestViewer, TestRuleClient, String>,
->
+private typealias TestPrivacyConfig = EntityPrivacyConfig<TestViewer, TestRuleClient, String, String, String, String>
 
 class EntityPrivacyConfigTest {
     @Test

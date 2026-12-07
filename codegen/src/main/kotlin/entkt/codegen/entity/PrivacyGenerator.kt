@@ -70,7 +70,7 @@ internal class PrivacyGenerator(
         // pass that context to their terminals. The concrete type makes the
         // viewer-scoped read posture visible in helper signatures.
         val readClientClass = ClassName(packageName, "ReadOnlyEntClient")
-        val configType = entityPrivacyConfigType(packageName, schemaName)
+        val configType = entityPrivacyConfigType(packageName, schemaName, viewer)
         val privacyScopeClass = ClassName(packageName, "${schemaName}PrivacyScope")
         val policyScopeClass = ClassName(packageName, "${schemaName}PolicyScope")
         val candidateClass = ClassName(packageName, "${schemaName}WriteCandidate")

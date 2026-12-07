@@ -87,7 +87,7 @@ class ValidationGeneratorTest {
     }
 
     @Test
-    fun `validation scope only binds lifecycle rule types and passes config to the runtime base`() {
+    fun `validation scope only binds the client and lifecycle items and passes config to the runtime base`() {
         val user = User()
         finalize(user, Car())
         val scope = generator.generate("User", user).members.filterIsInstance<TypeSpec>()
@@ -95,9 +95,10 @@ class ValidationGeneratorTest {
 
         assertEquals(
             ClassName("entkt.runtime.validation", "EntityValidationScope").parameterizedBy(
-                ClassName("com.example.ent", "UserCreateBatchValidationRule"),
-                ClassName("com.example.ent", "UserUpdateBatchValidationRule"),
-                ClassName("com.example.ent", "UserDeleteBatchValidationRule"),
+                ClassName("com.example.ent", "ReadOnlyEntClient"),
+                ClassName("com.example.ent", "UserWriteCandidate"),
+                ClassName("com.example.ent", "UserUpdateRuleInput"),
+                ClassName("com.example.ent", "UserDeleteRuleInput"),
             ),
             scope.superclass,
         )
@@ -106,9 +107,10 @@ class ValidationGeneratorTest {
         assertEquals("config", constructor.parameters.single().name)
         assertEquals(
             ClassName("entkt.runtime.validation", "EntityValidationConfig").parameterizedBy(
-                ClassName("com.example.ent", "UserCreateBatchValidationRule"),
-                ClassName("com.example.ent", "UserUpdateBatchValidationRule"),
-                ClassName("com.example.ent", "UserDeleteBatchValidationRule"),
+                ClassName("com.example.ent", "ReadOnlyEntClient"),
+                ClassName("com.example.ent", "UserWriteCandidate"),
+                ClassName("com.example.ent", "UserUpdateRuleInput"),
+                ClassName("com.example.ent", "UserDeleteRuleInput"),
             ),
             constructor.parameters.single().type,
         )

@@ -112,10 +112,12 @@ class PrivacyGeneratorTest {
         assertEquals("config", constructor.parameters.single().name)
         assertEquals(
             ClassName("entkt.runtime.privacy", "EntityPrivacyConfig").parameterizedBy(
-                ClassName("com.example.ent", "UserLoadBatchPrivacyRule"),
-                ClassName("com.example.ent", "UserCreateBatchPrivacyRule"),
-                ClassName("com.example.ent", "UserUpdateBatchPrivacyRule"),
-                ClassName("com.example.ent", "UserDeleteBatchPrivacyRule"),
+                TEST_VIEWER,
+                ClassName("com.example.ent", "ReadOnlyEntClient"),
+                ClassName("com.example.ent", "User"),
+                ClassName("com.example.ent", "UserWriteCandidate"),
+                ClassName("com.example.ent", "UserUpdateRuleInput"),
+                ClassName("com.example.ent", "UserDeleteRuleInput"),
             ),
             constructor.parameters.single().type,
         )
@@ -171,13 +173,13 @@ class PrivacyGeneratorTest {
 
         assertContains(
             output,
-            "privacyConfig: EntityPrivacyConfig<UserLoadBatchPrivacyRule, UserCreateBatchPrivacyRule, " +
-                "UserUpdateBatchPrivacyRule, UserDeleteBatchPrivacyRule>",
+            "privacyConfig: EntityPrivacyConfig<AppViewer, ReadOnlyEntClient, User, UserWriteCandidate, " +
+                "UserUpdateRuleInput, UserDeleteRuleInput>",
         )
         assertContains(
             output,
-            "validationConfig: EntityValidationConfig<UserCreateBatchValidationRule, " +
-                "UserUpdateBatchValidationRule, UserDeleteBatchValidationRule>",
+            "validationConfig: EntityValidationConfig<ReadOnlyEntClient, UserWriteCandidate, " +
+                "UserUpdateRuleInput, UserDeleteRuleInput>",
         )
     }
 

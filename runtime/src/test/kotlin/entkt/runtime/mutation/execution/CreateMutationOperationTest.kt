@@ -153,7 +153,7 @@ class CreateMutationOperationTest {
             }
         }
 
-        val privacy = privacyConfig(
+        val privacy = privacyConfig<TestViewer, TestRuleClient, Nothing, Candidate, Nothing, Nothing>(
             loadRules = emptyList<Nothing>(),
             createRules = listOf(
                 batchPrivacyRule<TestViewer, TestRuleClient, Candidate> { context, batch ->
@@ -168,7 +168,7 @@ class CreateMutationOperationTest {
             deleteDerivesFromCreate = false,
         )
 
-        val validation = validationConfig(
+        val validation = validationConfig<TestRuleClient, Candidate, Nothing, Nothing>(
             createRules = listOf(
                 batchValidationRule<TestRuleClient, Candidate> { _, batch ->
                     events += "validate"

@@ -29,6 +29,18 @@ above it.
 
 ## Unreleased
 
+- **Give policy configs and the validation scope the client and item types** (`runtime`, `codegen`)
+  `EntityPrivacyConfig`, `EntityValidationConfig` and `EntityValidationScope`
+  now take the type parameters `EntityPrivacyScope` already has: the viewer
+  (privacy only), the rule client, and one item type per operation. They took
+  one rule type per operation before. The rule lists hold the same rules as
+  before.
+  _Migration:_ regenerate entity code. Handwritten code that names one of
+  these types passes the client and item types instead of rule types:
+  `EntityPrivacyConfig<Viewer, Client, Entity, Candidate, UpdateInput,
+  DeleteInput>`, `EntityValidationConfig<Client, Candidate, UpdateInput,
+  DeleteInput>`, and the same four for a subclass of `EntityValidationScope`.
+
 ## 0.1.0-alpha.7
 
 Upgrade the plugin and all EntKt dependencies together and regenerate the client. A foreign key whose name in the database differs from the schema's now reports drift: declare the name it has with `constraintName` on the `belongsTo`, or rename the key.

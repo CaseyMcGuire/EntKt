@@ -10,12 +10,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
-private typealias ScopeTestPrivacyConfig = EntityPrivacyConfig<
-    BatchPrivacyRule<TestViewer, TestRuleClient, String>,
-    BatchPrivacyRule<TestViewer, TestRuleClient, Int>,
-    BatchPrivacyRule<TestViewer, TestRuleClient, Boolean>,
-    BatchPrivacyRule<TestViewer, TestRuleClient, Long>,
->
+private typealias ScopeTestPrivacyConfig = EntityPrivacyConfig<TestViewer, TestRuleClient, String, Int, Boolean, Long>
 
 class EntityPrivacyScopeTest {
     private class Scope(config: ScopeTestPrivacyConfig) : EntityPrivacyScope<TestViewer, TestRuleClient, String, Int, Boolean, Long>(config)

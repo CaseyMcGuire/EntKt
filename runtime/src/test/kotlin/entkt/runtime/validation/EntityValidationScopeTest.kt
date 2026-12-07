@@ -6,18 +6,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-private typealias ScopeTestValidationConfig = EntityValidationConfig<
-    BatchValidationRule<EntRuleClient, String>,
-    BatchValidationRule<EntRuleClient, String>,
-    BatchValidationRule<EntRuleClient, String>,
->
+private typealias ScopeTestValidationConfig = EntityValidationConfig<EntRuleClient, String, String, String>
 
 class EntityValidationScopeTest {
-    private class Scope(config: ScopeTestValidationConfig) : EntityValidationScope<
-        BatchValidationRule<EntRuleClient, String>,
-        BatchValidationRule<EntRuleClient, String>,
-        BatchValidationRule<EntRuleClient, String>,
-    >(config)
+    private class Scope(config: ScopeTestValidationConfig) : EntityValidationScope<EntRuleClient, String, String, String>(config)
 
     @Test
     fun `registration preserves mixed rule order duplicates and empty inputs in every phase`() {

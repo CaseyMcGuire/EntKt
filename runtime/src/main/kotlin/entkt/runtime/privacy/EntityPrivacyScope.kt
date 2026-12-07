@@ -14,12 +14,7 @@ abstract class EntityPrivacyScope<
     UpdateItem,
     DeleteItem,
 > protected constructor(
-    private val config: EntityPrivacyConfig<
-        BatchPrivacyRule<Viewer, RuleClient, LoadItem>,
-        BatchPrivacyRule<Viewer, RuleClient, CreateItem>,
-        BatchPrivacyRule<Viewer, RuleClient, UpdateItem>,
-        BatchPrivacyRule<Viewer, RuleClient, DeleteItem>,
-    >,
+    private val config: EntityPrivacyConfig<Viewer, RuleClient, LoadItem, CreateItem, UpdateItem, DeleteItem>,
 ) {
     /** Append context-only, scalar, or batch LOAD rules in order without evaluating them. */
     fun load(vararg rules: BatchPrivacyRule<Viewer, RuleClient, LoadItem>) {

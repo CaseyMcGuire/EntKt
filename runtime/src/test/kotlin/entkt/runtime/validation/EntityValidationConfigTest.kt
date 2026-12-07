@@ -8,11 +8,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-private typealias TestValidationConfig = EntityValidationConfig<
-    BatchValidationRule<EntRuleClient, String>,
-    BatchValidationRule<EntRuleClient, String>,
-    BatchValidationRule<EntRuleClient, String>,
->
+private typealias TestValidationConfig = EntityValidationConfig<EntRuleClient, String, String, String>
 
 class EntityValidationConfigTest {
     @Test

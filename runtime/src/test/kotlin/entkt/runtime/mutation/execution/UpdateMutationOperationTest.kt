@@ -193,7 +193,7 @@ class UpdateMutationOperationTest {
             relationshipLocking = RelationshipLocking.OwnerOnly,
         )
 
-        val privacy = privacyConfig(
+        val privacy = privacyConfig<TestViewer, TestRuleClient, Nothing, Candidate, State, Nothing>(
             loadRules = emptyList<Nothing>(),
             createRules = listOf(
                 batchPrivacyRule<TestViewer, TestRuleClient, Candidate> { context, candidates ->
@@ -216,7 +216,7 @@ class UpdateMutationOperationTest {
             deleteDerivesFromCreate = false,
         )
 
-        val validation = validationConfig(
+        val validation = validationConfig<TestRuleClient, Candidate, State, Nothing>(
             createRules = listOf(
                 batchValidationRule<TestRuleClient, Candidate> { context, candidates ->
                     assertSame(ruleClient, context.client)

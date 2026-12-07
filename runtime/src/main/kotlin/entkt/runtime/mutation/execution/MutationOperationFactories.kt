@@ -18,7 +18,6 @@ import entkt.runtime.mutation.UpdateMutationDraft
 import entkt.runtime.mutation.UpdatePendingEdges
 import entkt.runtime.mutation.UpdateRuleInput
 import entkt.runtime.mutation.WriteCandidate
-import entkt.runtime.privacy.BatchPrivacyRule
 import entkt.runtime.privacy.CreatePrivacyEvaluator
 import entkt.runtime.privacy.DeletePrivacyEvaluator
 import entkt.runtime.privacy.EntityPrivacyConfig
@@ -27,7 +26,6 @@ import entkt.runtime.query.execution.ReadQueryExecutionHost
 import entkt.runtime.query.execution.ReadQueryExecutor
 import entkt.runtime.result.EntOperation
 import entkt.runtime.rule.EntRuleClient
-import entkt.runtime.validation.BatchValidationRule
 import entkt.runtime.validation.EntityValidationConfig
 import entkt.runtime.validation.ValidationEvaluator
 
@@ -46,8 +44,8 @@ fun <
     entity: EntityMapping<Entity>,
     mutationRuntime: MutationRuntime<Viewer>,
     converter: Converter,
-    privacy: EntityPrivacyConfig<*, BatchPrivacyRule<Viewer, RuleClient, Candidate>, *, *>,
-    validation: EntityValidationConfig<BatchValidationRule<RuleClient, Candidate>, *, *>,
+    privacy: EntityPrivacyConfig<Viewer, RuleClient, *, Candidate, *, *>,
+    validation: EntityValidationConfig<RuleClient, Candidate, *, *>,
     beforeSave: List<BatchTransformingHook<BeforeSaveState>>,
     beforeCreate: List<BatchTransformingHook<BeforeCreateState>>,
     afterCreate: List<BatchActionHook<Entity>>,
@@ -85,8 +83,8 @@ fun <
     entity: EntityMapping<Entity>,
     mutationRuntime: MutationRuntime<Viewer>,
     converter: CreateMutationConverter<Draft, Candidate, Entity, BeforeCreateState>,
-    privacy: EntityPrivacyConfig<*, BatchPrivacyRule<Viewer, RuleClient, Candidate>, *, *>,
-    validation: EntityValidationConfig<BatchValidationRule<RuleClient, Candidate>, *, *>,
+    privacy: EntityPrivacyConfig<Viewer, RuleClient, *, Candidate, *, *>,
+    validation: EntityValidationConfig<RuleClient, Candidate, *, *>,
     hookStateConverter: CreateMutationHookStateConverter<Viewer, Draft, Entity, BeforeSaveState, BeforeCreateState>,
     beforeSave: List<BatchTransformingHook<BeforeSaveState>>,
     beforeCreate: List<BatchTransformingHook<BeforeCreateState>>,
@@ -132,12 +130,8 @@ fun <
 > buildUpdateOperation(
     entity: EntityMapping<Entity>,
     mutationRuntime: MutationRuntime<Viewer>,
-    privacy: EntityPrivacyConfig<
-        *, BatchPrivacyRule<Viewer, RuleClient, Candidate>, BatchPrivacyRule<Viewer, RuleClient, RuleInput>, *,
-    >,
-    validation: EntityValidationConfig<
-        BatchValidationRule<RuleClient, Candidate>, BatchValidationRule<RuleClient, RuleInput>, *,
-    >,
+    privacy: EntityPrivacyConfig<Viewer, RuleClient, *, Candidate, RuleInput, *>,
+    validation: EntityValidationConfig<RuleClient, Candidate, RuleInput, *>,
     adapter: Adapter,
     beforeSave: List<BatchTransformingHook<BeforeSaveState>>,
     beforeUpdate: List<BatchTransformingHook<BeforeUpdateState>>,
@@ -196,12 +190,8 @@ fun <
 > buildDeleteMutationOperation(
     entity: EntityDescriptor<Entity, *>,
     converter: DeleteMutationConverter<Entity, Candidate>,
-    privacy: EntityPrivacyConfig<
-        *, BatchPrivacyRule<Viewer, RuleClient, Candidate>, *, BatchPrivacyRule<Viewer, RuleClient, DeleteRuleInput<Entity, Candidate>>,
-    >,
-    validation: EntityValidationConfig<
-        *, *, BatchValidationRule<RuleClient, DeleteRuleInput<Entity, Candidate>>,
-    >,
+    privacy: EntityPrivacyConfig<Viewer, RuleClient, *, Candidate, *, DeleteRuleInput<Entity, Candidate>>,
+    validation: EntityValidationConfig<RuleClient, *, *, DeleteRuleInput<Entity, Candidate>>,
     beforeDelete: List<BatchActionHook<Entity>>,
     afterDelete: List<BatchActionHook<Entity>>,
 ): DeleteMutationOperation<Viewer, RuleClient, Entity, Candidate> {
@@ -237,12 +227,8 @@ fun <
 > buildDeleteManyMutationOperation(
     entity: EntityDescriptor<Entity, *>,
     converter: DeleteMutationConverter<Entity, Candidate>,
-    privacy: EntityPrivacyConfig<
-        *, BatchPrivacyRule<Viewer, RuleClient, Candidate>, *, BatchPrivacyRule<Viewer, RuleClient, DeleteRuleInput<Entity, Candidate>>,
-    >,
-    validation: EntityValidationConfig<
-        *, *, BatchValidationRule<RuleClient, DeleteRuleInput<Entity, Candidate>>,
-    >,
+    privacy: EntityPrivacyConfig<Viewer, RuleClient, *, Candidate, *, DeleteRuleInput<Entity, Candidate>>,
+    validation: EntityValidationConfig<RuleClient, *, *, DeleteRuleInput<Entity, Candidate>>,
     driver: DatabaseDriver,
     readExecutionHost: ReadQueryExecutionHost<Viewer>,
     beforeDelete: List<BatchActionHook<Entity>>,

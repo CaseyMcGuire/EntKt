@@ -266,10 +266,12 @@ class BatchRuleRegistrationCompileTest {
                 val firstPrivacy: WidgetLoadBatchPrivacyRule = batchPrivacyRule { _, _ -> error("not evaluated") }
                 val secondPrivacy: WidgetLoadBatchPrivacyRule = batchPrivacyRule { _, _ -> error("not evaluated") }
                 val privacyConfig = EntityPrivacyConfig<
-                    WidgetLoadBatchPrivacyRule,
-                    WidgetCreateBatchPrivacyRule,
-                    WidgetUpdateBatchPrivacyRule,
-                    WidgetDeleteBatchPrivacyRule,
+                    AppViewer,
+                    ReadOnlyEntClient,
+                    Widget,
+                    WidgetWriteCandidate,
+                    WidgetUpdateRuleInput,
+                    WidgetDeleteRuleInput,
                 >()
                 WidgetPrivacyScope(privacyConfig).apply {
                     load(scalarPrivacy)
@@ -296,9 +298,10 @@ class BatchRuleRegistrationCompileTest {
                 val firstValidation: WidgetCreateBatchValidationRule = batchValidationRule { _, _ -> error("not evaluated") }
                 val secondValidation: WidgetCreateBatchValidationRule = batchValidationRule { _, _ -> error("not evaluated") }
                 val validationConfig = EntityValidationConfig<
-                    WidgetCreateBatchValidationRule,
-                    WidgetUpdateBatchValidationRule,
-                    WidgetDeleteBatchValidationRule,
+                    ReadOnlyEntClient,
+                    WidgetWriteCandidate,
+                    WidgetUpdateRuleInput,
+                    WidgetDeleteRuleInput,
                 >()
                 WidgetValidationScope(validationConfig).apply {
                     create(scalarValidation)

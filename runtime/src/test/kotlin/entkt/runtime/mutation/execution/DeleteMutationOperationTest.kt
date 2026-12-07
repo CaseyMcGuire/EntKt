@@ -202,7 +202,7 @@ class DeleteMutationOperationTest {
         val beforeDelete = listOf(ActionHook<Widget> { entity -> events += "before:${entity.id}" })
         val afterDelete = listOf(ActionHook<Widget> { entity -> events += "after:${entity.id}" })
 
-        val privacy = privacyConfig(
+        val privacy = privacyConfig<TestViewer, TestRuleClient, Nothing, Candidate, Nothing, DeleteRuleInput<Widget, Candidate>>(
             loadRules = emptyList<Nothing>(),
             createRules = listOf(
                 batchPrivacyRule<TestViewer, TestRuleClient, Candidate> { context, candidates ->
@@ -227,7 +227,7 @@ class DeleteMutationOperationTest {
             deleteDerivesFromCreate = derivePrivacy,
         )
 
-        val validation = validationConfig(
+        val validation = validationConfig<TestRuleClient, Candidate, Nothing, DeleteRuleInput<Widget, Candidate>>(
             createRules = listOf(
                 batchValidationRule<TestRuleClient, Candidate> { _, _ ->
                     error("DELETE must not derive CREATE validation")

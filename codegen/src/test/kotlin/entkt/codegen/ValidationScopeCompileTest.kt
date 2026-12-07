@@ -45,10 +45,14 @@ class ValidationScopeCompileTest {
             import com.example.ent.EntityCreateBatchValidationRule
             import com.example.ent.EntityCreateValidationRule
             import com.example.ent.EntityDeleteBatchValidationRule
+            import com.example.ent.EntityDeleteRuleInput
             import com.example.ent.EntityDeleteValidationRule
             import com.example.ent.EntityUpdateBatchValidationRule
+            import com.example.ent.EntityUpdateRuleInput
             import com.example.ent.EntityUpdateValidationRule
             import com.example.ent.EntityValidationScope
+            import com.example.ent.EntityWriteCandidate
+            import com.example.ent.ReadOnlyEntClient
             import entkt.runtime.validation.EntityValidationConfig
 
             object ValidationScopeProbe {
@@ -58,9 +62,10 @@ class ValidationScopeCompileTest {
                     val update = EntityUpdateValidationRule { _, _ -> error("not evaluated") }
                     val delete = EntityDeleteValidationRule { _, _ -> error("not evaluated") }
                     val config = EntityValidationConfig<
-                        EntityCreateBatchValidationRule,
-                        EntityUpdateBatchValidationRule,
-                        EntityDeleteBatchValidationRule,
+                        ReadOnlyEntClient,
+                        EntityWriteCandidate,
+                        EntityUpdateRuleInput,
+                        EntityDeleteRuleInput,
                     >()
                     EntityValidationScope(config).apply {
                         create(create)
@@ -99,7 +104,7 @@ class ValidationScopeCompileTest {
             "LoadValidation" to "fun invalid(scope: EntityValidationScope) { scope.load() }",
             "DeleteDerivationScope" to "fun invalid(scope: EntityValidationScope) { scope.deleteDerivesFromCreate() }",
             "DeleteDerivationConfig" to
-                "fun invalid(config: EntityValidationConfig<*, *, *>) { config.deleteDerivesFromCreate = true }",
+                "fun invalid(config: EntityValidationConfig<*, *, *, *>) { config.deleteDerivesFromCreate = true }",
         )
         val snippets = invalidSources.map { (name, body) ->
             SourceFile.kotlin(

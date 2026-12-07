@@ -46,15 +46,20 @@ class PrivacyScopeCompileTest {
             @file:OptIn(entkt.query.EntktInternal::class)
             package com.example.app
 
+            import com.example.ent.Entity
             import com.example.ent.EntityCreateBatchPrivacyRule
             import com.example.ent.EntityCreatePrivacyRule
             import com.example.ent.EntityDeleteBatchPrivacyRule
             import com.example.ent.EntityDeletePrivacyRule
+            import com.example.ent.EntityDeleteRuleInput
             import com.example.ent.EntityLoadBatchPrivacyRule
             import com.example.ent.EntityLoadPrivacyRule
             import com.example.ent.EntityPrivacyScope
             import com.example.ent.EntityUpdateBatchPrivacyRule
             import com.example.ent.EntityUpdatePrivacyRule
+            import com.example.ent.EntityUpdateRuleInput
+            import com.example.ent.EntityWriteCandidate
+            import com.example.ent.ReadOnlyEntClient
             import com.example.auth.AppViewer
             import entkt.runtime.privacy.ContextPrivacyRule
             import entkt.runtime.privacy.EntityPrivacyConfig
@@ -69,10 +74,12 @@ class PrivacyScopeCompileTest {
                     val delete = EntityDeletePrivacyRule { _, _ -> error("not evaluated") }
                     val shared = ContextPrivacyRule<AppViewer, EntRuleClient> { error("not evaluated") }
                     val config = EntityPrivacyConfig<
-                        EntityLoadBatchPrivacyRule,
-                        EntityCreateBatchPrivacyRule,
-                        EntityUpdateBatchPrivacyRule,
-                        EntityDeleteBatchPrivacyRule,
+                        AppViewer,
+                        ReadOnlyEntClient,
+                        Entity,
+                        EntityWriteCandidate,
+                        EntityUpdateRuleInput,
+                        EntityDeleteRuleInput,
                     >()
                     EntityPrivacyScope(config).apply {
                         load(load)

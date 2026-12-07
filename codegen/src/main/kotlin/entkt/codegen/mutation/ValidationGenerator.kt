@@ -21,7 +21,7 @@ private val ENTITY_VALIDATION_SCOPE = ClassName("entkt.runtime.validation", "Ent
 /**
  * Emits per-entity validation infrastructure:
  *
- * - `{Entity}ValidationScope` — binds the runtime registration DSL to the entity's batch rule types
+ * - `{Entity}ValidationScope` — binds the runtime registration DSL to the entity's client and item types
  * - `{Entity}{Op}ValidationRule` and `{Entity}{Op}BatchValidationRule` — typealiases for each operation's rule types
  *
  * Unlike privacy, validation has no LOAD operation and its shared rule context
@@ -83,9 +83,10 @@ internal class ValidationGenerator(
                 buildValidationScope(
                     scopeClass,
                     configType,
-                    ClassName(packageName, createBatchRule),
-                    ClassName(packageName, updateBatchRule),
-                    ClassName(packageName, deleteBatchRule),
+                    clientClass,
+                    candidateClass,
+                    updateInput,
+                    deleteInput,
                 ),
             )
         }
@@ -94,16 +95,18 @@ internal class ValidationGenerator(
     private fun buildValidationScope(
         scopeClass: ClassName,
         configType: TypeName,
-        createBatchRuleType: ClassName,
-        updateBatchRuleType: ClassName,
-        deleteBatchRuleType: ClassName,
+        clientClass: ClassName,
+        candidateClass: ClassName,
+        updateInput: ClassName,
+        deleteInput: ClassName,
     ): TypeSpec {
         return classType(scopeClass) {
             superclass(
                 ENTITY_VALIDATION_SCOPE.parameterizedBy(
-                    createBatchRuleType,
-                    updateBatchRuleType,
-                    deleteBatchRuleType,
+                    clientClass,
+                    candidateClass,
+                    updateInput,
+                    deleteInput,
                 ),
             )
             addSuperclassConstructorParameter("config")

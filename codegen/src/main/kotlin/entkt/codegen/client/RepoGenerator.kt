@@ -79,7 +79,7 @@ internal class RepoGenerator(
         val queryClass = ClassName(packageName, "${schemaName}Query")
         val indexesClass = ClassName(packageName, "${schemaName}Indexes")
         val hooksType = entityHooksType(packageName, schemaName)
-        val privacyConfigType = entityPrivacyConfigType(packageName, schemaName)
+        val privacyConfigType = entityPrivacyConfigType(packageName, schemaName, viewer)
         val validationConfigType = entityValidationConfigType(packageName, schemaName)
         val clientClass = ClassName(packageName, ENT_CLIENT_NAME)
         val ruleClientClass = ClassName(packageName, "ReadOnlyEntClient")

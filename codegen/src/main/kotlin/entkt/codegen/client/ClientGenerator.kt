@@ -729,7 +729,7 @@ internal class ClientGenerator(
             for (input in schemas) {
                 val entityClass = ClassName(packageName, input.name)
                 val policyScopeClass = ClassName(packageName, "${input.name}PolicyScope")
-                val privacyConfigType = entityPrivacyConfigType(packageName, input.name)
+                val privacyConfigType = entityPrivacyConfigType(packageName, input.name, viewer)
                 val validationConfigType = entityValidationConfigType(packageName, input.name)
                 val propName = input.clientName
                 val policyType = ENTITY_POLICY.parameterizedBy(entityClass, policyScopeClass)

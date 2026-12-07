@@ -1,25 +1,28 @@
 package entkt.runtime.validation
 
-/** Shared registration DSL whose lifecycle rule types are fixed by a generated entity subclass. */
+import entkt.runtime.rule.EntRuleClient
+
+/** Shared registration DSL bound to an entity's client and lifecycle item types. */
 abstract class EntityValidationScope<
-    CreateRule : BatchValidationRule<*, *>,
-    UpdateRule : BatchValidationRule<*, *>,
-    DeleteRule : BatchValidationRule<*, *>,
+    RuleClient : EntRuleClient,
+    CreateItem,
+    UpdateItem,
+    DeleteItem,
 > protected constructor(
-    private val config: EntityValidationConfig<CreateRule, UpdateRule, DeleteRule>,
+    private val config: EntityValidationConfig<RuleClient, CreateItem, UpdateItem, DeleteItem>,
 ) {
     /** Append scalar or batch CREATE validators in the supplied order without evaluating them. */
-    fun create(vararg rules: CreateRule) {
+    fun create(vararg rules: BatchValidationRule<RuleClient, CreateItem>) {
         config.createRules.addAll(rules)
     }
 
     /** Append scalar or batch UPDATE validators in the supplied order without evaluating them. */
-    fun update(vararg rules: UpdateRule) {
+    fun update(vararg rules: BatchValidationRule<RuleClient, UpdateItem>) {
         config.updateRules.addAll(rules)
     }
 
     /** Append scalar or batch DELETE validators in the supplied order without evaluating them. */
-    fun delete(vararg rules: DeleteRule) {
+    fun delete(vararg rules: BatchValidationRule<RuleClient, DeleteItem>) {
         config.deleteRules.addAll(rules)
     }
 
