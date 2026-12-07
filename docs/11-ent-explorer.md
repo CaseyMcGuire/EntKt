@@ -21,9 +21,9 @@ entkt {
 }
 
 dependencies {
-    implementation("io.entkt:ent-explorer-core:0.1.0-alpha.6")
+    implementation("io.entkt:ent-explorer-core:0.1.0-alpha.7")
     // Spring Boot apps: auto-mounts the EntExplorer bean you declare.
-    implementation("io.entkt:ent-explorer-spring:0.1.0-alpha.6")
+    implementation("io.entkt:ent-explorer-spring:0.1.0-alpha.7")
 }
 ```
 

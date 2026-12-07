@@ -29,6 +29,10 @@ above it.
 
 ## Unreleased
 
+## 0.1.0-alpha.7
+
+Upgrade the plugin and all EntKt dependencies together and regenerate the client. A foreign key whose name in the database differs from the schema's now reports drift: declare the name it has with `constraintName` on the `belongsTo`, or rename the key.
+
 - **Hold every foreign key to its name** (`schema`, `codegen`, `postgres`, `migrations`)
   The schema is now the source of truth for a foreign key's name. For a
   `belongsTo` that is `fk_<table>_<column>`, or the new optional

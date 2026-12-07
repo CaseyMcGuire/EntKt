@@ -8,7 +8,7 @@ This project is under active development — see the module READMEs for
 details on each component, and [Roadmap](#roadmap) for what's missing.
 For guides, see the [documentation](docs/index.md).
 
-EntKt `0.1.0-alpha.6` is available from Maven Central. For Gradle setup and a
+EntKt `0.1.0-alpha.7` is available from Maven Central. For Gradle setup and a
 first query, see [Getting Started](docs/01-getting-started.md#using-the-gradle-plugin).
 
 ## Overview
