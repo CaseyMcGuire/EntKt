@@ -105,8 +105,8 @@ object EntExplorerFilters {
     fun supportedOps(type: FieldType): Set<EntExplorerFilterOp> = when (type) {
         FieldType.STRING -> STRING_OPS
         FieldType.INT, FieldType.LONG, FieldType.FLOAT, FieldType.DOUBLE,
-        FieldType.INSTANT, FieldType.DATE -> COMPARISON_OPS
-        FieldType.BOOL, FieldType.UUID, FieldType.ENUM -> EQUALITY_OPS
+        FieldType.INSTANT, FieldType.DATE, FieldType.UUID -> COMPARISON_OPS
+        FieldType.BOOL, FieldType.ENUM -> EQUALITY_OPS
         FieldType.BYTES, FieldType.JSON, FieldType.PGVECTOR -> emptySet()
     }
 

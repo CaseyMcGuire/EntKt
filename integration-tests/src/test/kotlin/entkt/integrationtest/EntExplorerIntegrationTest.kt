@@ -6,6 +6,8 @@ import entkt.integrationtest.support.PostgresTestBase
 import entkt.runtime.privacy.ViewerContext
 import entkt.explorer.EntExplorer
 import entkt.explorer.EntExplorerRequest
+import java.time.Instant
+import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -116,6 +118,38 @@ class EntExplorerIntegrationTest : PostgresTestBase() {
         assertEquals(400, get(explorer, "/_ent/entities/articles", "f" to "title:zap:x").status)
         assertEquals(400, get(explorer, "/_ent/entities/articles", "f" to "nope:eq:x").status)
         assertEquals(400, get(explorer, "/_ent/entities/articles", "f" to "rects:eq:x").status, "json columns are display-only")
+    }
+
+    @Test
+    fun `a uuid column filters by range and orders as the database does`() {
+        val (sys, plain) = fresh()
+        // The database puts `lower` first; UUID.compareTo would put `higher` first.
+        val lower = UUID.fromString("7fffffff-ffff-4fff-8fff-ffffffffffff")
+        val higher = UUID.fromString("80000000-0000-4000-8000-000000000000")
+        val monday = Instant.parse("2026-01-05T09:00:00Z")
+        sys.conversations.createMany(testViewerContext,
+            { publicId = higher; updatedAt = monday },
+            { publicId = lower; updatedAt = monday },
+        ).getOrThrow()
+        val explorer = explorer(plain, testBypassContext("explorer-integration-test"))
+
+        fun rows(vararg params: Pair<String, String>): String {
+            val list = get(explorer, "/_ent/entities/conversations", *params)
+            assertEquals(200, list.status, list.body)
+            return list.body.substringAfter("<tbody")
+        }
+
+        val above = rows("f" to "public_id:gt:$lower")
+        assertTrue(higher.toString() in above, above)
+        assertFalse(lower.toString() in above, "gt excludes the bound itself")
+        val upTo = rows("f" to "public_id:lte:$lower")
+        assertTrue(lower.toString() in upTo, upTo)
+        assertFalse(higher.toString() in upTo, "lte excludes the higher id")
+
+        val ascending = rows("order" to "public_id", "dir" to "asc")
+        assertTrue(ascending.indexOf(lower.toString()) < ascending.indexOf(higher.toString()), ascending)
+        val descending = rows("order" to "public_id", "dir" to "desc")
+        assertTrue(descending.indexOf(higher.toString()) < descending.indexOf(lower.toString()), descending)
     }
 
     @Test

@@ -172,8 +172,8 @@ Read-interceptor rejections (tenant guards and similar) render as
 controlled 400s naming the interceptor.
 
 Supported ops by type: comparison (`eq,neq,gt,gte,lt,lte`) for numeric,
-string, instant, and date columns; `contains`/`prefix`/`suffix` for strings;
-`eq`/`neq` for bool, uuid, and enum (validated against constant names);
+string, instant, date, and uuid columns; `contains`/`prefix`/`suffix` for
+strings; `eq`/`neq` for bool and enum (validated against constant names);
 `isnull`/`notnull` for nullable columns. JSON, pgvector, and bytes columns
 are display-only. Anything unsupported fails as a 400 with a message before
 any query executes.

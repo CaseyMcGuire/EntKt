@@ -64,6 +64,22 @@ class EntExplorerFiltersTest {
     }
 
     @Test
+    fun `uuids support comparisons and reject substring ops`() {
+        val id = java.util.UUID.fromString("80000000-0000-4000-8000-000000000000")
+        for ((filterOp, op) in listOf(
+            EntExplorerFilterOp.EQ to Op.EQ, EntExplorerFilterOp.NEQ to Op.NEQ,
+            EntExplorerFilterOp.GT to Op.GT, EntExplorerFilterOp.GTE to Op.GTE,
+            EntExplorerFilterOp.LT to Op.LT, EntExplorerFilterOp.LTE to Op.LTE,
+        )) {
+            assertEquals(Predicate.Leaf<Any>("c", op, id), leaf(FieldType.UUID, filterOp, id.toString()))
+        }
+
+        assertFailsWith<EntExplorerBadRequestException> {
+            leaf(FieldType.UUID, EntExplorerFilterOp.CONTAINS, "8000")
+        }
+    }
+
+    @Test
     fun `unparseable values fail before any query with the column named`() {
         for ((type, bad) in listOf(
             FieldType.INT to "nope",
@@ -82,7 +98,7 @@ class EntExplorerFiltersTest {
     fun `ops are gated per type`() {
         assertFailsWith<EntExplorerBadRequestException> { leaf(FieldType.INT, EntExplorerFilterOp.CONTAINS, "1") }
         assertFailsWith<EntExplorerBadRequestException> { leaf(FieldType.BOOL, EntExplorerFilterOp.GT, "true") }
-        assertFailsWith<EntExplorerBadRequestException> { leaf(FieldType.UUID, EntExplorerFilterOp.LT, java.util.UUID.randomUUID().toString()) }
+        assertFailsWith<EntExplorerBadRequestException> { leaf(FieldType.ENUM, EntExplorerFilterOp.LT, "PRO") }
         assertTrue(EntExplorerFilters.supportedOps(FieldType.JSON).isEmpty(), "display-only types support no ops")
         assertTrue(EntExplorerFilters.supportedOps(FieldType.PGVECTOR).isEmpty())
         assertTrue(EntExplorerFilters.supportedOps(FieldType.BYTES).isEmpty())
