@@ -2,6 +2,7 @@ package entkt.codegen
 
 import java.io.File
 import java.nio.file.Path
+import kotlin.system.exitProcess
 
 /**
  * Generic entry point for running entkt codegen. Scans the runtime
@@ -53,8 +54,7 @@ fun main(args: Array<String>) {
     } catch (e: IllegalArgumentException) {
         System.err.println("Invalid code generation options:")
         System.err.println("  - ${e.message ?: e}")
-        System.exit(1)
-        return
+        exitProcess(1)
     }
 
     val classpath = System.getProperty("java.class.path")
@@ -65,13 +65,11 @@ fun main(args: Array<String>) {
     } catch (e: Exception) {
         System.err.println("Schema collection failed:")
         System.err.println("  - ${e.message ?: e}")
-        System.exit(1)
-        return
+        exitProcess(1)
     }
     if (schemas.isEmpty()) {
         System.err.println("No EntSchema classes found on the classpath")
-        System.exit(1)
-        return
+        exitProcess(1)
     }
 
     val validation = SchemaInspector.validate(schemas)
@@ -80,8 +78,7 @@ fun main(args: Array<String>) {
         for (error in validation.errors) {
             System.err.println("  - $error")
         }
-        System.exit(1)
-        return
+        exitProcess(1)
     }
 
     outputDir.toFile().deleteRecursively()
