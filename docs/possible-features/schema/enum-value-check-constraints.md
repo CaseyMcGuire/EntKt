@@ -91,7 +91,7 @@ The enum value set must reach the migration layer, which today only sees
    `ColumnDescriptor` (`codegen/SchemaMetadata.kt`), populated in
    `columnMetadataFor` for `FieldType.ENUM` fields that did not opt out.
 3. **Runtime carrier.** Add `checkValues: List<String>? = null` to
-   `ColumnMetadata` (`runtime/EntitySchema.kt`), populated on the
+   `ColumnMetadata` (`runtime/ColumnMetadata.kt`), populated on the
    migration-build path (`buildEntitySchema`) exactly as `default` is today.
    (As with `default`, the generated runtime `SCHEMA` literal may omit it —
    it is consumed only by the migration pipeline.)
