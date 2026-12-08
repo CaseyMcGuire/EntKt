@@ -176,7 +176,8 @@ string, instant, date, and uuid columns; `contains`/`prefix`/`suffix` for
 strings; `eq`/`neq` for bool and enum (validated against constant names);
 `isnull`/`notnull` for nullable columns. JSON, pgvector, and bytes columns
 are display-only. Anything unsupported fails as a 400 with a message before
-any query executes.
+any query executes. A uuid range filter or sort uses the database's order; see
+[Queries -> UUID order](04-queries.md#uuid-order).
 
 Date filter values use ISO calendar dates, for example
 `f=starts_on:gte:2026-01-01`. They are parsed as `LocalDate`; timestamps and

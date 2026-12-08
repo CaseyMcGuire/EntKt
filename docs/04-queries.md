@@ -200,8 +200,8 @@ client.posts.indexes
 
 ### Range blocks
 
-The next comparable indexed column after an equality prefix
-(string, numeric, instant, or date) also gets a range-block overload. A range
+The next ordered indexed column after an equality prefix
+(string, numeric, instant, date, or UUID) also gets a range-block overload. A range
 block adds at least one bound and at most one lower (`gt`/`gte`) and one
 upper (`lt`/`lte`); a range stage ends the chain (it exposes only
 `query()`):
@@ -282,8 +282,8 @@ Ticket.priority eq Priority.HIGH
 Ticket.priority `in` listOf(Priority.LOW, Priority.MEDIUM)
 ```
 
-Available on comparable columns (`String`, `Int`, `Long`, `Float`, `Double`,
-`Instant`, `LocalDate`):
+Available on ordered columns (`String`, `Int`, `Long`, `Float`, `Double`,
+`Instant`, `LocalDate`, `UUID`):
 
 ```kotlin
 User.age gt 18              // greater than
@@ -364,6 +364,37 @@ client.users.query {
 ```
 
 Multiple `orderBy()` calls add successive sort keys.
+
+### UUID order
+
+A UUID column sorts and range-compares in the database's order, which is not
+the order of `java.util.UUID.compareTo`. PostgreSQL compares UUIDs byte by
+byte. `compareTo` compares each half as a signed number, so an id that starts
+with `8` through `f` sorts before one that starts with `0` through `7`:
+
+| Position | Database | `UUID.compareTo` |
+|----------|----------|------------------|
+| First | `7fffffff-ffff-4fff-8fff-ffffffffffff` | `80000000-0000-4000-8000-000000000000` |
+| Second | `80000000-0000-4000-8000-000000000000` | `7fffffff-ffff-4fff-8fff-ffffffffffff` |
+
+For random UUIDs the two orders disagree on about half of all pairs.
+
+Keep every comparison in the query. Do not call `sorted()`, `maxOf`, `minOf`
+or `compareTo` on UUIDs and expect the database's order, and do not decide in
+Kotlin whether a row comes before or after a cursor. A keyset page puts both
+the cursor test and the ordering in the query:
+
+```kotlin
+client.conversations.query {
+    where(
+        (Conversation.updatedAt lt cursor.updatedAt) or
+            ((Conversation.updatedAt eq cursor.updatedAt) and (Conversation.id lt cursor.id)),
+    )
+    orderBy(Conversation.updatedAt.desc())
+    orderBy(Conversation.id.desc())
+    limit(50)
+}.all(viewerContext)
+```
 
 ### Vector distance ordering (pgvector)
 
@@ -452,6 +483,10 @@ val units = orders.sumOf { it.quantity }
 val latest = orders.maxOfOrNull { it.placedAt }
 val countByStatus = orders.groupingBy { it.status }.eachCount()
 ```
+
+A calculation that compares UUIDs in Kotlin, such as `maxOfOrNull { it.id }`,
+uses `UUID.compareTo` and not the database's order. See
+[UUID order](#uuid-order).
 
 The bypass is visible at the operation boundary and applies to the complete
 entity read; read interceptors still run. These calculations honor the query's

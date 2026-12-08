@@ -443,6 +443,14 @@ pgJDBC, `LocalDate.MIN` and `LocalDate.MAX` represent PostgreSQL `-infinity`
 and `infinity`; EntKt uses the same mapping for fixed defaults. They are not
 finite calendar dates in storage.
 
+#### UUID values
+
+`UUID` binds and decodes as `java.util.UUID`. Equality, membership, range
+predicates, ordering, and indexes use PostgreSQL's `uuid` comparison, which is
+byte by byte and differs from `UUID.compareTo`; see
+[Queries -> UUID order](04-queries.md#uuid-order). Driver-level `MIN` and `MAX`
+reject a UUID column.
+
 ### Query Lowering
 
 The Postgres driver compiles the `Predicate` tree to parameterized SQL:
