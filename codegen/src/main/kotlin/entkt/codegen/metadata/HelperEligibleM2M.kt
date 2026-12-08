@@ -73,12 +73,6 @@ internal fun helperEligibleM2MEdges(
         val m2m = edge.kind as? EdgeKind.ManyToMany ?: return@mapNotNull null
         val through = m2m.through as? ManyToManyThrough.LinkTable ?: return@mapNotNull null
         val join = resolveM2MEdgeJoin(edge, schema, schemaNames) ?: return@mapNotNull null
-        val junctionTable = join.junctionTable
-            ?: error("resolveM2MEdgeJoin returned null junctionTable for M2M edge '${edge.name}'")
-        val junctionSourceColumn = join.junctionSourceColumn
-            ?: error("resolveM2MEdgeJoin returned null junctionSourceColumn for M2M edge '${edge.name}'")
-        val junctionTargetColumn = join.junctionTargetColumn
-            ?: error("resolveM2MEdgeJoin returned null junctionTargetColumn for M2M edge '${edge.name}'")
         val targetId = edge.target.id
         val junction = through.junction
         HelperEligibleM2M(
@@ -86,9 +80,9 @@ internal fun helperEligibleM2MEdges(
             edgeName = edge.name,
             mutatorPropertyName = edge.apiName,
             mutatorClassSimpleName = edge.apiName.generatedStem() + "EdgeMutator",
-            junctionTable = junctionTable,
-            junctionSourceColumn = junctionSourceColumn,
-            junctionTargetColumn = junctionTargetColumn,
+            junctionTable = join.junctionTable,
+            junctionSourceColumn = join.junctionSourceColumn,
+            junctionTargetColumn = join.junctionTargetColumn,
             targetIdType = targetId.type,
             targetIdTypeName = targetId.type.toTypeName(),
             junctionIdStrategy = idStrategyName(junction),

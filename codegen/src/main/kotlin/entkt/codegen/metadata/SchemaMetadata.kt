@@ -333,20 +333,6 @@ private data class ExplicitFieldEdge(
 )
 
 /**
- * Join shape for a single edge: which column on *this* row joins to
- * which column on the target row. Both directions of an edge resolve
- * through this — owning side uses its FK, owned side uses its id.
- * M2M edges additionally carry junction table info.
- */
-internal data class EdgeJoin(
-    val sourceColumn: String,
-    val targetColumn: String,
-    val junctionTable: String? = null,
-    val junctionSourceColumn: String? = null,
-    val junctionTargetColumn: String? = null,
-)
-
-/**
  * Look up a field by schema name on [schema], verify it exists, and
  * return its physical column name. Used by
  * edge join resolution so a typo in `.field(...)` fails early.
@@ -372,7 +358,7 @@ private fun resolveExplicitField(fieldName: String, schema: EntSchema, edgeName:
 internal fun resolveEdgeJoin(
     edge: Edge,
     source: EntSchema,
-): EdgeJoin? {
+): EdgeJoin.Direct? {
     when (val kind = edge.kind) {
         is EdgeKind.ManyToMany -> return null
 
@@ -384,7 +370,7 @@ internal fun resolveEdgeJoin(
             } else {
                 kind.column
             }
-            return EdgeJoin(sourceColumn = fkColumn, targetColumn = "id")
+            return EdgeJoin.Direct(sourceColumn = fkColumn, targetColumn = "id")
         }
 
         is EdgeKind.HasMany, is EdgeKind.HasOne -> {
@@ -422,7 +408,7 @@ internal fun resolveEdgeJoin(
             } else {
                 inverseBt.column
             }
-            return EdgeJoin(sourceColumn = "id", targetColumn = fkColumn)
+            return EdgeJoin.Direct(sourceColumn = "id", targetColumn = fkColumn)
         }
     }
 }
@@ -447,7 +433,7 @@ internal fun resolveM2MEdgeJoin(
     edge: Edge,
     source: EntSchema,
     schemaNames: Map<EntSchema, String>,
-): EdgeJoin? {
+): EdgeJoin.Junction? {
     val m2m = edge.kind as? EdgeKind.ManyToMany ?: return null
     val through = m2m.through
     val junctionSchema = through.junction
@@ -493,7 +479,7 @@ internal fun resolveM2MEdgeJoin(
         targetBt.column
     }
 
-    return EdgeJoin(
+    return EdgeJoin.Junction(
         sourceColumn = "id",
         targetColumn = "id",
         junctionTable = junctionTable,
@@ -625,20 +611,19 @@ internal fun entitySchemaCodeBlock(
         } else {
             add("mapOf(\n")
             for (entry in edgeEntries) {
-                val isJunctionEdge = entry.join.junctionTable != null
-                val edgeMetadataType = if (isJunctionEdge) {
-                    EDGE_METADATA_JUNCTION
-                } else {
-                    EDGE_METADATA_DIRECT
+                val join = entry.join
+                val edgeMetadataType = when (join) {
+                    is EdgeJoin.Direct -> EDGE_METADATA_DIRECT
+                    is EdgeJoin.Junction -> EDGE_METADATA_JUNCTION
                 }
                 add(codeBlock {
                     add("  %S to %T(targetTableName = %S, sourceColumnName = %S, targetColumnName = %S",
                     entry.name, edgeMetadataType, entry.targetTable,
-                    entry.join.sourceColumn, entry.join.targetColumn)
-                    if (isJunctionEdge) {
+                    join.sourceColumn, join.targetColumn)
+                    if (join is EdgeJoin.Junction) {
                         add(", junctionTableName = %S, junctionSourceColumnName = %S, junctionTargetColumnName = %S",
-                            entry.join.junctionTable, entry.join.junctionSourceColumn,
-                            entry.join.junctionTargetColumn)
+                            join.junctionTable, join.junctionSourceColumn,
+                            join.junctionTargetColumn)
                     }
                     if (entry.comment != null) add(", comment = %S", entry.comment)
                     add("),\n")

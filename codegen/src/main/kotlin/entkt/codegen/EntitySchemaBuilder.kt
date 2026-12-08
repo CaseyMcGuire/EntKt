@@ -246,23 +246,21 @@ private fun buildEdgeMap(
     return map
 }
 
-private fun buildEdgeMetadata(edge: Edge, join: EdgeJoin): EdgeMetadata {
-    val junctionTable = join.junctionTable
-    if (junctionTable == null) {
-        return EdgeMetadata.Direct(
-            targetTableName = edge.target.tableName,
-            sourceColumnName = join.sourceColumn,
-            targetColumnName = join.targetColumn,
-            comment = edge.comment,
-        )
-    }
-    return EdgeMetadata.Junction(
+private fun buildEdgeMetadata(edge: Edge, join: EdgeJoin): EdgeMetadata = when (join) {
+    is EdgeJoin.Direct -> EdgeMetadata.Direct(
         targetTableName = edge.target.tableName,
         sourceColumnName = join.sourceColumn,
         targetColumnName = join.targetColumn,
-        junctionTableName = junctionTable,
-        junctionSourceColumnName = checkNotNull(join.junctionSourceColumn),
-        junctionTargetColumnName = checkNotNull(join.junctionTargetColumn),
+        comment = edge.comment,
+    )
+
+    is EdgeJoin.Junction -> EdgeMetadata.Junction(
+        targetTableName = edge.target.tableName,
+        sourceColumnName = join.sourceColumn,
+        targetColumnName = join.targetColumn,
+        junctionTableName = join.junctionTable,
+        junctionSourceColumnName = join.junctionSourceColumn,
+        junctionTargetColumnName = join.junctionTargetColumn,
         comment = edge.comment,
     )
 }

@@ -223,6 +223,7 @@ private fun edgeStorageInitializer(
         }
 
         is EdgeKind.ManyToMany -> {
+            check(join is EdgeJoin.Junction)
             val junctionEntityClass = checkNotNull(edge.junctionEntityClass)
             val junctionDescriptorClass = checkNotNull(edge.junctionDescriptorClass)
             CodeBlock.of(
@@ -233,9 +234,9 @@ private fun edgeStorageInitializer(
                 junctionEntityClass,
                 resolved.schema.id.type.toTypeName(),
                 edge.edge.target.id.type.toTypeName(),
-                checkNotNull(join.junctionTable),
-                checkNotNull(join.junctionSourceColumn),
-                checkNotNull(join.junctionTargetColumn),
+                join.junctionTable,
+                join.junctionSourceColumn,
+                join.junctionTargetColumn,
                 junctionDescriptorClass,
             )
         }
