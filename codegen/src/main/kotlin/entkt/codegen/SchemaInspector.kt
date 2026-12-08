@@ -46,11 +46,7 @@ object SchemaInspector {
         // errors rather than stopping at the first one.
         val schemaNames = inputs.associate { it.schema to it.name }
         for (input in inputs) {
-            try {
-                validateSchema(input, schemaNames, errors)
-            } catch (e: Exception) {
-                errors.add(e.message ?: e.toString())
-            }
+            validateSchema(input, schemaNames, errors)
         }
 
         // generated-member collision checks: generated-member-name collision detection. Runs
@@ -106,15 +102,7 @@ object SchemaInspector {
         errors: MutableList<String>,
     ) {
         val errorCountBeforeThisSchema = errors.size
-        val columns = try {
-            columnMetadataFor(input.schema, schemaNames)
-        } catch (e: Exception) {
-            // Column resolution touches fields() and edges() internally.
-            // If it fails, further edge/index validation will likely
-            // re-trigger the same root cause. Stop early for this schema.
-            errors.add(e.message ?: e.toString())
-            return
-        }
+        val columns = columnMetadataFor(input.schema, schemaNames)
 
         // PostgreSQL silently truncates identifiers longer than 63
         // bytes (NAMEDATALEN - 1) — quoting does not exempt them. A
@@ -131,51 +119,16 @@ object SchemaInspector {
             checkIdentifierLength("column", input.name, col.name, errors)
         }
 
-
-        // Resolve edges — guard the edges() accessor so that duplicate
-        // edge names or broken finalization state doesn't skip the rest.
-        val edges = try {
-            input.schema.edges()
-        } catch (e: Exception) {
-            errors.add(e.message ?: e.toString())
-            null
-        }
-        if (edges != null) {
-            for (edge in edges) {
-                try {
-                    if (edge.kind is EdgeKind.ManyToMany) {
-                        resolveM2MEdgeJoin(edge, input.schema, schemaNames)
-                    } else {
-                        resolveEdgeJoin(edge, input.schema)
-                    }
-                } catch (e: Exception) {
-                    errors.add(e.message ?: e.toString())
+        // Report every edge whose join cannot be resolved.
+        for (edge in input.schema.edges()) {
+            try {
+                if (edge.kind is EdgeKind.ManyToMany) {
+                    resolveM2MEdgeJoin(edge, input.schema, schemaNames)
+                } else {
+                    resolveEdgeJoin(edge, input.schema)
                 }
-            }
-
-        }
-
-        // Resolve indexes — guard both indexableColumnMap and indexes().
-        val idxColMap = try {
-            indexableColumnMap(input.schema, schemaNames)
-        } catch (e: Exception) {
-            errors.add(e.message ?: e.toString())
-            return
-        }
-        val indexes = try {
-            input.schema.indexes()
-        } catch (e: Exception) {
-            errors.add(e.message ?: e.toString())
-            return
-        }
-        for (idx in indexes) {
-            for (field in idx.fields) {
-                if (idxColMap[field] == null) {
-                    errors.add(
-                        "Index '${idx.name}' references field '$field' but no field " +
-                            "with that name exists on schema '${input.name}'",
-                    )
-                }
+            } catch (e: Exception) {
+                errors.add(e.message ?: e.toString())
             }
         }
 
@@ -284,13 +237,13 @@ object SchemaInspector {
         val columnByName = columns.associateBy { it.name }
 
         val fields = schema.fields().map { field ->
-            val resolved = columnByName[field.name]
+            val resolved = columnByName.getValue(field.name)
             ExplainedField(
                 name = field.name,
                 apiName = field.apiName,
                 type = field.type,
-                nullable = resolved?.nullable ?: field.nullable,
-                unique = resolved?.unique ?: field.unique,
+                nullable = resolved.nullable,
+                unique = resolved.unique,
                 immutable = field.immutable,
                 sensitive = field.sensitive,
                 default = formatDefault(field.default),
@@ -327,7 +280,7 @@ object SchemaInspector {
             val explicitField = bt.field
             val fkColumn = bt.column
             val nullable = if (explicitField != null) {
-                schema.fields().find { it.name == explicitField }?.nullable ?: !bt.required
+                schema.fields().first { it.name == explicitField }.nullable
             } else {
                 !bt.required
             }
@@ -337,8 +290,7 @@ object SchemaInspector {
             ExplainedForeignKey(
                 column = fkColumn,
                 propertyName = computeEdgeFks(schema, schemaNames)
-                    .firstOrNull { it.edgeName == edge.name }?.propertyName
-                    ?: "${edge.apiName}Id",
+                    .first { it.edgeName == edge.name }.propertyName,
                 targetTable = edge.target.tableName,
                 targetColumn = "id",
                 nullable = nullable,
@@ -355,44 +307,44 @@ object SchemaInspector {
         schema: EntSchema,
         schemaNames: Map<EntSchema, String>,
     ): List<ExplainedEdge> {
-        val declared = schema.edges().map { edge ->
-            val targetName = schemaNames[edge.target] ?: edge.target::class.simpleName ?: "?"
+        return schema.edges().map { edge ->
+            val targetName = schemaNames.getValue(edge.target)
             when (val kind = edge.kind) {
                 is EdgeKind.BelongsTo -> {
                     val fkColumn = kind.column
-                    val inverse = tryFindInverseName(edge, schema)
+                    val inverse = findInverseEdge(edge, schema)
                     ExplainedEdge(
                         name = edge.name,
                         apiName = edge.apiName,
                         kind = "belongsTo",
                         targetSchema = targetName,
                         fkColumn = fkColumn,
-                        inverse = inverse,
-                        inverseApiName = tryFindInverseApiName(edge, schema),
+                        inverse = inverse?.name,
+                        inverseApiName = inverse?.apiName,
                         comment = edge.comment,
                     )
                 }
                 is EdgeKind.HasMany -> {
-                    val inverse = tryFindInverseName(edge, schema)
+                    val inverse = findInverseEdge(edge, schema)
                     ExplainedEdge(
                         name = edge.name,
                         apiName = edge.apiName,
                         kind = "hasMany",
                         targetSchema = targetName,
-                        inverse = inverse,
-                        inverseApiName = tryFindInverseApiName(edge, schema),
+                        inverse = inverse?.name,
+                        inverseApiName = inverse?.apiName,
                         comment = edge.comment,
                     )
                 }
                 is EdgeKind.HasOne -> {
-                    val inverse = tryFindInverseName(edge, schema)
+                    val inverse = findInverseEdge(edge, schema)
                     ExplainedEdge(
                         name = edge.name,
                         apiName = edge.apiName,
                         kind = "hasOne",
                         targetSchema = targetName,
-                        inverse = inverse,
-                        inverseApiName = tryFindInverseApiName(edge, schema),
+                        inverse = inverse?.name,
+                        inverseApiName = inverse?.apiName,
                         comment = edge.comment,
                     )
                 }
@@ -424,8 +376,6 @@ object SchemaInspector {
                 }
             }
         }
-
-        return declared
     }
 
     /**
@@ -439,33 +389,9 @@ object SchemaInspector {
         return value.toString()
     }
 
-    private fun tryFindInverseName(edge: entkt.schema.Edge, source: EntSchema): String? {
-        return try {
-            findInverseEdge(edge, source)?.name
-        } catch (_: Exception) {
-            null
-        }
-    }
-
-    private fun tryFindInverseApiName(edge: entkt.schema.Edge, source: EntSchema): String? {
-        return try {
-            findInverseEdge(edge, source)?.apiName
-        } catch (_: Exception) {
-            null
-        }
-    }
-
-    /**
-     * Declaration name of a junction edge identified by its storage
-     * name. Falls back to the storage name if the junction edge cannot
-     * be resolved, so explain never fails on a half-valid graph.
-     */
+    /** Declaration name of the junction edge with this storage name. */
     private fun junctionEdgeApiName(junction: EntSchema, storageName: String): String =
-        try {
-            junction.edges().firstOrNull { it.name == storageName }?.apiName ?: storageName
-        } catch (_: Exception) {
-            storageName
-        }
+        junction.edges().first { it.name == storageName }.apiName
 
     private fun buildIndexes(
         schema: EntSchema,
@@ -479,7 +405,7 @@ object SchemaInspector {
         val explicit = schema.indexes().map { idx ->
             ExplainedIndex(
                 name = normalizeIdentifier(idx.name),
-                columns = idx.fields.map { idxColMap[it] ?: it },
+                columns = idx.fields.map { idxColMap.getValue(it) },
                 unique = idx.unique,
                 where = idx.where,
                 helpers = helperPaths[idx.name] ?: emptyList(),
