@@ -1,14 +1,13 @@
 package entkt.integrationtest
 
 import entkt.integrationtest.ent.Article
-import entkt.integrationtest.ent.ArticleCreatePrivacyRule
-import entkt.integrationtest.ent.ArticleLoadPrivacyRule
 import entkt.integrationtest.ent.ArticlePolicyScope
 import entkt.integrationtest.ent.EntClient
 import entkt.integrationtest.ent.User
 import entkt.integrationtest.ent.UserPolicyScope
 import entkt.integrationtest.support.PostgresTestBase
 import entkt.runtime.privacy.EntityPolicy
+import entkt.runtime.privacy.PrivacyRule
 import entkt.runtime.privacy.ViewerContext
 import entkt.runtime.privacy.PrivacyDecision
 import entkt.runtime.privacy.allowAll
@@ -49,7 +48,7 @@ class WriteSucceededLoadDeniedIntegrationTest : PostgresTestBase() {
     private object DenyLoadAllowWrite : EntityPolicy<Article, ArticlePolicyScope> {
         override fun configure(scope: ArticlePolicyScope) = scope.run {
             privacy {
-                load(ArticleLoadPrivacyRule { _, _ -> PrivacyDecision.Deny("can't read") })
+                load(PrivacyRule { _, _ -> PrivacyDecision.Deny("can't read") })
                 create(allowAll)
                 update(allowAll)
             }
@@ -258,8 +257,8 @@ class WriteSucceededLoadDeniedIntegrationTest : PostgresTestBase() {
         val denyCreate = object : EntityPolicy<Article, ArticlePolicyScope> {
             override fun configure(scope: ArticlePolicyScope) = scope.run {
                 privacy {
-                    load(ArticleLoadPrivacyRule { _, _ -> PrivacyDecision.Allow })
-                    create(ArticleCreatePrivacyRule { _, _ -> PrivacyDecision.Deny("auth required") })
+                    load(PrivacyRule { _, _ -> PrivacyDecision.Allow })
+                    create(PrivacyRule { _, _ -> PrivacyDecision.Deny("auth required") })
                 }
             }
         }

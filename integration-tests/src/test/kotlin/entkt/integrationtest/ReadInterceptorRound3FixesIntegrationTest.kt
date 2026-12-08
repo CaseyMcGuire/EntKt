@@ -81,7 +81,7 @@ class ReadInterceptorRound3FixesIntegrationTest : PostgresTestBase() {
                 users(object : entkt.runtime.privacy.EntityPolicy<User, entkt.integrationtest.ent.UserPolicyScope> {
                     override fun configure(scope: entkt.integrationtest.ent.UserPolicyScope) = scope.run {
                         privacy {
-                            load(entkt.integrationtest.ent.UserLoadPrivacyRule { context, _ ->
+                            load(entkt.runtime.privacy.PrivacyRule { context, _ ->
                                 loadContexts += context.viewerContext
                                 entkt.runtime.privacy.PrivacyDecision.Allow
                             })
@@ -91,7 +91,7 @@ class ReadInterceptorRound3FixesIntegrationTest : PostgresTestBase() {
                 articles(object : entkt.runtime.privacy.EntityPolicy<Article, entkt.integrationtest.ent.ArticlePolicyScope> {
                     override fun configure(scope: entkt.integrationtest.ent.ArticlePolicyScope) = scope.run {
                         privacy {
-                            load(entkt.integrationtest.ent.ArticleLoadPrivacyRule { context, _ ->
+                            load(entkt.runtime.privacy.PrivacyRule { context, _ ->
                                 loadContexts += context.viewerContext
                                 entkt.runtime.privacy.PrivacyDecision.Allow
                             })
@@ -326,12 +326,12 @@ class ReadInterceptorRound3FixesIntegrationTest : PostgresTestBase() {
             policies {
                 articles(object : entkt.runtime.privacy.EntityPolicy<Article, entkt.integrationtest.ent.ArticlePolicyScope> {
                     override fun configure(scope: entkt.integrationtest.ent.ArticlePolicyScope) = scope.run {
-                        privacy { load(entkt.integrationtest.ent.ArticleLoadPrivacyRule { _, _ -> entkt.runtime.privacy.PrivacyDecision.Allow }) }
+                        privacy { load(entkt.runtime.privacy.PrivacyRule { _, _ -> entkt.runtime.privacy.PrivacyDecision.Allow }) }
                     }
                 })
                 users(object : entkt.runtime.privacy.EntityPolicy<User, entkt.integrationtest.ent.UserPolicyScope> {
                     override fun configure(scope: entkt.integrationtest.ent.UserPolicyScope) = scope.run {
-                        privacy { load(entkt.integrationtest.ent.UserLoadPrivacyRule { _, _ -> entkt.runtime.privacy.PrivacyDecision.Deny("user is hidden") }) }
+                        privacy { load(entkt.runtime.privacy.PrivacyRule { _, _ -> entkt.runtime.privacy.PrivacyDecision.Deny("user is hidden") }) }
                     }
                 })
             }
@@ -372,7 +372,7 @@ class ReadInterceptorRound3FixesIntegrationTest : PostgresTestBase() {
                 articles(object : entkt.runtime.privacy.EntityPolicy<Article, entkt.integrationtest.ent.ArticlePolicyScope> {
                     override fun configure(scope: entkt.integrationtest.ent.ArticlePolicyScope) = scope.run {
                         privacy {
-                            load(entkt.integrationtest.ent.ArticleLoadPrivacyRule { _, item ->
+                            load(entkt.runtime.privacy.PrivacyRule { _, item ->
                                 if (item.published) entkt.runtime.privacy.PrivacyDecision.Allow
                                 else entkt.runtime.privacy.PrivacyDecision.Deny("draft")
                             })
@@ -381,7 +381,7 @@ class ReadInterceptorRound3FixesIntegrationTest : PostgresTestBase() {
                 })
                 users(object : entkt.runtime.privacy.EntityPolicy<User, entkt.integrationtest.ent.UserPolicyScope> {
                     override fun configure(scope: entkt.integrationtest.ent.UserPolicyScope) = scope.run {
-                        privacy { load(entkt.integrationtest.ent.UserLoadPrivacyRule { _, _ -> entkt.runtime.privacy.PrivacyDecision.Allow }) }
+                        privacy { load(entkt.runtime.privacy.PrivacyRule { _, _ -> entkt.runtime.privacy.PrivacyDecision.Allow }) }
                     }
                 })
             }

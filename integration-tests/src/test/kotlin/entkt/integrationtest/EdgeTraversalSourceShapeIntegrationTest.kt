@@ -1,17 +1,16 @@
 package entkt.integrationtest
 
 import entkt.integrationtest.ent.Article
-import entkt.integrationtest.ent.ArticleLoadPrivacyRule
 import entkt.integrationtest.ent.ArticlePolicyScope
 import entkt.integrationtest.ent.EntClient
 import entkt.integrationtest.ent.Post
 import entkt.integrationtest.ent.Tag
 import entkt.integrationtest.ent.User
-import entkt.integrationtest.ent.UserLoadPrivacyRule
 import entkt.integrationtest.ent.UserPolicyScope
 import entkt.integrationtest.support.PostgresTestBase
 import entkt.postgres.PostgresDriver
 import entkt.runtime.privacy.EntityPolicy
+import entkt.runtime.privacy.PrivacyRule
 import entkt.runtime.privacy.ViewerContext
 import entkt.runtime.privacy.PrivacyDecision
 import entkt.runtime.privacy.allowAll
@@ -412,7 +411,7 @@ class EdgeTraversalSourceShapeIntegrationTest : PostgresTestBase() {
 private val DenyAllUserLoads = object : EntityPolicy<User, UserPolicyScope> {
     override fun configure(scope: UserPolicyScope) = scope.run {
         privacy {
-            load(UserLoadPrivacyRule { _, _ -> PrivacyDecision.Deny("no user loads") })
+            load(PrivacyRule { _, _ -> PrivacyDecision.Deny("no user loads") })
         }
     }
 }
@@ -432,7 +431,7 @@ private val AllowAllArticleLoads = object : EntityPolicy<Article, ArticlePolicyS
 private val PublishedOnlyArticleLoads = object : EntityPolicy<Article, ArticlePolicyScope> {
     override fun configure(scope: ArticlePolicyScope) = scope.run {
         privacy {
-            load(ArticleLoadPrivacyRule { _, item ->
+            load(PrivacyRule { _, item ->
                 if (item.published) PrivacyDecision.Allow else PrivacyDecision.Continue
             })
         }

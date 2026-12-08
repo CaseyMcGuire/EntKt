@@ -44,28 +44,29 @@ class PrivacyReadClientCompileTest {
             .toCompileTestSources()
     }
 
-    private fun ruleSnippet(body: String, ruleType: String = "CarLoadPrivacyRule"): SourceFile = SourceFile.kotlin(
+    private fun ruleSnippet(body: String, itemType: String = "Car"): SourceFile = SourceFile.kotlin(
         "PrivacyRuleSnippet.kt",
         """
         package com.example.app
 
-        import com.example.ent.$ruleType
+        import com.example.ent.$itemType
         import com.example.ent.ReadOnlyEntClient
         import entkt.runtime.privacy.PrivacyDecision
+        import entkt.runtime.privacy.PrivacyRule
         import com.example.auth.AppViewer
         import entkt.runtime.privacy.ViewerContext
         import entkt.runtime.result.visibleOrNull
         import java.util.UUID
 
-        val rule = $ruleType { ctx, _ ->
+        val rule = PrivacyRule<AppViewer, ReadOnlyEntClient, $itemType> { ctx, _ ->
             $body
             PrivacyDecision.Continue
         }
         """.trimIndent(),
     )
 
-    private fun assertUnresolved(member: String, body: String, ruleType: String = "CarLoadPrivacyRule") {
-        val result = compileSources(generatedSources() + ruleSnippet(body, ruleType))
+    private fun assertUnresolved(member: String, body: String, itemType: String = "Car") {
+        val result = compileSources(generatedSources() + ruleSnippet(body, itemType))
         assertNotEquals(
             KotlinCompilation.ExitCode.OK,
             result.exitCode,
@@ -176,26 +177,28 @@ class PrivacyReadClientCompileTest {
                 """
                 package com.example.app
 
-                import com.example.ent.CarLoadPrivacyRule
-                import com.example.ent.CarCreatePrivacyRule
-                import com.example.ent.CarUpdatePrivacyRule
-                import com.example.ent.CarDeletePrivacyRule
+                import com.example.auth.AppViewer
+                import com.example.ent.Car
+                import com.example.ent.CarDeleteRuleInput
+                import com.example.ent.CarUpdateRuleInput
+                import com.example.ent.CarWriteCandidate
                 import com.example.ent.ReadOnlyEntClient
                 import entkt.runtime.privacy.PrivacyDecision
+                import entkt.runtime.privacy.PrivacyRule
 
-                val load = CarLoadPrivacyRule { ctx, _ ->
+                val load = PrivacyRule<AppViewer, ReadOnlyEntClient, Car> { ctx, _ ->
                     val t: ReadOnlyEntClient = ctx.client
                     PrivacyDecision.Continue
                 }
-                val create = CarCreatePrivacyRule { ctx, _ ->
+                val create = PrivacyRule<AppViewer, ReadOnlyEntClient, CarWriteCandidate> { ctx, _ ->
                     val t: ReadOnlyEntClient = ctx.client
                     PrivacyDecision.Continue
                 }
-                val update = CarUpdatePrivacyRule { ctx, _ ->
+                val update = PrivacyRule<AppViewer, ReadOnlyEntClient, CarUpdateRuleInput> { ctx, _ ->
                     val t: ReadOnlyEntClient = ctx.client
                     PrivacyDecision.Continue
                 }
-                val delete = CarDeletePrivacyRule { ctx, _ ->
+                val delete = PrivacyRule<AppViewer, ReadOnlyEntClient, CarDeleteRuleInput> { ctx, _ ->
                     val t: ReadOnlyEntClient = ctx.client
                     PrivacyDecision.Continue
                 }
@@ -211,17 +214,17 @@ class PrivacyReadClientCompileTest {
 
     @Test
     fun `create rule cannot create`() {
-        assertUnresolved("create", "ctx.client.cars.create { }", ruleType = "CarCreatePrivacyRule")
+        assertUnresolved("create", "ctx.client.cars.create { }", itemType = "CarWriteCandidate")
     }
 
     @Test
     fun `update rule cannot update`() {
-        assertUnresolved("update", "ctx.client.cars.update(1) { }", ruleType = "CarUpdatePrivacyRule")
+        assertUnresolved("update", "ctx.client.cars.update(1) { }", itemType = "CarUpdateRuleInput")
     }
 
     @Test
     fun `delete rule cannot delete`() {
-        assertUnresolved("deleteById", "ctx.client.cars.deleteById(1)", ruleType = "CarDeletePrivacyRule")
+        assertUnresolved("deleteById", "ctx.client.cars.deleteById(1)", itemType = "CarDeleteRuleInput")
     }
 
     @Test

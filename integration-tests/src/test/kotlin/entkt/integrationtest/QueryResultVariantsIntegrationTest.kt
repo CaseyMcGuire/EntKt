@@ -1,14 +1,13 @@
 package entkt.integrationtest
 
 import entkt.integrationtest.ent.Article
-import entkt.integrationtest.ent.ArticleLoadPrivacyRule
 import entkt.integrationtest.ent.ArticlePolicyScope
 import entkt.integrationtest.ent.EntClient
 import entkt.integrationtest.ent.User
-import entkt.integrationtest.ent.UserLoadPrivacyRule
 import entkt.integrationtest.ent.UserPolicyScope
 import entkt.integrationtest.support.PostgresTestBase
 import entkt.runtime.privacy.EntityPolicy
+import entkt.runtime.privacy.PrivacyRule
 import entkt.runtime.privacy.ViewerContext
 import entkt.runtime.privacy.PrivacyDecision
 import entkt.runtime.privacy.allowAll
@@ -47,7 +46,7 @@ class QueryResultVariantsIntegrationTest : PostgresTestBase() {
     private fun pinPolicy(allowedTitle: String) = object : EntityPolicy<Article, ArticlePolicyScope> {
         override fun configure(scope: ArticlePolicyScope) = scope.run {
             privacy {
-                load(ArticleLoadPrivacyRule { _, item ->
+                load(PrivacyRule { _, item ->
                     if (item.title == allowedTitle) PrivacyDecision.Allow
                     else PrivacyDecision.Deny("not '$allowedTitle'")
                 })
@@ -63,7 +62,7 @@ class QueryResultVariantsIntegrationTest : PostgresTestBase() {
 
     private val denyAllArticles = object : EntityPolicy<Article, ArticlePolicyScope> {
         override fun configure(scope: ArticlePolicyScope) = scope.run {
-            privacy { load(ArticleLoadPrivacyRule { _, _ -> PrivacyDecision.Deny("hidden") }) }
+            privacy { load(PrivacyRule { _, _ -> PrivacyDecision.Deny("hidden") }) }
         }
     }
 
@@ -185,7 +184,7 @@ class QueryResultVariantsIntegrationTest : PostgresTestBase() {
         val explodingPolicy = object : EntityPolicy<Article, ArticlePolicyScope> {
             override fun configure(scope: ArticlePolicyScope) = scope.run {
                 privacy {
-                    load(ArticleLoadPrivacyRule { _, item ->
+                    load(PrivacyRule { _, item ->
                         when (item.title) {
                             "Second" -> throw boom
                             else -> PrivacyDecision.Deny("hidden")
@@ -269,7 +268,7 @@ class QueryResultVariantsIntegrationTest : PostgresTestBase() {
         val recordingDenyPolicy = object : EntityPolicy<Article, ArticlePolicyScope> {
             override fun configure(scope: ArticlePolicyScope) = scope.run {
                 privacy {
-                    load(ArticleLoadPrivacyRule { _, item ->
+                    load(PrivacyRule { _, item ->
                         evaluated.add(item.id)
                         PrivacyDecision.Deny("hidden")
                     })

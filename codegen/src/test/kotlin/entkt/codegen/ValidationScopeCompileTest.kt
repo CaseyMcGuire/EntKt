@@ -42,25 +42,27 @@ class ValidationScopeCompileTest {
             @file:OptIn(entkt.query.EntktInternal::class)
             package com.example.app
 
-            import com.example.ent.EntityCreateBatchValidationRule
-            import com.example.ent.EntityCreateValidationRule
-            import com.example.ent.EntityDeleteBatchValidationRule
             import com.example.ent.EntityDeleteRuleInput
-            import com.example.ent.EntityDeleteValidationRule
-            import com.example.ent.EntityUpdateBatchValidationRule
             import com.example.ent.EntityUpdateRuleInput
-            import com.example.ent.EntityUpdateValidationRule
             import com.example.ent.EntityValidationScope
             import com.example.ent.EntityWriteCandidate
             import com.example.ent.ReadOnlyEntClient
+            import entkt.runtime.validation.BatchValidationRule
             import entkt.runtime.validation.EntityValidationConfig
+            import entkt.runtime.validation.ValidationRule
 
             object ValidationScopeProbe {
                 @JvmStatic
                 fun run(): String {
-                    val create = EntityCreateValidationRule { _, _ -> error("not evaluated") }
-                    val update = EntityUpdateValidationRule { _, _ -> error("not evaluated") }
-                    val delete = EntityDeleteValidationRule { _, _ -> error("not evaluated") }
+                    val create = ValidationRule<ReadOnlyEntClient, EntityWriteCandidate> { _, _ ->
+                        error("not evaluated")
+                    }
+                    val update = ValidationRule<ReadOnlyEntClient, EntityUpdateRuleInput> { _, _ ->
+                        error("not evaluated")
+                    }
+                    val delete = ValidationRule<ReadOnlyEntClient, EntityDeleteRuleInput> { _, _ ->
+                        error("not evaluated")
+                    }
                     val config = EntityValidationConfig<
                         ReadOnlyEntClient,
                         EntityWriteCandidate,
@@ -75,9 +77,12 @@ class ValidationScopeCompileTest {
                     }
 
                     val copy = config.deepCopy()
-                    val createRules: List<EntityCreateBatchValidationRule> = copy.createRules
-                    val updateRules: List<EntityUpdateBatchValidationRule> = copy.updateRules
-                    val deleteRules: List<EntityDeleteBatchValidationRule> = copy.deleteRules
+                    val createRules: List<BatchValidationRule<ReadOnlyEntClient, EntityWriteCandidate>> =
+                        copy.createRules
+                    val updateRules: List<BatchValidationRule<ReadOnlyEntClient, EntityUpdateRuleInput>> =
+                        copy.updateRules
+                    val deleteRules: List<BatchValidationRule<ReadOnlyEntClient, EntityDeleteRuleInput>> =
+                        copy.deleteRules
                     check(createRules.single() === create)
                     check(updateRules.single() === update)
                     check(deleteRules.single() === delete)

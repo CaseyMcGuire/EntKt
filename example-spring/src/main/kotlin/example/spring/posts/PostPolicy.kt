@@ -2,18 +2,15 @@ package example.spring.posts
 
 import entkt.runtime.privacy.EntityPolicy
 import entkt.runtime.privacy.PrivacyDecision
+import entkt.runtime.privacy.PrivacyRule
 import entkt.runtime.privacy.PrivacyRuleContext
 import entkt.runtime.validation.maxLength
 import entkt.runtime.validation.minLength
 import example.ent.ReadOnlyEntClient
 import example.ent.PostWriteCandidate
-import example.ent.PostCreatePrivacyRule
 import example.ent.PostDeleteRuleInput
-import example.ent.PostDeletePrivacyRule
-import example.ent.PostLoadPrivacyRule
 import example.ent.PostPolicyScope
 import example.ent.PostUpdateRuleInput
-import example.ent.PostUpdatePrivacyRule
 import example.ent.Post
 import example.spring.auth.AppViewer
 
@@ -36,7 +33,7 @@ object PostPolicy : EntityPolicy<Post, PostPolicyScope> {
 }
 
 /** Published posts are visible to everyone. */
-class AllowPublishedPosts : PostLoadPrivacyRule {
+class AllowPublishedPosts : PrivacyRule<AppViewer, ReadOnlyEntClient, Post> {
     override fun run(
         context: PrivacyRuleContext<AppViewer, ReadOnlyEntClient>,
         item: Post,
@@ -46,7 +43,7 @@ class AllowPublishedPosts : PostLoadPrivacyRule {
 }
 
 /** Unpublished posts are visible to their author. */
-class AllowAuthorLoad : PostLoadPrivacyRule {
+class AllowAuthorLoad : PrivacyRule<AppViewer, ReadOnlyEntClient, Post> {
     override fun run(
         context: PrivacyRuleContext<AppViewer, ReadOnlyEntClient>,
         item: Post,
@@ -58,7 +55,7 @@ class AllowAuthorLoad : PostLoadPrivacyRule {
 }
 
 /** Any authenticated user can create posts; anonymous callers are denied. */
-class RequireAuthToCreate : PostCreatePrivacyRule {
+class RequireAuthToCreate : PrivacyRule<AppViewer, ReadOnlyEntClient, PostWriteCandidate> {
     override fun run(
         context: PrivacyRuleContext<AppViewer, ReadOnlyEntClient>,
         item: PostWriteCandidate,
@@ -68,7 +65,7 @@ class RequireAuthToCreate : PostCreatePrivacyRule {
 }
 
 /** Only the author can update their post. */
-class AllowAuthorUpdate : PostUpdatePrivacyRule {
+class AllowAuthorUpdate : PrivacyRule<AppViewer, ReadOnlyEntClient, PostUpdateRuleInput> {
     override fun run(
         context: PrivacyRuleContext<AppViewer, ReadOnlyEntClient>,
         item: PostUpdateRuleInput,
@@ -81,7 +78,7 @@ class AllowAuthorUpdate : PostUpdatePrivacyRule {
 }
 
 /** Only the author can delete their post. */
-class AllowAuthorDelete : PostDeletePrivacyRule {
+class AllowAuthorDelete : PrivacyRule<AppViewer, ReadOnlyEntClient, PostDeleteRuleInput> {
     override fun run(
         context: PrivacyRuleContext<AppViewer, ReadOnlyEntClient>,
         item: PostDeleteRuleInput,

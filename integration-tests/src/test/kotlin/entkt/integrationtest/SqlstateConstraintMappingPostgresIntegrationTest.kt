@@ -1,15 +1,14 @@
 package entkt.integrationtest
 
 import entkt.integrationtest.ent.Article
-import entkt.integrationtest.ent.ArticleLoadPrivacyRule
 import entkt.integrationtest.ent.ArticlePolicyScope
 import entkt.integrationtest.ent.EntClient
 import entkt.integrationtest.ent.User
-import entkt.integrationtest.ent.UserLoadPrivacyRule
 import entkt.integrationtest.ent.UserPolicyScope
 import entkt.postgres.PostgresDriver
 import entkt.runtime.privacy.EntityPolicy
 import entkt.runtime.privacy.PrivacyDecision
+import entkt.runtime.privacy.PrivacyRule
 import entkt.runtime.result.EntConstraintViolationException
 import entkt.runtime.result.EntOperation
 import entkt.runtime.result.MutationResult
@@ -70,13 +69,13 @@ class SqlstateConstraintMappingPostgresIntegrationTest {
 
     private object AllowAllArticles : EntityPolicy<Article, ArticlePolicyScope> {
         override fun configure(scope: ArticlePolicyScope) = scope.run {
-            privacy { load(ArticleLoadPrivacyRule { _, _ -> PrivacyDecision.Allow }) }
+            privacy { load(PrivacyRule { _, _ -> PrivacyDecision.Allow }) }
         }
     }
 
     private object OpenUser : EntityPolicy<User, UserPolicyScope> {
         override fun configure(scope: UserPolicyScope) = scope.run {
-            privacy { load(UserLoadPrivacyRule { _, _ -> PrivacyDecision.Allow }) }
+            privacy { load(PrivacyRule { _, _ -> PrivacyDecision.Allow }) }
         }
     }
 

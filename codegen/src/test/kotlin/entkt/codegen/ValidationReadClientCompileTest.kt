@@ -40,13 +40,14 @@ class ValidationReadClientCompileTest {
         """
         package com.example.app
 
-        import com.example.ent.CarCreateValidationRule
+        import com.example.ent.CarWriteCandidate
         import com.example.ent.ReadOnlyEntClient
         import entkt.runtime.result.visibleOrNull
         import entkt.runtime.validation.ValidationDecision
+        import entkt.runtime.validation.ValidationRule
         import java.util.UUID
 
-        val rule = CarCreateValidationRule { ctx, _ ->
+        val rule = ValidationRule<ReadOnlyEntClient, CarWriteCandidate> { ctx, _ ->
             $body
             ValidationDecision.Valid
         }

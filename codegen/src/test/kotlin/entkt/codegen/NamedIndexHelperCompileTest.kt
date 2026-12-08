@@ -114,7 +114,7 @@ class NamedIndexHelperCompileTest {
                     val policy = object : EntityPolicy<TestCase, TestCasePolicyScope> {
                         override fun configure(scope: TestCasePolicyScope) = scope.run {
                             privacy {
-                                load(TestCaseLoadPrivacyRule { _, entity ->
+                                load(PrivacyRule { _, entity ->
                                     privacyCalls++
                                     assertEquals(42L, entity.id)
                                     if (allow) PrivacyDecision.Allow else PrivacyDecision.Deny("hidden")

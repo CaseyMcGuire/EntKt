@@ -1,7 +1,6 @@
 package entkt.integrationtest
 
 import entkt.integrationtest.ent.Article
-import entkt.integrationtest.ent.ArticleLoadPrivacyRule
 import entkt.integrationtest.ent.ArticlePolicyScope
 import entkt.integrationtest.ent.ArticleQueryScope
 import entkt.integrationtest.ent.EntClient
@@ -12,6 +11,7 @@ import entkt.integrationtest.support.PostgresTestBase
 import entkt.integrationtest.support.RecordingDriver
 import entkt.runtime.privacy.EntityPolicy
 import entkt.runtime.privacy.PrivacyDecision
+import entkt.runtime.privacy.PrivacyRule
 import entkt.runtime.privacy.ViewerContext
 import entkt.runtime.privacy.allowAll
 import entkt.runtime.query.EdgeLoad
@@ -210,7 +210,7 @@ class EdgeLoadConfigurationIntegrationTest : PostgresTestBase() {
                 })
                 articles(object : EntityPolicy<Article, ArticlePolicyScope> {
                     override fun configure(scope: ArticlePolicyScope) = scope.run {
-                        privacy { load(ArticleLoadPrivacyRule { _, _ -> PrivacyDecision.Deny("hidden") }) }
+                        privacy { load(PrivacyRule { _, _ -> PrivacyDecision.Deny("hidden") }) }
                     }
                 })
             }

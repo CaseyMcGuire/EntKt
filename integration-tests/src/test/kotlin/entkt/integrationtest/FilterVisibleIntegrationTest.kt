@@ -3,19 +3,16 @@ package entkt.integrationtest
 import entkt.integrationtest.ent.EntClient
 import entkt.integrationtest.ent.ReadOnlyEntClient
 import entkt.integrationtest.ent.Note
-import entkt.integrationtest.ent.NoteLoadPrivacyRule
 import entkt.integrationtest.ent.NotePolicyScope
 import entkt.integrationtest.ent.Post
-import entkt.integrationtest.ent.PostLoadPrivacyRule
 import entkt.integrationtest.ent.PostPolicyScope
 import entkt.integrationtest.ent.Tag
-import entkt.integrationtest.ent.TagLoadPrivacyRule
 import entkt.integrationtest.ent.TagPolicyScope
 import entkt.integrationtest.ent.User
-import entkt.integrationtest.ent.UserLoadPrivacyRule
 import entkt.integrationtest.ent.UserPolicyScope
 import entkt.integrationtest.support.PostgresTestBase
 import entkt.runtime.privacy.EntityPolicy
+import entkt.runtime.privacy.PrivacyRule
 import entkt.runtime.privacy.ViewerContext
 import entkt.runtime.privacy.PrivacyDecision
 import entkt.runtime.privacy.allowAll
@@ -64,7 +61,7 @@ class FilterVisibleIntegrationTest : PostgresTestBase() {
                 notes(openNotes())
                 users(object : EntityPolicy<User, UserPolicyScope> {
                     override fun configure(scope: UserPolicyScope) = scope.run {
-                        privacy { load(UserLoadPrivacyRule { _, _ -> PrivacyDecision.Deny("author hidden") }) }
+                        privacy { load(PrivacyRule { _, _ -> PrivacyDecision.Deny("author hidden") }) }
                     }
                 })
             }
@@ -184,7 +181,7 @@ class FilterVisibleIntegrationTest : PostgresTestBase() {
                 posts(object : EntityPolicy<Post, PostPolicyScope> {
                     override fun configure(scope: PostPolicyScope) = scope.run {
                         privacy {
-                            load(PostLoadPrivacyRule { _, item ->
+                            load(PrivacyRule { _, item ->
                                 if (item.title == "P2-hidden") PrivacyDecision.Deny("post hidden")
                                 else PrivacyDecision.Allow
                             })
@@ -227,7 +224,7 @@ class FilterVisibleIntegrationTest : PostgresTestBase() {
             policies {
                 notes(object : EntityPolicy<Note, NotePolicyScope> {
                     override fun configure(scope: NotePolicyScope) = scope.run {
-                        privacy { load(NoteLoadPrivacyRule { _, _ -> PrivacyDecision.Deny("note hidden") }) }
+                        privacy { load(PrivacyRule { _, _ -> PrivacyDecision.Deny("note hidden") }) }
                     }
                 })
                 users(object : EntityPolicy<User, UserPolicyScope> {
@@ -261,7 +258,7 @@ class FilterVisibleIntegrationTest : PostgresTestBase() {
                 posts(openPosts())
                 tags(object : EntityPolicy<Tag, TagPolicyScope> {
                     override fun configure(scope: TagPolicyScope) = scope.run {
-                        privacy { load(TagLoadPrivacyRule { _, _ -> throw boom }) }
+                        privacy { load(PrivacyRule { _, _ -> throw boom }) }
                     }
                 })
             }
@@ -291,7 +288,7 @@ class FilterVisibleIntegrationTest : PostgresTestBase() {
                 tags(object : EntityPolicy<Tag, TagPolicyScope> {
                     override fun configure(scope: TagPolicyScope) = scope.run {
                         privacy {
-                            load(TagLoadPrivacyRule { _, item ->
+                            load(PrivacyRule { _, item ->
                                 evaluated.add(item.name)
                                 if (item.name == hidden) PrivacyDecision.Deny("tag hidden")
                                 else PrivacyDecision.Allow

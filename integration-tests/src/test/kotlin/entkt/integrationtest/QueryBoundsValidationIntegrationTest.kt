@@ -1,18 +1,17 @@
 package entkt.integrationtest
 
 import entkt.integrationtest.ent.Article
-import entkt.integrationtest.ent.ArticleLoadPrivacyRule
 import entkt.integrationtest.ent.ArticlePolicyScope
 import entkt.integrationtest.ent.EntClient
 import entkt.integrationtest.ent.Post
 import entkt.integrationtest.ent.User
-import entkt.integrationtest.ent.UserLoadPrivacyRule
 import entkt.integrationtest.ent.UserPolicyScope
 import entkt.integrationtest.support.PostgresTestBase
 import entkt.query.OrderField
 import entkt.query.Predicate
 import entkt.runtime.driver.DatabaseDriver
 import entkt.runtime.privacy.EntityPolicy
+import entkt.runtime.privacy.PrivacyRule
 import entkt.runtime.privacy.ViewerContext
 import entkt.runtime.privacy.PrivacyDecision
 import entkt.runtime.query.QueryInterceptor
@@ -45,13 +44,13 @@ class QueryBoundsValidationIntegrationTest : PostgresTestBase() {
 
     private object AllowAllArticles : EntityPolicy<Article, ArticlePolicyScope> {
         override fun configure(scope: ArticlePolicyScope) = scope.run {
-            privacy { load(ArticleLoadPrivacyRule { _, _ -> PrivacyDecision.Allow }) }
+            privacy { load(PrivacyRule { _, _ -> PrivacyDecision.Allow }) }
         }
     }
 
     private object OpenUser : EntityPolicy<User, UserPolicyScope> {
         override fun configure(scope: UserPolicyScope) = scope.run {
-            privacy { load(UserLoadPrivacyRule { _, _ -> PrivacyDecision.Allow }) }
+            privacy { load(PrivacyRule { _, _ -> PrivacyDecision.Allow }) }
         }
     }
 
@@ -203,7 +202,7 @@ class QueryBoundsValidationIntegrationTest : PostgresTestBase() {
 
     private object DeniedUsers : EntityPolicy<User, UserPolicyScope> {
         override fun configure(scope: UserPolicyScope) = scope.run {
-            privacy { load(UserLoadPrivacyRule { _, _ -> PrivacyDecision.Deny("user is hidden") }) }
+            privacy { load(PrivacyRule { _, _ -> PrivacyDecision.Deny("user is hidden") }) }
         }
     }
 

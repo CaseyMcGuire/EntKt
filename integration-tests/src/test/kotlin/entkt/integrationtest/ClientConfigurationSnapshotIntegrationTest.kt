@@ -6,17 +6,17 @@ import entkt.integrationtest.ent.User
 import entkt.integrationtest.ent.UserBeforeCreateState
 import entkt.integrationtest.ent.UserBeforeSaveState
 import entkt.integrationtest.ent.UserBeforeUpdateState
-import entkt.integrationtest.ent.UserCreateValidationRule
-import entkt.integrationtest.ent.UserLoadPrivacyRule
 import entkt.integrationtest.ent.UserPolicyScope
 import entkt.integrationtest.support.PostgresTestBase
 import entkt.runtime.hook.EntityHooks
 import entkt.runtime.privacy.EntityPolicy
+import entkt.runtime.privacy.PrivacyRule
 import entkt.runtime.privacy.ViewerContext
 import entkt.runtime.privacy.PrivacyDecision
 import entkt.runtime.query.QueryInterceptor
 import entkt.runtime.result.EntPrivacyDeniedException
 import entkt.runtime.validation.ValidationDecision
+import entkt.runtime.validation.ValidationRule
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -48,10 +48,10 @@ class ClientConfigurationSnapshotIntegrationTest : PostgresTestBase() {
 
         retainedHooks.beforeCreate { error("late hook must not run") }
         retainedPolicy.privacy {
-            load(UserLoadPrivacyRule { _, _ -> PrivacyDecision.Allow })
+            load(PrivacyRule { _, _ -> PrivacyDecision.Allow })
         }
         retainedPolicy.validation {
-            create(UserCreateValidationRule { _, _ ->
+            create(ValidationRule { _, _ ->
                 ValidationDecision.Invalid("late validation must not run")
             })
         }

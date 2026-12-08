@@ -2,13 +2,13 @@ package entkt.integrationtest
 
 import entkt.integrationtest.ent.EntClient
 import entkt.integrationtest.ent.User
-import entkt.integrationtest.ent.UserLoadPrivacyRule
 import entkt.integrationtest.ent.UserPolicyScope
 import entkt.integrationtest.support.PostgresTestBase
 import entkt.integrationtest.support.RecordingDriver
 import entkt.postgres.PostgresDriver
 import entkt.runtime.driver.IsolationLevel
 import entkt.runtime.privacy.EntityPolicy
+import entkt.runtime.privacy.PrivacyRule
 import entkt.runtime.privacy.ViewerContext
 import entkt.runtime.result.EntConflictException
 import entkt.runtime.result.EntConflictFailure
@@ -353,7 +353,7 @@ class TransactionConflictIntegrationTest : PostgresTestBase() {
             policies {
                 users(object : EntityPolicy<User, UserPolicyScope> {
                     override fun configure(scope: UserPolicyScope) = scope.run {
-                        privacy { load(UserLoadPrivacyRule { _, _ -> throw applicationFailure }) }
+                        privacy { load(PrivacyRule { _, _ -> throw applicationFailure }) }
                     }
                 })
             }

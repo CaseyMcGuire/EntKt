@@ -1,21 +1,19 @@
 package entkt.integrationtest
 
 import entkt.integrationtest.ent.Article
-import entkt.integrationtest.ent.ArticleCreatePrivacyRule
-import entkt.integrationtest.ent.ArticleLoadPrivacyRule
 import entkt.integrationtest.ent.ArticlePolicyScope
+import entkt.integrationtest.ent.ArticleWriteCandidate
 import entkt.integrationtest.ent.EntClient
 import entkt.integrationtest.ent.EntClientConfig
 import entkt.integrationtest.ent.ReadOnlyEntClient
 import entkt.integrationtest.ent.Membership
-import entkt.integrationtest.ent.MembershipLoadPrivacyRule
 import entkt.integrationtest.ent.MembershipPolicyScope
 import entkt.integrationtest.ent.User
-import entkt.integrationtest.ent.UserCreatePrivacyRule
-import entkt.integrationtest.ent.UserLoadPrivacyRule
 import entkt.integrationtest.ent.UserPolicyScope
+import entkt.integrationtest.ent.UserWriteCandidate
 import entkt.integrationtest.support.PostgresTestBase
 import entkt.runtime.privacy.EntityPolicy
+import entkt.runtime.privacy.PrivacyRule
 import entkt.runtime.privacy.ViewerContext
 import entkt.runtime.privacy.PrivacyDecision
 import entkt.runtime.query.QueryInterceptor
@@ -39,12 +37,14 @@ import kotlin.test.assertTrue
 // ---- Privacy rules exercising the read-only privacy client ----
 
 /** Users readable by authenticated viewers only (fail-closed otherwise). */
-private val AllowUserLoadsForAuthenticated = UserLoadPrivacyRule { context, _ ->
+private val AllowUserLoadsForAuthenticated = PrivacyRule<TestViewer, ReadOnlyEntClient, User> { context, _ ->
     if (context.viewerContext.viewer is TestViewer.User) PrivacyDecision.Allow else PrivacyDecision.Continue
 }
 
-private val AllowAllUserCreates = UserCreatePrivacyRule { _, _ -> PrivacyDecision.Allow }
-private val AllowAllArticleLoads = ArticleLoadPrivacyRule { _, _ -> PrivacyDecision.Allow }
+private val AllowAllUserCreates = PrivacyRule<TestViewer, ReadOnlyEntClient, UserWriteCandidate> { _, _ ->
+    PrivacyDecision.Allow
+}
+private val AllowAllArticleLoads = PrivacyRule<TestViewer, ReadOnlyEntClient, Article> { _, _ -> PrivacyDecision.Allow }
 
 /**
  * Graph-reading load rule on the throwing projection. The explicit
@@ -55,14 +55,14 @@ private val AllowAllArticleLoads = ArticleLoadPrivacyRule { _, _ -> PrivacyDecis
  * `getOrThrow`), which the outer root terminal then captures as its
  * own `ReadResult.Failed` — not the row.
  */
-private val AllowIfAuthorReadable = ArticleLoadPrivacyRule { context, item ->
+private val AllowIfAuthorReadable = PrivacyRule<TestViewer, ReadOnlyEntClient, Article> { context, item ->
     val client: ReadOnlyEntClient = context.client
     if (client.users.findById(context.viewerContext, item.authorId).getOrThrow() != null) PrivacyDecision.Allow
     else PrivacyDecision.Continue
 }
 
 /** Same invariant on the filtering projection: root denial collapses to null. */
-private val AllowIfAuthorVisiblyReadable = ArticleLoadPrivacyRule { context, item ->
+private val AllowIfAuthorVisiblyReadable = PrivacyRule<TestViewer, ReadOnlyEntClient, Article> { context, item ->
     if (context.client.users.findById(context.viewerContext, item.authorId).visibleOrNull().getOrThrow() != null) {
         PrivacyDecision.Allow
     } else {
@@ -71,7 +71,7 @@ private val AllowIfAuthorVisiblyReadable = ArticleLoadPrivacyRule { context, ite
 }
 
 /** Create rule that reads the graph — the transaction-scoping probe. */
-private val AuthorRowMustExist = ArticleCreatePrivacyRule { context, item ->
+private val AuthorRowMustExist = PrivacyRule<TestViewer, ReadOnlyEntClient, ArticleWriteCandidate> { context, item ->
     if (context.client.users.findById(context.viewerContext, item.authorId).getOrThrow() != null) PrivacyDecision.Allow
     else PrivacyDecision.Deny("author row not found")
 }
@@ -86,7 +86,7 @@ private val AuthorRowMustExist = ArticleCreatePrivacyRule { context, item ->
  * cannot re-enter this rule; the traversal's group source rows are
  * structural and never materialize.)
  */
-private val MembersReachableViaEdgesUnlockArticles = ArticleLoadPrivacyRule { context, _ ->
+private val MembersReachableViaEdgesUnlockArticles = PrivacyRule<TestViewer, ReadOnlyEntClient, Article> { context, _ ->
     val memberships = context.client.memberships.query { loadUser() }.all(context.viewerContext).getOrThrow()
     val traversedMember = context.client.groups.query { }.queryUsers().firstOrNull(context.viewerContext).getOrThrow()
     val indexedMember = context.client.users.indexes.email("alice@test.com").find(context.viewerContext).getOrThrow()
@@ -102,7 +102,7 @@ private val MembersReachableViaEdgesUnlockArticles = ArticleLoadPrivacyRule { co
  * explicit bypass context skips user LOAD privacy, which also avoids
  * recursively entering user LOAD rules.
  */
-private val BypassUserExistsRule = ArticleLoadPrivacyRule { context, _ ->
+private val BypassUserExistsRule = PrivacyRule<TestViewer, ReadOnlyEntClient, Article> { context, _ ->
     val user = context.client.users.query { }
         .firstOrNull(testBypassContext("privacy rule user existence"))
         .getOrThrow()
@@ -156,7 +156,9 @@ private object BypassUserExistsArticlePolicy : EntityPolicy<Article, ArticlePoli
 
 // ---- Predicate-inference limitation pin ----
 
-private val AllowAllMembershipLoads = MembershipLoadPrivacyRule { _, _ -> PrivacyDecision.Allow }
+private val AllowAllMembershipLoads = PrivacyRule<TestViewer, ReadOnlyEntClient, Membership> { _, _ ->
+    PrivacyDecision.Allow
+}
 
 /**
  * Documented-limitation pin (Privacy Limitations → Predicate-Based
@@ -167,7 +169,7 @@ private val AllowAllMembershipLoads = MembershipLoadPrivacyRule { _, _ -> Privac
  * future change (e.g. edge-derived LOAD privacy) flips this
  * deliberately, not by accident.
  */
-private val SecretMemberEmailUnlocksArticles = ArticleLoadPrivacyRule { context, _ ->
+private val SecretMemberEmailUnlocksArticles = PrivacyRule<TestViewer, ReadOnlyEntClient, Article> { context, _ ->
     val secretMembership = context.client.memberships.query {
         where(Membership.user.has { where(User.email.eq("alice@test.com")) })
     }.firstOrNull(context.viewerContext).getOrThrow()
@@ -363,7 +365,7 @@ class PrivacyReadClientIntegrationTest : PostgresTestBase() {
     @Test
     fun `privacy rules can aggregate bypass-loaded entities in Kotlin`() {
         val captured = mutableListOf<ReadResult<String?>>()
-        val storageAggregateRule = ArticleLoadPrivacyRule { context, _ ->
+        val storageAggregateRule = PrivacyRule<TestViewer, ReadOnlyEntClient, Article> { context, _ ->
             val minimumEmail = context.client.users.query { }
                 .all(testBypassContext("privacy rule minimum user email"))
                 .getOrThrow()
@@ -471,7 +473,7 @@ class PrivacyReadClientIntegrationTest : PostgresTestBase() {
         val release = CountDownLatch(1)
         val seenClients = ConcurrentLinkedQueue<ReadOnlyEntClient>()
         val seenContexts = ConcurrentLinkedQueue<ViewerContext<TestViewer>>()
-        val concurrentRule = ArticleLoadPrivacyRule { context, _ ->
+        val concurrentRule = PrivacyRule<TestViewer, ReadOnlyEntClient, Article> { context, _ ->
             seenClients.add(context.client)
             seenContexts.add(context.viewerContext)
             ready.countDown()

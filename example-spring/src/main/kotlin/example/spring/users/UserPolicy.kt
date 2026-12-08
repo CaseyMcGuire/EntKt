@@ -2,6 +2,7 @@ package example.spring.users
 
 import entkt.runtime.privacy.EntityPolicy
 import entkt.runtime.privacy.PrivacyDecision
+import entkt.runtime.privacy.PrivacyRule
 import entkt.runtime.privacy.PrivacyRuleContext
 import entkt.runtime.privacy.allowAll
 import entkt.runtime.validation.max
@@ -11,10 +12,8 @@ import entkt.runtime.validation.minLength
 import example.ent.ReadOnlyEntClient
 import example.ent.User
 import example.ent.UserDeleteRuleInput
-import example.ent.UserDeletePrivacyRule
 import example.ent.UserPolicyScope
 import example.ent.UserUpdateRuleInput
-import example.ent.UserUpdatePrivacyRule
 import example.ent.UserWriteCandidate
 import example.spring.auth.AppViewer
 
@@ -41,7 +40,7 @@ object UserPolicy : EntityPolicy<User, UserPolicyScope> {
 }
 
 /** Only the user themselves can update their profile. */
-class AllowSelfUpdate : UserUpdatePrivacyRule {
+class AllowSelfUpdate : PrivacyRule<AppViewer, ReadOnlyEntClient, UserUpdateRuleInput> {
     override fun run(
         context: PrivacyRuleContext<AppViewer, ReadOnlyEntClient>,
         item: UserUpdateRuleInput,
@@ -54,7 +53,7 @@ class AllowSelfUpdate : UserUpdatePrivacyRule {
 }
 
 /** Only the user themselves can delete their account. */
-class AllowSelfDelete : UserDeletePrivacyRule {
+class AllowSelfDelete : PrivacyRule<AppViewer, ReadOnlyEntClient, UserDeleteRuleInput> {
     override fun run(
         context: PrivacyRuleContext<AppViewer, ReadOnlyEntClient>,
         item: UserDeleteRuleInput,

@@ -37,15 +37,17 @@ class ReadOnlyEntClientCompileTest {
                 """
                 package com.example.app
 
-                import com.example.ent.CarCreateValidationRule
-                import com.example.ent.CarLoadPrivacyRule
+                import com.example.ent.Car
+                import com.example.ent.CarWriteCandidate
                 import com.example.ent.ReadOnlyEntClient
                 import com.example.auth.AppViewer
                 import entkt.runtime.privacy.PrivacyDecision
+                import entkt.runtime.privacy.PrivacyRule
                 import entkt.runtime.privacy.PrivacyRuleContext
                 import entkt.runtime.privacy.ViewerContext
                 import entkt.runtime.rule.EntRuleClient
                 import entkt.runtime.validation.ValidationDecision
+                import entkt.runtime.validation.ValidationRule
                 import entkt.runtime.validation.ValidationRuleContext
 
                 fun <Client : EntRuleClient> clientFrom(context: PrivacyRuleContext<AppViewer, Client>): Client =
@@ -57,12 +59,12 @@ class ReadOnlyEntClientCompileTest {
                 fun anyCarExists(client: ReadOnlyEntClient, viewerContext: ViewerContext<AppViewer>): Boolean =
                     client.cars.query { }.firstOrNull(viewerContext).getOrThrow() != null
 
-                val validation = CarCreateValidationRule { ctx, _ ->
+                val validation = ValidationRule<ReadOnlyEntClient, CarWriteCandidate> { ctx, _ ->
                     val client: ReadOnlyEntClient = clientFrom(ctx)
                     anyCarExists(client, ctx.readViewerContext)
                     ValidationDecision.Valid
                 }
-                val privacy = CarLoadPrivacyRule { ctx, _ ->
+                val privacy = PrivacyRule<AppViewer, ReadOnlyEntClient, Car> { ctx, _ ->
                     val client: ReadOnlyEntClient = clientFrom(ctx)
                     anyCarExists(client, ctx.viewerContext)
                     PrivacyDecision.Continue

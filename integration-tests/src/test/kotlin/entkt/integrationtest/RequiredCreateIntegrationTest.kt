@@ -1,9 +1,6 @@
 package entkt.integrationtest
 
 import entkt.integrationtest.ent.Article
-import entkt.integrationtest.ent.ArticleCreatePrivacyRule
-import entkt.integrationtest.ent.ArticleCreateValidationRule
-import entkt.integrationtest.ent.ArticleLoadPrivacyRule
 import entkt.integrationtest.ent.ArticlePolicyScope
 import entkt.integrationtest.ent.CalendarEvent
 import entkt.integrationtest.ent.EntClient
@@ -12,11 +9,13 @@ import entkt.integrationtest.support.PostgresTestBase
 import entkt.runtime.mutation.FieldPatch
 import entkt.runtime.privacy.EntityPolicy
 import entkt.runtime.privacy.PrivacyDecision
+import entkt.runtime.privacy.PrivacyRule
 import entkt.runtime.privacy.ViewerContext
 import entkt.runtime.result.EntValidationException
 import entkt.runtime.result.MutationResult
 import entkt.runtime.result.MutationWriteState
 import entkt.runtime.validation.ValidationDecision
+import entkt.runtime.validation.ValidationRule
 import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -58,20 +57,20 @@ class RequiredCreateIntegrationTest : PostgresTestBase() {
         val policy = object : EntityPolicy<Article, ArticlePolicyScope> {
             override fun configure(scope: ArticlePolicyScope) = scope.run {
                 privacy {
-                    create(ArticleCreatePrivacyRule { _, candidate ->
+                    create(PrivacyRule { _, candidate ->
                         events += "privacy"
                         assertEquals("beforeCreate", candidate.title)
                         assertFalse(candidate.published)
                         PrivacyDecision.Allow
                     })
-                    load(ArticleLoadPrivacyRule { _, entity ->
+                    load(PrivacyRule { _, entity ->
                         events += "load"
                         assertEquals("beforeCreate", entity.title)
                         PrivacyDecision.Allow
                     })
                 }
                 validation {
-                    create(ArticleCreateValidationRule { _, candidate ->
+                    create(ValidationRule { _, candidate ->
                         events += "validation"
                         assertEquals("beforeCreate", candidate.title)
                         ValidationDecision.Valid

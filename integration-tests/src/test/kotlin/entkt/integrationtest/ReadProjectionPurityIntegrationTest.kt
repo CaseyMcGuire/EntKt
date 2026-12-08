@@ -1,15 +1,14 @@
 package entkt.integrationtest
 
 import entkt.integrationtest.ent.Article
-import entkt.integrationtest.ent.ArticleLoadPrivacyRule
 import entkt.integrationtest.ent.ArticlePolicyScope
 import entkt.integrationtest.ent.EntClient
 import entkt.integrationtest.ent.User
-import entkt.integrationtest.ent.UserLoadPrivacyRule
 import entkt.integrationtest.ent.UserPolicyScope
 import entkt.integrationtest.support.PostgresTestBase
 import entkt.integrationtest.support.RecordingDriver
 import entkt.runtime.privacy.EntityPolicy
+import entkt.runtime.privacy.PrivacyRule
 import entkt.runtime.privacy.ViewerContext
 import entkt.runtime.privacy.PrivacyDecision
 import entkt.runtime.result.EntPrivacyDeniedException
@@ -38,19 +37,19 @@ class ReadProjectionPurityIntegrationTest : PostgresTestBase() {
 
     private object AllowAll : EntityPolicy<Article, ArticlePolicyScope> {
         override fun configure(scope: ArticlePolicyScope) = scope.run {
-            privacy { load(ArticleLoadPrivacyRule { _, _ -> PrivacyDecision.Allow }) }
+            privacy { load(PrivacyRule { _, _ -> PrivacyDecision.Allow }) }
         }
     }
 
     private val denyArticles = object : EntityPolicy<Article, ArticlePolicyScope> {
         override fun configure(scope: ArticlePolicyScope) = scope.run {
-            privacy { load(ArticleLoadPrivacyRule { _, _ -> PrivacyDecision.Deny("hidden") }) }
+            privacy { load(PrivacyRule { _, _ -> PrivacyDecision.Deny("hidden") }) }
         }
     }
 
     private object OpenUser : EntityPolicy<User, UserPolicyScope> {
         override fun configure(scope: UserPolicyScope) = scope.run {
-            privacy { load(UserLoadPrivacyRule { _, _ -> PrivacyDecision.Allow }) }
+            privacy { load(PrivacyRule { _, _ -> PrivacyDecision.Allow }) }
         }
     }
 
@@ -100,7 +99,7 @@ class ReadProjectionPurityIntegrationTest : PostgresTestBase() {
         val countingDeny = object : EntityPolicy<Article, ArticlePolicyScope> {
             override fun configure(scope: ArticlePolicyScope) = scope.run {
                 privacy {
-                    load(ArticleLoadPrivacyRule { _, _ ->
+                    load(PrivacyRule { _, _ ->
                         ruleEvaluations++
                         PrivacyDecision.Deny("hidden")
                     })
@@ -145,7 +144,7 @@ class ReadProjectionPurityIntegrationTest : PostgresTestBase() {
         val policy = object : EntityPolicy<Article, ArticlePolicyScope> {
             override fun configure(scope: ArticlePolicyScope) = scope.run {
                 privacy {
-                    load(ArticleLoadPrivacyRule { _, _ ->
+                    load(PrivacyRule { _, _ ->
                         evaluations++
                         PrivacyDecision.Deny("hidden")
                     })

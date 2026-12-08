@@ -1,18 +1,16 @@
 package entkt.integrationtest
 
 import entkt.integrationtest.ent.Article
-import entkt.integrationtest.ent.ArticleLoadPrivacyRule
 import entkt.integrationtest.ent.ArticlePolicyScope
-import entkt.integrationtest.ent.ArticleUpdatePrivacyRule
 import entkt.integrationtest.ent.EntClient
 import entkt.integrationtest.ent.User
 import entkt.integrationtest.ent.UserUpdateDraft
-import entkt.integrationtest.ent.UserLoadPrivacyRule
 import entkt.integrationtest.ent.UserPolicyScope
 import entkt.integrationtest.support.PostgresTestBase
 import entkt.integrationtest.support.RecordingDriver
 import entkt.runtime.mutation.PendingUpdateMutation
 import entkt.runtime.privacy.EntityPolicy
+import entkt.runtime.privacy.PrivacyRule
 import entkt.runtime.privacy.ViewerContext
 import entkt.runtime.privacy.PrivacyDecision
 import entkt.runtime.result.EntConstraintViolationException
@@ -47,13 +45,13 @@ class UpdateResultVariantsIntegrationTest : PostgresTestBase() {
 
     private object AllowAll : EntityPolicy<Article, ArticlePolicyScope> {
         override fun configure(scope: ArticlePolicyScope) = scope.run {
-            privacy { load(ArticleLoadPrivacyRule { _, _ -> PrivacyDecision.Allow }) }
+            privacy { load(PrivacyRule { _, _ -> PrivacyDecision.Allow }) }
         }
     }
 
     private object OpenUser : EntityPolicy<User, UserPolicyScope> {
         override fun configure(scope: UserPolicyScope) = scope.run {
-            privacy { load(UserLoadPrivacyRule { _, _ -> PrivacyDecision.Allow }) }
+            privacy { load(PrivacyRule { _, _ -> PrivacyDecision.Allow }) }
         }
     }
 
@@ -281,8 +279,8 @@ class UpdateResultVariantsIntegrationTest : PostgresTestBase() {
         val denyUpdate = object : EntityPolicy<Article, ArticlePolicyScope> {
             override fun configure(scope: ArticlePolicyScope) = scope.run {
                 privacy {
-                    load(ArticleLoadPrivacyRule { _, _ -> PrivacyDecision.Allow })
-                    update(ArticleUpdatePrivacyRule { _, _ -> PrivacyDecision.Deny("update denied") })
+                    load(PrivacyRule { _, _ -> PrivacyDecision.Allow })
+                    update(PrivacyRule { _, _ -> PrivacyDecision.Deny("update denied") })
                 }
             }
         }

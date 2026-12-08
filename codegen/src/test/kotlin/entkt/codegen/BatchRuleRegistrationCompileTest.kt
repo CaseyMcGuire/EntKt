@@ -45,31 +45,31 @@ class BatchRuleRegistrationCompileTest {
         val result = compile(source("PrivacyVarargs", """
             fun register(
                 scope: WidgetPrivacyScope,
-                load: WidgetLoadBatchPrivacyRule,
-                create: WidgetCreateBatchPrivacyRule,
-                update: WidgetUpdateBatchPrivacyRule,
-                delete: WidgetDeleteBatchPrivacyRule,
+                load: BatchPrivacyRule<AppViewer, ReadOnlyEntClient, Widget>,
+                create: BatchPrivacyRule<AppViewer, ReadOnlyEntClient, WidgetWriteCandidate>,
+                update: BatchPrivacyRule<AppViewer, ReadOnlyEntClient, WidgetUpdateRuleInput>,
+                delete: BatchPrivacyRule<AppViewer, ReadOnlyEntClient, WidgetDeleteRuleInput>,
             ) {
                 scope.load()
                 scope.load(load)
                 scope.load(load, load)
                 scope.load(*arrayOf(load, load))
-                scope.load(*emptyArray<WidgetLoadBatchPrivacyRule>())
+                scope.load(*emptyArray<BatchPrivacyRule<AppViewer, ReadOnlyEntClient, Widget>>())
                 scope.create()
                 scope.create(create)
                 scope.create(create, create)
                 scope.create(*arrayOf(create, create))
-                scope.create(*emptyArray<WidgetCreateBatchPrivacyRule>())
+                scope.create(*emptyArray<BatchPrivacyRule<AppViewer, ReadOnlyEntClient, WidgetWriteCandidate>>())
                 scope.update()
                 scope.update(update)
                 scope.update(update, update)
                 scope.update(*arrayOf(update, update))
-                scope.update(*emptyArray<WidgetUpdateBatchPrivacyRule>())
+                scope.update(*emptyArray<BatchPrivacyRule<AppViewer, ReadOnlyEntClient, WidgetUpdateRuleInput>>())
                 scope.delete()
                 scope.delete(delete)
                 scope.delete(delete, delete)
                 scope.delete(*arrayOf(delete, delete))
-                scope.delete(*emptyArray<WidgetDeleteBatchPrivacyRule>())
+                scope.delete(*emptyArray<BatchPrivacyRule<AppViewer, ReadOnlyEntClient, WidgetDeleteRuleInput>>())
 
                 scope.load(
                     batchPrivacyRule { _, batch ->
@@ -88,25 +88,25 @@ class BatchRuleRegistrationCompileTest {
         val result = compile(source("ValidationVarargs", """
             fun register(
                 scope: WidgetValidationScope,
-                create: WidgetCreateBatchValidationRule,
-                update: WidgetUpdateBatchValidationRule,
-                delete: WidgetDeleteBatchValidationRule,
+                create: BatchValidationRule<ReadOnlyEntClient, WidgetWriteCandidate>,
+                update: BatchValidationRule<ReadOnlyEntClient, WidgetUpdateRuleInput>,
+                delete: BatchValidationRule<ReadOnlyEntClient, WidgetDeleteRuleInput>,
             ) {
                 scope.create()
                 scope.create(create)
                 scope.create(create, create)
                 scope.create(*arrayOf(create, create))
-                scope.create(*emptyArray<WidgetCreateBatchValidationRule>())
+                scope.create(*emptyArray<BatchValidationRule<ReadOnlyEntClient, WidgetWriteCandidate>>())
                 scope.update()
                 scope.update(update)
                 scope.update(update, update)
                 scope.update(*arrayOf(update, update))
-                scope.update(*emptyArray<WidgetUpdateBatchValidationRule>())
+                scope.update(*emptyArray<BatchValidationRule<ReadOnlyEntClient, WidgetUpdateRuleInput>>())
                 scope.delete()
                 scope.delete(delete)
                 scope.delete(delete, delete)
                 scope.delete(*arrayOf(delete, delete))
-                scope.delete(*emptyArray<WidgetDeleteBatchValidationRule>())
+                scope.delete(*emptyArray<BatchValidationRule<ReadOnlyEntClient, WidgetDeleteRuleInput>>())
 
                 scope.create(
                     batchValidationRule { _, batch ->
@@ -241,12 +241,18 @@ class BatchRuleRegistrationCompileTest {
     fun `batch arrays retain lifecycle item type constraints`() {
         val result = compile(
             source("WrongPrivacyPhase", """
-                fun invalid(scope: WidgetPrivacyScope, rule: WidgetUpdateBatchPrivacyRule) {
+                fun invalid(
+                    scope: WidgetPrivacyScope,
+                    rule: BatchPrivacyRule<AppViewer, ReadOnlyEntClient, WidgetUpdateRuleInput>,
+                ) {
                     scope.create(*arrayOf(rule))
                 }
             """.trimIndent()),
             source("WrongValidationPhase", """
-                fun invalid(scope: WidgetValidationScope, rule: WidgetUpdateBatchValidationRule) {
+                fun invalid(
+                    scope: WidgetValidationScope,
+                    rule: BatchValidationRule<ReadOnlyEntClient, WidgetUpdateRuleInput>,
+                ) {
                     scope.create(*arrayOf(rule))
                 }
             """.trimIndent()),
@@ -262,9 +268,13 @@ class BatchRuleRegistrationCompileTest {
     fun `mixed scalar and batch registrations preserve order duplicates and empty inputs`() {
         val result = compile(source("RegistrationOrder", """
             fun verifyRegistrationOrder() {
-                val scalarPrivacy = WidgetLoadPrivacyRule { _, _ -> error("registration must not evaluate rules") }
-                val firstPrivacy: WidgetLoadBatchPrivacyRule = batchPrivacyRule { _, _ -> error("not evaluated") }
-                val secondPrivacy: WidgetLoadBatchPrivacyRule = batchPrivacyRule { _, _ -> error("not evaluated") }
+                val scalarPrivacy = PrivacyRule<AppViewer, ReadOnlyEntClient, Widget> { _, _ ->
+                    error("registration must not evaluate rules")
+                }
+                val firstPrivacy: BatchPrivacyRule<AppViewer, ReadOnlyEntClient, Widget> =
+                    batchPrivacyRule { _, _ -> error("not evaluated") }
+                val secondPrivacy: BatchPrivacyRule<AppViewer, ReadOnlyEntClient, Widget> =
+                    batchPrivacyRule { _, _ -> error("not evaluated") }
                 val privacyConfig = EntityPrivacyConfig<
                     AppViewer,
                     ReadOnlyEntClient,
@@ -279,7 +289,7 @@ class BatchRuleRegistrationCompileTest {
                     load(*arrayOf(secondPrivacy, firstPrivacy))
                     load(firstPrivacy, scalarPrivacy)
                     load(scalarPrivacy, secondPrivacy, scalarPrivacy)
-                    load(*emptyArray<WidgetLoadBatchPrivacyRule>())
+                    load(*emptyArray<BatchPrivacyRule<AppViewer, ReadOnlyEntClient, Widget>>())
                     load()
                 }
                 assertEquals(
@@ -294,9 +304,13 @@ class BatchRuleRegistrationCompileTest {
                     "privacy registration order",
                 )
 
-                val scalarValidation = WidgetCreateValidationRule { _, _ -> error("registration must not evaluate rules") }
-                val firstValidation: WidgetCreateBatchValidationRule = batchValidationRule { _, _ -> error("not evaluated") }
-                val secondValidation: WidgetCreateBatchValidationRule = batchValidationRule { _, _ -> error("not evaluated") }
+                val scalarValidation = ValidationRule<ReadOnlyEntClient, WidgetWriteCandidate> { _, _ ->
+                    error("registration must not evaluate rules")
+                }
+                val firstValidation: BatchValidationRule<ReadOnlyEntClient, WidgetWriteCandidate> =
+                    batchValidationRule { _, _ -> error("not evaluated") }
+                val secondValidation: BatchValidationRule<ReadOnlyEntClient, WidgetWriteCandidate> =
+                    batchValidationRule { _, _ -> error("not evaluated") }
                 val validationConfig = EntityValidationConfig<
                     ReadOnlyEntClient,
                     WidgetWriteCandidate,
@@ -309,7 +323,7 @@ class BatchRuleRegistrationCompileTest {
                     create(*arrayOf(secondValidation, firstValidation))
                     create(firstValidation, scalarValidation)
                     create(scalarValidation, secondValidation, scalarValidation)
-                    create(*emptyArray<WidgetCreateBatchValidationRule>())
+                    create(*emptyArray<BatchValidationRule<ReadOnlyEntClient, WidgetWriteCandidate>>())
                     create()
                 }
                 assertEquals(

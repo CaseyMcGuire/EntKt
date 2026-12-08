@@ -1,17 +1,17 @@
 package entkt.integrationtest
 
 import entkt.integrationtest.ent.Article
-import entkt.integrationtest.ent.ArticleLoadPrivacyRule
-import entkt.integrationtest.ent.ArticleCreatePrivacyRule
-import entkt.integrationtest.ent.ArticleDeletePrivacyRule
+import entkt.integrationtest.ent.ArticleDeleteRuleInput
 import entkt.integrationtest.ent.ArticlePolicyScope
-import entkt.integrationtest.ent.ArticleUpdatePrivacyRule
+import entkt.integrationtest.ent.ArticleUpdateRuleInput
+import entkt.integrationtest.ent.ArticleWriteCandidate
 import entkt.integrationtest.ent.EntClient
+import entkt.integrationtest.ent.ReadOnlyEntClient
 import entkt.integrationtest.ent.User
 import entkt.integrationtest.ent.UserPolicyScope
-import entkt.integrationtest.ent.UserLoadPrivacyRule
 import entkt.postgres.PostgresDriver
 import entkt.runtime.query.requireLoaded
+import entkt.runtime.privacy.PrivacyRule
 import entkt.runtime.privacy.allowAll
 import entkt.runtime.privacy.EntityPolicy
 import entkt.runtime.privacy.ViewerContext
@@ -52,25 +52,25 @@ object ArticlePolicy : EntityPolicy<Article, ArticlePolicyScope> {
     }
 }
 
-private val AllowPublished = ArticleLoadPrivacyRule { _, item ->
+private val AllowPublished = PrivacyRule<TestViewer, ReadOnlyEntClient, Article> { _, item ->
     if (item.published) PrivacyDecision.Allow else PrivacyDecision.Continue
 }
 
-private val AllowAuthorLoad = ArticleLoadPrivacyRule { context, item ->
-    val viewer = context.viewerContext.viewer as? TestViewer.User ?: return@ArticleLoadPrivacyRule PrivacyDecision.Continue
+private val AllowAuthorLoad = PrivacyRule<TestViewer, ReadOnlyEntClient, Article> { context, item ->
+    val viewer = context.viewerContext.viewer as? TestViewer.User ?: return@PrivacyRule PrivacyDecision.Continue
     if (viewer.id == item.authorId) PrivacyDecision.Allow else PrivacyDecision.Continue
 }
 
-private val RequireAuth = ArticleCreatePrivacyRule { context, _ ->
+private val RequireAuth = PrivacyRule<TestViewer, ReadOnlyEntClient, ArticleWriteCandidate> { context, _ ->
     // Fail-closed: an authenticated viewer must be explicitly allowed, not left
     // to fall through (which would now deny).
     if (context.viewerContext.viewer is TestViewer.Anonymous) PrivacyDecision.Deny("authentication required")
     else PrivacyDecision.Allow
 }
 
-private val OwnerCanDelete = ArticleDeletePrivacyRule { context, item ->
+private val OwnerCanDelete = PrivacyRule<TestViewer, ReadOnlyEntClient, ArticleDeleteRuleInput> { context, item ->
     val viewer = context.viewerContext.viewer as? TestViewer.User
-        ?: return@ArticleDeletePrivacyRule PrivacyDecision.Deny("authentication required")
+        ?: return@PrivacyRule PrivacyDecision.Deny("authentication required")
     if (viewer.id == item.entity.authorId) PrivacyDecision.Allow
     else PrivacyDecision.Deny("only the author can delete")
 }
@@ -94,9 +94,9 @@ object RestrictiveUserPolicy : EntityPolicy<User, UserPolicyScope> {
 }
 
 /** Only the author can update their article. */
-private val OwnerCanUpdate = ArticleUpdatePrivacyRule { context, item ->
+private val OwnerCanUpdate = PrivacyRule<TestViewer, ReadOnlyEntClient, ArticleUpdateRuleInput> { context, item ->
     val viewer = context.viewerContext.viewer as? TestViewer.User
-        ?: return@ArticleUpdatePrivacyRule PrivacyDecision.Deny("authentication required")
+        ?: return@PrivacyRule PrivacyDecision.Deny("authentication required")
     if (viewer.id == item.before.authorId) PrivacyDecision.Allow
     else PrivacyDecision.Deny("only the author can update")
 }
@@ -125,8 +125,8 @@ object ArticlePolicyWithDerived : EntityPolicy<Article, ArticlePolicyScope> {
     }
 }
 
-private val AllowSelfOnly = UserLoadPrivacyRule { context, item ->
-    val viewer = context.viewerContext.viewer as? TestViewer.User ?: return@UserLoadPrivacyRule PrivacyDecision.Continue
+private val AllowSelfOnly = PrivacyRule<TestViewer, ReadOnlyEntClient, User> { context, item ->
+    val viewer = context.viewerContext.viewer as? TestViewer.User ?: return@PrivacyRule PrivacyDecision.Continue
     if (viewer.id == item.id) PrivacyDecision.Allow else PrivacyDecision.Continue
 }
 

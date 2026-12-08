@@ -47,31 +47,33 @@ class PrivacyScopeCompileTest {
             package com.example.app
 
             import com.example.ent.Entity
-            import com.example.ent.EntityCreateBatchPrivacyRule
-            import com.example.ent.EntityCreatePrivacyRule
-            import com.example.ent.EntityDeleteBatchPrivacyRule
-            import com.example.ent.EntityDeletePrivacyRule
             import com.example.ent.EntityDeleteRuleInput
-            import com.example.ent.EntityLoadBatchPrivacyRule
-            import com.example.ent.EntityLoadPrivacyRule
             import com.example.ent.EntityPrivacyScope
-            import com.example.ent.EntityUpdateBatchPrivacyRule
-            import com.example.ent.EntityUpdatePrivacyRule
             import com.example.ent.EntityUpdateRuleInput
             import com.example.ent.EntityWriteCandidate
             import com.example.ent.ReadOnlyEntClient
             import com.example.auth.AppViewer
+            import entkt.runtime.privacy.BatchPrivacyRule
             import entkt.runtime.privacy.ContextPrivacyRule
             import entkt.runtime.privacy.EntityPrivacyConfig
+            import entkt.runtime.privacy.PrivacyRule
             import entkt.runtime.rule.EntRuleClient
 
             object PrivacyScopeProbe {
                 @JvmStatic
                 fun run(): String {
-                    val load = EntityLoadPrivacyRule { _, _ -> error("not evaluated") }
-                    val create = EntityCreatePrivacyRule { _, _ -> error("not evaluated") }
-                    val update = EntityUpdatePrivacyRule { _, _ -> error("not evaluated") }
-                    val delete = EntityDeletePrivacyRule { _, _ -> error("not evaluated") }
+                    val load = PrivacyRule<AppViewer, ReadOnlyEntClient, Entity> { _, _ ->
+                        error("not evaluated")
+                    }
+                    val create = PrivacyRule<AppViewer, ReadOnlyEntClient, EntityWriteCandidate> { _, _ ->
+                        error("not evaluated")
+                    }
+                    val update = PrivacyRule<AppViewer, ReadOnlyEntClient, EntityUpdateRuleInput> { _, _ ->
+                        error("not evaluated")
+                    }
+                    val delete = PrivacyRule<AppViewer, ReadOnlyEntClient, EntityDeleteRuleInput> { _, _ ->
+                        error("not evaluated")
+                    }
                     val shared = ContextPrivacyRule<AppViewer, EntRuleClient> { error("not evaluated") }
                     val config = EntityPrivacyConfig<
                         AppViewer,
@@ -95,10 +97,14 @@ class PrivacyScopeCompileTest {
                     }
 
                     val copy = config.deepCopy()
-                    val loadRules: List<EntityLoadBatchPrivacyRule> = copy.loadRules
-                    val createRules: List<EntityCreateBatchPrivacyRule> = copy.createRules
-                    val updateRules: List<EntityUpdateBatchPrivacyRule> = copy.updateRules
-                    val deleteRules: List<EntityDeleteBatchPrivacyRule> = copy.deleteRules
+                    val loadRules: List<BatchPrivacyRule<AppViewer, ReadOnlyEntClient, Entity>> =
+                        copy.loadRules
+                    val createRules: List<BatchPrivacyRule<AppViewer, ReadOnlyEntClient, EntityWriteCandidate>> =
+                        copy.createRules
+                    val updateRules: List<BatchPrivacyRule<AppViewer, ReadOnlyEntClient, EntityUpdateRuleInput>> =
+                        copy.updateRules
+                    val deleteRules: List<BatchPrivacyRule<AppViewer, ReadOnlyEntClient, EntityDeleteRuleInput>> =
+                        copy.deleteRules
                     check(loadRules.first() === load)
                     check(createRules.first() === create)
                     check(updateRules.first() === update)

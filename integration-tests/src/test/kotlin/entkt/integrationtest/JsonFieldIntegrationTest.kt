@@ -1,21 +1,19 @@
 package entkt.integrationtest
 
 import entkt.integrationtest.ent.Article
-import entkt.integrationtest.ent.ArticleCreatePrivacyRule
-import entkt.integrationtest.ent.ArticleCreateValidationRule
-import entkt.integrationtest.ent.ArticleLoadPrivacyRule
 import entkt.integrationtest.ent.ArticlePolicyScope
-import entkt.integrationtest.ent.ArticleUpdatePrivacyRule
 import entkt.integrationtest.ent.ArticleWriteCandidate
 import entkt.integrationtest.ent.EntClient
 import entkt.integrationtest.schema.ArticleMeta
 import entkt.integrationtest.schema.HighlightRect
 import entkt.integrationtest.support.PostgresTestBase
 import entkt.runtime.privacy.EntityPolicy
+import entkt.runtime.privacy.PrivacyRule
 import entkt.runtime.privacy.ViewerContext
 import entkt.runtime.privacy.PrivacyDecision
 import entkt.runtime.mutation.FieldPatch
 import entkt.runtime.validation.ValidationDecision
+import entkt.runtime.validation.ValidationRule
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -129,17 +127,17 @@ class JsonFieldIntegrationTest : PostgresTestBase() {
             override fun configure(scope: ArticlePolicyScope) = scope.run {
                 privacy {
                     create(
-                        ArticleCreatePrivacyRule { _, item ->
+                        PrivacyRule { _, item ->
                             seenByPrivacy += item
                             PrivacyDecision.Continue
                         },
-                        ArticleCreatePrivacyRule { _, item ->
+                        PrivacyRule { _, item ->
                             seenByPrivacy += item
                             PrivacyDecision.Allow
                         },
                     )
                     load(
-                        ArticleLoadPrivacyRule { _, item ->
+                        PrivacyRule { _, item ->
                             seenByLoad += item.metadata!!.tags.toList()
                             PrivacyDecision.Allow
                         },
@@ -147,11 +145,11 @@ class JsonFieldIntegrationTest : PostgresTestBase() {
                 }
                 validation {
                     create(
-                        ArticleCreateValidationRule { _, item ->
+                        ValidationRule { _, item ->
                             seenByValidation += item
                             ValidationDecision.Valid
                         },
-                        ArticleCreateValidationRule { _, item ->
+                        ValidationRule { _, item ->
                             seenByValidation += item
                             ValidationDecision.Valid
                         },
@@ -212,16 +210,16 @@ class JsonFieldIntegrationTest : PostgresTestBase() {
             override fun configure(scope: ArticlePolicyScope) = scope.run {
                 privacy {
                     create(
-                        ArticleCreatePrivacyRule { _, _ ->
+                        PrivacyRule { _, _ ->
                             callerTags += "captured alias mutation"
                             PrivacyDecision.Continue
                         },
-                        ArticleCreatePrivacyRule { _, item ->
+                        PrivacyRule { _, item ->
                             seenCandidate = item.metadata!!.tags.toList()
                             PrivacyDecision.Allow
                         },
                     )
-                    load(ArticleLoadPrivacyRule { _, _ -> PrivacyDecision.Allow })
+                    load(PrivacyRule { _, _ -> PrivacyDecision.Allow })
                 }
             }
         }
@@ -267,16 +265,16 @@ class JsonFieldIntegrationTest : PostgresTestBase() {
             override fun configure(scope: ArticlePolicyScope) = scope.run {
                 privacy {
                     update(
-                        ArticleUpdatePrivacyRule { _, _ ->
+                        PrivacyRule { _, _ ->
                             replacementTags += "captured alias mutation"
                             PrivacyDecision.Continue
                         },
-                        ArticleUpdatePrivacyRule { _, item ->
+                        PrivacyRule { _, item ->
                             ruleCandidateSeen = item.candidate.metadata!!.tags.toList()
                             PrivacyDecision.Allow
                         },
                     )
-                    load(ArticleLoadPrivacyRule { _, _ -> PrivacyDecision.Allow })
+                    load(PrivacyRule { _, _ -> PrivacyDecision.Allow })
                 }
             }
         }

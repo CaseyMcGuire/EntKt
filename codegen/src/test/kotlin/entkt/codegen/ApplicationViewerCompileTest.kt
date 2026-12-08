@@ -89,11 +89,11 @@ class ApplicationViewerCompileTest {
             import com.example.auth.AppViewer
             import com.example.ent.ReadOnlyEntClient
             import com.example.ent.User
-            import com.example.ent.UserLoadPrivacyRule
             import entkt.runtime.privacy.PrivacyDecision
+            import entkt.runtime.privacy.PrivacyRule
             import entkt.runtime.privacy.PrivacyRuleContext
 
-            class AllowSelf : UserLoadPrivacyRule {
+            class AllowSelf : PrivacyRule<AppViewer, ReadOnlyEntClient, User> {
                 override fun run(
                     context: PrivacyRuleContext<AppViewer, ReadOnlyEntClient>,
                     item: User,
@@ -122,11 +122,11 @@ class ApplicationViewerCompileTest {
             import com.example.auth.AppViewer
             import com.example.ent.ReadOnlyEntClient
             import com.example.ent.User
-            import com.example.ent.UserLoadPrivacyRule
             import entkt.runtime.privacy.PrivacyDecision
+            import entkt.runtime.privacy.PrivacyRule
             import entkt.runtime.privacy.PrivacyRuleContext
 
-            class AllowSelf : UserLoadPrivacyRule {
+            class AllowSelf : PrivacyRule<AppViewer, ReadOnlyEntClient, User> {
                 override fun run(
                     context: PrivacyRuleContext<AppViewer, ReadOnlyEntClient>,
                     item: User,

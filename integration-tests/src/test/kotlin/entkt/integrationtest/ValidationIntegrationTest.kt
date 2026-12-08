@@ -1,20 +1,18 @@
 package entkt.integrationtest
 
 import entkt.integrationtest.ent.Article
-import entkt.integrationtest.ent.ArticleCreateValidationRule
-import entkt.integrationtest.ent.ArticleDeleteValidationRule
+import entkt.integrationtest.ent.ArticleDeleteRuleInput
 import entkt.integrationtest.ent.ArticlePolicyScope
-import entkt.integrationtest.ent.ArticleUpdatePrivacyRule
-import entkt.integrationtest.ent.ArticleUpdateValidationRule
+import entkt.integrationtest.ent.ArticleUpdateRuleInput
+import entkt.integrationtest.ent.ArticleWriteCandidate
 import entkt.integrationtest.ent.EntClient
+import entkt.integrationtest.ent.ReadOnlyEntClient
 import entkt.integrationtest.ent.User
 import entkt.integrationtest.ent.UserPolicyScope
-import entkt.integrationtest.ent.UserLoadPrivacyRule
-import entkt.integrationtest.ent.ArticleLoadPrivacyRule
-import entkt.integrationtest.ent.ArticleCreatePrivacyRule
 import entkt.postgres.PostgresDriver
 import entkt.runtime.mutation.FieldPatch
 import entkt.runtime.privacy.EntityPolicy
+import entkt.runtime.privacy.PrivacyRule
 import entkt.runtime.privacy.ViewerContext
 import entkt.runtime.privacy.PrivacyDecision
 import entkt.runtime.result.EntMutationPrivacyDeniedException
@@ -24,6 +22,7 @@ import entkt.runtime.result.MutationResult
 import entkt.runtime.result.MutationWriteState
 import entkt.runtime.result.TransactionResult
 import entkt.runtime.validation.ValidationDecision
+import entkt.runtime.validation.ValidationRule
 import entkt.types.Bytes
 import org.postgresql.ds.PGSimpleDataSource
 import org.testcontainers.junit.jupiter.Container
@@ -38,7 +37,7 @@ import kotlin.test.assertTrue
 
 // ---- Validation rules ----
 
-private val RejectUnpublishedTitle = ArticleCreateValidationRule { _, item ->
+private val RejectUnpublishedTitle = ValidationRule<ReadOnlyEntClient, ArticleWriteCandidate> { _, item ->
     if (item.title.startsWith("DRAFT:") && item.published) {
         ValidationDecision.Invalid("articles with DRAFT: prefix cannot be published", field = "title")
     } else {
@@ -46,7 +45,7 @@ private val RejectUnpublishedTitle = ArticleCreateValidationRule { _, item ->
     }
 }
 
-private val RequireMinTitleLength = ArticleCreateValidationRule { _, item ->
+private val RequireMinTitleLength = ValidationRule<ReadOnlyEntClient, ArticleWriteCandidate> { _, item ->
     if (item.title.length < 3) {
         ValidationDecision.Invalid("title must be at least 3 characters", field = "title")
     } else {
@@ -54,7 +53,7 @@ private val RequireMinTitleLength = ArticleCreateValidationRule { _, item ->
     }
 }
 
-private val RejectUnpublishedCreate = ArticleCreateValidationRule { _, item ->
+private val RejectUnpublishedCreate = ValidationRule<ReadOnlyEntClient, ArticleWriteCandidate> { _, item ->
     if (!item.published) {
         ValidationDecision.Invalid("articles must be published on create", field = "published")
     } else {
@@ -62,7 +61,7 @@ private val RejectUnpublishedCreate = ArticleCreateValidationRule { _, item ->
     }
 }
 
-private val PreventUnpublish = ArticleUpdateValidationRule { _, item ->
+private val PreventUnpublish = ValidationRule<ReadOnlyEntClient, ArticleUpdateRuleInput> { _, item ->
     if (item.before.published && !item.candidate.published) {
         ValidationDecision.Invalid("cannot unpublish a published article")
     } else {
@@ -70,7 +69,7 @@ private val PreventUnpublish = ArticleUpdateValidationRule { _, item ->
     }
 }
 
-private val CannotDeletePublished = ArticleDeleteValidationRule { _, item ->
+private val CannotDeletePublished = ValidationRule<ReadOnlyEntClient, ArticleDeleteRuleInput> { _, item ->
     if (item.entity.published) {
         ValidationDecision.Invalid("cannot delete a published article")
     } else {
@@ -80,9 +79,9 @@ private val CannotDeletePublished = ArticleDeleteValidationRule { _, item ->
 
 // ---- Privacy rules for combined tests ----
 
-private val AllowAllLoads = ArticleLoadPrivacyRule { _, _ -> PrivacyDecision.Allow }
-private val AllowAllUserLoads = UserLoadPrivacyRule { _, _ -> PrivacyDecision.Allow }
-private val RequireAuthForCreate = ArticleCreatePrivacyRule { context, _ ->
+private val AllowAllLoads = PrivacyRule<TestViewer, ReadOnlyEntClient, Article> { _, _ -> PrivacyDecision.Allow }
+private val AllowAllUserLoads = PrivacyRule<TestViewer, ReadOnlyEntClient, User> { _, _ -> PrivacyDecision.Allow }
+private val RequireAuthForCreate = PrivacyRule<TestViewer, ReadOnlyEntClient, ArticleWriteCandidate> { context, _ ->
     if (context.viewerContext.viewer is TestViewer.Anonymous) PrivacyDecision.Deny("authentication required")
     else PrivacyDecision.Allow
 }
@@ -90,20 +89,21 @@ private val RequireAuthForCreate = ArticleCreatePrivacyRule { context, _ ->
 private fun firstPayloadByte(patch: FieldPatch<Bytes?>): Byte? =
     (patch as? FieldPatch.Set)?.value?.get(0)
 
-private val MutateCreatePayloadPrivacyCopy = ArticleCreatePrivacyRule { _, item ->
+private val MutateCreatePayloadPrivacyCopy = PrivacyRule<TestViewer, ReadOnlyEntClient, ArticleWriteCandidate> { _, item ->
     item.payload?.toByteArray()?.set(0, 99)
     PrivacyDecision.Continue
 }
 
-private val AllowIfCreatePayloadPrivacySnapshotIsStable = ArticleCreatePrivacyRule { _, item ->
-    if (item.payload?.get(0) == 1.toByte()) {
-        PrivacyDecision.Allow
-    } else {
-        PrivacyDecision.Deny("CREATE payload snapshot leaked across rules")
+private val AllowIfCreatePayloadPrivacySnapshotIsStable =
+    PrivacyRule<TestViewer, ReadOnlyEntClient, ArticleWriteCandidate> { _, item ->
+        if (item.payload?.get(0) == 1.toByte()) {
+            PrivacyDecision.Allow
+        } else {
+            PrivacyDecision.Deny("CREATE payload snapshot leaked across rules")
+        }
     }
-}
 
-private val MutateUpdatePayloadPrivacyCopy = ArticleUpdatePrivacyRule { _, item ->
+private val MutateUpdatePayloadPrivacyCopy = PrivacyRule<TestViewer, ReadOnlyEntClient, ArticleUpdateRuleInput> { _, item ->
     item.before.payload?.toByteArray()?.set(0, 99)
     item.candidate.payload?.toByteArray()?.set(0, 99)
     (item.requestedPatch.payload as? FieldPatch.Set<Bytes?>)?.value?.toByteArray()?.set(0, 99)
@@ -111,24 +111,25 @@ private val MutateUpdatePayloadPrivacyCopy = ArticleUpdatePrivacyRule { _, item 
     PrivacyDecision.Continue
 }
 
-private val AllowIfUpdatePayloadPrivacySnapshotIsStable = ArticleUpdatePrivacyRule { _, item ->
-    val stable = item.before.payload?.get(0) == 1.toByte() &&
-        item.candidate.payload?.get(0) == 2.toByte() &&
-        firstPayloadByte(item.requestedPatch.payload) == 2.toByte() &&
-        firstPayloadByte(item.effectivePatch.payload) == 2.toByte()
-    if (stable) {
-        PrivacyDecision.Allow
-    } else {
-        PrivacyDecision.Deny("UPDATE payload snapshot leaked across rules")
+private val AllowIfUpdatePayloadPrivacySnapshotIsStable =
+    PrivacyRule<TestViewer, ReadOnlyEntClient, ArticleUpdateRuleInput> { _, item ->
+        val stable = item.before.payload?.get(0) == 1.toByte() &&
+            item.candidate.payload?.get(0) == 2.toByte() &&
+            firstPayloadByte(item.requestedPatch.payload) == 2.toByte() &&
+            firstPayloadByte(item.effectivePatch.payload) == 2.toByte()
+        if (stable) {
+            PrivacyDecision.Allow
+        } else {
+            PrivacyDecision.Deny("UPDATE payload snapshot leaked across rules")
+        }
     }
-}
 
-private val MutateCreatePayloadValidationCopy = ArticleCreateValidationRule { _, item ->
+private val MutateCreatePayloadValidationCopy = ValidationRule<ReadOnlyEntClient, ArticleWriteCandidate> { _, item ->
     item.payload?.toByteArray()?.set(0, 99)
     ValidationDecision.Valid
 }
 
-private val ValidateCreatePayloadSnapshotIsStable = ArticleCreateValidationRule { _, item ->
+private val ValidateCreatePayloadSnapshotIsStable = ValidationRule<ReadOnlyEntClient, ArticleWriteCandidate> { _, item ->
     if (item.payload?.get(0) == 1.toByte()) {
         ValidationDecision.Valid
     } else {
@@ -136,7 +137,7 @@ private val ValidateCreatePayloadSnapshotIsStable = ArticleCreateValidationRule 
     }
 }
 
-private val MutateUpdatePayloadValidationCopy = ArticleUpdateValidationRule { _, item ->
+private val MutateUpdatePayloadValidationCopy = ValidationRule<ReadOnlyEntClient, ArticleUpdateRuleInput> { _, item ->
     item.before.payload?.toByteArray()?.set(0, 99)
     item.candidate.payload?.toByteArray()?.set(0, 99)
     (item.requestedPatch.payload as? FieldPatch.Set<Bytes?>)?.value?.toByteArray()?.set(0, 99)
@@ -144,7 +145,7 @@ private val MutateUpdatePayloadValidationCopy = ArticleUpdateValidationRule { _,
     ValidationDecision.Valid
 }
 
-private val ValidateUpdatePayloadSnapshotIsStable = ArticleUpdateValidationRule { _, item ->
+private val ValidateUpdatePayloadSnapshotIsStable = ValidationRule<ReadOnlyEntClient, ArticleUpdateRuleInput> { _, item ->
     val stable = item.before.payload?.get(0) == 1.toByte() &&
         item.candidate.payload?.get(0) == 2.toByte() &&
         firstPayloadByte(item.requestedPatch.payload) == 2.toByte() &&

@@ -1,27 +1,22 @@
 package entkt.integrationtest
 
 import entkt.integrationtest.ent.Article
-import entkt.integrationtest.ent.ArticleLoadPrivacyRule
 import entkt.integrationtest.ent.ArticlePolicyScope
 import entkt.integrationtest.ent.EntClient
 import entkt.integrationtest.ent.ReadOnlyEntClient
 import entkt.integrationtest.ent.Group
-import entkt.integrationtest.ent.GroupLoadPrivacyRule
 import entkt.integrationtest.ent.GroupPolicyScope
 import entkt.integrationtest.ent.Note
-import entkt.integrationtest.ent.NoteLoadPrivacyRule
 import entkt.integrationtest.ent.NotePolicyScope
 import entkt.integrationtest.ent.Post
-import entkt.integrationtest.ent.PostLoadPrivacyRule
 import entkt.integrationtest.ent.PostPolicyScope
 import entkt.integrationtest.ent.Tag
-import entkt.integrationtest.ent.TagLoadPrivacyRule
 import entkt.integrationtest.ent.TagPolicyScope
 import entkt.integrationtest.ent.User
-import entkt.integrationtest.ent.UserLoadPrivacyRule
 import entkt.integrationtest.ent.UserPolicyScope
 import entkt.integrationtest.support.PostgresTestBase
 import entkt.runtime.privacy.EntityPolicy
+import entkt.runtime.privacy.PrivacyRule
 import entkt.runtime.privacy.ViewerContext
 import entkt.runtime.privacy.PrivacyDecision
 import entkt.runtime.privacy.allowAll
@@ -83,7 +78,7 @@ class EagerEdgePrivacyIntegrationTest : PostgresTestBase() {
                 notes(openNotes())
                 users(object : EntityPolicy<User, UserPolicyScope> {
                     override fun configure(scope: UserPolicyScope) = scope.run {
-                        privacy { load(UserLoadPrivacyRule { _, _ -> PrivacyDecision.Deny("author hidden") }) }
+                        privacy { load(PrivacyRule { _, _ -> PrivacyDecision.Deny("author hidden") }) }
                     }
                 })
             }
@@ -159,7 +154,7 @@ class EagerEdgePrivacyIntegrationTest : PostgresTestBase() {
                 tags(object : EntityPolicy<Tag, TagPolicyScope> {
                     override fun configure(scope: TagPolicyScope) = scope.run {
                         privacy {
-                            load(TagLoadPrivacyRule { _, item ->
+                            load(PrivacyRule { _, item ->
                                 evaluated.add(item.name)
                                 PrivacyDecision.Deny("tag ${item.name} hidden")
                             })
@@ -264,7 +259,7 @@ class EagerEdgePrivacyIntegrationTest : PostgresTestBase() {
                 posts(object : EntityPolicy<Post, PostPolicyScope> {
                     override fun configure(scope: PostPolicyScope) = scope.run {
                         privacy {
-                            load(PostLoadPrivacyRule { _, item ->
+                            load(PrivacyRule { _, item ->
                                 if (item.title == "P2-hidden") PrivacyDecision.Deny("post hidden")
                                 else PrivacyDecision.Allow
                             })
@@ -317,13 +312,13 @@ class EagerEdgePrivacyIntegrationTest : PostgresTestBase() {
                 users(openUsers())
                 articles(object : EntityPolicy<Article, ArticlePolicyScope> {
                     override fun configure(scope: ArticlePolicyScope) = scope.run {
-                        privacy { load(ArticleLoadPrivacyRule { _, _ -> PrivacyDecision.Deny("article hidden") }) }
+                        privacy { load(PrivacyRule { _, _ -> PrivacyDecision.Deny("article hidden") }) }
                     }
                 })
                 groups(object : EntityPolicy<Group, GroupPolicyScope> {
                     override fun configure(scope: GroupPolicyScope) = scope.run {
                         privacy {
-                            load(GroupLoadPrivacyRule { _, _ ->
+                            load(PrivacyRule { _, _ ->
                                 groupRuleEvaluations++
                                 PrivacyDecision.Deny("group hidden")
                             })
@@ -370,12 +365,12 @@ class EagerEdgePrivacyIntegrationTest : PostgresTestBase() {
             policies {
                 notes(object : EntityPolicy<Note, NotePolicyScope> {
                     override fun configure(scope: NotePolicyScope) = scope.run {
-                        privacy { load(NoteLoadPrivacyRule { _, _ -> PrivacyDecision.Deny("note hidden") }) }
+                        privacy { load(PrivacyRule { _, _ -> PrivacyDecision.Deny("note hidden") }) }
                     }
                 })
                 users(object : EntityPolicy<User, UserPolicyScope> {
                     override fun configure(scope: UserPolicyScope) = scope.run {
-                        privacy { load(UserLoadPrivacyRule { _, _ -> PrivacyDecision.Deny("author hidden") }) }
+                        privacy { load(PrivacyRule { _, _ -> PrivacyDecision.Deny("author hidden") }) }
                     }
                 })
             }
@@ -402,7 +397,7 @@ class EagerEdgePrivacyIntegrationTest : PostgresTestBase() {
     @Test
     fun `mixed roots load graphs only for authorized roots before strict projection`() {
         val authors = mutableListOf<String>()
-        val client = mixedNotesClient(UserLoadPrivacyRule { _, author ->
+        val client = mixedNotesClient(PrivacyRule { _, author ->
             authors += author.name
             PrivacyDecision.Allow
         })
@@ -422,7 +417,7 @@ class EagerEdgePrivacyIntegrationTest : PostgresTestBase() {
         val boom = IllegalStateException("author rule failed")
         for (operational in listOf(false, true)) {
             val authors = mutableListOf<String>()
-            val client = mixedNotesClient(UserLoadPrivacyRule { _, author ->
+            val client = mixedNotesClient(PrivacyRule { _, author ->
                 authors += author.name
                 if (operational) {
                     throw boom
@@ -448,7 +443,7 @@ class EagerEdgePrivacyIntegrationTest : PostgresTestBase() {
 
     @Test
     fun `edge filtering and root null projection remain independent`() {
-        val client = mixedNotesClient(UserLoadPrivacyRule { _, _ -> PrivacyDecision.Deny("author hidden") })
+        val client = mixedNotesClient(PrivacyRule { _, _ -> PrivacyDecision.Deny("author hidden") })
 
         val notes = client.notes.query {
             orderBy(Note.body.asc())
@@ -459,13 +454,13 @@ class EagerEdgePrivacyIntegrationTest : PostgresTestBase() {
         assertEquals(null, notes[1]?.edges?.author?.requireLoaded())
     }
 
-    private fun mixedNotesClient(authorRule: UserLoadPrivacyRule): EntClient {
+    private fun mixedNotesClient(authorRule: PrivacyRule<TestViewer, ReadOnlyEntClient, User>): EntClient {
         val client = EntClient(resetAndDriver()) {
             policies {
                 notes(object : EntityPolicy<Note, NotePolicyScope> {
                     override fun configure(scope: NotePolicyScope) = scope.run {
                         privacy {
-                            load(NoteLoadPrivacyRule { _, note ->
+                            load(PrivacyRule { _, note ->
                                 if (note.body == "hidden") {
                                     PrivacyDecision.Deny("note hidden")
                                 } else {
@@ -500,7 +495,7 @@ class EagerEdgePrivacyIntegrationTest : PostgresTestBase() {
                 notes(openNotes())
                 users(object : EntityPolicy<User, UserPolicyScope> {
                     override fun configure(scope: UserPolicyScope) = scope.run {
-                        privacy { load(UserLoadPrivacyRule { _, _ -> PrivacyDecision.Deny("author hidden") }) }
+                        privacy { load(PrivacyRule { _, _ -> PrivacyDecision.Deny("author hidden") }) }
                     }
                 })
             }

@@ -1,19 +1,13 @@
 package entkt.integrationtest
 
 import entkt.integrationtest.ent.Article
-import entkt.integrationtest.ent.ArticleLoadPrivacyRule
 import entkt.integrationtest.ent.ArticlePolicyScope
 import entkt.integrationtest.ent.EntClient
 import entkt.integrationtest.ent.Group
 import entkt.integrationtest.ent.Membership
 import entkt.integrationtest.ent.User
-import entkt.integrationtest.ent.UserCreatePrivacyRule
-import entkt.integrationtest.ent.UserDeletePrivacyRule
-import entkt.integrationtest.ent.UserLoadPrivacyRule
 import entkt.integrationtest.ent.UserPolicyScope
 import entkt.integrationtest.ent.UserQueryScope
-import entkt.integrationtest.ent.UserUpdatePrivacyRule
-import entkt.integrationtest.ent.UserUpdateValidationRule
 import entkt.integrationtest.support.PostgresTestBase
 import entkt.integrationtest.support.RecordingDriver
 import entkt.runtime.driver.DatabaseDriver
@@ -22,6 +16,7 @@ import entkt.runtime.mutation.TransactionRequiredException
 import entkt.runtime.mutation.UnsupportedDriverCapabilityException
 import entkt.runtime.privacy.EntityPolicy
 import entkt.runtime.privacy.PrivacyDecision
+import entkt.runtime.privacy.PrivacyRule
 import entkt.runtime.privacy.ViewerContext
 import entkt.runtime.query.ForUpdateQuery
 import entkt.runtime.query.GlobalQueryInterceptor
@@ -39,6 +34,7 @@ import entkt.runtime.result.RootOperationInsideTransactionException
 import entkt.runtime.result.TransactionFailureState
 import entkt.runtime.result.TransactionResult
 import entkt.runtime.result.visibleOrNull
+import entkt.runtime.validation.ValidationRule
 import java.sql.SQLException
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
@@ -240,7 +236,7 @@ class ForUpdateQueryIntegrationTest : PostgresTestBase() {
                 users(object : EntityPolicy<User, UserPolicyScope> {
                     override fun configure(scope: UserPolicyScope) = scope.run {
                         privacy {
-                            load(UserLoadPrivacyRule { _, item ->
+                            load(PrivacyRule { _, item ->
                                 evaluated += item.id
                                 if (item.id == users[1].id) PrivacyDecision.Deny("hidden") else PrivacyDecision.Allow
                             })
@@ -402,12 +398,12 @@ class ForUpdateQueryIntegrationTest : PostgresTestBase() {
         val policy = object : EntityPolicy<User, UserPolicyScope> {
             override fun configure(scope: UserPolicyScope) = scope.run {
                 privacy {
-                    load(UserLoadPrivacyRule { _, _ -> loadCalls++; PrivacyDecision.Deny("hidden") })
-                    create(UserCreatePrivacyRule { _, _ -> error("CREATE must not run") })
-                    update(UserUpdatePrivacyRule { _, _ -> error("UPDATE must not run") })
-                    delete(UserDeletePrivacyRule { _, _ -> error("DELETE must not run") })
+                    load(PrivacyRule { _, _ -> loadCalls++; PrivacyDecision.Deny("hidden") })
+                    create(PrivacyRule { _, _ -> error("CREATE must not run") })
+                    update(PrivacyRule { _, _ -> error("UPDATE must not run") })
+                    delete(PrivacyRule { _, _ -> error("DELETE must not run") })
                 }
-                validation { update(UserUpdateValidationRule { _, _ -> error("validation must not run") }) }
+                validation { update(ValidationRule { _, _ -> error("validation must not run") }) }
             }
         }
         val client = EntClient(recording) {
@@ -469,12 +465,12 @@ class ForUpdateQueryIntegrationTest : PostgresTestBase() {
             policies {
                 articles(object : EntityPolicy<Article, ArticlePolicyScope> {
                     override fun configure(scope: ArticlePolicyScope) = scope.run {
-                        privacy { load(ArticleLoadPrivacyRule { _, _ -> PrivacyDecision.Allow }) }
+                        privacy { load(PrivacyRule { _, _ -> PrivacyDecision.Allow }) }
                     }
                 })
                 users(object : EntityPolicy<User, UserPolicyScope> {
                     override fun configure(scope: UserPolicyScope) = scope.run {
-                        privacy { load(UserLoadPrivacyRule { _, _ -> PrivacyDecision.Deny("hidden author") }) }
+                        privacy { load(PrivacyRule { _, _ -> PrivacyDecision.Deny("hidden author") }) }
                     }
                 })
             }

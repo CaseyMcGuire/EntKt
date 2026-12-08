@@ -1,20 +1,17 @@
 package entkt.integrationtest
 
 import entkt.integrationtest.ent.Article
-import entkt.integrationtest.ent.ArticleCreatePrivacyRule
-import entkt.integrationtest.ent.ArticleCreateValidationRule
-import entkt.integrationtest.ent.ArticleLoadPrivacyRule
 import entkt.integrationtest.ent.ArticlePolicyScope
+import entkt.integrationtest.ent.ArticleWriteCandidate
 import entkt.integrationtest.ent.EntClient
 import entkt.integrationtest.ent.EntClientConfig
 import entkt.integrationtest.ent.ReadOnlyEntClient
 import entkt.integrationtest.ent.User
-import entkt.integrationtest.ent.UserCreatePrivacyRule
-import entkt.integrationtest.ent.UserCreateValidationRule
-import entkt.integrationtest.ent.UserLoadPrivacyRule
 import entkt.integrationtest.ent.UserPolicyScope
+import entkt.integrationtest.ent.UserWriteCandidate
 import entkt.integrationtest.support.PostgresTestBase
 import entkt.runtime.privacy.EntityPolicy
+import entkt.runtime.privacy.PrivacyRule
 import entkt.runtime.privacy.ViewerContext
 import entkt.runtime.privacy.PrivacyDecision
 import entkt.runtime.query.QueryInterceptor
@@ -25,6 +22,7 @@ import entkt.runtime.result.MutationResult
 import entkt.runtime.result.ReadResult
 import entkt.runtime.result.TransactionResult
 import entkt.runtime.validation.ValidationDecision
+import entkt.runtime.validation.ValidationRule
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -40,7 +38,7 @@ import kotlin.test.assertTrue
  * property — this file stops compiling if contexts regress to the full
  * `EntClient` or another capability surface.
  */
-private val UniqueEmailViaQuery = UserCreateValidationRule { context, item ->
+private val UniqueEmailViaQuery = ValidationRule<ReadOnlyEntClient, UserWriteCandidate> { context, item ->
     val client: ReadOnlyEntClient = context.client
     val taken = client.users.query { where(User.email.eq(item.email)) }
         .firstOrNull(context.readViewerContext)
@@ -50,7 +48,7 @@ private val UniqueEmailViaQuery = UserCreateValidationRule { context, item ->
 }
 
 /** Same invariant through the staged index helpers (unique `find()` terminal). */
-private val UniqueEmailViaIndex = UserCreateValidationRule { context, item ->
+private val UniqueEmailViaIndex = ValidationRule<ReadOnlyEntClient, UserWriteCandidate> { context, item ->
     if (context.client.users.indexes.email(item.email).find(context.readViewerContext).getOrThrow() != null) {
         ValidationDecision.Invalid("email already taken", field = "email")
     } else {
@@ -59,7 +57,7 @@ private val UniqueEmailViaIndex = UserCreateValidationRule { context, item ->
 }
 
 /** Existence check via findById on a *different* entity's repo. */
-private val AuthorMustExist = ArticleCreateValidationRule { context, item ->
+private val AuthorMustExist = ValidationRule<ReadOnlyEntClient, ArticleWriteCandidate> { context, item ->
     if (context.client.users.findById(context.readViewerContext, item.authorId).getOrThrow() == null) {
         ValidationDecision.Invalid("author does not exist", field = "authorId")
     } else {
@@ -73,7 +71,7 @@ private val AuthorMustExist = ArticleCreateValidationRule { context, item ->
  * so author rows LOAD privacy hides from the
  * caller are still visible to the invariant check.
  */
-private val AuthorReachableViaEdges = ArticleCreateValidationRule { context, item ->
+private val AuthorReachableViaEdges = ValidationRule<ReadOnlyEntClient, ArticleWriteCandidate> { context, item ->
     val prior = context.client.articles.query {
         where(Article.authorId eq item.authorId)
         loadAuthor()
@@ -89,10 +87,14 @@ private val AuthorReachableViaEdges = ArticleCreateValidationRule { context, ite
 
 // ---- Privacy rules ----
 
-private val AllowAllUserLoads = UserLoadPrivacyRule { _, _ -> PrivacyDecision.Allow }
-private val DenyAllUserLoads = UserLoadPrivacyRule { _, _ -> PrivacyDecision.Deny("users are locked down") }
-private val AllowAllArticleLoads = ArticleLoadPrivacyRule { _, _ -> PrivacyDecision.Allow }
-private val AllowAllArticleCreates = ArticleCreatePrivacyRule { _, _ -> PrivacyDecision.Allow }
+private val AllowAllUserLoads = PrivacyRule<TestViewer, ReadOnlyEntClient, User> { _, _ -> PrivacyDecision.Allow }
+private val DenyAllUserLoads = PrivacyRule<TestViewer, ReadOnlyEntClient, User> { _, _ ->
+    PrivacyDecision.Deny("users are locked down")
+}
+private val AllowAllArticleLoads = PrivacyRule<TestViewer, ReadOnlyEntClient, Article> { _, _ -> PrivacyDecision.Allow }
+private val AllowAllArticleCreates = PrivacyRule<TestViewer, ReadOnlyEntClient, ArticleWriteCandidate> { _, _ ->
+    PrivacyDecision.Allow
+}
 
 // ---- Policies ----
 
@@ -164,13 +166,13 @@ class ValidationReadClientIntegrationTest : PostgresTestBase() {
         val policy = object : EntityPolicy<User, UserPolicyScope> {
             override fun configure(scope: UserPolicyScope) = scope.run {
                 privacy {
-                    create(UserCreatePrivacyRule { context, _ ->
+                    create(PrivacyRule { context, _ ->
                         privacyClient = context.client
                         PrivacyDecision.Allow
                     })
                 }
                 validation {
-                    create(UserCreateValidationRule { context, _ ->
+                    create(ValidationRule { context, _ ->
                         validationClient = context.client
                         ValidationDecision.Valid
                     })

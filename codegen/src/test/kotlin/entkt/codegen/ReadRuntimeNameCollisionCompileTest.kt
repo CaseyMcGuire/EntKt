@@ -53,6 +53,7 @@ class ReadRuntimeNameCollisionCompileTest {
             import entkt.runtime.driver.NoopDriver
             import entkt.runtime.privacy.EntityPolicy
             import entkt.runtime.privacy.PrivacyDecision
+            import entkt.runtime.privacy.PrivacyRule
             import com.example.auth.AppViewer
             import entkt.runtime.privacy.ViewerContext
 
@@ -65,7 +66,7 @@ class ReadRuntimeNameCollisionCompileTest {
                         policies {
                             entities(object : EntityPolicy<Item, ItemPolicyScope> {
                                 override fun configure(scope: ItemPolicyScope) = scope.privacy {
-                                    load(ItemLoadPrivacyRule { context, item ->
+                                    load(PrivacyRule { context, item ->
                                         check(context.viewerContext === viewer)
                                         calls += "item:" + item.id
                                         PrivacyDecision.Allow
@@ -74,7 +75,7 @@ class ReadRuntimeNameCollisionCompileTest {
                             })
                             entity(object : EntityPolicy<Record, RecordPolicyScope> {
                                 override fun configure(scope: RecordPolicyScope) = scope.privacy {
-                                    load(RecordLoadPrivacyRule { context, record ->
+                                    load(PrivacyRule { context, record ->
                                         check(context.viewerContext === viewer)
                                         calls += "record:" + record.id
                                         PrivacyDecision.Deny("record denied")
@@ -83,7 +84,7 @@ class ReadRuntimeNameCollisionCompileTest {
                             })
                             viewerContext(object : EntityPolicy<Document, DocumentPolicyScope> {
                                 override fun configure(scope: DocumentPolicyScope) = scope.privacy {
-                                    load(DocumentLoadPrivacyRule { context, document ->
+                                    load(PrivacyRule { context, document ->
                                         check(context.viewerContext === viewer)
                                         calls += "document:" + document.id
                                         PrivacyDecision.Allow

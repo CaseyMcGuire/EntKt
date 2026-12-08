@@ -4,17 +4,12 @@ package entkt.integrationtest
 
 import entkt.integrationtest.ent.Article
 import entkt.integrationtest.ent.ArticleCreateDraft
-import entkt.integrationtest.ent.ArticleCreatePrivacyRule
-import entkt.integrationtest.ent.ArticleCreateValidationRule
-import entkt.integrationtest.ent.ArticleDeletePrivacyRule
 import entkt.integrationtest.ent.ArticleDeleteRuleInput
-import entkt.integrationtest.ent.ArticleDeleteValidationRule
 import entkt.integrationtest.ent.ArticlePolicyScope
-import entkt.integrationtest.ent.ArticleUpdatePrivacyRule
 import entkt.integrationtest.ent.ArticleUpdateRuleInput
-import entkt.integrationtest.ent.ArticleUpdateValidationRule
 import entkt.integrationtest.ent.ArticleWriteCandidate
 import entkt.integrationtest.ent.EntClient
+import entkt.integrationtest.ent.ReadOnlyEntClient
 import entkt.integrationtest.schema.ArticleMeta
 import entkt.integrationtest.schema.HighlightRect
 import entkt.query.OrderField
@@ -26,10 +21,12 @@ import entkt.runtime.hook.batchTransformingHook
 import entkt.runtime.mutation.FieldPatch
 import entkt.runtime.privacy.EntityPolicy
 import entkt.runtime.privacy.PrivacyDecision
+import entkt.runtime.privacy.PrivacyRule
 import entkt.runtime.privacy.ViewerContext
 import entkt.runtime.privacy.allowAll
 import entkt.runtime.privacy.batchPrivacyRule
 import entkt.runtime.validation.ValidationDecision
+import entkt.runtime.validation.ValidationRule
 import entkt.runtime.validation.batchValidationRule
 import entkt.types.Bytes
 import kotlin.test.Test
@@ -242,26 +239,38 @@ class MutationRuleInputTest {
         override fun configure(scope: ArticlePolicyScope) = scope.run {
             privacy {
                 load(allowAll)
-                create(ArticleCreatePrivacyRule { _, item -> createPrivacy += item; PrivacyDecision.Continue })
+                create(PrivacyRule { _, item -> createPrivacy += item; PrivacyDecision.Continue })
                 create(batchPrivacyRule { _, batch ->
                     batch.decideEach { createPrivacy += it; PrivacyDecision.Allow }
                 })
-                val update = ArticleUpdatePrivacyRule { _, item -> updatePrivacy += item; PrivacyDecision.Continue }
+                val update = PrivacyRule<TestViewer, ReadOnlyEntClient, ArticleUpdateRuleInput> { _, item ->
+                    updatePrivacy += item
+                    PrivacyDecision.Continue
+                }
                 update(update, update)
                 updateDerivesFromCreate()
-                val delete = ArticleDeletePrivacyRule { _, item -> deletePrivacy += item; PrivacyDecision.Continue }
+                val delete = PrivacyRule<TestViewer, ReadOnlyEntClient, ArticleDeleteRuleInput> { _, item ->
+                    deletePrivacy += item
+                    PrivacyDecision.Continue
+                }
                 delete(delete, delete)
                 deleteDerivesFromCreate()
             }
             validation {
-                create(ArticleCreateValidationRule { _, item -> createValidation += item; ValidationDecision.Valid })
+                create(ValidationRule { _, item -> createValidation += item; ValidationDecision.Valid })
                 create(batchValidationRule { _, batch ->
                     batch.decideEach { createValidation += it; ValidationDecision.Valid }
                 })
-                val update = ArticleUpdateValidationRule { _, item -> updateValidation += item; ValidationDecision.Valid }
+                val update = ValidationRule<ReadOnlyEntClient, ArticleUpdateRuleInput> { _, item ->
+                    updateValidation += item
+                    ValidationDecision.Valid
+                }
                 update(update, update)
                 updateDerivesFromCreate()
-                val delete = ArticleDeleteValidationRule { _, item -> deleteValidation += item; ValidationDecision.Valid }
+                val delete = ValidationRule<ReadOnlyEntClient, ArticleDeleteRuleInput> { _, item ->
+                    deleteValidation += item
+                    ValidationDecision.Valid
+                }
                 delete(delete, delete)
             }
         }

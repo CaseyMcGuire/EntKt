@@ -2,7 +2,6 @@ package entkt.integrationtest
 
 import entkt.integrationtest.required.ent.EntClient
 import entkt.integrationtest.required.ent.Profile
-import entkt.integrationtest.required.ent.ProfileLoadPrivacyRule
 import entkt.integrationtest.required.ent.ProfilePolicyScope
 import entkt.integrationtest.required.ent.User
 import entkt.integrationtest.required.ent.UserPolicyScope
@@ -10,6 +9,7 @@ import entkt.integrationtest.support.PostgresTestBase
 import entkt.postgres.PostgresDriver
 import entkt.runtime.privacy.EntityPolicy
 import entkt.runtime.privacy.PrivacyDecision
+import entkt.runtime.privacy.PrivacyRule
 import entkt.runtime.privacy.ViewerContext
 import entkt.runtime.privacy.allowAll
 import entkt.runtime.query.requireLoaded
@@ -216,7 +216,7 @@ class HasOneRequiredIntegrationTest : PostgresTestBase() {
                 })
                 profiles(object : EntityPolicy<Profile, ProfilePolicyScope> {
                     override fun configure(scope: ProfilePolicyScope) = scope.run {
-                        privacy { load(ProfileLoadPrivacyRule { _, _ -> PrivacyDecision.Deny("Profile is hidden") }) }
+                        privacy { load(PrivacyRule { _, _ -> PrivacyDecision.Deny("Profile is hidden") }) }
                     }
                 })
             }

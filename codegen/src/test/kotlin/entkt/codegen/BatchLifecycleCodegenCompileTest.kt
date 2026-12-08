@@ -63,10 +63,6 @@ class BatchLifecycleCodegenCompileTest {
                 import com.example.ent.Car
                 import com.example.ent.CarBeforeCreateState
                 import com.example.ent.CarWriteCandidate
-                import com.example.ent.CarCreateValidationRule
-                import com.example.ent.CarCreateBatchValidationRule
-                import com.example.ent.CarLoadPrivacyRule
-                import com.example.ent.CarLoadBatchPrivacyRule
                 import com.example.ent.CarPolicyScope
                 import com.example.ent.EntClient
                 import com.example.ent.ReadOnlyEntClient
@@ -78,26 +74,34 @@ class BatchLifecycleCodegenCompileTest {
                 import entkt.runtime.hook.batchActionHook
                 import entkt.runtime.hook.batchTransformingHook
                 import com.example.auth.AppViewer
+                import entkt.runtime.privacy.BatchPrivacyRule
                 import entkt.runtime.privacy.EntityPolicy
                 import entkt.runtime.privacy.PrivacyDecision
+                import entkt.runtime.privacy.PrivacyRule
                 import entkt.runtime.privacy.allowAll
                 import entkt.runtime.privacy.batchPrivacyRule
+                import entkt.runtime.validation.BatchValidationRule
                 import entkt.runtime.validation.ValidationDecision
+                import entkt.runtime.validation.ValidationRule
                 import entkt.runtime.validation.batchValidationRule
 
-                private val scalarLoad = CarLoadPrivacyRule { _, _ -> PrivacyDecision.Continue }
+                private val scalarLoad = PrivacyRule<AppViewer, ReadOnlyEntClient, Car> { _, _ ->
+                    PrivacyDecision.Continue
+                }
                 private val scalarLoads = arrayOf(scalarLoad)
-                private val batchLoad: CarLoadBatchPrivacyRule =
+                private val batchLoad: BatchPrivacyRule<AppViewer, ReadOnlyEntClient, Car> =
                     batchPrivacyRule<AppViewer, ReadOnlyEntClient, Car> { _, batch ->
                         batch.decideEach { PrivacyDecision.Allow }
                     }
 
-                private val scalarCreate = CarCreateValidationRule { _, _ -> ValidationDecision.Valid }
+                private val scalarCreate = ValidationRule<ReadOnlyEntClient, CarWriteCandidate> { _, _ ->
+                    ValidationDecision.Valid
+                }
                 private val actionHook: BatchActionHook<Car> = ActionHook<Car> { }
                 private val transformingHook: BatchTransformingHook<CarBeforeCreateState> =
                     TransformingHook<CarBeforeCreateState> { it }
                 private val scalarCreates = arrayOf(scalarCreate)
-                private val batchCreate: CarCreateBatchValidationRule =
+                private val batchCreate: BatchValidationRule<ReadOnlyEntClient, CarWriteCandidate> =
                     batchValidationRule<ReadOnlyEntClient, CarWriteCandidate> { _, batch ->
                         batch.decideEach { ValidationDecision.Valid }
                     }
@@ -106,7 +110,7 @@ class BatchLifecycleCodegenCompileTest {
                     override fun configure(scope: CarPolicyScope) = scope.run {
                         privacy {
                             load(allowAll)
-                            load(CarLoadPrivacyRule { _, _ -> PrivacyDecision.Continue })
+                            load(PrivacyRule { _, _ -> PrivacyDecision.Continue })
                             load(*scalarLoads)
                             load(batchPrivacyRule { _, batch ->
                                 batch.decideEach { PrivacyDecision.Allow }
@@ -115,7 +119,7 @@ class BatchLifecycleCodegenCompileTest {
                             load(scalarLoad)
                         }
                         validation {
-                            create(CarCreateValidationRule { _, _ -> ValidationDecision.Valid })
+                            create(ValidationRule { _, _ -> ValidationDecision.Valid })
                             create(*scalarCreates)
                             create(batchValidationRule { _, batch ->
                                 batch.decideEach { ValidationDecision.Valid }
@@ -160,21 +164,23 @@ class BatchLifecycleCodegenCompileTest {
                 package com.example.app
 
                 import com.example.ent.Car
-                import com.example.ent.CarLoadBatchPrivacyRule
                 import com.example.ent.CarPolicyScope
+                import com.example.ent.ReadOnlyEntClient
+                import entkt.runtime.privacy.BatchPrivacyRule
                 import entkt.runtime.privacy.EntityPolicy
                 import com.example.auth.AppViewer
                 import entkt.runtime.privacy.allowAll
                 import entkt.runtime.privacy.batchPrivacyRule
                 import entkt.runtime.privacy.denyAll
 
-                private val authenticated: CarLoadBatchPrivacyRule = batchPrivacyRule { context, batch ->
-                    if (context.viewer.userId == null) {
-                        batch.denyAll("authentication required")
-                    } else {
-                        batch.allowAll()
+                private val authenticated: BatchPrivacyRule<AppViewer, ReadOnlyEntClient, Car> =
+                    batchPrivacyRule { context, batch ->
+                        if (context.viewer.userId == null) {
+                            batch.denyAll("authentication required")
+                        } else {
+                            batch.allowAll()
+                        }
                     }
-                }
 
                 object BatchPrivacyHelpersPolicy : EntityPolicy<Car, CarPolicyScope> {
                     override fun configure(scope: CarPolicyScope) = scope.privacy {
@@ -287,7 +293,6 @@ class BatchLifecycleCodegenCompileTest {
             import com.example.ent.EntClient
             import com.example.ent.ReadOnlyEntClient
             import com.example.ent.Widget
-            import com.example.ent.WidgetLoadPrivacyRule
             import com.example.ent.WidgetPolicyScope
             import entkt.query.OrderField
             import entkt.query.Predicate
@@ -295,6 +300,7 @@ class BatchLifecycleCodegenCompileTest {
             import entkt.runtime.driver.NoopDriver
             import entkt.runtime.privacy.EntityPolicy
             import entkt.runtime.privacy.PrivacyDecision
+            import entkt.runtime.privacy.PrivacyRule
             import entkt.runtime.privacy.ViewerContext
             import entkt.runtime.privacy.PrivacyRuleContext
             import com.example.auth.AppViewer
@@ -387,7 +393,7 @@ class BatchLifecycleCodegenCompileTest {
                     val scalarPolicy = object : EntityPolicy<Widget, WidgetPolicyScope> {
                         override fun configure(scope: WidgetPolicyScope) = scope.run {
                             privacy {
-                                load(WidgetLoadPrivacyRule { _, item ->
+                                load(PrivacyRule { _, item ->
                                     scalarIds += item.id
                                     PrivacyDecision.Allow
                                 })

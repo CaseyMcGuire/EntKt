@@ -8,8 +8,6 @@ import entkt.integrationtest.ent.User
 import entkt.integrationtest.ent.UserBeforeCreateState
 import entkt.integrationtest.ent.UserBeforeSaveState
 import entkt.integrationtest.ent.UserWriteCandidate
-import entkt.integrationtest.ent.UserCreatePrivacyRule
-import entkt.integrationtest.ent.UserLoadPrivacyRule
 import entkt.integrationtest.ent.UserPolicyScope
 import entkt.integrationtest.support.PostgresTestBase
 import entkt.integrationtest.support.RecordingDriver
@@ -19,6 +17,7 @@ import entkt.runtime.hook.batchActionHook
 import entkt.runtime.hook.batchTransformingHook
 import entkt.runtime.mutation.orElse
 import entkt.runtime.privacy.EntityPolicy
+import entkt.runtime.privacy.PrivacyRule
 import entkt.runtime.privacy.ViewerContext
 import entkt.runtime.privacy.PrivacyDecision
 import entkt.runtime.privacy.batchPrivacyRule
@@ -130,7 +129,7 @@ class CreateManyIntegrationTest : PostgresTestBase() {
 
     private object OpenUser : EntityPolicy<User, UserPolicyScope> {
         override fun configure(scope: UserPolicyScope) = scope.run {
-            privacy { load(UserLoadPrivacyRule { _, _ -> PrivacyDecision.Allow }) }
+            privacy { load(PrivacyRule { _, _ -> PrivacyDecision.Allow }) }
         }
     }
 
@@ -138,11 +137,11 @@ class CreateManyIntegrationTest : PostgresTestBase() {
     private fun createButNoLoad(hiddenName: String) = object : EntityPolicy<User, UserPolicyScope> {
         override fun configure(scope: UserPolicyScope) = scope.run {
             privacy {
-                load(UserLoadPrivacyRule { _, item ->
+                load(PrivacyRule { _, item ->
                     if (item.name == hiddenName) PrivacyDecision.Deny("$hiddenName is sealed")
                     else PrivacyDecision.Allow
                 })
-                create(UserCreatePrivacyRule { _, _ -> PrivacyDecision.Allow })
+                create(PrivacyRule { _, _ -> PrivacyDecision.Allow })
             }
         }
     }
@@ -598,7 +597,7 @@ class CreateManyIntegrationTest : PostgresTestBase() {
         val recording = RecordingDriver(resetAndDriver())
         val policy = object : EntityPolicy<User, UserPolicyScope> {
             override fun configure(scope: UserPolicyScope) = scope.run {
-                privacy { load(UserLoadPrivacyRule { _, _ -> PrivacyDecision.Allow }) }
+                privacy { load(PrivacyRule { _, _ -> PrivacyDecision.Allow }) }
                 validation {
                     create(batchValidationRule<ReadOnlyEntClient, UserWriteCandidate> { _, batch ->
                         validatedNames += batch.map { it.name }
@@ -732,7 +731,7 @@ class CreateManyIntegrationTest : PostgresTestBase() {
         val policy = object : EntityPolicy<User, UserPolicyScope> {
             override fun configure(scope: UserPolicyScope) = scope.run {
                 privacy {
-                    create(UserCreatePrivacyRule { _, _ -> PrivacyDecision.Allow })
+                    create(PrivacyRule { _, _ -> PrivacyDecision.Allow })
                     load(batchPrivacyRule<TestViewer, ReadOnlyEntClient, User> { _, _ -> throw thrown })
                 }
             }
@@ -756,7 +755,7 @@ class CreateManyIntegrationTest : PostgresTestBase() {
         val policy = object : EntityPolicy<User, UserPolicyScope> {
             override fun configure(scope: UserPolicyScope) = scope.run {
                 privacy {
-                    create(UserCreatePrivacyRule { _, _ -> PrivacyDecision.Allow })
+                    create(PrivacyRule { _, _ -> PrivacyDecision.Allow })
                     load(batchPrivacyRule<TestViewer, ReadOnlyEntClient, User> { context, batch ->
                         context.client.users.query {
                             where(Predicate.Leaf<User>("missing_column", Op.EQ, 1))
@@ -787,7 +786,7 @@ class CreateManyIntegrationTest : PostgresTestBase() {
         val policy = object : EntityPolicy<User, UserPolicyScope> {
             override fun configure(scope: UserPolicyScope) = scope.run {
                 privacy {
-                    create(UserCreatePrivacyRule { _, _ -> PrivacyDecision.Allow })
+                    create(PrivacyRule { _, _ -> PrivacyDecision.Allow })
                     load(batchPrivacyRule<TestViewer, ReadOnlyEntClient, User> { context, batch ->
                         // Deliberately inspect-and-handle the read failure rather
                         // than throwing it. PostgreSQL still marks the transaction

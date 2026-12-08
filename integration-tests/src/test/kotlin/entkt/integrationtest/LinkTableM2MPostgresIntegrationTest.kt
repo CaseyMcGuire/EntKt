@@ -3,11 +3,10 @@ package entkt.integrationtest
 import entkt.integrationtest.ent.EntClient
 import entkt.integrationtest.ent.Post
 import entkt.integrationtest.ent.PostPolicyScope
-import entkt.integrationtest.ent.PostUpdatePrivacyRule
-import entkt.integrationtest.ent.PostUpdateValidationRule
 import entkt.postgres.PostgresDriver
 import entkt.runtime.mutation.EdgeChanges
 import entkt.runtime.privacy.EntityPolicy
+import entkt.runtime.privacy.PrivacyRule
 import entkt.runtime.privacy.ViewerContext
 import entkt.runtime.privacy.PrivacyDecision
 import entkt.runtime.result.EntConstraintViolationException
@@ -18,6 +17,7 @@ import entkt.runtime.result.MutationWriteState
 import entkt.runtime.result.TransactionFailureState
 import entkt.runtime.result.TransactionResult
 import entkt.runtime.validation.ValidationDecision
+import entkt.runtime.validation.ValidationRule
 import org.postgresql.ds.PGSimpleDataSource
 import org.postgresql.util.PSQLException
 import org.testcontainers.junit.jupiter.Container
@@ -316,7 +316,7 @@ class LinkTableM2MPostgresIntegrationTest {
             override fun configure(scope: PostPolicyScope) = scope.run {
                 privacy {
                     update(
-                        PostUpdatePrivacyRule { _, item ->
+                        PrivacyRule { _, item ->
                             val changes = item.edgeChanges.tags
                             sharedRuleChanges = changes
                             assertSetsAreReadOnly(
@@ -326,7 +326,7 @@ class LinkTableM2MPostgresIntegrationTest {
                             )
                             PrivacyDecision.Continue
                         },
-                        PostUpdatePrivacyRule { _, item ->
+                        PrivacyRule { _, item ->
                             assertSame(sharedRuleChanges, item.edgeChanges.tags)
                             privacySnapshots += item.edgeChanges.tags.run {
                                 added.toSet() to removed.toSet()
@@ -337,7 +337,7 @@ class LinkTableM2MPostgresIntegrationTest {
                 }
                 validation {
                     update(
-                        PostUpdateValidationRule { _, item ->
+                        ValidationRule { _, item ->
                             val changes = item.edgeChanges.tags
                             // Prepared rule values are shared, not defensively copied per rule.
                             assertSame(sharedRuleChanges, changes)
@@ -348,7 +348,7 @@ class LinkTableM2MPostgresIntegrationTest {
                             )
                             ValidationDecision.Valid
                         },
-                        PostUpdateValidationRule { _, item ->
+                        ValidationRule { _, item ->
                             assertSame(sharedRuleChanges, item.edgeChanges.tags)
                             validationSnapshots += item.edgeChanges.tags.run {
                                 added.toSet() to removed.toSet()

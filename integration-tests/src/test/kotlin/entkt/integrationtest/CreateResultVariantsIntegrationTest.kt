@@ -1,16 +1,15 @@
 package entkt.integrationtest
 
 import entkt.integrationtest.ent.Article
-import entkt.integrationtest.ent.ArticleCreatePrivacyRule
-import entkt.integrationtest.ent.ArticleCreateValidationRule
-import entkt.integrationtest.ent.ArticleLoadPrivacyRule
 import entkt.integrationtest.ent.ArticlePolicyScope
+import entkt.integrationtest.ent.ArticleWriteCandidate
 import entkt.integrationtest.ent.EntClient
+import entkt.integrationtest.ent.ReadOnlyEntClient
 import entkt.integrationtest.ent.User
-import entkt.integrationtest.ent.UserLoadPrivacyRule
 import entkt.integrationtest.ent.UserPolicyScope
 import entkt.integrationtest.support.PostgresTestBase
 import entkt.runtime.privacy.EntityPolicy
+import entkt.runtime.privacy.PrivacyRule
 import entkt.runtime.privacy.ViewerContext
 import entkt.runtime.privacy.PrivacyDecision
 import entkt.runtime.result.EntConstraintViolationException
@@ -20,6 +19,7 @@ import entkt.runtime.result.EntValidationException
 import entkt.runtime.result.MutationResult
 import entkt.runtime.result.MutationWriteState
 import entkt.runtime.validation.ValidationDecision
+import entkt.runtime.validation.ValidationRule
 import kotlin.Unit
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -45,13 +45,13 @@ class CreateResultVariantsIntegrationTest : PostgresTestBase() {
 
     private object AllowAll : EntityPolicy<Article, ArticlePolicyScope> {
         override fun configure(scope: ArticlePolicyScope) = scope.run {
-            privacy { load(ArticleLoadPrivacyRule { _, _ -> PrivacyDecision.Allow }) }
+            privacy { load(PrivacyRule { _, _ -> PrivacyDecision.Allow }) }
         }
     }
 
     private object OpenUser : EntityPolicy<User, UserPolicyScope> {
         override fun configure(scope: UserPolicyScope) = scope.run {
-            privacy { load(UserLoadPrivacyRule { _, _ -> PrivacyDecision.Allow }) }
+            privacy { load(PrivacyRule { _, _ -> PrivacyDecision.Allow }) }
         }
     }
 
@@ -130,8 +130,8 @@ class CreateResultVariantsIntegrationTest : PostgresTestBase() {
         val policy = object : EntityPolicy<Article, ArticlePolicyScope> {
             override fun configure(scope: ArticlePolicyScope) = scope.run {
                 privacy {
-                    load(ArticleLoadPrivacyRule { _, _ -> PrivacyDecision.Deny("no disclosure") })
-                    create(ArticleCreatePrivacyRule { _, _ -> PrivacyDecision.Allow })
+                    load(PrivacyRule { _, _ -> PrivacyDecision.Deny("no disclosure") })
+                    create(PrivacyRule { _, _ -> PrivacyDecision.Allow })
                 }
             }
         }
@@ -172,7 +172,7 @@ class CreateResultVariantsIntegrationTest : PostgresTestBase() {
 
     @Test
     fun `saveAndLoad returns Failed(EntValidationException) when a rule rejects the candidate`() {
-        val rejectUnpublished = ArticleCreateValidationRule { _, item ->
+        val rejectUnpublished = ValidationRule<ReadOnlyEntClient, ArticleWriteCandidate> { _, item ->
             if (!item.published) {
                 ValidationDecision.Invalid("must be published", field = "published")
             } else {
@@ -181,7 +181,7 @@ class CreateResultVariantsIntegrationTest : PostgresTestBase() {
         }
         val policy = object : EntityPolicy<Article, ArticlePolicyScope> {
             override fun configure(scope: ArticlePolicyScope) = scope.run {
-                privacy { load(ArticleLoadPrivacyRule { _, _ -> PrivacyDecision.Allow }) }
+                privacy { load(PrivacyRule { _, _ -> PrivacyDecision.Allow }) }
                 validation { create(rejectUnpublished) }
             }
         }
@@ -223,14 +223,14 @@ class CreateResultVariantsIntegrationTest : PostgresTestBase() {
 
     @Test
     fun `save returns Failed(EntMutationPrivacyDeniedException) when CREATE privacy denies`() {
-        val requireAuth = ArticleCreatePrivacyRule { context, _ ->
+        val requireAuth = PrivacyRule<TestViewer, ReadOnlyEntClient, ArticleWriteCandidate> { context, _ ->
             if (context.viewerContext.viewer is TestViewer.Anonymous) PrivacyDecision.Deny("authentication required")
             else PrivacyDecision.Allow
         }
         val policy = object : EntityPolicy<Article, ArticlePolicyScope> {
             override fun configure(scope: ArticlePolicyScope) = scope.run {
                 privacy {
-                    load(ArticleLoadPrivacyRule { _, _ -> PrivacyDecision.Allow })
+                    load(PrivacyRule { _, _ -> PrivacyDecision.Allow })
                     create(requireAuth)
                 }
             }
@@ -262,11 +262,13 @@ class CreateResultVariantsIntegrationTest : PostgresTestBase() {
 
     @Test
     fun `getOrThrow throws the exact stored EntMutationPrivacyDeniedException`() {
-        val deny = ArticleCreatePrivacyRule { _, _ -> PrivacyDecision.Deny("nope") }
+        val deny = PrivacyRule<TestViewer, ReadOnlyEntClient, ArticleWriteCandidate> { _, _ ->
+            PrivacyDecision.Deny("nope")
+        }
         val policy = object : EntityPolicy<Article, ArticlePolicyScope> {
             override fun configure(scope: ArticlePolicyScope) = scope.run {
                 privacy {
-                    load(ArticleLoadPrivacyRule { _, _ -> PrivacyDecision.Allow })
+                    load(PrivacyRule { _, _ -> PrivacyDecision.Allow })
                     create(deny)
                 }
             }

@@ -54,6 +54,7 @@ class QuerySurfaceCompileTest {
             import entkt.runtime.result.ReadCollectionResult
             import entkt.runtime.result.deniedAsNull
             import entkt.runtime.validation.ValidationDecision
+            import entkt.runtime.validation.ValidationRule
             import java.time.Instant
 
             $body
@@ -112,12 +113,12 @@ class QuerySurfaceCompileTest {
                 }
             }
 
-            val privacy = CarLoadPrivacyRule { ctx, _ ->
+            val privacy = PrivacyRule<AppViewer, ReadOnlyEntClient, Car> { ctx, _ ->
                 val query: UserReadQuery = ctx.client.cars.query().queryUser()
                 query.firstOrNull(ctx.viewerContext)
                 PrivacyDecision.Continue
             }
-            val validation = CarCreateValidationRule { ctx, _ ->
+            val validation = ValidationRule<ReadOnlyEntClient, CarWriteCandidate> { ctx, _ ->
                 val query: CarReadQuery = ctx.client.users.indexes.email("a@b.c").query().queryCars()
                 query.all(ctx.readViewerContext)
                 ValidationDecision.Valid
@@ -168,13 +169,13 @@ class QuerySurfaceCompileTest {
             source(name, "fun misuse$name(rules: ReadOnlyEntClient): UserQuery = $expression")
         } + listOf(
             source("Privacy", """
-                val privacy = UserLoadPrivacyRule { ctx, _ ->
+                val privacy = PrivacyRule<AppViewer, ReadOnlyEntClient, User> { ctx, _ ->
                     val forbidden: UserQuery = ctx.client.users.query()
                     PrivacyDecision.Continue
                 }
             """.trimIndent()),
             source("Validation", """
-                val validation = UserCreateValidationRule { ctx, _ ->
+                val validation = ValidationRule<ReadOnlyEntClient, UserWriteCandidate> { ctx, _ ->
                     val forbidden: UserQuery = ctx.client.users.query()
                     ValidationDecision.Valid
                 }
@@ -216,13 +217,13 @@ class QuerySurfaceCompileTest {
             source(name, "fun misuse$name(client: EntClient, rules: ReadOnlyEntClient) { $expression }")
         } + listOf(
             source("PrivacyLock", """
-                val privacy = UserLoadPrivacyRule { ctx, _ ->
+                val privacy = PrivacyRule<AppViewer, ReadOnlyEntClient, User> { ctx, _ ->
                     ctx.client.users.query().forUpdate()
                     PrivacyDecision.Continue
                 }
             """.trimIndent()),
             source("ValidationLock", """
-                val validation = UserCreateValidationRule { ctx, _ ->
+                val validation = ValidationRule<ReadOnlyEntClient, UserWriteCandidate> { ctx, _ ->
                     ctx.client.users.query().forUpdate()
                     ValidationDecision.Valid
                 }

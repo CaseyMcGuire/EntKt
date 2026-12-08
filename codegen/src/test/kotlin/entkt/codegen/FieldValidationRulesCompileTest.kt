@@ -55,7 +55,7 @@ class FieldValidationRulesCompileTest {
             positive(UserWriteCandidate::age),
             negative(UserWriteCandidate::age),
             nonNegative(UserWriteCandidate::age),
-            UserCreateValidationRule { _, _ -> ValidationDecision.Valid },
+            ValidationRule { _, _ -> ValidationDecision.Valid },
             """.trimIndent(),
         )
 

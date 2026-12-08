@@ -5,13 +5,12 @@ import entkt.integrationtest.ent.ArticlePolicyScope
 import entkt.integrationtest.ent.ArticleWriteCandidate
 import entkt.integrationtest.ent.EntClient
 import entkt.integrationtest.ent.User
-import entkt.integrationtest.ent.UserCreatePrivacyRule
-import entkt.integrationtest.ent.UserCreateValidationRule
 import entkt.integrationtest.ent.UserPolicyScope
 import entkt.integrationtest.ent.UserWriteCandidate
 import entkt.integrationtest.support.PostgresTestBase
 import entkt.runtime.privacy.EntityPolicy
 import entkt.runtime.privacy.PrivacyDecision
+import entkt.runtime.privacy.PrivacyRule
 import entkt.runtime.privacy.ViewerContext
 import entkt.runtime.privacy.allowAll
 import entkt.runtime.result.EntMutationPrivacyDeniedException
@@ -20,6 +19,7 @@ import entkt.runtime.result.MutationResult
 import entkt.runtime.result.MutationWriteState
 import entkt.runtime.result.TransactionResult
 import entkt.runtime.validation.ValidationDecision
+import entkt.runtime.validation.ValidationRule
 import entkt.runtime.validation.matches
 import entkt.runtime.validation.maxLength
 import entkt.runtime.validation.minLength
@@ -115,12 +115,12 @@ class FieldValidationRulesIntegrationTest : PostgresTestBase() {
         val policy = object : EntityPolicy<User, UserPolicyScope> {
             override fun configure(scope: UserPolicyScope) = scope.run {
                 privacy {
-                    create(UserCreatePrivacyRule { _, _ -> PrivacyDecision.Deny("not allowed") })
+                    create(PrivacyRule { _, _ -> PrivacyDecision.Deny("not allowed") })
                 }
                 validation {
                     create(
                         minLength(UserWriteCandidate::name, 2),
-                        UserCreateValidationRule { _, _ ->
+                        ValidationRule { _, _ ->
                             validationRan = true
                             ValidationDecision.Valid
                         },

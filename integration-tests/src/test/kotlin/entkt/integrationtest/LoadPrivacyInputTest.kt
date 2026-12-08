@@ -3,16 +3,17 @@
 package entkt.integrationtest
 
 import entkt.integrationtest.ent.Article
-import entkt.integrationtest.ent.ArticleLoadBatchPrivacyRule
-import entkt.integrationtest.ent.ArticleLoadPrivacyRule
 import entkt.integrationtest.ent.ArticlePolicyScope
 import entkt.integrationtest.ent.EntClient
+import entkt.integrationtest.ent.ReadOnlyEntClient
 import entkt.integrationtest.schema.ArticleMeta
 import entkt.integrationtest.schema.HighlightRect
 import entkt.runtime.driver.DatabaseDriver
 import entkt.runtime.driver.NoopDriver
+import entkt.runtime.privacy.BatchPrivacyRule
 import entkt.runtime.privacy.EntityPolicy
 import entkt.runtime.privacy.PrivacyDecision
+import entkt.runtime.privacy.PrivacyRule
 import entkt.runtime.privacy.ViewerContext
 import entkt.runtime.privacy.batchPrivacyRule
 import entkt.types.Bytes
@@ -29,7 +30,9 @@ class LoadPrivacyInputTest {
             error("LOAD privacy must not copy JSON values")
     }
 
-    private fun client(vararg rules: ArticleLoadBatchPrivacyRule): EntClient = EntClient(driver) {
+    private fun client(
+        vararg rules: BatchPrivacyRule<TestViewer, ReadOnlyEntClient, Article>,
+    ): EntClient = EntClient(driver) {
         policies {
             articles(object : EntityPolicy<Article, ArticlePolicyScope> {
                 override fun configure(scope: ArticlePolicyScope) = scope.run {
@@ -51,11 +54,11 @@ class LoadPrivacyInputTest {
             authorId = 7L,
         )
         val seen = mutableListOf<Article>()
-        val scalar = ArticleLoadPrivacyRule { _, item ->
+        val scalar = PrivacyRule<TestViewer, ReadOnlyEntClient, Article> { _, item ->
             seen += item
             PrivacyDecision.Continue
         }
-        val batch: ArticleLoadBatchPrivacyRule = batchPrivacyRule { _, items ->
+        val batch: BatchPrivacyRule<TestViewer, ReadOnlyEntClient, Article> = batchPrivacyRule { _, items ->
             items.decideEach { item ->
                 seen += item
                 PrivacyDecision.Allow
@@ -83,7 +86,7 @@ class LoadPrivacyInputTest {
     fun `LOAD preserves null mutable fields without invoking JSON copying`() {
         val article = Article(id = 1L, title = "null fields", published = false, authorId = 7L)
         var calls = 0
-        val rule = ArticleLoadPrivacyRule { _, item ->
+        val rule = PrivacyRule<TestViewer, ReadOnlyEntClient, Article> { _, item ->
             calls++
             assertSame(article, item)
             assertNull(item.payload)
