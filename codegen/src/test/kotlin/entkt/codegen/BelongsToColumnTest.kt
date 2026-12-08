@@ -106,6 +106,7 @@ class BelongsToColumnTest {
             @file:OptIn(entkt.query.EntktInternal::class)
             package com.example.app
             import com.example.ent.*
+            import entkt.runtime.driver.EdgeMetadata
             import entkt.runtime.driver.NoopDriver
             import com.example.auth.AppViewer
             import entkt.runtime.privacy.ViewerContext
@@ -116,8 +117,9 @@ class BelongsToColumnTest {
                 check(Owner.SCHEMA.edgeNameToEdgeMetadata.keys == setOf("records", "featuredRecord", "parent"))
                 check(Owner.SCHEMA.edgeNameToEdgeMetadata.getValue("parent").sourceColumnName == "records")
                 check(Owner.SCHEMA.edgeNameToEdgeMetadata.getValue("records").targetColumnName == "owner_ref")
-                check(Record.SCHEMA.edgeNameToEdgeMetadata.getValue("tags").junctionSourceColumnName == "record_ref")
-                check(Record.SCHEMA.edgeNameToEdgeMetadata.getValue("tags").junctionTargetColumnName == "tag_key")
+                val tagsEdge = Record.SCHEMA.edgeNameToEdgeMetadata.getValue("tags") as EdgeMetadata.Junction
+                check(tagsEdge.junctionSourceColumnName == "record_ref")
+                check(tagsEdge.junctionTargetColumnName == "tag_key")
                 val converter = RecordCreateConverter(NoopDriver, client.hookClientScopeForInternalUse)
                 val draft = RecordCreateDraft().apply {
                     ownerId = 1L

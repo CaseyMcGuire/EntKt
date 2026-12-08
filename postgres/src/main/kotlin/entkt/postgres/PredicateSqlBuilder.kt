@@ -5,6 +5,7 @@ import entkt.query.OrderDirection
 import entkt.query.OrderField
 import entkt.query.Predicate
 import entkt.query.TraversalSourceShape
+import entkt.runtime.driver.EdgeMetadata
 import entkt.runtime.driver.EntitySchema
 import entkt.schema.ColumnStorage
 import entkt.schema.FieldType
@@ -160,13 +161,14 @@ internal class PredicateSqlBuilder(
             ?: error("HasM2MEdgeFromShape: unregistered source table ${predicate.source.table}")
         val edge = sourceSchema.edgeNameToEdgeMetadata[predicate.edgeName]
             ?: error("HasM2MEdgeFromShape: edge ${predicate.source.table}.${predicate.edgeName} has no metadata")
-        val junctionTable = edge.junctionTableName
-            ?: error("HasM2MEdgeFromShape: edge ${predicate.source.table}.${predicate.edgeName} is not M2M")
+        if (edge !is EdgeMetadata.Junction) {
+            error("HasM2MEdgeFromShape: edge ${predicate.source.table}.${predicate.edgeName} is not M2M")
+        }
 
         val jAlias = nextAlias()
         return "$candidateAlias.${quote(edge.targetColumnName)} IN" +
-            " (SELECT $jAlias.${quote(edge.junctionTargetColumnName!!)} FROM ${quote(junctionTable)} AS $jAlias" +
-            " WHERE $jAlias.${quote(edge.junctionSourceColumnName!!)} IN (${sourceShapeSubquery(predicate.source)}))"
+            " (SELECT $jAlias.${quote(edge.junctionTargetColumnName)} FROM ${quote(edge.junctionTableName)} AS $jAlias" +
+            " WHERE $jAlias.${quote(edge.junctionSourceColumnName)} IN (${sourceShapeSubquery(predicate.source)}))"
     }
 
     /** Field-named label for a predicate operand on `schema.field`. */
@@ -312,20 +314,37 @@ internal class PredicateSqlBuilder(
         val targetSchema = registry[edge.targetTableName]
             ?: error("Edge ${sourceSchema.tableName}.$edgeName points at unregistered ${edge.targetTableName}")
 
-        // M2M edge: join through the junction table.
-        if (edge.junctionTableName != null) {
-            val jAlias = nextAlias()
-            val tAlias = nextAlias()
-            val onClause = "$tAlias.${quote(edge.targetColumnName)} = $jAlias.${quote(edge.junctionTargetColumnName!!)}"
-            val whereClause = "$jAlias.${quote(edge.junctionSourceColumnName!!)} = $sourceAlias.${quote(edge.sourceColumnName)}"
-            val innerSql = inner?.let { lower(it, targetSchema, tAlias) }
-            val fullWhere = if (innerSql == null) whereClause else "$whereClause AND $innerSql"
-            return "EXISTS (SELECT 1 FROM ${quote(edge.junctionTableName!!)} AS $jAlias" +
-                " JOIN ${quote(edge.targetTableName)} AS $tAlias ON $onClause" +
-                " WHERE $fullWhere)"
+        return when (edge) {
+            is EdgeMetadata.Junction -> lowerHasJunctionEdge(edge, inner, targetSchema, sourceAlias)
+            is EdgeMetadata.Direct -> lowerHasDirectEdge(edge, inner, targetSchema, sourceAlias)
         }
+    }
 
-        // Direct edge: simple subquery.
+    /** Join through the junction table. */
+    private fun lowerHasJunctionEdge(
+        edge: EdgeMetadata.Junction,
+        inner: Predicate<*>?,
+        targetSchema: EntitySchema,
+        sourceAlias: String,
+    ): String {
+        val jAlias = nextAlias()
+        val tAlias = nextAlias()
+        val onClause = "$tAlias.${quote(edge.targetColumnName)} = $jAlias.${quote(edge.junctionTargetColumnName)}"
+        val whereClause = "$jAlias.${quote(edge.junctionSourceColumnName)} = $sourceAlias.${quote(edge.sourceColumnName)}"
+        val innerSql = inner?.let { lower(it, targetSchema, tAlias) }
+        val fullWhere = if (innerSql == null) whereClause else "$whereClause AND $innerSql"
+        return "EXISTS (SELECT 1 FROM ${quote(edge.junctionTableName)} AS $jAlias" +
+            " JOIN ${quote(edge.targetTableName)} AS $tAlias ON $onClause" +
+            " WHERE $fullWhere)"
+    }
+
+    /** A simple subquery on the target table. */
+    private fun lowerHasDirectEdge(
+        edge: EdgeMetadata.Direct,
+        inner: Predicate<*>?,
+        targetSchema: EntitySchema,
+        sourceAlias: String,
+    ): String {
         val targetAlias = nextAlias()
         val join = "$targetAlias.${quote(edge.targetColumnName)} = $sourceAlias.${quote(edge.sourceColumnName)}"
         val innerSql = inner?.let { lower(it, targetSchema, targetAlias) }
@@ -347,18 +366,19 @@ internal class PredicateSqlBuilder(
             ?: error("HasM2MEdgeFrom: unregistered source table ${predicate.sourceTable}")
         val edge = sourceSchema.edgeNameToEdgeMetadata[predicate.edgeName]
             ?: error("HasM2MEdgeFrom: edge ${predicate.sourceTable}.${predicate.edgeName} has no metadata")
-        val junctionTable = edge.junctionTableName
-            ?: error("HasM2MEdgeFrom: edge ${predicate.sourceTable}.${predicate.edgeName} is not M2M")
+        if (edge !is EdgeMetadata.Junction) {
+            error("HasM2MEdgeFrom: edge ${predicate.sourceTable}.${predicate.edgeName} is not M2M")
+        }
 
         val jAlias = nextAlias()
         val sAlias = nextAlias()
         val joinJunctionToCandidate =
-            "$jAlias.${quote(edge.junctionTargetColumnName!!)} = $candidateAlias.${quote(edge.targetColumnName)}"
+            "$jAlias.${quote(edge.junctionTargetColumnName)} = $candidateAlias.${quote(edge.targetColumnName)}"
         val joinJunctionToSource =
-            "$jAlias.${quote(edge.junctionSourceColumnName!!)} = $sAlias.${quote(edge.sourceColumnName)}"
+            "$jAlias.${quote(edge.junctionSourceColumnName)} = $sAlias.${quote(edge.sourceColumnName)}"
         val innerSql = predicate.sourceFilter?.let { lower(it, sourceSchema, sAlias) }
         val where = listOfNotNull(joinJunctionToCandidate, joinJunctionToSource, innerSql).joinToString(" AND ")
-        return "EXISTS (SELECT 1 FROM ${quote(junctionTable)} AS $jAlias" +
+        return "EXISTS (SELECT 1 FROM ${quote(edge.junctionTableName)} AS $jAlias" +
             " JOIN ${quote(predicate.sourceTable)} AS $sAlias ON $joinJunctionToSource" +
             " WHERE $where)"
     }

@@ -23,6 +23,8 @@ internal val ENTITY_SCHEMA = ClassName("entkt.runtime.driver", "EntitySchema")
 internal val VIEWER_CONTEXT = ClassName("entkt.runtime.privacy", "ViewerContext")
 internal val COLUMN_METADATA = ClassName("entkt.runtime.driver", "ColumnMetadata")
 internal val EDGE_METADATA = ClassName("entkt.runtime.driver", "EdgeMetadata")
+private val EDGE_METADATA_DIRECT = EDGE_METADATA.nestedClass("Direct")
+private val EDGE_METADATA_JUNCTION = EDGE_METADATA.nestedClass("Junction")
 internal val INDEX_METADATA = ClassName("entkt.runtime.driver", "IndexMetadata")
 internal val FOREIGN_KEY_REF = ClassName("entkt.runtime.driver", "ForeignKeyRef")
 private val REQUIRED_ONE_CONSTRAINT = ClassName("entkt.runtime.driver", "RequiredOneConstraint")
@@ -623,11 +625,17 @@ internal fun entitySchemaCodeBlock(
         } else {
             add("mapOf(\n")
             for (entry in edgeEntries) {
+                val isJunctionEdge = entry.join.junctionTable != null
+                val edgeMetadataType = if (isJunctionEdge) {
+                    EDGE_METADATA_JUNCTION
+                } else {
+                    EDGE_METADATA_DIRECT
+                }
                 add(codeBlock {
                     add("  %S to %T(targetTableName = %S, sourceColumnName = %S, targetColumnName = %S",
-                    entry.name, EDGE_METADATA, entry.targetTable,
+                    entry.name, edgeMetadataType, entry.targetTable,
                     entry.join.sourceColumn, entry.join.targetColumn)
-                    if (entry.join.junctionTable != null) {
+                    if (isJunctionEdge) {
                         add(", junctionTableName = %S, junctionSourceColumnName = %S, junctionTargetColumnName = %S",
                             entry.join.junctionTable, entry.join.junctionSourceColumn,
                             entry.join.junctionTargetColumn)

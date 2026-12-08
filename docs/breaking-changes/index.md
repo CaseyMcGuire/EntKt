@@ -29,6 +29,20 @@ above it.
 
 ## Unreleased
 
+- **Make `EdgeMetadata` a sealed interface** (`runtime`, `codegen`)
+  `EdgeMetadata` is now a sealed interface with two data classes.
+  `EdgeMetadata.Direct` is an edge that joins the two tables on one pair of
+  columns. `EdgeMetadata.Junction` is a many-to-many edge and holds
+  `junctionTableName`, `junctionSourceColumnName` and
+  `junctionTargetColumnName`, which are no longer nullable. Before, one class
+  held all three as nullable fields and nothing required them to be set
+  together.
+  _Migration:_ regenerate entity code. Handwritten code builds
+  `EdgeMetadata.Direct(...)`, or `EdgeMetadata.Junction(...)` where it passed
+  the junction fields. Code that read `junctionTableName != null` to find a
+  many-to-many edge checks `is EdgeMetadata.Junction` instead, and reads the
+  junction fields from that type.
+
 - **Rename the fields of the schema metadata types** (`runtime`, `codegen`)
   The fields of the types a driver reads now say what they hold: a table or
   column name ends in `Name`, a yes/no field starts with `is` or `has`, and a

@@ -47,7 +47,7 @@ class QueryLockingPostgresTest {
             ColumnMetadata("parent_id", FieldType.LONG, isNullable = true),
             ColumnMetadata("name", FieldType.STRING, isNullable = false),
         ),
-        edgeNameToEdgeMetadata = mapOf("parent" to EdgeMetadata(parents.tableName, "parent_id", "id")),
+        edgeNameToEdgeMetadata = mapOf("parent" to EdgeMetadata.Direct(parents.tableName, "parent_id", "id")),
     )
     private val ops = PostgresOperations(
         mapOf(items.tableName to items, parents.tableName to parents),

@@ -47,13 +47,13 @@ class PredicateSqlBuilderTest {
             ),
         ),
         edgeNameToEdgeMetadata = mapOf(
-            "posts" to EdgeMetadata(targetTableName = "posts", sourceColumnName = "id", targetColumnName = "author_id"),
-            "groups" to EdgeMetadata(
+            "posts" to EdgeMetadata.Direct(targetTableName = "posts", sourceColumnName = "id", targetColumnName = "author_id"),
+            "groups" to EdgeMetadata.Junction(
                 targetTableName = "groups", sourceColumnName = "id", targetColumnName = "id",
                 junctionTableName = "user_groups", junctionSourceColumnName = "user_id", junctionTargetColumnName = "group_id",
             ),
             // Deliberately points at a table absent from the registry.
-            "ghost" to EdgeMetadata(targetTableName = "phantoms", sourceColumnName = "id", targetColumnName = "user_id"),
+            "ghost" to EdgeMetadata.Direct(targetTableName = "phantoms", sourceColumnName = "id", targetColumnName = "user_id"),
         ),
     )
 
@@ -67,8 +67,8 @@ class PredicateSqlBuilderTest {
             ColumnMetadata("title", FieldType.STRING, isNullable = false),
         ),
         edgeNameToEdgeMetadata = mapOf(
-            "comments" to EdgeMetadata(targetTableName = "comments", sourceColumnName = "id", targetColumnName = "post_id"),
-            "author" to EdgeMetadata(targetTableName = "users", sourceColumnName = "author_id", targetColumnName = "id"),
+            "comments" to EdgeMetadata.Direct(targetTableName = "comments", sourceColumnName = "id", targetColumnName = "post_id"),
+            "author" to EdgeMetadata.Direct(targetTableName = "users", sourceColumnName = "author_id", targetColumnName = "id"),
         ),
     )
 

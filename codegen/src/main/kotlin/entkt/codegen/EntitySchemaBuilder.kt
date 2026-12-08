@@ -1,5 +1,6 @@
 package entkt.codegen
 
+import entkt.codegen.metadata.EdgeJoin
 import entkt.codegen.metadata.columnMetadataFor
 import entkt.codegen.metadata.idStrategyName
 import entkt.codegen.metadata.indexableColumnMap
@@ -12,6 +13,7 @@ import entkt.runtime.driver.EntitySchema
 import entkt.runtime.driver.ForeignKeyRef
 import entkt.runtime.driver.IdStrategy
 import entkt.runtime.driver.IndexMetadata
+import entkt.schema.Edge
 import entkt.schema.EntSchema
 import java.io.File
 import java.net.URLClassLoader
@@ -236,21 +238,31 @@ private fun buildEdgeMap(
         } else {
             resolveEdgeJoin(edge, schema)
         } ?: continue
-        val existing = map.put(
-            edge.name,
-            EdgeMetadata(
-                targetTableName = edge.target.tableName,
-                sourceColumnName = join.sourceColumn,
-                targetColumnName = join.targetColumn,
-                junctionTableName = join.junctionTable,
-                junctionSourceColumnName = join.junctionSourceColumn,
-                junctionTargetColumnName = join.junctionTargetColumn,
-                comment = edge.comment,
-            ),
-        )
+        val existing = map.put(edge.name, buildEdgeMetadata(edge, join))
         if (existing != null) {
             error("Duplicate edge name '${edge.name}' — edge names must be unique per entity")
         }
     }
     return map
+}
+
+private fun buildEdgeMetadata(edge: Edge, join: EdgeJoin): EdgeMetadata {
+    val junctionTable = join.junctionTable
+    if (junctionTable == null) {
+        return EdgeMetadata.Direct(
+            targetTableName = edge.target.tableName,
+            sourceColumnName = join.sourceColumn,
+            targetColumnName = join.targetColumn,
+            comment = edge.comment,
+        )
+    }
+    return EdgeMetadata.Junction(
+        targetTableName = edge.target.tableName,
+        sourceColumnName = join.sourceColumn,
+        targetColumnName = join.targetColumn,
+        junctionTableName = junctionTable,
+        junctionSourceColumnName = checkNotNull(join.junctionSourceColumn),
+        junctionTargetColumnName = checkNotNull(join.junctionTargetColumn),
+        comment = edge.comment,
+    )
 }

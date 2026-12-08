@@ -1685,6 +1685,27 @@ class EdgeCodegenTest {
     }
 
     @Test
+    fun `generated SCHEMA writes a foreign-key edge as Direct and a many-to-many edge as Junction`() {
+        val (_, names, byName) = createAllSchemas()
+        val pet = EntityGenerator("com.example.ent")
+            .generate("Pet", byName["Pet"]!!, names).toString().replace("\\s+".toRegex(), " ")
+        val person = EntityGenerator("com.example.ent")
+            .generate("Person", byName["Person"]!!, names).toString().replace("\\s+".toRegex(), " ")
+
+        assertContains(
+            pet,
+            "\"owner\" to EdgeMetadata.Direct(targetTableName = \"owners\", sourceColumnName = \"owner_id\", " +
+                "targetColumnName = \"id\")",
+        )
+        assertContains(
+            person,
+            "\"friends\" to EdgeMetadata.Junction(targetTableName = \"persons\", sourceColumnName = \"id\", " +
+                "targetColumnName = \"id\", junctionTableName = \"friendships\", " +
+                "junctionSourceColumnName = \"person_id\", junctionTargetColumnName = \"friend_id\")",
+        )
+    }
+
+    @Test
     fun `self-referential M2M with same source and target edge fails at finalize`() {
         val person = SameEdgePersonSchema()
         val junction = SameEdgeJunctionSchema()

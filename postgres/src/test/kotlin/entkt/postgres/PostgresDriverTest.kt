@@ -55,7 +55,7 @@ private val USER_SCHEMA = EntitySchema(
         ColumnMetadata("active", FieldType.BOOL, isNullable = true),
     ),
     edgeNameToEdgeMetadata = mapOf(
-        "posts" to EdgeMetadata(
+        "posts" to EdgeMetadata.Direct(
             targetTableName = "posts",
             sourceColumnName = "id",
             targetColumnName = "author_id",
@@ -74,7 +74,7 @@ private val POST_SCHEMA = EntitySchema(
         ColumnMetadata("author_id", FieldType.LONG, isNullable = true),
     ),
     edgeNameToEdgeMetadata = mapOf(
-        "author" to EdgeMetadata(
+        "author" to EdgeMetadata.Direct(
             targetTableName = "users",
             sourceColumnName = "author_id",
             targetColumnName = "id",
@@ -105,7 +105,7 @@ private val M2M_USER_SCHEMA = EntitySchema(
         ColumnMetadata("age", FieldType.INT, isNullable = true),
     ),
     edgeNameToEdgeMetadata = mapOf(
-        "groups" to EdgeMetadata(
+        "groups" to EdgeMetadata.Junction(
             targetTableName = "m2m_groups",
             sourceColumnName = "id",
             targetColumnName = "id",
@@ -125,7 +125,7 @@ private val M2M_GROUP_SCHEMA = EntitySchema(
         ColumnMetadata("name", FieldType.STRING, isNullable = false),
     ),
     edgeNameToEdgeMetadata = mapOf(
-        "users" to EdgeMetadata(
+        "users" to EdgeMetadata.Junction(
             targetTableName = "m2m_users",
             sourceColumnName = "id",
             targetColumnName = "id",
