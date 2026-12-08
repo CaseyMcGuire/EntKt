@@ -20,13 +20,13 @@ interface EntityDescriptor<
 
     /** Primary-key storage column declared by [schema]. */
     val idColumn: String
-        get() = schema.idColumn
+        get() = schema.idColumnName
 
     /** Outgoing typed relationship mappings keyed by their storage names. */
     val edgesByStorageName: Map<String, EdgeMapping<Entity, *>>
 
     override val table: String
-        get() = schema.table
+        get() = schema.tableName
 
     override fun edgeByStorageName(
         storageName: String,

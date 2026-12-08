@@ -30,11 +30,11 @@ class PostgresForeignKeyOnUpdateTest {
     private val tableNames = setOf("onupdate_parent", "onupdate_child")
 
     private val parent = EntitySchema(
-        table = "onupdate_parent",
-        idColumn = "id",
+        tableName = "onupdate_parent",
+        idColumnName = "id",
         idStrategy = IdStrategy.AUTO_LONG,
-        columns = listOf(ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true)),
-        edges = emptyMap(),
+        columns = listOf(ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true)),
+        edgeNameToEdgeMetadata = emptyMap(),
     )
 
     private fun exec(vararg sql: String) {
@@ -62,19 +62,19 @@ class PostgresForeignKeyOnUpdateTest {
 
     /** The child schema, with its required FK declaring [onUpdate], or no action when it is null. */
     private fun child(onUpdate: OnUpdate?): EntitySchema = EntitySchema(
-        table = "onupdate_child",
-        idColumn = "id",
+        tableName = "onupdate_child",
+        idColumnName = "id",
         idStrategy = IdStrategy.AUTO_LONG,
         columns = listOf(
-            ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
+            ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
             ColumnMetadata(
                 "parent_id",
                 FieldType.LONG,
-                nullable = false,
-                references = ForeignKeyRef("onupdate_parent", "id", onUpdate = onUpdate),
+                isNullable = false,
+                foreignKey = ForeignKeyRef("onupdate_parent", "id", onUpdate = onUpdate),
             ),
         ),
-        edges = emptyMap(),
+        edgeNameToEdgeMetadata = emptyMap(),
     )
 
     private fun register(onUpdate: OnUpdate?) =

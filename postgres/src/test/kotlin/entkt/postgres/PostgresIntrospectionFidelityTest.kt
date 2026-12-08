@@ -79,14 +79,14 @@ class PostgresIntrospectionFidelityTest {
             "CREATE TABLE fidelity_varchar (id bigserial PRIMARY KEY, capped varchar(5) NOT NULL)",
         )
         val schema = EntitySchema(
-            table = "fidelity_varchar",
-            idColumn = "id",
+            tableName = "fidelity_varchar",
+            idColumnName = "id",
             idStrategy = IdStrategy.AUTO_LONG,
             columns = listOf(
-                ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
-                ColumnMetadata("capped", FieldType.STRING, nullable = false),
+                ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
+                ColumnMetadata("capped", FieldType.STRING, isNullable = false),
             ),
-            edges = emptyMap(),
+            edgeNameToEdgeMetadata = emptyMap(),
         )
 
         val error = assertFailsWith<IllegalStateException> {
@@ -197,14 +197,14 @@ class PostgresIntrospectionFidelityTest {
     fun `auto-DDL refuses to accept an invalid index as the declared one`() {
         leaveInvalidIndexBehind()
         val schema = EntitySchema(
-            table = "fidelity_invalid",
-            idColumn = "id",
+            tableName = "fidelity_invalid",
+            idColumnName = "id",
             idStrategy = IdStrategy.AUTO_LONG,
             columns = listOf(
-                ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
-                ColumnMetadata("email", FieldType.STRING, nullable = false, unique = true),
+                ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
+                ColumnMetadata("email", FieldType.STRING, isNullable = false, hasUniqueIndex = true),
             ),
-            edges = emptyMap(),
+            edgeNameToEdgeMetadata = emptyMap(),
         )
 
         val error = assertFailsWith<IllegalStateException> {
@@ -230,26 +230,26 @@ class PostgresIntrospectionFidelityTest {
     /** The parent and child schemas, with the child's required FK declaring [onDelete]. */
     private fun foreignKeySchemas(onDelete: OnDelete?): List<EntitySchema> {
         val parent = EntitySchema(
-            table = "fidelity_fk_parent",
-            idColumn = "id",
+            tableName = "fidelity_fk_parent",
+            idColumnName = "id",
             idStrategy = IdStrategy.AUTO_LONG,
-            columns = listOf(ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true)),
-            edges = emptyMap(),
+            columns = listOf(ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true)),
+            edgeNameToEdgeMetadata = emptyMap(),
         )
         val child = EntitySchema(
-            table = "fidelity_fk_child",
-            idColumn = "id",
+            tableName = "fidelity_fk_child",
+            idColumnName = "id",
             idStrategy = IdStrategy.AUTO_LONG,
             columns = listOf(
-                ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
+                ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
                 ColumnMetadata(
                     "parent_id",
                     FieldType.LONG,
-                    nullable = false,
-                    references = ForeignKeyRef("fidelity_fk_parent", "id", onDelete),
+                    isNullable = false,
+                    foreignKey = ForeignKeyRef("fidelity_fk_parent", "id", onDelete),
                 ),
             ),
-            edges = emptyMap(),
+            edgeNameToEdgeMetadata = emptyMap(),
         )
         return listOf(parent, child)
     }

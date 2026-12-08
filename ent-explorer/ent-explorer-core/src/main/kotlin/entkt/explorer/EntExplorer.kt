@@ -66,12 +66,12 @@ class EntExplorer<Viewer : Any, C : Any>(
         // Fail fast on redaction typos: a mistyped table/column would
         // otherwise be silently fail-open.
         val known = entities.flatMapTo(mutableSetOf()) { entity ->
-            entity.columns.map { entity.schema.table to it.name }
+            entity.columns.map { entity.schema.tableName to it.name }
         }
         for (extra in config.redaction.extra) {
             require(extra in known) {
                 "redaction.extra(${extra.first}, ${extra.second}) does not match any registered " +
-                    "entity column — known tables: ${entities.map { it.schema.table }.sorted()}"
+                    "entity column — known tables: ${entities.map { it.schema.tableName }.sorted()}"
             }
         }
     }
@@ -160,7 +160,7 @@ class EntExplorer<Viewer : Any, C : Any>(
             if (needle.isEmpty()) return@mapNotNull entkt.explorer.html.SchemaMatch(entity, emptyList())
             val nameHit = entity.displayName.lowercase().contains(needle) ||
                 entity.routeName.lowercase().contains(needle) ||
-                entity.schema.table.lowercase().contains(needle)
+                entity.schema.tableName.lowercase().contains(needle)
             val members = entity.columns.filter { needle in it.name.lowercase() }.map { it.name } +
                 entity.edges.filter { needle in it.name.lowercase() }.map { "${it.name} (edge)" }
             if (nameHit || members.isNotEmpty()) entkt.explorer.html.SchemaMatch(entity, members) else null
@@ -178,7 +178,7 @@ class EntExplorer<Viewer : Any, C : Any>(
      */
     private fun effectiveColumns(entity: EntExplorerEntity<Viewer, C>): List<EntExplorerColumn> =
         entity.columns.map { col ->
-            if ((entity.schema.table to col.name) in config.redaction.extra) {
+            if ((entity.schema.tableName to col.name) in config.redaction.extra) {
                 col.copy(sensitive = true, filterable = false, orderable = false)
             } else {
                 col
@@ -187,10 +187,10 @@ class EntExplorer<Viewer : Any, C : Any>(
 
     /** Re-redact rows for extra-redacted columns the generated adapter doesn't know about. */
     private fun applyExtraRedaction(entity: EntExplorerEntity<Viewer, C>, row: EntExplorerRow): EntExplorerRow {
-        if (config.redaction.extra.none { it.first == entity.schema.table }) return row
+        if (config.redaction.extra.none { it.first == entity.schema.tableName }) return row
         return row.copy(
             values = row.values.map { v ->
-                if ((entity.schema.table to v.column) in config.redaction.extra) {
+                if ((entity.schema.tableName to v.column) in config.redaction.extra) {
                     EntExplorerValue.redacted(v.column)
                 } else {
                     v

@@ -24,11 +24,11 @@ class NormalizedSchemaTest {
     @Test
     fun `required to-one relationships normalize to distinct deferred reverse foreign keys`() {
         val schema = EntitySchema(
-            table = "users",
-            idColumn = "key",
+            tableName = "users",
+            idColumnName = "key",
             idStrategy = IdStrategy.EXPLICIT,
-            columns = listOf(ColumnMetadata("key", FieldType.LONG, nullable = false, primaryKey = true)),
-            edges = emptyMap(),
+            columns = listOf(ColumnMetadata("key", FieldType.LONG, isNullable = false, isPrimaryKey = true)),
+            edgeNameToEdgeMetadata = emptyMap(),
             requiredOneConstraints = listOf(
                 RequiredOneConstraint("profile", "profiles", "user_id"),
                 RequiredOneConstraint("settings", "settings", "owner_ref"),
@@ -87,15 +87,15 @@ class NormalizedSchemaTest {
     @Test
     fun `fromEntitySchemas maps columns correctly`() {
         val schema = EntitySchema(
-            table = "users",
-            idColumn = "id",
+            tableName = "users",
+            idColumnName = "id",
             idStrategy = IdStrategy.AUTO_INT,
             columns = listOf(
-                ColumnMetadata("id", FieldType.INT, nullable = false, primaryKey = true),
-                ColumnMetadata("name", FieldType.STRING, nullable = false),
-                ColumnMetadata("bio", FieldType.STRING, nullable = true),
+                ColumnMetadata("id", FieldType.INT, isNullable = false, isPrimaryKey = true),
+                ColumnMetadata("name", FieldType.STRING, isNullable = false),
+                ColumnMetadata("bio", FieldType.STRING, isNullable = true),
             ),
-            edges = emptyMap(),
+            edgeNameToEdgeMetadata = emptyMap(),
         )
         val normalized = NormalizedSchema.fromEntitySchemas(listOf(schema), typeMapper)
         val table = normalized.tables["users"]!!
@@ -109,11 +109,11 @@ class NormalizedSchemaTest {
     @Test
     fun `schema comment changes do not produce migrations`() {
         val schema = EntitySchema(
-            table = "users",
-            idColumn = "id",
+            tableName = "users",
+            idColumnName = "id",
             idStrategy = IdStrategy.AUTO_LONG,
-            columns = listOf(ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true)),
-            edges = emptyMap(),
+            columns = listOf(ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true)),
+            edgeNameToEdgeMetadata = emptyMap(),
         )
         val original = NormalizedSchema.fromEntitySchemas(listOf(schema), typeMapper)
 
@@ -130,14 +130,14 @@ class NormalizedSchemaTest {
     @Test
     fun `single-column unique is normalized into index list`() {
         val schema = EntitySchema(
-            table = "users",
-            idColumn = "id",
+            tableName = "users",
+            idColumnName = "id",
             idStrategy = IdStrategy.AUTO_INT,
             columns = listOf(
-                ColumnMetadata("id", FieldType.INT, nullable = false, primaryKey = true),
-                ColumnMetadata("email", FieldType.STRING, nullable = false, unique = true),
+                ColumnMetadata("id", FieldType.INT, isNullable = false, isPrimaryKey = true),
+                ColumnMetadata("email", FieldType.STRING, isNullable = false, hasUniqueIndex = true),
             ),
-            edges = emptyMap(),
+            edgeNameToEdgeMetadata = emptyMap(),
         )
         val normalized = NormalizedSchema.fromEntitySchemas(listOf(schema), typeMapper)
         val table = normalized.tables["users"]!!
@@ -150,17 +150,17 @@ class NormalizedSchemaTest {
     @Test
     fun `composite indexes are preserved`() {
         val schema = EntitySchema(
-            table = "users",
-            idColumn = "id",
+            tableName = "users",
+            idColumnName = "id",
             idStrategy = IdStrategy.AUTO_INT,
             columns = listOf(
-                ColumnMetadata("id", FieldType.INT, nullable = false, primaryKey = true),
-                ColumnMetadata("first_name", FieldType.STRING, nullable = false),
-                ColumnMetadata("last_name", FieldType.STRING, nullable = false),
+                ColumnMetadata("id", FieldType.INT, isNullable = false, isPrimaryKey = true),
+                ColumnMetadata("first_name", FieldType.STRING, isNullable = false),
+                ColumnMetadata("last_name", FieldType.STRING, isNullable = false),
             ),
-            edges = emptyMap(),
+            edgeNameToEdgeMetadata = emptyMap(),
             indexes = listOf(
-                IndexMetadata(listOf("first_name", "last_name"), unique = true, name = "idx_full_name"),
+                IndexMetadata(listOf("first_name", "last_name"), isUnique = true, name = "idx_full_name"),
             ),
         )
         val normalized = NormalizedSchema.fromEntitySchemas(listOf(schema), typeMapper)
@@ -174,20 +174,20 @@ class NormalizedSchemaTest {
     @Test
     fun `fromEntitySchemas formats column defaults`() {
         val schema = EntitySchema(
-            table = "items",
-            idColumn = "id",
+            tableName = "items",
+            idColumnName = "id",
             idStrategy = IdStrategy.AUTO_INT,
             columns = listOf(
-                ColumnMetadata("id", FieldType.INT, nullable = false, primaryKey = true),
-                ColumnMetadata("name", FieldType.STRING, nullable = false, default = "anon"),
-                ColumnMetadata("count", FieldType.INT, nullable = false, default = 5),
-                ColumnMetadata("active", FieldType.BOOL, nullable = false, default = true),
-                ColumnMetadata("color", FieldType.ENUM, nullable = false, default = Color.GREEN),
-                ColumnMetadata("created_at", FieldType.INSTANT, nullable = false, default = "now"),
-                ColumnMetadata("starts_on", FieldType.DATE, nullable = false, default = LocalDate.of(2024, 2, 29)),
-                ColumnMetadata("bio", FieldType.STRING, nullable = true),
+                ColumnMetadata("id", FieldType.INT, isNullable = false, isPrimaryKey = true),
+                ColumnMetadata("name", FieldType.STRING, isNullable = false, defaultValue = "anon"),
+                ColumnMetadata("count", FieldType.INT, isNullable = false, defaultValue = 5),
+                ColumnMetadata("active", FieldType.BOOL, isNullable = false, defaultValue = true),
+                ColumnMetadata("color", FieldType.ENUM, isNullable = false, defaultValue = Color.GREEN),
+                ColumnMetadata("created_at", FieldType.INSTANT, isNullable = false, defaultValue = "now"),
+                ColumnMetadata("starts_on", FieldType.DATE, isNullable = false, defaultValue = LocalDate.of(2024, 2, 29)),
+                ColumnMetadata("bio", FieldType.STRING, isNullable = true),
             ),
-            edges = emptyMap(),
+            edgeNameToEdgeMetadata = emptyMap(),
         )
         val table = NormalizedSchema.fromEntitySchemas(listOf(schema), typeMapper).tables["items"]!!
         val byName = table.columns.associateBy { it.name }
@@ -309,11 +309,11 @@ class NormalizedSchemaTest {
         // silently truncate must never enter the pipeline.
         val longName = "this_name_is_deliberately_far_too_long_to_survive_the_postgres_identifier_limit"
         val longTable = EntitySchema(
-            table = longName,
-            idColumn = "id",
+            tableName = longName,
+            idColumnName = "id",
             idStrategy = IdStrategy.AUTO_INT,
-            columns = listOf(ColumnMetadata("id", FieldType.INT, nullable = false, primaryKey = true)),
-            edges = emptyMap(),
+            columns = listOf(ColumnMetadata("id", FieldType.INT, isNullable = false, isPrimaryKey = true)),
+            edgeNameToEdgeMetadata = emptyMap(),
         )
         val e = assertFailsWith<IllegalArgumentException> {
             NormalizedSchema.fromEntitySchemas(listOf(longTable), typeMapper)
@@ -321,14 +321,14 @@ class NormalizedSchemaTest {
         assertContains(e.message ?: "", "truncates")
 
         val longColumn = EntitySchema(
-            table = "long_columns",
-            idColumn = "id",
+            tableName = "long_columns",
+            idColumnName = "id",
             idStrategy = IdStrategy.AUTO_INT,
             columns = listOf(
-                ColumnMetadata("id", FieldType.INT, nullable = false, primaryKey = true),
-                ColumnMetadata(longName, FieldType.STRING, nullable = true),
+                ColumnMetadata("id", FieldType.INT, isNullable = false, isPrimaryKey = true),
+                ColumnMetadata(longName, FieldType.STRING, isNullable = true),
             ),
-            edges = emptyMap(),
+            edgeNameToEdgeMetadata = emptyMap(),
         )
         assertFailsWith<IllegalArgumentException> {
             NormalizedSchema.fromEntitySchemas(listOf(longColumn), typeMapper)
@@ -338,17 +338,17 @@ class NormalizedSchemaTest {
     @Test
     fun `foreign keys are extracted from column references`() {
         val schema = EntitySchema(
-            table = "posts",
-            idColumn = "id",
+            tableName = "posts",
+            idColumnName = "id",
             idStrategy = IdStrategy.AUTO_INT,
             columns = listOf(
-                ColumnMetadata("id", FieldType.INT, nullable = false, primaryKey = true),
+                ColumnMetadata("id", FieldType.INT, isNullable = false, isPrimaryKey = true),
                 ColumnMetadata(
-                    "author_id", FieldType.INT, nullable = false,
-                    references = ForeignKeyRef("users", "id"),
+                    "author_id", FieldType.INT, isNullable = false,
+                    foreignKey = ForeignKeyRef("users", "id"),
                 ),
             ),
-            edges = emptyMap(),
+            edgeNameToEdgeMetadata = emptyMap(),
         )
         val normalized = NormalizedSchema.fromEntitySchemas(listOf(schema), typeMapper)
         val table = normalized.tables["posts"]!!
@@ -365,21 +365,21 @@ class NormalizedSchemaTest {
     fun `two foreign keys that resolve to one name are rejected`() {
         // author_id declares the name editor_id gets by default.
         val schema = EntitySchema(
-            table = "posts",
-            idColumn = "id",
+            tableName = "posts",
+            idColumnName = "id",
             idStrategy = IdStrategy.AUTO_INT,
             columns = listOf(
-                ColumnMetadata("id", FieldType.INT, nullable = false, primaryKey = true),
+                ColumnMetadata("id", FieldType.INT, isNullable = false, isPrimaryKey = true),
                 ColumnMetadata(
-                    "author_id", FieldType.INT, nullable = false,
-                    references = ForeignKeyRef("users", "id", constraintName = "fk_posts_editor_id"),
+                    "author_id", FieldType.INT, isNullable = false,
+                    foreignKey = ForeignKeyRef("users", "id", constraintName = "fk_posts_editor_id"),
                 ),
                 ColumnMetadata(
-                    "editor_id", FieldType.INT, nullable = false,
-                    references = ForeignKeyRef("users", "id"),
+                    "editor_id", FieldType.INT, isNullable = false,
+                    foreignKey = ForeignKeyRef("users", "id"),
                 ),
             ),
-            edges = emptyMap(),
+            edgeNameToEdgeMetadata = emptyMap(),
         )
 
         val error = assertFailsWith<IllegalArgumentException> {
@@ -396,17 +396,17 @@ class NormalizedSchemaTest {
     @Test
     fun `a foreign key named like the primary key is rejected`() {
         val schema = EntitySchema(
-            table = "posts",
-            idColumn = "id",
+            tableName = "posts",
+            idColumnName = "id",
             idStrategy = IdStrategy.AUTO_INT,
             columns = listOf(
-                ColumnMetadata("id", FieldType.INT, nullable = false, primaryKey = true),
+                ColumnMetadata("id", FieldType.INT, isNullable = false, isPrimaryKey = true),
                 ColumnMetadata(
-                    "author_id", FieldType.INT, nullable = false,
-                    references = ForeignKeyRef("users", "id", constraintName = "posts_pkey"),
+                    "author_id", FieldType.INT, isNullable = false,
+                    foreignKey = ForeignKeyRef("users", "id", constraintName = "posts_pkey"),
                 ),
             ),
-            edges = emptyMap(),
+            edgeNameToEdgeMetadata = emptyMap(),
         )
 
         val error = assertFailsWith<IllegalArgumentException> {
@@ -435,17 +435,17 @@ class NormalizedSchemaTest {
     @Test
     fun `a declared constraint name is carried into the foreign key`() {
         val schema = EntitySchema(
-            table = "posts",
-            idColumn = "id",
+            tableName = "posts",
+            idColumnName = "id",
             idStrategy = IdStrategy.AUTO_INT,
             columns = listOf(
-                ColumnMetadata("id", FieldType.INT, nullable = false, primaryKey = true),
+                ColumnMetadata("id", FieldType.INT, isNullable = false, isPrimaryKey = true),
                 ColumnMetadata(
-                    "author_id", FieldType.INT, nullable = false,
-                    references = ForeignKeyRef("users", "id", constraintName = "fk_post_author"),
+                    "author_id", FieldType.INT, isNullable = false,
+                    foreignKey = ForeignKeyRef("users", "id", constraintName = "fk_post_author"),
                 ),
             ),
-            edges = emptyMap(),
+            edgeNameToEdgeMetadata = emptyMap(),
         )
         val table = NormalizedSchema.fromEntitySchemas(listOf(schema), typeMapper).tables.getValue("posts")
 
@@ -454,17 +454,17 @@ class NormalizedSchemaTest {
 
     /** A posts schema whose `author_id` FK declares [onUpdate] on a column of the given nullability. */
     private fun postsWithOnUpdate(onUpdate: OnUpdate, nullable: Boolean) = EntitySchema(
-        table = "posts",
-        idColumn = "id",
+        tableName = "posts",
+        idColumnName = "id",
         idStrategy = IdStrategy.AUTO_INT,
         columns = listOf(
-            ColumnMetadata("id", FieldType.INT, nullable = false, primaryKey = true),
+            ColumnMetadata("id", FieldType.INT, isNullable = false, isPrimaryKey = true),
             ColumnMetadata(
-                "author_id", FieldType.INT, nullable = nullable,
-                references = ForeignKeyRef("users", "id", onUpdate = onUpdate),
+                "author_id", FieldType.INT, isNullable = nullable,
+                foreignKey = ForeignKeyRef("users", "id", onUpdate = onUpdate),
             ),
         ),
-        edges = emptyMap(),
+        edgeNameToEdgeMetadata = emptyMap(),
     )
 
     @Test

@@ -22,11 +22,11 @@ class EntityDescriptorTest {
         override val clientName: String = "widget"
         override val entityClass: KClass<Widget> = Widget::class
         override val schema: EntitySchema = EntitySchema(
-            table = "widgets",
-            idColumn = "widget_id",
+            tableName = "widgets",
+            idColumnName = "widget_id",
             idStrategy = IdStrategy.EXPLICIT,
             columns = emptyList(),
-            edges = emptyMap(),
+            edgeNameToEdgeMetadata = emptyMap(),
         )
         override val edgesByStorageName: Map<String, EdgeMapping<Widget, *>> by lazy {
             mapOf("friends" to FriendsEdge)

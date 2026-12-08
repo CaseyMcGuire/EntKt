@@ -9,14 +9,14 @@ package entkt.runtime.driver
  */
 fun EntitySchema.findConstraintNameClashes(normalizeIdentifier: (String) -> String): List<String> {
     val holdersByConstraintName = linkedMapOf<String, MutableList<String>>()
-    holdersByConstraintName.getOrPut(primaryKeyConstraintName(table)) { mutableListOf() }.add("the primary key")
+    holdersByConstraintName.getOrPut(primaryKeyConstraintName(tableName)) { mutableListOf() }.add("the primary key")
     for (column in columns) {
-        val reference = column.references ?: continue
-        val constraintName = normalizeIdentifier(reference.resolveConstraintName(table, column.name))
+        val reference = column.foreignKey ?: continue
+        val constraintName = normalizeIdentifier(reference.resolveConstraintName(tableName, column.name))
         holdersByConstraintName.getOrPut(constraintName) { mutableListOf() }.add("the foreign key on ${column.name}")
     }
     for (constraint in requiredOneConstraints) {
-        val constraintName = normalizeIdentifier(constraint.constraintName(table))
+        val constraintName = normalizeIdentifier(constraint.constraintName(tableName))
         holdersByConstraintName.getOrPut(constraintName) { mutableListOf() }
             .add("the reverse key of required hasOne '${constraint.edgeName}'")
     }
@@ -25,7 +25,7 @@ fun EntitySchema.findConstraintNameClashes(normalizeIdentifier: (String) -> Stri
     for ((constraintName, holders) in holdersByConstraintName) {
         if (holders.size > 1) {
             clashes.add(
-                "Table '$table' would have ${holders.size} constraints named '$constraintName': " +
+                "Table '$tableName' would have ${holders.size} constraints named '$constraintName': " +
                     "${holders.joinToString(" and ")} — a constraint's name must be unique within its table",
             )
         }

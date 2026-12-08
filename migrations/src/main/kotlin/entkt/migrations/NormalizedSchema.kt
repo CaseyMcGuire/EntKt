@@ -24,7 +24,7 @@ data class NormalizedSchema(
          * Build a [NormalizedSchema] from the runtime [EntitySchema] list
          * using a [TypeMapper] for driver-specific SQL type mapping.
          *
-         * Single-column `ColumnMetadata.unique = true` is normalized into
+         * Single-column `ColumnMetadata.hasUniqueIndex = true` is normalized into
          * [NormalizedIndex] so all uniqueness constraints live in one place.
          */
         fun fromEntitySchemas(
@@ -44,17 +44,17 @@ data class NormalizedSchema(
                 val columns = schema.columns.map { col ->
                     NormalizedColumn(
                         name = col.name,
-                        sqlType = typeMapper.sqlTypeFor(col.type, col.primaryKey, schema.idStrategy, col.storage),
-                        nullable = col.nullable,
-                        primaryKey = col.primaryKey,
-                        default = typeMapper.formatDefault(col.type, col.default),
+                        sqlType = typeMapper.sqlTypeFor(col.fieldType, col.isPrimaryKey, schema.idStrategy, col.storage),
+                        nullable = col.isNullable,
+                        primaryKey = col.isPrimaryKey,
+                        default = typeMapper.formatDefault(col.fieldType, col.defaultValue),
                         requiredExtension = (col.storage as? entkt.schema.ColumnStorage.Native)?.requiredExtension,
                     )
                 }
 
                 // Merge single-column unique constraints into the index list
                 val columnUniqueIndexes = schema.columns
-                    .filter { it.unique && !it.primaryKey }
+                    .filter { it.hasUniqueIndex && !it.isPrimaryKey }
                     .map { col ->
                         NormalizedIndex(
                             columns = listOf(col.name),
@@ -65,44 +65,44 @@ data class NormalizedSchema(
 
                 val compositeIndexes = schema.indexes.map { idx ->
                     NormalizedIndex(
-                        columns = idx.columns,
-                        unique = idx.unique,
+                        columns = idx.columnNames,
+                        unique = idx.isUnique,
                         name = typeMapper.normalizeIdentifier(idx.name),
-                        where = idx.where,
-                        using = idx.using,
-                        opclasses = idx.opclasses,
-                        with = idx.with,
+                        where = idx.whereClause,
+                        using = idx.accessMethod,
+                        opclasses = idx.operatorClasses,
+                        with = idx.storageParameterNameToValue,
                     )
                 }
 
                 val foreignKeys = schema.columns
-                    .filter { it.references != null }
+                    .filter { it.foreignKey != null }
                     .map { col ->
-                        val constraintName = col.references!!.resolveConstraintName(schema.table, col.name)
+                        val constraintName = col.foreignKey!!.resolveConstraintName(schema.tableName, col.name)
                         NormalizedForeignKey(
                             columns = listOf(col.name),
-                            targetTable = col.references!!.table,
-                            targetColumns = listOf(col.references!!.column),
-                            onDelete = resolveDslOnDelete(col.references!!.onDelete, col.nullable),
+                            targetTable = col.foreignKey!!.targetTableName,
+                            targetColumns = listOf(col.foreignKey!!.targetColumnName),
+                            onDelete = resolveDslOnDelete(col.foreignKey!!.onDelete, col.isNullable),
                             constraintName = typeMapper.normalizeIdentifier(constraintName),
-                            onUpdate = resolveDslOnUpdate(col.references!!.onUpdate, col.nullable),
+                            onUpdate = resolveDslOnUpdate(col.foreignKey!!.onUpdate, col.isNullable),
                         )
                     }
 
                 val requiredOneForeignKeys = schema.requiredOneConstraints.map { constraint ->
                     NormalizedForeignKey(
-                        columns = listOf(schema.idColumn),
-                        targetTable = constraint.targetTable,
-                        targetColumns = listOf(constraint.targetColumn),
+                        columns = listOf(schema.idColumnName),
+                        targetTable = constraint.targetTableName,
+                        targetColumns = listOf(constraint.targetColumnName),
                         onDelete = FkAction.NO_ACTION,
-                        constraintName = typeMapper.normalizeIdentifier(constraint.constraintName(schema.table)),
+                        constraintName = typeMapper.normalizeIdentifier(constraint.constraintName(schema.tableName)),
                         deferrable = true,
                         initiallyDeferred = true,
                     )
                 }
 
-                schema.table to NormalizedTable(
-                    name = schema.table,
+                schema.tableName to NormalizedTable(
+                    name = schema.tableName,
                     columns = columns,
                     indexes = columnUniqueIndexes + compositeIndexes,
                     foreignKeys = foreignKeys + requiredOneForeignKeys,
@@ -794,9 +794,9 @@ private const val MAX_IDENTIFIER_BYTES = 63
  */
 fun requireIdentifiersWithinPostgresLimit(schemas: List<EntitySchema>) {
     for (schema in schemas) {
-        requireIdentifierFits("table", schema.table)
+        requireIdentifierFits("table", schema.tableName)
         for (col in schema.columns) {
-            requireIdentifierFits("column", "${schema.table}.${col.name}", col.name)
+            requireIdentifierFits("column", "${schema.tableName}.${col.name}", col.name)
         }
     }
 }

@@ -25,15 +25,15 @@ class PostgresAutoDdlDriftTest {
     private val table = "auto_ddl_drift_docs"
 
     private fun docsSchema(indexes: List<IndexMetadata> = emptyList()) = EntitySchema(
-        table = table,
-        idColumn = "id",
+        tableName = table,
+        idColumnName = "id",
         idStrategy = IdStrategy.AUTO_LONG,
         columns = listOf(
-            ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
-            ColumnMetadata("title", FieldType.STRING, nullable = false),
-            ColumnMetadata("note", FieldType.STRING, nullable = true),
+            ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
+            ColumnMetadata("title", FieldType.STRING, isNullable = false),
+            ColumnMetadata("note", FieldType.STRING, isNullable = true),
         ),
-        edges = emptyMap(),
+        edgeNameToEdgeMetadata = emptyMap(),
         indexes = indexes,
     )
 
@@ -183,15 +183,15 @@ class PostgresAutoDdlDriftTest {
             """CREATE TABLE "$table" (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), title text NOT NULL, note text)""",
         )
         val schema = EntitySchema(
-            table = table,
-            idColumn = "id",
+            tableName = table,
+            idColumnName = "id",
             idStrategy = IdStrategy.EXPLICIT,
             columns = listOf(
-                ColumnMetadata("id", FieldType.UUID, nullable = false, primaryKey = true),
-                ColumnMetadata("title", FieldType.STRING, nullable = false),
-                ColumnMetadata("note", FieldType.STRING, nullable = true),
+                ColumnMetadata("id", FieldType.UUID, isNullable = false, isPrimaryKey = true),
+                ColumnMetadata("title", FieldType.STRING, isNullable = false),
+                ColumnMetadata("note", FieldType.STRING, isNullable = true),
             ),
-            edges = emptyMap(),
+            edgeNameToEdgeMetadata = emptyMap(),
             indexes = emptyList(),
         )
         val driver = PostgresDriver(SharedPostgres.dataSource, autoDdl = false)
@@ -213,7 +213,7 @@ class PostgresAutoDdlDriftTest {
         // not the body guard — a compatible table lacking a declared
         // index must not be reported as drift.
         createRaw("""CREATE TABLE "$table" (id bigserial PRIMARY KEY, title text NOT NULL, note text)""")
-        val idx = IndexMetadata(columns = listOf("title"), unique = false, name = "idx_drift_docs_title")
+        val idx = IndexMetadata(columnNames = listOf("title"), isUnique = false, name = "idx_drift_docs_title")
 
         freshDriver().register(docsSchema(indexes = listOf(idx)))
 

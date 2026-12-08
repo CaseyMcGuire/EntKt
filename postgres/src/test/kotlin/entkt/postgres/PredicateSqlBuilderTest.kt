@@ -31,66 +31,66 @@ import kotlin.test.assertTrue
 class PredicateSqlBuilderTest {
 
     private val users = EntitySchema(
-        table = "users",
-        idColumn = "id",
+        tableName = "users",
+        idColumnName = "id",
         idStrategy = IdStrategy.AUTO_LONG,
         columns = listOf(
-            ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
-            ColumnMetadata("name", FieldType.STRING, nullable = false),
-            ColumnMetadata("age", FieldType.INT, nullable = true),
+            ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
+            ColumnMetadata("name", FieldType.STRING, isNullable = false),
+            ColumnMetadata("age", FieldType.INT, isNullable = true),
             ColumnMetadata(
-                "embedding", FieldType.PGVECTOR, nullable = true,
+                "embedding", FieldType.PGVECTOR, isNullable = true,
                 storage = ColumnStorage.Native(
                     dialect = "postgres", typeName = "vector", sqlType = "vector(3)",
                     codec = "postgres.vector", requiredExtension = "vector", dimensions = 3,
                 ),
             ),
         ),
-        edges = mapOf(
-            "posts" to EdgeMetadata(targetTable = "posts", sourceColumn = "id", targetColumn = "author_id"),
+        edgeNameToEdgeMetadata = mapOf(
+            "posts" to EdgeMetadata(targetTableName = "posts", sourceColumnName = "id", targetColumnName = "author_id"),
             "groups" to EdgeMetadata(
-                targetTable = "groups", sourceColumn = "id", targetColumn = "id",
-                junctionTable = "user_groups", junctionSourceColumn = "user_id", junctionTargetColumn = "group_id",
+                targetTableName = "groups", sourceColumnName = "id", targetColumnName = "id",
+                junctionTableName = "user_groups", junctionSourceColumnName = "user_id", junctionTargetColumnName = "group_id",
             ),
             // Deliberately points at a table absent from the registry.
-            "ghost" to EdgeMetadata(targetTable = "phantoms", sourceColumn = "id", targetColumn = "user_id"),
+            "ghost" to EdgeMetadata(targetTableName = "phantoms", sourceColumnName = "id", targetColumnName = "user_id"),
         ),
     )
 
     private val posts = EntitySchema(
-        table = "posts",
-        idColumn = "id",
+        tableName = "posts",
+        idColumnName = "id",
         idStrategy = IdStrategy.AUTO_LONG,
         columns = listOf(
-            ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
-            ColumnMetadata("author_id", FieldType.LONG, nullable = false),
-            ColumnMetadata("title", FieldType.STRING, nullable = false),
+            ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
+            ColumnMetadata("author_id", FieldType.LONG, isNullable = false),
+            ColumnMetadata("title", FieldType.STRING, isNullable = false),
         ),
-        edges = mapOf(
-            "comments" to EdgeMetadata(targetTable = "comments", sourceColumn = "id", targetColumn = "post_id"),
-            "author" to EdgeMetadata(targetTable = "users", sourceColumn = "author_id", targetColumn = "id"),
+        edgeNameToEdgeMetadata = mapOf(
+            "comments" to EdgeMetadata(targetTableName = "comments", sourceColumnName = "id", targetColumnName = "post_id"),
+            "author" to EdgeMetadata(targetTableName = "users", sourceColumnName = "author_id", targetColumnName = "id"),
         ),
     )
 
     private val comments = EntitySchema(
-        table = "comments",
-        idColumn = "id",
+        tableName = "comments",
+        idColumnName = "id",
         idStrategy = IdStrategy.AUTO_LONG,
         columns = listOf(
-            ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
-            ColumnMetadata("post_id", FieldType.LONG, nullable = false),
+            ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
+            ColumnMetadata("post_id", FieldType.LONG, isNullable = false),
         ),
-        edges = emptyMap(),
+        edgeNameToEdgeMetadata = emptyMap(),
     )
 
     private val groups = EntitySchema(
-        table = "groups",
-        idColumn = "id",
+        tableName = "groups",
+        idColumnName = "id",
         idStrategy = IdStrategy.AUTO_LONG,
         columns = listOf(
-            ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
+            ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
         ),
-        edges = emptyMap(),
+        edgeNameToEdgeMetadata = emptyMap(),
     )
 
     private val registry = mapOf(

@@ -37,16 +37,16 @@ class EntExplorerTest {
         var listResult: List<EntExplorerRow> = emptyList()
 
         override val schema = EntitySchema(
-            table = table,
-            idColumn = "id",
+            tableName = table,
+            idColumnName = "id",
             idStrategy = IdStrategy.EXPLICIT,
             columns = listOf(
-                ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
-                ColumnMetadata("name", FieldType.STRING, nullable = false),
-                ColumnMetadata("age", FieldType.INT, nullable = true),
-                ColumnMetadata("secret", FieldType.STRING, nullable = false, sensitive = true),
+                ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
+                ColumnMetadata("name", FieldType.STRING, isNullable = false),
+                ColumnMetadata("age", FieldType.INT, isNullable = true),
+                ColumnMetadata("secret", FieldType.STRING, isNullable = false, isSensitive = true),
             ),
-            edges = emptyMap(),
+            edgeNameToEdgeMetadata = emptyMap(),
             comment = comment,
         )
 
@@ -400,14 +400,14 @@ class EntExplorerReviewContractTest {
         var throwOnList: RuntimeException? = null
 
         override val schema = entkt.runtime.driver.EntitySchema(
-            table = routeName + "s",
-            idColumn = "id",
+            tableName = routeName + "s",
+            idColumnName = "id",
             idStrategy = entkt.runtime.driver.IdStrategy.EXPLICIT,
             columns = listOf(
-                entkt.runtime.driver.ColumnMetadata("id", entkt.schema.FieldType.STRING, nullable = false, primaryKey = true),
-                entkt.runtime.driver.ColumnMetadata("owner_id", entkt.schema.FieldType.STRING, nullable = false),
+                entkt.runtime.driver.ColumnMetadata("id", entkt.schema.FieldType.STRING, isNullable = false, isPrimaryKey = true),
+                entkt.runtime.driver.ColumnMetadata("owner_id", entkt.schema.FieldType.STRING, isNullable = false),
             ),
-            edges = emptyMap(),
+            edgeNameToEdgeMetadata = emptyMap(),
         )
         override val columns = listOf(
             EntExplorerColumn("id", entkt.schema.FieldType.STRING, nullable = false, unique = false, sensitive = false, filterable = true, orderable = true),

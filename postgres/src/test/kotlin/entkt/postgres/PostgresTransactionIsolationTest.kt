@@ -26,14 +26,14 @@ import kotlin.test.assertTrue
 
 class PostgresTransactionIsolationTest {
     private val rows = EntitySchema(
-        table = "tx_isolation_rows",
-        idColumn = "id",
+        tableName = "tx_isolation_rows",
+        idColumnName = "id",
         idStrategy = IdStrategy.AUTO_LONG,
         columns = listOf(
-            ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
-            ColumnMetadata("name", FieldType.STRING, nullable = false),
+            ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
+            ColumnMetadata("name", FieldType.STRING, isNullable = false),
         ),
-        edges = emptyMap(),
+        edgeNameToEdgeMetadata = emptyMap(),
     )
 
     @Test
@@ -236,10 +236,10 @@ class PostgresTransactionIsolationTest {
         for (isolation in IsolationLevel.entries) {
             val driver = freshRows()
             val result = driver.withTransaction(isolation) { tx ->
-                assertEquals(1L, tx.count(rows.table, emptyList()))
+                assertEquals(1L, tx.count(rows.tableName, emptyList()))
                 PostgresDriver(SharedPostgres.dataSource).also { it.register(rows) }
-                    .insert(rows.table, mapOf("name" to "concurrent"))
-                tx.count(rows.table, emptyList())
+                    .insert(rows.tableName, mapOf("name" to "concurrent"))
+                tx.count(rows.tableName, emptyList())
             }
             val expected = if (isolation == IsolationLevel.ReadCommitted) 2L else 1L
             assertEquals(DriverTransactionResult.Success(expected), result)
@@ -254,18 +254,18 @@ class PostgresTransactionIsolationTest {
         var secondAttempts = 0
         val result = first.withTransaction(IsolationLevel.Serializable) { tx ->
             firstAttempts++
-            assertEquals(1L, tx.count(rows.table, emptyList()))
+            assertEquals(1L, tx.count(rows.tableName, emptyList()))
             val concurrent = second.withTransaction(IsolationLevel.Serializable) { other ->
                 secondAttempts++
-                assertEquals(1L, other.count(rows.table, emptyList()))
-                other.insert(rows.table, mapOf("name" to "second"))
+                assertEquals(1L, other.count(rows.tableName, emptyList()))
+                other.insert(rows.tableName, mapOf("name" to "second"))
             }
             assertIs<DriverTransactionResult.Success<*>>(concurrent)
-            tx.insert(rows.table, mapOf("name" to "first"))
+            tx.insert(rows.tableName, mapOf("name" to "first"))
         }
         val failed = assertIs<DriverTransactionResult.Failed>(result)
         assertEquals("40001", assertIs<SQLException>(failed.exception).sqlState)
-        assertEquals(2L, first.count(rows.table, emptyList()))
+        assertEquals(2L, first.count(rows.tableName, emptyList()))
         assertEquals(1, firstAttempts)
         assertEquals(1, secondAttempts)
     }
@@ -276,7 +276,7 @@ class PostgresTransactionIsolationTest {
         }
         return PostgresDriver(SharedPostgres.dataSource, autoDdl = true).also {
             it.register(rows)
-            it.insert(rows.table, mapOf("name" to "initial"))
+            it.insert(rows.tableName, mapOf("name" to "initial"))
         }
     }
 

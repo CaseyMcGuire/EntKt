@@ -18,35 +18,35 @@ import kotlin.test.assertTrue
 // post has a required author. No creation order satisfies both if the
 // FK is inline in CREATE TABLE.
 private val CYC_USERS = EntitySchema(
-    table = "cyc_users",
-    idColumn = "id",
+    tableName = "cyc_users",
+    idColumnName = "id",
     idStrategy = IdStrategy.AUTO_LONG,
     columns = listOf(
-        ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
+        ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
         ColumnMetadata(
             "pinned_post_id",
             FieldType.LONG,
-            nullable = true,
-            references = ForeignKeyRef("cyc_posts", "id", OnDelete.SET_NULL),
+            isNullable = true,
+            foreignKey = ForeignKeyRef("cyc_posts", "id", OnDelete.SET_NULL),
         ),
     ),
-    edges = emptyMap(),
+    edgeNameToEdgeMetadata = emptyMap(),
 )
 
 private val CYC_POSTS = EntitySchema(
-    table = "cyc_posts",
-    idColumn = "id",
+    tableName = "cyc_posts",
+    idColumnName = "id",
     idStrategy = IdStrategy.AUTO_LONG,
     columns = listOf(
-        ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
+        ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
         ColumnMetadata(
             "author_id",
             FieldType.LONG,
-            nullable = false,
-            references = ForeignKeyRef("cyc_users", "id", OnDelete.CASCADE),
+            isNullable = false,
+            foreignKey = ForeignKeyRef("cyc_users", "id", OnDelete.CASCADE),
         ),
     ),
-    edges = emptyMap(),
+    edgeNameToEdgeMetadata = emptyMap(),
 )
 
 /**
@@ -235,9 +235,9 @@ class PostgresCyclicForeignKeyTest {
         // same lock as the DDL, and nothing is written until the whole
         // batch is accepted.
         val conflicting = CYC_USERS.copy(
-            columns = CYC_USERS.columns + ColumnMetadata("extra", FieldType.STRING, nullable = true),
+            columns = CYC_USERS.columns + ColumnMetadata("extra", FieldType.STRING, isNullable = true),
         )
-        val newcomer = CYC_POSTS.copy(table = "cyc_orphans")
+        val newcomer = CYC_POSTS.copy(tableName = "cyc_orphans")
 
         assertFailsWith<IllegalStateException> {
             driver.registerAll(listOf(conflicting, newcomer))
@@ -271,8 +271,8 @@ class PostgresCyclicForeignKeyTest {
     private fun postsReferencingAuthorThrough(authorReference: ForeignKeyRef): EntitySchema =
         CYC_POSTS.copy(
             columns = listOf(
-                ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
-                ColumnMetadata("author_id", FieldType.LONG, nullable = false, references = authorReference),
+                ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
+                ColumnMetadata("author_id", FieldType.LONG, isNullable = false, foreignKey = authorReference),
             ),
         )
 

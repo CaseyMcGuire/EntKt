@@ -36,7 +36,7 @@ class HasOneRequiredIntegrationTest : PostgresTestBase() {
     private fun requiredDriver(): PostgresDriver {
         val driver = PostgresDriver(dataSource, autoDdl = true)
         driver.registerAll(EntClient.SCHEMAS)
-        val tables = EntClient.SCHEMAS.joinToString(", ") { "\"${it.table}\"" }
+        val tables = EntClient.SCHEMAS.joinToString(", ") { "\"${it.tableName}\"" }
         dataSource.connection.use { connection ->
             connection.createStatement().use { it.execute("TRUNCATE TABLE $tables RESTART IDENTITY CASCADE") }
         }

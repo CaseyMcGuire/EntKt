@@ -114,7 +114,7 @@ class JsonCodegenTest {
     fun `SCHEMA literal carries JsonColumnMetadata with the serializer`() {
         val entity = gen().getValue("JsonArticle")
         assertTrue(
-            """json = JsonColumnMetadata(klass = Meta::class, kType = typeOf<Meta>(), typeName = "entkt.codegen.Meta", mapper = JsonMapperIds.KOTLINX, kotlinxSerializer = Meta.serializer())""" in entity,
+            """jsonMetadata = JsonColumnMetadata(kotlinClass = Meta::class, kotlinType = typeOf<Meta>(), kotlinTypeName = "entkt.codegen.Meta", mapperId = JsonMapperIds.KOTLINX, kotlinxSerializer = Meta.serializer())""" in entity,
             entity,
         )
     }
@@ -197,11 +197,11 @@ class JsonCodegenTest {
     fun `SCHEMA literal builds collection serializers from builtins factories`() {
         val entity = genGeneric().getValue("JsonBoard")
         assertTrue(
-            """json = JsonColumnMetadata(klass = List::class, kType = typeOf<List<Meta>>(), typeName = "kotlin.collections.List<entkt.codegen.Meta>", mapper = JsonMapperIds.KOTLINX, kotlinxSerializer = ListSerializer(Meta.serializer()))""" in entity,
+            """jsonMetadata = JsonColumnMetadata(kotlinClass = List::class, kotlinType = typeOf<List<Meta>>(), kotlinTypeName = "kotlin.collections.List<entkt.codegen.Meta>", mapperId = JsonMapperIds.KOTLINX, kotlinxSerializer = ListSerializer(Meta.serializer()))""" in entity,
             entity,
         )
         assertTrue(
-            """json = JsonColumnMetadata(klass = Map::class, kType = typeOf<Map<String, Meta>>(), typeName = "kotlin.collections.Map<kotlin.String, entkt.codegen.Meta>", mapper = JsonMapperIds.KOTLINX, kotlinxSerializer = MapSerializer(String.serializer(), Meta.serializer()))""" in entity,
+            """jsonMetadata = JsonColumnMetadata(kotlinClass = Map::class, kotlinType = typeOf<Map<String, Meta>>(), kotlinTypeName = "kotlin.collections.Map<kotlin.String, entkt.codegen.Meta>", mapperId = JsonMapperIds.KOTLINX, kotlinxSerializer = MapSerializer(String.serializer(), Meta.serializer()))""" in entity,
             entity,
         )
         assertTrue("import kotlinx.serialization.builtins.ListSerializer" in entity, entity)
@@ -284,7 +284,7 @@ class JsonCodegenTest {
         val entity = gen(JsonBoard(), jsonMapper = entkt.runtime.driver.JsonMapperIds.JACKSON)
             .getValue("JsonBoard")
         assertTrue(
-            """json = JsonColumnMetadata(klass = List::class, kType = typeOf<List<Meta>>(), typeName = "kotlin.collections.List<entkt.codegen.Meta>", mapper = JsonMapperIds.JACKSON)""" in entity,
+            """jsonMetadata = JsonColumnMetadata(kotlinClass = List::class, kotlinType = typeOf<List<Meta>>(), kotlinTypeName = "kotlin.collections.List<entkt.codegen.Meta>", mapperId = JsonMapperIds.JACKSON)""" in entity,
             entity,
         )
         // The whole point: nothing in the generated file references kotlinx
@@ -305,7 +305,7 @@ class JsonCodegenTest {
     @Test
     fun `a third-party mapper id is stamped verbatim as a string literal`() {
         val entity = gen(JsonBoard(), jsonMapper = "moshi").getValue("JsonBoard")
-        assertTrue("""mapper = "moshi"""" in entity, entity)
+        assertTrue("""mapperId = "moshi"""" in entity, entity)
         assertFalse("kotlinxSerializer" in entity, entity)
     }
 }

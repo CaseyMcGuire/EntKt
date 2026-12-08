@@ -29,28 +29,28 @@ import kotlin.test.assertTrue
 
 class QueryLockingPostgresTest {
     private val parents = EntitySchema(
-        table = "query_lock_parents",
-        idColumn = "id",
+        tableName = "query_lock_parents",
+        idColumnName = "id",
         idStrategy = IdStrategy.AUTO_LONG,
         columns = listOf(
-            ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
-            ColumnMetadata("name", FieldType.STRING, nullable = false),
+            ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
+            ColumnMetadata("name", FieldType.STRING, isNullable = false),
         ),
-        edges = emptyMap(),
+        edgeNameToEdgeMetadata = emptyMap(),
     )
     private val items = EntitySchema(
-        table = "query_lock_items",
-        idColumn = "id",
+        tableName = "query_lock_items",
+        idColumnName = "id",
         idStrategy = IdStrategy.AUTO_LONG,
         columns = listOf(
-            ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
-            ColumnMetadata("parent_id", FieldType.LONG, nullable = true),
-            ColumnMetadata("name", FieldType.STRING, nullable = false),
+            ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
+            ColumnMetadata("parent_id", FieldType.LONG, isNullable = true),
+            ColumnMetadata("name", FieldType.STRING, isNullable = false),
         ),
-        edges = mapOf("parent" to EdgeMetadata(parents.table, "parent_id", "id")),
+        edgeNameToEdgeMetadata = mapOf("parent" to EdgeMetadata(parents.tableName, "parent_id", "id")),
     )
     private val ops = PostgresOperations(
-        mapOf(items.table to items, parents.table to parents),
+        mapOf(items.tableName to items, parents.tableName to parents),
         PostgresValueCodec(KotlinxJsonCodec()),
     )
 
@@ -58,9 +58,9 @@ class QueryLockingPostgresTest {
     fun `locking appends a root-only clause after native ordering limit and offset`() {
         val predicates = listOf(Predicate.Leaf<Any>("name", Op.EQ, "selected"))
         val order = listOf(OrderField<Any>("id", OrderDirection.DESC))
-        val ordinary = ops.buildSelectSql(items.table, predicates, order, 5, 2)
-        val locking = ops.buildSelectSql(items.table, predicates, order, 5, 2, QueryLockMode.ForUpdate)
-        val skipping = ops.buildSelectSql(items.table, predicates, order, 5, 2, QueryLockMode.ForUpdateSkipLocked)
+        val ordinary = ops.buildSelectSql(items.tableName, predicates, order, 5, 2)
+        val locking = ops.buildSelectSql(items.tableName, predicates, order, 5, 2, QueryLockMode.ForUpdate)
+        val skipping = ops.buildSelectSql(items.tableName, predicates, order, 5, 2, QueryLockMode.ForUpdateSkipLocked)
 
         assertEquals(
             "SELECT t0.* FROM \"query_lock_items\" AS t0 WHERE t0.\"name\" = ? " +
@@ -77,7 +77,7 @@ class QueryLockingPostgresTest {
     @Test
     fun `traversal sources and edge predicate subqueries do not acquire locking clauses`() {
         val source = TraversalSourceShape<Any>(
-            table = parents.table,
+            table = parents.tableName,
             selectedColumn = "id",
             predicates = listOf(Predicate.Leaf("name", Op.EQ, "source")),
             orderBy = listOf(OrderField("id", OrderDirection.ASC)),
@@ -86,7 +86,7 @@ class QueryLockingPostgresTest {
             flags = emptySet(),
         )
         val prepared = ops.buildSelectSql(
-            items.table,
+            items.tableName,
             listOf(
                 Predicate.HasEdgeFromShape<Any, Any>("parent", source),
                 Predicate.HasEdgeWith<Any, Any>("parent", Predicate.Leaf("name", Op.EQ, "related")),
@@ -111,7 +111,7 @@ class QueryLockingPostgresTest {
         assertTrue(driver.supportsQuerySkipLocked)
         for (mode in listOf(QueryLockMode.ForUpdate, QueryLockMode.ForUpdateSkipLocked)) {
             val failure = assertFailsWith<IllegalStateException> {
-                driver.query(items.table, emptyList(), emptyList(), null, null, mode)
+                driver.query(items.tableName, emptyList(), emptyList(), null, null, mode)
             }
             assertTrue("requires a transaction-scoped driver" in failure.message.orEmpty())
         }
@@ -129,7 +129,7 @@ class QueryLockingPostgresTest {
         } as Connection
         for (mode in listOf(QueryLockMode.ForUpdate, QueryLockMode.ForUpdateSkipLocked)) {
             val failure = assertFailsWith<IllegalStateException> {
-                ops.query(connection, items.table, emptyList(), emptyList(), null, null, mode)
+                ops.query(connection, items.tableName, emptyList(), emptyList(), null, null, mode)
             }
             assertEquals("Query FOR UPDATE requires a transaction connection", failure.message)
         }
@@ -143,17 +143,17 @@ class QueryLockingPostgresTest {
             escaped = tx
             assertTrue(tx.supportsQueryForUpdate)
             assertTrue(tx.supportsQuerySkipLocked)
-            val parent = tx.insert(parents.table, mapOf("name" to "parent"))
-            val item = tx.insert(items.table, mapOf("name" to "uncommitted", "parent_id" to parent.getValue("id")))
+            val parent = tx.insert(parents.tableName, mapOf("name" to "parent"))
+            val item = tx.insert(items.tableName, mapOf("name" to "uncommitted", "parent_id" to parent.getValue("id")))
             val rows = tx.query(
-                items.table,
+                items.tableName,
                 listOf(Predicate.Leaf<Any>("id", Op.EQ, item.getValue("id"))),
                 emptyList(), 1, 0, QueryLockMode.ForUpdate,
             )
             // A query borrowing a separate connection cannot see this uncommitted row.
             assertEquals(listOf(item), rows)
             assertEquals(rows, tx.query(
-                items.table,
+                items.tableName,
                 listOf(Predicate.Leaf<Any>("id", Op.EQ, item.getValue("id"))),
                 emptyList(), 1, 0, QueryLockMode.ForUpdateSkipLocked,
             ))
@@ -161,10 +161,10 @@ class QueryLockingPostgresTest {
         }
         assertIs<DriverTransactionResult.Success<*>>(transaction)
         assertFailsWith<IllegalStateException> {
-            escaped!!.query(items.table, emptyList(), emptyList(), null, null, QueryLockMode.ForUpdate)
+            escaped!!.query(items.tableName, emptyList(), emptyList(), null, null, QueryLockMode.ForUpdate)
         }
         assertFailsWith<IllegalStateException> {
-            escaped!!.query(items.table, emptyList(), emptyList(), null, null, QueryLockMode.ForUpdateSkipLocked)
+            escaped!!.query(items.tableName, emptyList(), emptyList(), null, null, QueryLockMode.ForUpdateSkipLocked)
         }
     }
 
@@ -172,17 +172,17 @@ class QueryLockingPostgresTest {
     fun `handled locking statement failures still prevent reporting a committed transaction`() {
         freshDriver()
         val driver = PostgresDriver(SharedPostgres.dataSource).apply {
-            registerAll(listOf(parents, items, items.copy(table = "query_lock_missing")))
+            registerAll(listOf(parents, items, items.copy(tableName = "query_lock_missing")))
         }
         val transaction = driver.withTransaction { tx ->
-            tx.insert(items.table, mapOf("name" to "must roll back"))
+            tx.insert(items.tableName, mapOf("name" to "must roll back"))
             assertFailsWith<SQLException> {
                 tx.query("query_lock_missing", emptyList(), emptyList(), null, null, QueryLockMode.ForUpdate)
             }
         }
         val failure = assertIs<DriverTransactionResult.Failed>(transaction)
         assertEquals(TransactionFailureState.NotCommitted, failure.transactionState)
-        assertTrue(driver.query(items.table, emptyList(), emptyList(), null, null).isEmpty())
+        assertTrue(driver.query(items.tableName, emptyList(), emptyList(), null, null).isEmpty())
     }
 
     private fun freshDriver(): PostgresDriver {

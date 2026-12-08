@@ -1375,10 +1375,10 @@ class EdgeCodegenTest {
         assert(output.contains("ForeignKeyRef")) {
             "Should emit ForeignKeyRef for the owner_id FK column\n$output"
         }
-        assert(output.contains("table = \"owners\"")) {
+        assert(output.contains("targetTableName = \"owners\"")) {
             "Should reference the owners table\n$output"
         }
-        assert(output.contains("column = \"id\"")) {
+        assert(output.contains("targetColumnName = \"id\"")) {
             "Should reference the id column\n$output"
         }
     }
@@ -1542,7 +1542,7 @@ class EdgeCodegenTest {
     @Test
     fun `M2M target schema does not synthesize reverse edge metadata`() {
         // M2M schema modeling (post-revert): no auto-synthesized reverse-edge entries
-        // on the target's SCHEMA.edges. Bidirectional traversal needs an
+        // on the target's SCHEMA.edgeNameToEdgeMetadata. Bidirectional traversal needs an
         // explicit declaration on the opposite schema.
         val (_, names, byName) = createAllSchemas()
         val output = EntityGenerator("com.example.ent")
@@ -1674,12 +1674,12 @@ class EdgeCodegenTest {
     fun `self-referential M2M resolves distinct source and target FKs`() {
         val (_, names, byName) = createAllSchemas()
         val output = EntityGenerator("com.example.ent")
-            .generate("Person", byName["Person"]!!, names).toString()
+            .generate("Person", byName["Person"]!!, names).toString().replace("\\s+".toRegex(), " ")
 
-        assert(output.contains("junctionSourceColumn = \"person_id\"")) {
+        assert(output.contains("junctionSourceColumnName = \"person_id\"")) {
             "Source FK should be person_id\n$output"
         }
-        assert(output.contains("junctionTargetColumn = \"friend_id\"")) {
+        assert(output.contains("junctionTargetColumnName = \"friend_id\"")) {
             "Target FK should be friend_id (not person_id again)\n$output"
         }
     }
@@ -1799,7 +1799,7 @@ class EdgeCodegenTest {
     fun `bidirectional throughEntity emits no reverse-edge metadata on either side`() {
         // BiUser declares (user, group); BiGroup declares (group, user) — same
         // canonical identity, pair-swapped orientations. Each side carries
-        // its own forward edge in SCHEMA.edges; nothing extra is synthesized
+        // its own forward edge in SCHEMA.edgeNameToEdgeMetadata; nothing extra is synthesized
         // on the opposite side — so neither schema picks up the
         // `${otherTable}_${otherEdge}` shape that older codegen used to
         // inject as a reverse entry.
@@ -1828,7 +1828,7 @@ class EdgeCodegenTest {
     fun `self-referential throughEntity emits only the declared forward edges`() {
         // FollowUser declares 'following' and 'followers' over Follow with
         // pair-swapped orientations. Both declared edges appear in
-        // SCHEMA.edges; no `follow_users_*` reverse name shows up.
+        // SCHEMA.edgeNameToEdgeMetadata; no `follow_users_*` reverse name shows up.
         val user = FollowUser()
         val follow = Follow()
         val names = mapOf<EntSchema, String>(user to "FollowUser", follow to "Follow")
@@ -2016,10 +2016,10 @@ class EdgeCodegenTest {
         val output = EntityGenerator("com.example.ent")
             .generate("Project", byName["Project"]!!, names).toString()
 
-        assert(output.contains("junctionSourceColumn = \"project_id\"")) {
+        assert(output.contains("junctionSourceColumnName = \"project_id\"")) {
             "Source FK should be project_id\n$output"
         }
-        assert(output.contains("junctionTargetColumn = \"assignee_id\"")) {
+        assert(output.contains("junctionTargetColumnName = \"assignee_id\"")) {
             "Target FK should be assignee_id, not reviewer_id\n$output"
         }
     }
@@ -2173,7 +2173,7 @@ class EdgeCodegenTest {
 
         assertContains(
             source,
-            "references = ForeignKeyRef(table = \"parents\", column = \"id\", " +
+            "foreignKey = ForeignKeyRef(targetTableName = \"parents\", targetColumnName = \"id\", " +
                 "onDelete = OnDelete.CASCADE, onUpdate = OnUpdate.CASCADE)",
         )
     }
@@ -2184,7 +2184,7 @@ class EdgeCodegenTest {
 
         assertContains(
             source,
-            "references = ForeignKeyRef(table = \"parents\", column = \"id\", onDelete = OnDelete.CASCADE)",
+            "foreignKey = ForeignKeyRef(targetTableName = \"parents\", targetColumnName = \"id\", onDelete = OnDelete.CASCADE)",
         )
     }
 
@@ -2229,7 +2229,7 @@ class EdgeCodegenTest {
 
         assertContains(
             source,
-            "references = ForeignKeyRef(table = \"parents\", column = \"id\", " +
+            "foreignKey = ForeignKeyRef(targetTableName = \"parents\", targetColumnName = \"id\", " +
                 "onDelete = OnDelete.CASCADE, constraintName = \"fk_child_owner\")",
         )
     }

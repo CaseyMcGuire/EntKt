@@ -37,7 +37,7 @@ class DriverContractTest {
     fun `required relationships need explicit driver support`() {
         val schema = EntitySchema(
             "users", "id", IdStrategy.AUTO_LONG,
-            listOf(ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true)),
+            listOf(ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true)),
             emptyMap(),
             requiredOneConstraints = listOf(RequiredOneConstraint("profile", "profiles", "user_id")),
         )

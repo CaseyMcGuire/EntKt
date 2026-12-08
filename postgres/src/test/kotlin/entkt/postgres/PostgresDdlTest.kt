@@ -114,7 +114,7 @@ class PostgresDdlTest {
         val entitySchemas = buildEntitySchemas(inputs)
         val normalized = NormalizedSchema.fromEntitySchemas(entitySchemas, typeMapper)
         return entitySchemas.flatMap { es ->
-            val table = normalized.tables[es.table]!!
+            val table = normalized.tables[es.tableName]!!
             val createTable = renderer.render(MigrationOp.CreateTable(table))
             val createIndexes = table.indexes.flatMap { idx ->
                 renderer.render(MigrationOp.AddIndex(table.name, idx))

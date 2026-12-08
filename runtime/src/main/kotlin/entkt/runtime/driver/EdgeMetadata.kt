@@ -5,28 +5,28 @@ package entkt.runtime.driver
  *
  * Both directions of an edge use the same shape — given a row from
  * the *source* table, find target rows where
- * `target[targetColumn] == source[sourceColumn]`.
+ * `target[targetColumnName] == source[sourceColumnName]`.
  *
  * Examples for `User`/`Post` (Post owns the FK as `author_id`):
- * - `User.posts`: `targetTable=posts, sourceColumn=id, targetColumn=author_id`
- * - `Post.author`: `targetTable=users, sourceColumn=author_id, targetColumn=id`
+ * - `User.posts`: `targetTableName=posts, sourceColumnName=id, targetColumnName=author_id`
+ * - `Post.author`: `targetTableName=users, sourceColumnName=author_id, targetColumnName=id`
  *
  * Many-to-many edges set the junction fields. For `Group → users`
  * through `user_groups`:
- * - `targetTable=users, sourceColumn=id, targetColumn=id`
- * - `junctionTable=user_groups, junctionSourceColumn=group_id,
- *    junctionTargetColumn=user_id`
+ * - `targetTableName=users, sourceColumnName=id, targetColumnName=id`
+ * - `junctionTableName=user_groups, junctionSourceColumnName=group_id,
+ *    junctionTargetColumnName=user_id`
  */
 data class EdgeMetadata(
-    val targetTable: String,
-    val sourceColumn: String,
-    val targetColumn: String,
+    val targetTableName: String,
+    val sourceColumnName: String,
+    val targetColumnName: String,
     /** Junction table for M2M edges; null for direct edges. */
-    val junctionTable: String? = null,
+    val junctionTableName: String? = null,
     /** Column on the junction table that references the source. */
-    val junctionSourceColumn: String? = null,
+    val junctionSourceColumnName: String? = null,
     /** Column on the junction table that references the target. */
-    val junctionTargetColumn: String? = null,
+    val junctionTargetColumnName: String? = null,
     /** Documentation comment from the schema DSL, if any. */
     val comment: String? = null,
 )

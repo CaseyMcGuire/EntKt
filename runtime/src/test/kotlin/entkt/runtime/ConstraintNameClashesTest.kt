@@ -12,7 +12,7 @@ import kotlin.test.assertEquals
 
 class ConstraintNameClashesTest {
 
-    private val idColumn = ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true)
+    private val idColumn = ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true)
 
     /** A `posts` schema with [foreignKeyColumns] after the id, and [requiredOneConstraints]. */
     private fun posts(
@@ -20,11 +20,11 @@ class ConstraintNameClashesTest {
         table: String = "posts",
         requiredOneConstraints: List<RequiredOneConstraint> = emptyList(),
     ) = EntitySchema(
-        table = table,
-        idColumn = "id",
+        tableName = table,
+        idColumnName = "id",
         idStrategy = IdStrategy.AUTO_LONG,
         columns = listOf(idColumn) + foreignKeyColumns,
-        edges = emptyMap(),
+        edgeNameToEdgeMetadata = emptyMap(),
         requiredOneConstraints = requiredOneConstraints,
     )
 
@@ -32,8 +32,8 @@ class ConstraintNameClashesTest {
     private fun foreignKeyColumn(name: String, constraintName: String? = null) = ColumnMetadata(
         name,
         FieldType.LONG,
-        nullable = false,
-        references = ForeignKeyRef("users", "id", constraintName = constraintName),
+        isNullable = false,
+        foreignKey = ForeignKeyRef("users", "id", constraintName = constraintName),
     )
 
     private fun clashesOf(schema: EntitySchema): List<String> = schema.findConstraintNameClashes { it }

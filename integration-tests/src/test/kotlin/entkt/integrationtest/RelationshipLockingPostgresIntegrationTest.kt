@@ -108,7 +108,7 @@ class RelationshipLockingPostgresIntegrationTest {
     private fun setupDb() {
         val driver = PostgresDriver(dataSource, autoDdl = true)
         driver.registerAll(EntClient.SCHEMAS)
-        val tables = EntClient.SCHEMAS.joinToString(", ") { "\"${it.table}\"" }
+        val tables = EntClient.SCHEMAS.joinToString(", ") { "\"${it.tableName}\"" }
         dataSource.connection.use { conn ->
             conn.createStatement().use {
                 it.execute("TRUNCATE TABLE $tables RESTART IDENTITY CASCADE")

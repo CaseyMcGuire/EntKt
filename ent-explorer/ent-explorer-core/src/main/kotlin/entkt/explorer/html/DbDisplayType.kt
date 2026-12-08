@@ -14,14 +14,14 @@ import entkt.schema.FieldType
  */
 internal fun dbDisplayType(schema: EntitySchema, column: ColumnMetadata): String {
     (column.storage as? ColumnStorage.Native)?.let { return it.sqlType }
-    if (column.primaryKey) {
+    if (column.isPrimaryKey) {
         when (schema.idStrategy) {
             IdStrategy.AUTO_INT -> return "serial"
             IdStrategy.AUTO_LONG -> return "bigserial"
             else -> {}
         }
     }
-    return when (column.type) {
+    return when (column.fieldType) {
         FieldType.STRING, FieldType.ENUM -> "text"
         FieldType.BOOL -> "boolean"
         FieldType.INT -> "integer"

@@ -101,7 +101,7 @@ sealed class Predicate<E : Any> {
      *
      * The predicate compiles to an EXISTS subquery in either direction
      * without referencing a synthesized reverse-edge name on the
-     * target's `SCHEMA.edges` — the runtime walks the junction
+     * target's `SCHEMA.edgeNameToEdgeMetadata` — the runtime walks the junction
      * backwards using the source schema's forward-edge metadata.
      * Generated `queryX()` traversal emits the shape-carrying
      * [HasM2MEdgeFromShape] instead; this predicate-only variant is

@@ -23,14 +23,14 @@ import kotlin.test.assertTrue
 class PostgresRegisterConflictTest {
 
     private fun schema(vararg columns: ColumnMetadata) = EntitySchema(
-        table = "widgets",
-        idColumn = "id",
+        tableName = "widgets",
+        idColumnName = "id",
         idStrategy = IdStrategy.AUTO_LONG,
         columns = columns.toList(),
-        edges = emptyMap(),
+        edgeNameToEdgeMetadata = emptyMap(),
     )
 
-    private val idColumn = ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true)
+    private val idColumn = ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true)
 
     private fun driver() = PostgresDriver(dataSource = NoDdlDataSource, autoDdl = false)
 
@@ -40,7 +40,7 @@ class PostgresRegisterConflictTest {
         // block, so building a second client over one driver replays the
         // identical list. That has to stay silent.
         val driver = driver()
-        val first = schema(idColumn, ColumnMetadata("name", FieldType.STRING, nullable = false))
+        val first = schema(idColumn, ColumnMetadata("name", FieldType.STRING, isNullable = false))
         driver.register(first)
         driver.register(first)
     }
@@ -50,17 +50,17 @@ class PostgresRegisterConflictTest {
         // EntitySchema is a data class, so the check is structural —
         // two schema sets built from the same source compare equal.
         val driver = driver()
-        driver.register(schema(idColumn, ColumnMetadata("name", FieldType.STRING, nullable = false)))
-        driver.register(schema(idColumn, ColumnMetadata("name", FieldType.STRING, nullable = false)))
+        driver.register(schema(idColumn, ColumnMetadata("name", FieldType.STRING, isNullable = false)))
+        driver.register(schema(idColumn, ColumnMetadata("name", FieldType.STRING, isNullable = false)))
     }
 
     @Test
     fun `registering a different schema under a claimed table fails`() {
         val driver = driver()
-        driver.register(schema(idColumn, ColumnMetadata("name", FieldType.STRING, nullable = false)))
+        driver.register(schema(idColumn, ColumnMetadata("name", FieldType.STRING, isNullable = false)))
 
         val ex = assertFailsWith<IllegalStateException> {
-            driver.register(schema(idColumn, ColumnMetadata("label", FieldType.INT, nullable = true)))
+            driver.register(schema(idColumn, ColumnMetadata("label", FieldType.INT, isNullable = true)))
         }
         assertTrue(
             ex.message!!.contains("widgets") && ex.message!!.contains("different metadata"),
@@ -73,10 +73,10 @@ class PostgresRegisterConflictTest {
         // The loser of a conflict must not corrupt the registry — the
         // first schema is what every subsequent query lowers against.
         val driver = driver()
-        val original = schema(idColumn, ColumnMetadata("name", FieldType.STRING, nullable = false))
+        val original = schema(idColumn, ColumnMetadata("name", FieldType.STRING, isNullable = false))
         driver.register(original)
         assertFailsWith<IllegalStateException> {
-            driver.register(schema(idColumn, ColumnMetadata("label", FieldType.INT, nullable = true)))
+            driver.register(schema(idColumn, ColumnMetadata("label", FieldType.INT, isNullable = true)))
         }
 
         // Re-registering the original is still a no-op and the conflicting
@@ -84,7 +84,7 @@ class PostgresRegisterConflictTest {
         // had swapped the registry entry.
         driver.register(original)
         assertFailsWith<IllegalStateException> {
-            driver.register(schema(idColumn, ColumnMetadata("label", FieldType.INT, nullable = true)))
+            driver.register(schema(idColumn, ColumnMetadata("label", FieldType.INT, isNullable = true)))
         }
     }
 

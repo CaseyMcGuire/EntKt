@@ -61,11 +61,11 @@ class DeleteMutationOperationTest {
         override val clientName = "widgets"
         override val entityClass = Widget::class
         override val schema = EntitySchema(
-            table = "widgets",
-            idColumn = idColumn,
+            tableName = "widgets",
+            idColumnName = idColumn,
             idStrategy = IdStrategy.EXPLICIT,
             columns = emptyList(),
-            edges = emptyMap(),
+            edgeNameToEdgeMetadata = emptyMap(),
         )
         override val edgesByStorageName: Map<String, EdgeMapping<Widget, *>> = emptyMap()
 

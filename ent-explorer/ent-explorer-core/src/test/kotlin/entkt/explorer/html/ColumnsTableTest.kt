@@ -25,11 +25,11 @@ class ColumnsTableTest {
 
     private fun render(vararg metadata: ColumnMetadata): String {
         val schema = EntitySchema(
-            table = "users",
-            idColumn = "id",
+            tableName = "users",
+            idColumnName = "id",
             idStrategy = IdStrategy.EXPLICIT,
             columns = metadata.toList(),
-            edges = emptyMap(),
+            edgeNameToEdgeMetadata = emptyMap(),
         )
         return createHTML(prettyPrint = false).div { columnsTable(listOf(column), schema) }
     }
@@ -37,8 +37,8 @@ class ColumnsTableTest {
     @Test
     fun `renders the matching schema comment beneath the column name`() {
         val html = render(
-            ColumnMetadata("other", FieldType.STRING, nullable = false, comment = "Unrelated comment"),
-            ColumnMetadata("name", FieldType.STRING, nullable = false, comment = "Public display name."),
+            ColumnMetadata("other", FieldType.STRING, isNullable = false, comment = "Unrelated comment"),
+            ColumnMetadata("name", FieldType.STRING, isNullable = false, comment = "Public display name."),
         )
 
         assertTrue("""<td>name<div class="muted">Public display name.</div></td>""" in html)
@@ -48,7 +48,7 @@ class ColumnsTableTest {
     @Test
     fun `omits absent and blank comments`() {
         for (comment in listOf(null, "", " \n\t")) {
-            val html = render(ColumnMetadata("name", FieldType.STRING, nullable = false, comment = comment))
+            val html = render(ColumnMetadata("name", FieldType.STRING, isNullable = false, comment = comment))
 
             assertTrue("<td>name</td>" in html)
             assertFalse("""class="muted"""" in html)
@@ -66,7 +66,7 @@ class ColumnsTableTest {
     @Test
     fun `escapes HTML in comments`() {
         val comment = "<script>alert(1)</script> & <b>required</b>"
-        val html = render(ColumnMetadata("name", FieldType.STRING, nullable = false, comment = comment))
+        val html = render(ColumnMetadata("name", FieldType.STRING, isNullable = false, comment = comment))
 
         assertTrue("&lt;script&gt;alert(1)&lt;/script&gt; &amp; &lt;b&gt;required&lt;/b&gt;" in html)
         assertFalse("<script>" in html)

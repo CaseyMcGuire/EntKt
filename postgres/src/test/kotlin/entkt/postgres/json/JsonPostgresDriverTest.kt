@@ -51,37 +51,37 @@ class JsonPostgresDriverTest {
     }
 
     private val jsonSchema = EntitySchema(
-        table = "json_items",
-        idColumn = "id",
+        tableName = "json_items",
+        idColumnName = "id",
         idStrategy = IdStrategy.AUTO_LONG,
         columns = listOf(
-            ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
-            ColumnMetadata("name", FieldType.STRING, nullable = false),
+            ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
+            ColumnMetadata("name", FieldType.STRING, isNullable = false),
             ColumnMetadata(
-                "metadata", FieldType.JSON, nullable = true,
-                json = JsonColumnMetadata(
-                    klass = Meta::class,
-                    kType = typeOf<Meta>(),
-                    typeName = "entkt.postgres.json.Meta",
-                    mapper = JsonMapperIds.KOTLINX,
+                "metadata", FieldType.JSON, isNullable = true,
+                jsonMetadata = JsonColumnMetadata(
+                    kotlinClass = Meta::class,
+                    kotlinType = typeOf<Meta>(),
+                    kotlinTypeName = "entkt.postgres.json.Meta",
+                    mapperId = JsonMapperIds.KOTLINX,
                     kotlinxSerializer = Meta.serializer(),
                 ),
             ),
             // A generic JSON column, shaped exactly like codegen emits for
-            // json<List<Meta>>: raw classifier klass, builtins element
-            // serializer, full typeName for diagnostics.
+            // json<List<Meta>>: raw classifier kotlinClass, builtins element
+            // serializer, full kotlinTypeName for diagnostics.
             ColumnMetadata(
-                "rects", FieldType.JSON, nullable = true,
-                json = JsonColumnMetadata(
-                    klass = List::class,
-                    kType = typeOf<List<Meta>>(),
-                    typeName = "kotlin.collections.List<entkt.postgres.json.Meta>",
-                    mapper = JsonMapperIds.KOTLINX,
+                "rects", FieldType.JSON, isNullable = true,
+                jsonMetadata = JsonColumnMetadata(
+                    kotlinClass = List::class,
+                    kotlinType = typeOf<List<Meta>>(),
+                    kotlinTypeName = "kotlin.collections.List<entkt.postgres.json.Meta>",
+                    mapperId = JsonMapperIds.KOTLINX,
                     kotlinxSerializer = ListSerializer(Meta.serializer()),
                 ),
             ),
         ),
-        edges = emptyMap(),
+        edgeNameToEdgeMetadata = emptyMap(),
     )
 
     private fun fresh(json: Json = Json.Default): PostgresDriver {
@@ -135,7 +135,7 @@ class JsonPostgresDriverTest {
             driver.insert("json_items", mapOf("name" to "a", "rects" to Meta("m", emptyList())))
         }
         assertTrue("json_items.rects" in ex.message!!, ex.message ?: "")
-        // klass alone would only say kotlin.collections.List; typeName carries the element.
+        // kotlinClass alone would only say kotlin.collections.List; kotlinTypeName carries the element.
         assertTrue("List<entkt.postgres.json.Meta>" in ex.message!!, ex.message ?: "")
     }
 
@@ -187,16 +187,16 @@ class JsonPostgresDriverTest {
     @Test
     fun `registering a JSON column without serializer metadata fails clearly`() {
         val noMeta = EntitySchema(
-            table = "json_no_meta",
-            idColumn = "id",
+            tableName = "json_no_meta",
+            idColumnName = "id",
             idStrategy = IdStrategy.AUTO_LONG,
             columns = listOf(
-                ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
-                // FieldType.JSON but json = null — must be rejected at register, not
+                ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
+                // FieldType.JSON but jsonMetadata = null — must be rejected at register, not
                 // deferred to first write/read.
-                ColumnMetadata("metadata", FieldType.JSON, nullable = true),
+                ColumnMetadata("metadata", FieldType.JSON, isNullable = true),
             ),
-            edges = emptyMap(),
+            edgeNameToEdgeMetadata = emptyMap(),
         )
         val ex = assertFailsWith<IllegalStateException> {
             PostgresDriver(dataSource).register(noMeta)

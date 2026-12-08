@@ -178,7 +178,7 @@ class PrivacyIntegrationTest {
 
         // Truncate all managed tables between tests so each test starts with a clean DB.
         // Derived from EntClient.SCHEMAS so new schemas are picked up automatically.
-        val tables = EntClient.SCHEMAS.joinToString(", ") { "\"${it.table}\"" }
+        val tables = EntClient.SCHEMAS.joinToString(", ") { "\"${it.tableName}\"" }
         dataSource.connection.use { conn ->
             conn.createStatement().use {
                 it.execute("TRUNCATE TABLE $tables RESTART IDENTITY CASCADE")

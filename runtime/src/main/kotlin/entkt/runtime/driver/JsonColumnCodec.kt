@@ -6,7 +6,7 @@ import kotlinx.serialization.json.Json
 /**
  * Stable ids for the JSON mappers entkt ships codecs for. Codegen stamps one
  * of these (or a third-party codec's id) into each JSON column's
- * [JsonColumnMetadata.mapper]; the driver's configured [JsonColumnCodec]
+ * [JsonColumnMetadata.mapperId]; the driver's configured [JsonColumnCodec]
  * advertises its own id, and `register()` requires the two to match.
  *
  * Built-in users should reference these constants everywhere an id is
@@ -24,7 +24,7 @@ object JsonMapperIds {
  * Converts one typed JSON column's values to/from JSON text. Drivers hold
  * exactly one codec and route every `FieldType.JSON` column through it;
  * which mapper a column's generated code targets is recorded in
- * [JsonColumnMetadata.mapper] and cross-checked against [id] at `register()`.
+ * [JsonColumnMetadata.mapperId] and cross-checked against [id] at `register()`.
  *
  * Every method takes the table name because [ColumnMetadata] doesn't carry
  * it — codec errors must name `table.column`, matching the driver's own
@@ -39,13 +39,13 @@ object JsonMapperIds {
  * detachment requirement explicit for lifecycle-rule snapshots.
  */
 interface JsonColumnCodec {
-    /** Stable codec id, matched against [JsonColumnMetadata.mapper] at register(). */
+    /** Stable codec id, matched against [JsonColumnMetadata.mapperId] at register(). */
     val id: String
 
     /**
      * Reject a column this codec cannot round-trip, at `register()` time —
      * a clear startup failure instead of a late first-read/write failure.
-     * Called only for `FieldType.JSON` columns whose [JsonColumnMetadata.mapper]
+     * Called only for `FieldType.JSON` columns whose [JsonColumnMetadata.mapperId]
      * already matched [id].
      */
     fun validate(table: String, column: ColumnMetadata)
@@ -86,7 +86,7 @@ class KotlinxJsonCodec(
         // this is a belt-and-braces re-statement with a column-named error.
         val meta = jsonMeta(table, column)
         checkNotNull(meta.kotlinxSerializer) {
-            "JSON column '$table.${column.name}' (${meta.typeName}) has no kotlinx serializer in its metadata"
+            "JSON column '$table.${column.name}' (${meta.kotlinTypeName}) has no kotlinx serializer in its metadata"
         }
     }
 
@@ -98,7 +98,7 @@ class KotlinxJsonCodec(
             json.encodeToString(serializer, value)
         } catch (e: Exception) {
             throw IllegalStateException(
-                "Failed to encode JSON column '$table.${column.name}' as ${meta.typeName} " +
+                "Failed to encode JSON column '$table.${column.name}' as ${meta.kotlinTypeName} " +
                     "(value is ${value::class.qualifiedName})",
                 e,
             )
@@ -113,12 +113,12 @@ class KotlinxJsonCodec(
             json.decodeFromString(serializer, text)
         } catch (e: Exception) {
             throw IllegalStateException(
-                "Failed to decode JSON column '$table.${column.name}' as ${meta.typeName}",
+                "Failed to decode JSON column '$table.${column.name}' as ${meta.kotlinTypeName}",
                 e,
             )
         }
     }
 
     private fun jsonMeta(table: String, column: ColumnMetadata): JsonColumnMetadata =
-        column.json ?: error("JSON column '$table.${column.name}' has no serializer metadata")
+        column.jsonMetadata ?: error("JSON column '$table.${column.name}' has no serializer metadata")
 }

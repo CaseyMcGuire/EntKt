@@ -63,7 +63,7 @@ class PostgresValueCodecTest {
             val decoded = codec.decodeColumn(
                 resultSet,
                 "attachments",
-                ColumnMetadata("payload", FieldType.BYTES, nullable = true),
+                ColumnMetadata("payload", FieldType.BYTES, isNullable = true),
             )
             if (array != null && array.isNotEmpty()) {
                 array[0] = 9
@@ -92,13 +92,13 @@ class PostgresValueCodecTest {
         }
         val column = ColumnMetadata(
             name = "document",
-            type = FieldType.JSON,
-            nullable = false,
-            json = JsonColumnMetadata(
-                klass = SnapshotDocument::class,
-                kType = typeOf<SnapshotDocument>(),
-                typeName = SnapshotDocument::class.qualifiedName!!,
-                mapper = JsonMapperIds.KOTLINX,
+            fieldType = FieldType.JSON,
+            isNullable = false,
+            jsonMetadata = JsonColumnMetadata(
+                kotlinClass = SnapshotDocument::class,
+                kotlinType = typeOf<SnapshotDocument>(),
+                kotlinTypeName = SnapshotDocument::class.qualifiedName!!,
+                mapperId = JsonMapperIds.KOTLINX,
                 kotlinxSerializer = SnapshotDocument.serializer(),
             ),
         )
@@ -140,7 +140,7 @@ class PostgresValueCodecTest {
 
             assertEquals(
                 date,
-                codec.decodeColumn(resultSet, "events", ColumnMetadata("starts_on", FieldType.DATE, nullable = true)),
+                codec.decodeColumn(resultSet, "events", ColumnMetadata("starts_on", FieldType.DATE, isNullable = true)),
             )
             assertTrue(getObjectCalled)
         }

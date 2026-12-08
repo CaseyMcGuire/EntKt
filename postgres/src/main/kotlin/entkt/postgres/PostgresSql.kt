@@ -85,7 +85,7 @@ internal fun List<Predicate<*>>.andTogether(): Predicate<*>? =
 
 /** [FieldType] of the named column, or null when it isn't on the schema. */
 internal fun EntitySchema.columnType(name: String): FieldType? =
-    columns.firstOrNull { it.name == name }?.type
+    columns.firstOrNull { it.name == name }?.fieldType
 
 /** Native storage of the named column (e.g. pgvector), or null. */
 internal fun EntitySchema.nativeStorage(name: String): ColumnStorage.Native? =
@@ -93,7 +93,7 @@ internal fun EntitySchema.nativeStorage(name: String): ColumnStorage.Native? =
 
 /** [FieldType] of the primary-key column. */
 internal val EntitySchema.idType: FieldType?
-    get() = columns.firstOrNull { it.name == idColumn }?.type
+    get() = columns.firstOrNull { it.name == idColumnName }?.fieldType
 
 /** Reject a [entkt.postgres.vector.PgVector] whose dimension doesn't match a native vector column. */
 internal fun checkVectorDimensions(native: ColumnStorage.Native?, value: Any?, label: String) {

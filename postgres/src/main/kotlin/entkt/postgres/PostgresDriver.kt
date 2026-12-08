@@ -100,7 +100,7 @@ class PostgresDriver(
     private val registrationLock = Any()
 
     override fun registeredIdColumn(table: String): String =
-        schemas[table]?.idColumn ?: error("Unregistered table: $table")
+        schemas[table]?.idColumnName ?: error("Unregistered table: $table")
 
     override fun <T> copyJsonValue(table: String, column: String, value: T): T =
         ops.copyJsonValue(table, column, value)
@@ -224,8 +224,8 @@ class PostgresDriver(
             // waited may have registered some or all of these.
             val fresh = LinkedHashMap<String, EntitySchema>()
             for (schema in schemas) {
-                val existing = this.schemas[schema.table] ?: fresh[schema.table]
-                if (existing != null) checkSchemaMatches(existing, schema) else fresh[schema.table] = schema
+                val existing = this.schemas[schema.tableName] ?: fresh[schema.tableName]
+                if (existing != null) checkSchemaMatches(existing, schema) else fresh[schema.tableName] = schema
             }
             if (fresh.isEmpty()) return
 
@@ -268,7 +268,7 @@ class PostgresDriver(
 
             // (6) Cache only after the DDL succeeded, so a failed batch
             // stays retryable.
-            for (schema in fresh.values) this.schemas[schema.table] = schema
+            for (schema in fresh.values) this.schemas[schema.tableName] = schema
         }
     }
 
@@ -292,9 +292,9 @@ class PostgresDriver(
      */
     private fun checkExistingTableBodies(schemas: Collection<EntitySchema>) {
         val introspected = PostgresIntrospector(dataSource)
-            .introspectTableBodies(schemas.map { it.table }.toSet())
+            .introspectTableBodies(schemas.map { it.tableName }.toSet())
         if (introspected.tables.isEmpty()) return
-        val existing = schemas.filter { it.table in introspected.tables }
+        val existing = schemas.filter { it.tableName in introspected.tables }
         val desired = NormalizedSchema.fromEntitySchemas(existing, PostgresTypeMapper())
         val diff = SchemaDiffer().diff(desired, introspected)
         val drift = (diff.ops + diff.manual).filter { op ->
@@ -321,7 +321,7 @@ class PostgresDriver(
      * table is registered with different metadata.
      */
     private fun alreadyRegistered(schema: EntitySchema): Boolean {
-        val existing = schemas[schema.table] ?: return false
+        val existing = schemas[schema.tableName] ?: return false
         checkSchemaMatches(existing, schema)
         return true
     }
@@ -343,13 +343,13 @@ class PostgresDriver(
         // another) must fail at startup, not at first read. Then let the
         // codec preflight anything it can't round-trip.
         for (col in schema.columns) {
-            val meta = col.json ?: continue
-            check(meta.mapper == jsonCodec.id) {
-                "${schema.table}.${col.name} was generated for JSON mapper '${meta.mapper}', but this " +
+            val meta = col.jsonMetadata ?: continue
+            check(meta.mapperId == jsonCodec.id) {
+                "${schema.tableName}.${col.name} was generated for JSON mapper '${meta.mapperId}', but this " +
                     "driver is configured with codec '${jsonCodec.id}' — regenerate with " +
                     "jsonMapper = \"${jsonCodec.id}\" or configure the matching codec"
             }
-            jsonCodec.validate(schema.table, col)
+            jsonCodec.validate(schema.tableName, col)
         }
     }
 
@@ -897,7 +897,7 @@ class PostgresDriver(
      */
     private fun checkSchemaMatches(existing: EntitySchema, incoming: EntitySchema) {
         check(existing == incoming) {
-            "Table '${incoming.table}' is already registered with different metadata — two entities " +
+            "Table '${incoming.tableName}' is already registered with different metadata — two entities " +
                 "cannot share a table name on one driver. Register each schema set with its own " +
                 "PostgresDriver, or rename the conflicting table.\n" +
                 "  registered: $existing\n" +

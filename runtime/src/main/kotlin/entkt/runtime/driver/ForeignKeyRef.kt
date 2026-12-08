@@ -9,10 +9,8 @@ import entkt.schema.OnUpdate
  * `ON UPDATE` clauses.
  */
 data class ForeignKeyRef(
-    /** Target table name. */
-    val table: String,
-    /** Target column name (usually `"id"`). */
-    val column: String,
+    val targetTableName: String,
+    val targetColumnName: String,
     /**
      * Referential action when the referenced row is deleted.
      * `null` means the driver infers from column nullability
@@ -31,11 +29,11 @@ data class ForeignKeyRef(
     val constraintName: String? = null,
 ) {
     companion object {
-        /** The name a foreign key on [table].[column] gets when the schema declares none. */
-        fun defaultConstraintName(table: String, column: String): String = "fk_${table}_$column"
+        /** The name a foreign key on [tableName].[columnName] gets when the schema declares none. */
+        fun defaultConstraintName(tableName: String, columnName: String): String = "fk_${tableName}_$columnName"
     }
 
-    /** The constraint's name on [table].[column]: the declared [constraintName], or the default. */
-    fun resolveConstraintName(table: String, column: String): String =
-        constraintName ?: defaultConstraintName(table, column)
+    /** The constraint's name on [tableName].[columnName]: the declared [constraintName], or the default. */
+    fun resolveConstraintName(tableName: String, columnName: String): String =
+        constraintName ?: defaultConstraintName(tableName, columnName)
 }

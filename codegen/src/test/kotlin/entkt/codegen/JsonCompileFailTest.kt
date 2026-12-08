@@ -114,7 +114,7 @@ class JsonCompileFailTest {
     @Test
     fun `jackson mode compiles the same schema with no kotlinx serialization support`() {
         // The exact schema the kotlinx-mode test proves CANNOT compile:
-        // jackson-mode metadata is mapper-neutral (klass/kType/typeName), so
+        // jackson-mode metadata is mapper-neutral (kotlinClass/kotlinType/kotlinTypeName), so
         // no serializer symbols are referenced and PlainRect needs neither
         // @Serializable nor the serialization compiler plugin.
         val result = compileSources(

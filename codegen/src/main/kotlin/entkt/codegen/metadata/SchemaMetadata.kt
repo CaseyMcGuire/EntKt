@@ -132,7 +132,7 @@ internal data class ColumnDescriptor(
     /**
      * Raw default value from the field's `.default(...)` / `.defaultNow()`
      * modifier, or null. Carried through to
-     * [entkt.runtime.driver.ColumnMetadata.default] on the migration path so the
+     * [entkt.runtime.driver.ColumnMetadata.defaultValue] on the migration path so the
      * differ can emit `DEFAULT` clauses.
      */
     val default: Any? = null,
@@ -512,28 +512,28 @@ internal fun entitySchemaCodeBlock(
     schemaNames: Map<EntSchema, String>,
     /**
      * Which JSON mapper the generated metadata targets. Stamped into every
-     * JSON column's `JsonColumnMetadata.mapper`; kotlinx additionally emits
+     * JSON column's `JsonColumnMetadata.mapperId`; kotlinx additionally emits
      * the statically-resolved serializer expression.
      */
     jsonMapper: String = JsonMapperIds.KOTLINX,
 ): CodeBlock {
     val table = schema.tableName
     val columns = columnMetadataFor(schema, schemaNames)
-    // Note: ColumnMetadata.default is intentionally omitted from this
+    // Note: ColumnMetadata.defaultValue is intentionally omitted from this
     // runtime literal — it is consumed only on the migration path (which
     // builds ColumnMetadata via buildEntitySchemas, not this literal), and
     // the generated create() applies defaults from Field.default directly.
-    // See ColumnMetadata.default's KDoc.
+    // See ColumnMetadata.defaultValue's KDoc.
     val columnsLiteral = codeBlock {
         add("listOf(\n")
         for (col in columns) {
             add(codeBlock {
-                add("  %T(name = %S, type = %T.%L, nullable = %L, primaryKey = %L, unique = %L",
+                add("  %T(name = %S, fieldType = %T.%L, isNullable = %L, isPrimaryKey = %L, hasUniqueIndex = %L",
                         COLUMN_METADATA, col.name, FIELD_TYPE, col.type.name,
                         col.nullable, col.primaryKey, col.unique)
                 if (col.references != null) {
                     val (refTable, refCol) = col.references
-                    add(", references = %T(table = %S, column = %S", FOREIGN_KEY_REF, refTable, refCol)
+                    add(", foreignKey = %T(targetTableName = %S, targetColumnName = %S", FOREIGN_KEY_REF, refTable, refCol)
                     if (col.onDelete != null) {
                         add(", onDelete = %T.%L", ON_DELETE, col.onDelete.name)
                     }
@@ -549,7 +549,7 @@ internal fun entitySchemaCodeBlock(
                     add(", comment = %S", col.comment)
                 }
                 if (col.sensitive) {
-                    add(", sensitive = true")
+                    add(", isSensitive = true")
                 }
                 val storage = col.storage
                 if (storage is entkt.schema.ColumnStorage.Native) {
@@ -569,11 +569,11 @@ internal fun entitySchemaCodeBlock(
                 }
                 val jsonType = col.jsonType
                 if (jsonType != null) {
-                    // json = JsonColumnMetadata(klass = X::class, kType = typeOf<...>(),
-                    //        typeName = "...", mapper = ..., [kotlinxSerializer = <expr>]).
-                    // klass stays the raw classifier (List::class for List<Rect>) — it backs
-                    // the driver's erased isInstance write check; kType is the mapper-neutral
-                    // carrier reflective codecs (Jackson) build from; typeName carries the
+                    // jsonMetadata = JsonColumnMetadata(kotlinClass = X::class, kotlinType = typeOf<...>(),
+                    //        kotlinTypeName = "...", mapperId = ..., [kotlinxSerializer = <expr>]).
+                    // kotlinClass stays the raw classifier (List::class for List<Rect>) — it backs
+                    // the driver's erased isInstance write check; kotlinType is the mapper-neutral
+                    // carrier reflective codecs (Jackson) build from; kotlinTypeName carries the
                     // full type for diagnostics. Only the kotlinx mapper emits the serializer
                     // expression — its statically-resolved references (X.serializer(),
                     // ListSerializer(X.serializer()), ...) are what make a type without
@@ -582,7 +582,7 @@ internal fun entitySchemaCodeBlock(
                     val raw = jsonType.classifier as? kotlin.reflect.KClass<*>
                         ?: error("JSON column '${col.name}': type '$jsonType' is not a concrete class")
                     add(
-                        ", json = %T(klass = %T::class, kType = %M<%T>(), typeName = %S, mapper = %L",
+                        ", jsonMetadata = %T(kotlinClass = %T::class, kotlinType = %M<%T>(), kotlinTypeName = %S, mapperId = %L",
                         JSON_COLUMN_METADATA,
                         raw.asClassName(),
                         TYPE_OF,
@@ -624,11 +624,11 @@ internal fun entitySchemaCodeBlock(
             add("mapOf(\n")
             for (entry in edgeEntries) {
                 add(codeBlock {
-                    add("  %S to %T(targetTable = %S, sourceColumn = %S, targetColumn = %S",
+                    add("  %S to %T(targetTableName = %S, sourceColumnName = %S, targetColumnName = %S",
                     entry.name, EDGE_METADATA, entry.targetTable,
                     entry.join.sourceColumn, entry.join.targetColumn)
                     if (entry.join.junctionTable != null) {
-                        add(", junctionTable = %S, junctionSourceColumn = %S, junctionTargetColumn = %S",
+                        add(", junctionTableName = %S, junctionSourceColumnName = %S, junctionTargetColumnName = %S",
                             entry.join.junctionTable, entry.join.junctionSourceColumn,
                             entry.join.junctionTargetColumn)
                     }
@@ -654,16 +654,16 @@ internal fun entitySchemaCodeBlock(
                     "\"$col\""
                 }
                 add(codeBlock {
-                    add("  %T(columns = listOf($fieldsLiteral), unique = %L, name = %S", INDEX_METADATA, idx.unique, idx.name)
-                    if (idx.where != null) add(", where = %S", idx.where)
-                    if (idx.using != null) add(", using = %S", idx.using)
+                    add("  %T(columnNames = listOf($fieldsLiteral), isUnique = %L, name = %S", INDEX_METADATA, idx.unique, idx.name)
+                    if (idx.where != null) add(", whereClause = %S", idx.where)
+                    if (idx.using != null) add(", accessMethod = %S", idx.using)
                     if (idx.opclasses != null) {
                         val opcs = idx.opclasses!!.joinToString(", ") { "\"$it\"" }
-                        add(", opclasses = listOf($opcs)")
+                        add(", operatorClasses = listOf($opcs)")
                     }
                     if (idx.with != null) {
                         val entries = idx.with!!.entries.joinToString(", ") { "\"${it.key}\" to \"${it.value}\"" }
-                        add(", with = mapOf($entries)")
+                        add(", storageParameterNameToValue = mapOf($entries)")
                     }
                     add("),\n")
                 })
@@ -674,19 +674,19 @@ internal fun entitySchemaCodeBlock(
 
     return codeBlock {
         add("%T(\n", ENTITY_SCHEMA)
-        add("  table = %S,\n", table)
-        add("  idColumn = %S,\n", "id")
+        add("  tableName = %S,\n", table)
+        add("  idColumnName = %S,\n", "id")
         add("  idStrategy = %T.%L,\n", ID_STRATEGY, idStrategyName(schema))
         add("  columns = %L,\n", columnsLiteral)
-        add("  edges = %L,\n", edgesLiteral)
+        add("  edgeNameToEdgeMetadata = %L,\n", edgesLiteral)
         add("  indexes = %L,\n", indexesLiteral)
         val requiredOneConstraints = requiredOneConstraintsFor(schema)
         if (requiredOneConstraints.isNotEmpty()) {
             add("  requiredOneConstraints = listOf(\n")
             for (constraint in requiredOneConstraints) {
                 add(
-                    "    %T(edgeName = %S, targetTable = %S, targetColumn = %S),\n",
-                    REQUIRED_ONE_CONSTRAINT, constraint.edgeName, constraint.targetTable, constraint.targetColumn,
+                    "    %T(edgeName = %S, targetTableName = %S, targetColumnName = %S),\n",
+                    REQUIRED_ONE_CONSTRAINT, constraint.edgeName, constraint.targetTableName, constraint.targetColumnName,
                 )
             }
             add("  ),\n")
@@ -700,7 +700,7 @@ internal fun entitySchemaCodeBlock(
 
 /**
  * One forward edge entry as it appears in a generated entity's
- * `SCHEMA.edges` map. M2M traversal predicates
+ * `SCHEMA.edgeNameToEdgeMetadata` map. M2M traversal predicates
  * ([Predicate.HasM2MEdgeFromShape], and the predicate-only
  * [Predicate.HasM2MEdgeFrom]) resolve the source's forward edge
  * directly; no reverse-edge entries are synthesized on the target

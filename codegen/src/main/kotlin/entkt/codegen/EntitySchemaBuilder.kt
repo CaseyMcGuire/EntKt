@@ -191,34 +191,34 @@ internal fun buildEntitySchema(
     val idxColMap = indexableColumnMap(schema, schemaNames)
 
     return EntitySchema(
-        table = table,
-        idColumn = "id",
+        tableName = table,
+        idColumnName = "id",
         idStrategy = IdStrategy.valueOf(idStrategyName(schema)),
         columns = columns.map { col ->
             ColumnMetadata(
                 name = col.name,
-                type = col.type,
-                nullable = col.nullable,
-                primaryKey = col.primaryKey,
-                unique = col.unique,
-                references = col.references?.let { (t, c) -> ForeignKeyRef(t, c, col.onDelete, col.onUpdate, col.constraintName) },
+                fieldType = col.type,
+                isNullable = col.nullable,
+                isPrimaryKey = col.primaryKey,
+                hasUniqueIndex = col.unique,
+                foreignKey = col.references?.let { (t, c) -> ForeignKeyRef(t, c, col.onDelete, col.onUpdate, col.constraintName) },
                 comment = col.comment,
-                sensitive = col.sensitive,
-                default = col.default,
+                isSensitive = col.sensitive,
+                defaultValue = col.default,
                 storage = col.storage,
             )
         },
-        edges = buildEdgeMap(schema, schemaNames),
+        edgeNameToEdgeMetadata = buildEdgeMap(schema, schemaNames),
         requiredOneConstraints = requiredOneConstraintsFor(schema),
         indexes = schemaIndexes.map { idx ->
             IndexMetadata(
-                columns = idx.fields.map { idxColMap[it] ?: error("Index references field '$it' but no field with that name exists on the schema") },
-                unique = idx.unique,
+                columnNames = idx.fields.map { idxColMap[it] ?: error("Index references field '$it' but no field with that name exists on the schema") },
+                isUnique = idx.unique,
                 name = idx.name,
-                where = idx.where,
-                using = idx.using,
-                opclasses = idx.opclasses,
-                with = idx.with,
+                whereClause = idx.where,
+                accessMethod = idx.using,
+                operatorClasses = idx.opclasses,
+                storageParameterNameToValue = idx.with,
             )
         },
         comment = schema.comment,
@@ -239,12 +239,12 @@ private fun buildEdgeMap(
         val existing = map.put(
             edge.name,
             EdgeMetadata(
-                targetTable = edge.target.tableName,
-                sourceColumn = join.sourceColumn,
-                targetColumn = join.targetColumn,
-                junctionTable = join.junctionTable,
-                junctionSourceColumn = join.junctionSourceColumn,
-                junctionTargetColumn = join.junctionTargetColumn,
+                targetTableName = edge.target.tableName,
+                sourceColumnName = join.sourceColumn,
+                targetColumnName = join.targetColumn,
+                junctionTableName = join.junctionTable,
+                junctionSourceColumnName = join.junctionSourceColumn,
+                junctionTargetColumnName = join.junctionTargetColumn,
                 comment = edge.comment,
             ),
         )

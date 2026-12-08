@@ -20,25 +20,25 @@ class JacksonJsonCodecTest {
     private val codec = JacksonJsonCodec(jacksonObjectMapper())
 
     private fun jsonColumn(name: String, meta: JsonColumnMetadata): ColumnMetadata =
-        ColumnMetadata(name, FieldType.JSON, nullable = true, json = meta)
+        ColumnMetadata(name, FieldType.JSON, isNullable = true, jsonMetadata = meta)
 
     private val rectColumn = jsonColumn(
         "rect",
         JsonColumnMetadata(
-            klass = Rect::class,
-            kType = typeOf<Rect>(),
-            typeName = "entkt.jackson.Rect",
-            mapper = JsonMapperIds.JACKSON,
+            kotlinClass = Rect::class,
+            kotlinType = typeOf<Rect>(),
+            kotlinTypeName = "entkt.jackson.Rect",
+            mapperId = JsonMapperIds.JACKSON,
         ),
     )
 
     private val rectsColumn = jsonColumn(
         "rects",
         JsonColumnMetadata(
-            klass = List::class,
-            kType = typeOf<List<Rect>>(),
-            typeName = "kotlin.collections.List<entkt.jackson.Rect>",
-            mapper = JsonMapperIds.JACKSON,
+            kotlinClass = List::class,
+            kotlinType = typeOf<List<Rect>>(),
+            kotlinTypeName = "kotlin.collections.List<entkt.jackson.Rect>",
+            mapperId = JsonMapperIds.JACKSON,
         ),
     )
 
@@ -97,10 +97,10 @@ class JacksonJsonCodecTest {
         val column = jsonColumn(
             "meta",
             JsonColumnMetadata(
-                klass = Any::class,
-                kType = typeOf<Any>(),
-                typeName = "Node",
-                mapper = JsonMapperIds.JACKSON,
+                kotlinClass = Any::class,
+                kotlinType = typeOf<Any>(),
+                kotlinTypeName = "Node",
+                mapperId = JsonMapperIds.JACKSON,
             ),
         )
         val ex = assertFailsWith<IllegalStateException> {

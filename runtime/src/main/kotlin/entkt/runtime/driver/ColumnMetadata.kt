@@ -5,22 +5,22 @@ import entkt.schema.FieldType
 
 /**
  * One column on a registered entity. Drivers that need to materialize
- * a table (Postgres, SQLite, etc.) read [type] and [nullable] to pick
+ * a table (Postgres, SQLite, etc.) read [fieldType] and [isNullable] to pick
  * the right SQL type and constraints.
  */
 data class ColumnMetadata(
     /** snake_case column name as it appears in `DatabaseDriver` row maps. */
     val name: String,
     /** Logical type, mapped to a SQL type by each driver. */
-    val type: FieldType,
-    /** Whether the column accepts NULL values. */
-    val nullable: Boolean,
-    /** True iff this column is the entity's primary key. */
-    val primaryKey: Boolean = false,
-    /** True if this column carries a single-column UNIQUE constraint. */
-    val unique: Boolean = false,
-    /** Foreign key reference, if this column points at another table's id. */
-    val references: ForeignKeyRef? = null,
+    val fieldType: FieldType,
+    val isNullable: Boolean,
+    val isPrimaryKey: Boolean = false,
+    /**
+     * True when the schema declares a unique index on this column alone, with
+     * `.uniqueIndex()`. The primary key's own index does not count.
+     */
+    val hasUniqueIndex: Boolean = false,
+    val foreignKey: ForeignKeyRef? = null,
     /** Documentation comment from the schema DSL, if any. */
     val comment: String? = null,
     /**
@@ -29,7 +29,7 @@ data class ColumnMetadata(
      * the ent explorer) must redact this column by default. Storage behavior is
      * unaffected.
      */
-    val sensitive: Boolean = false,
+    val isSensitive: Boolean = false,
     /**
      * Default value declared on the schema DSL (`.default(...)` /
      * `.defaultNow()`), or null when none. Holds the raw Kotlin value —
@@ -45,10 +45,10 @@ data class ColumnMetadata(
      * (`entkt.codegen.buildEntitySchemas`) populates it so
      * `NormalizedSchema.fromEntitySchemas` can emit `DEFAULT` clauses.
      */
-    val default: Any? = null,
+    val defaultValue: Any? = null,
     /**
      * Native storage metadata (Postgres `pgvector`, etc.) when this column is
-     * more than a plain [type] → SQL-type mapping. Null for ordinary columns.
+     * more than a plain [fieldType] → SQL-type mapping. Null for ordinary columns.
      * Drivers dispatch bind/decode on `ColumnStorage.Native.codec`; migrations
      * render its `sqlType` and required extension.
      */
@@ -59,5 +59,5 @@ data class ColumnMetadata(
      * registration. The driver encodes/decodes the field through its
      * configured [JsonColumnCodec], which reads this metadata.
      */
-    val json: JsonColumnMetadata? = null,
+    val jsonMetadata: JsonColumnMetadata? = null,
 )

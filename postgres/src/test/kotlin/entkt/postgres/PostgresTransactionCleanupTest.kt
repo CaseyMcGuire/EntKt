@@ -32,14 +32,14 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 private val LEDGER = EntitySchema(
-    table = "tx_ledger",
-    idColumn = "id",
+    tableName = "tx_ledger",
+    idColumnName = "id",
     idStrategy = IdStrategy.AUTO_LONG,
     columns = listOf(
-        ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
-        ColumnMetadata("memo", FieldType.STRING, nullable = false),
+        ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
+        ColumnMetadata("memo", FieldType.STRING, isNullable = false),
     ),
-    edges = emptyMap(),
+    edgeNameToEdgeMetadata = emptyMap(),
 )
 
 /**

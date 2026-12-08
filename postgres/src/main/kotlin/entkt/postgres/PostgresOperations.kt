@@ -91,7 +91,7 @@ internal class PostgresOperations(
         val schema = schemaFor(table)
         val metadata = schema.columns.firstOrNull { it.name == column }
             ?: error("Unknown column '$table.$column'")
-        require(metadata.type == FieldType.JSON) {
+        require(metadata.fieldType == FieldType.JSON) {
             "Column '$table.$column' is not a typed JSON column"
         }
         return codec.copyJsonValue(table, metadata, value)
@@ -110,9 +110,9 @@ internal class PostgresOperations(
         // generated `save()` already follows.
         val skipId = (schema.idStrategy == IdStrategy.AUTO_INT ||
             schema.idStrategy == IdStrategy.AUTO_LONG) &&
-            values[schema.idColumn] == null
+            values[schema.idColumnName] == null
 
-        val cols = values.keys.filter { !(skipId && it == schema.idColumn) }
+        val cols = values.keys.filter { !(skipId && it == schema.idColumnName) }
         val placeholders = cols.joinToString(", ") { "?" }
         val colList = cols.joinToString(", ") { quote(it) }
         val sql = if (cols.isEmpty()) {
@@ -127,7 +127,7 @@ internal class PostgresOperations(
             }
             stmt.executeQuery().useQuietClose { rs ->
                 check(rs.next()) { "INSERT into $table returned no row" }
-                codec.decodeRow(rs, schema.table, schema.columns)
+                codec.decodeRow(rs, schema.tableName, schema.columns)
             }
         }
     }
@@ -155,9 +155,9 @@ internal class PostgresOperations(
 
         val skipId = (schema.idStrategy == IdStrategy.AUTO_INT ||
             schema.idStrategy == IdStrategy.AUTO_LONG) &&
-            values[schema.idColumn] == null
+            values[schema.idColumnName] == null
 
-        val cols = values.keys.filter { !(skipId && it == schema.idColumn) }
+        val cols = values.keys.filter { !(skipId && it == schema.idColumnName) }
         val placeholders = cols.joinToString(", ") { "?" }
         val colList = cols.joinToString(", ") { quote(it) }
         val conflictList = conflictColumns.joinToString(", ") { quote(it) }
@@ -171,7 +171,7 @@ internal class PostgresOperations(
             }
             stmt.executeQuery().useQuietClose { rs ->
                 // No assertion: a conflict legitimately produces zero rows.
-                if (rs.next()) codec.decodeRow(rs, schema.table, schema.columns) else null
+                if (rs.next()) codec.decodeRow(rs, schema.tableName, schema.columns) else null
             }
         }
     }
@@ -184,32 +184,32 @@ internal class PostgresOperations(
     ): Map<String, Any?>? {
         val schema = schemaFor(table)
         // Never let an update rewrite the primary key.
-        val cols = values.keys.filter { it != schema.idColumn }
+        val cols = values.keys.filter { it != schema.idColumnName }
         if (cols.isEmpty()) {
             // Nothing to update; just return the existing row (or null).
             return byId(conn, table, id)
         }
         val setClause = cols.joinToString(", ") { "${quote(it)} = ?" }
-        val sql = "UPDATE ${quote(table)} SET $setClause WHERE ${quote(schema.idColumn)} = ? RETURNING *"
+        val sql = "UPDATE ${quote(table)} SET $setClause WHERE ${quote(schema.idColumnName)} = ? RETURNING *"
 
         return conn.prepareStatement(sql).useQuietClose { stmt ->
             for ((i, col) in cols.withIndex()) {
                 codec.bindColumn(stmt, i + 1, schema, col, values[col])
             }
-            codec.bind(stmt, cols.size + 1, schema.columnType(schema.idColumn), id)
+            codec.bind(stmt, cols.size + 1, schema.columnType(schema.idColumnName), id)
             stmt.executeQuery().useQuietClose { rs ->
-                if (rs.next()) codec.decodeRow(rs, schema.table, schema.columns) else null
+                if (rs.next()) codec.decodeRow(rs, schema.tableName, schema.columns) else null
             }
         }
     }
 
     fun byId(conn: Connection, table: String, id: Any): Map<String, Any?>? {
         val schema = schemaFor(table)
-        val sql = "SELECT * FROM ${quote(table)} WHERE ${quote(schema.idColumn)} = ?"
+        val sql = "SELECT * FROM ${quote(table)} WHERE ${quote(schema.idColumnName)} = ?"
         return conn.prepareStatement(sql).useQuietClose { stmt ->
-            codec.bind(stmt, 1, schema.columnType(schema.idColumn), id)
+            codec.bind(stmt, 1, schema.columnType(schema.idColumnName), id)
             stmt.executeQuery().useQuietClose { rs ->
-                if (rs.next()) codec.decodeRow(rs, schema.table, schema.columns) else null
+                if (rs.next()) codec.decodeRow(rs, schema.tableName, schema.columns) else null
             }
         }
     }
@@ -278,7 +278,7 @@ internal class PostgresOperations(
             }
             stmt.executeQuery().useQuietClose { rs ->
                 val out = ArrayList<Map<String, Any?>>()
-                while (rs.next()) out.add(codec.decodeRow(rs, schema.table, schema.columns))
+                while (rs.next()) out.add(codec.decodeRow(rs, schema.tableName, schema.columns))
                 out
             }
         }
@@ -343,7 +343,7 @@ internal class PostgresOperations(
             stmt.executeQuery().useQuietClose { rs ->
                 val rows = ArrayList<RelatedRow>()
                 while (rs.next()) {
-                    val decoded = codec.decodeRow(rs, schema.table, schema.columns)
+                    val decoded = codec.decodeRow(rs, schema.tableName, schema.columns)
                     rows.add(RelatedRow(decoded[fkColumn], decoded))
                 }
                 RelatedRows(rows, EagerWindowStrategy.STORAGE_NATIVE)
@@ -547,7 +547,7 @@ internal class PostgresOperations(
         // The group key must be a groupable type — the generated API gates this
         // via GroupableColumn; the raw entry point must too, so grouping by a
         // bytes / pgvector / JSON column fails clearly instead of reaching SQL.
-        val groupType = groupBy?.let { g -> schema.columns.first { it.name == g }.type }
+        val groupType = groupBy?.let { g -> schema.columns.first { it.name == g }.fieldType }
         require(groupBy == null || groupType in GROUPABLE_FIELD_TYPES) {
             "$table.$groupBy is $groupType, which cannot be a group key"
         }
@@ -555,7 +555,7 @@ internal class PostgresOperations(
         // enforces this at compile time via column markers, but the raw String?
         // entry point must too, so SUM(text) / MIN(enum) fail with a clear error
         // instead of a Postgres error or undocumented behavior.
-        val metricType = column?.let { c -> schema.columns.first { it.name == c }.type }
+        val metricType = column?.let { c -> schema.columns.first { it.name == c }.fieldType }
         when (function) {
             AggregateFunction.COUNT -> {}
             AggregateFunction.SUM, AggregateFunction.AVG -> require(metricType in NUMERIC_FIELD_TYPES) {
@@ -629,10 +629,10 @@ internal class PostgresOperations(
         // AVG is double regardless of input; null over an empty/all-NULL set.
         AggregateFunction.AVG -> rs.getDouble("v").let { if (rs.wasNull()) null else it }
         // SUM widens integral inputs to Long and keeps floating as Double.
-        AggregateFunction.SUM -> when (metricCol!!.type) {
+        AggregateFunction.SUM -> when (metricCol!!.fieldType) {
             FieldType.INT, FieldType.LONG -> rs.getLong("v").let { if (rs.wasNull()) null else it }
             FieldType.FLOAT, FieldType.DOUBLE -> rs.getDouble("v").let { if (rs.wasNull()) null else it }
-            else -> error("SUM is only valid on a numeric column, not ${metricCol.type}")
+            else -> error("SUM is only valid on a numeric column, not ${metricCol.fieldType}")
         }
         // MIN/MAX return the metric column's own type — reuse the row decoder.
         AggregateFunction.MIN, AggregateFunction.MAX ->
@@ -673,9 +673,9 @@ internal class PostgresOperations(
 
     fun delete(conn: Connection, table: String, id: Any): Boolean {
         val schema = schemaFor(table)
-        val sql = "DELETE FROM ${quote(table)} WHERE ${quote(schema.idColumn)} = ?"
+        val sql = "DELETE FROM ${quote(table)} WHERE ${quote(schema.idColumnName)} = ?"
         return conn.prepareStatement(sql).useQuietClose { stmt ->
-            codec.bind(stmt, 1, schema.columnType(schema.idColumn), id)
+            codec.bind(stmt, 1, schema.columnType(schema.idColumnName), id)
             stmt.executeUpdate() > 0
         }
     }
@@ -695,8 +695,8 @@ internal class PostgresOperations(
         // same as omitted id (both should use the serial default).
         val normalized = if (isAutoId) {
             values.map { row ->
-                if (row.containsKey(schema.idColumn) && row[schema.idColumn] == null)
-                    row - schema.idColumn
+                if (row.containsKey(schema.idColumnName) && row[schema.idColumnName] == null)
+                    row - schema.idColumnName
                 else row
             }
         } else values
@@ -715,8 +715,8 @@ internal class PostgresOperations(
         inTransaction(conn) {
             for ((keys, indexedRows) in groups) {
                 val rows = indexedRows.map { it.row }
-                val skipId = isAutoId && rows.all { it[schema.idColumn] == null }
-                val cols = keys.filter { !(skipId && it == schema.idColumn) }.toList()
+                val skipId = isAutoId && rows.all { it[schema.idColumnName] == null }
+                val cols = keys.filter { !(skipId && it == schema.idColumnName) }.toList()
 
                 if (cols.isEmpty()) {
                     // All rows in this group are empty maps — per-row DEFAULT VALUES.
@@ -737,11 +737,11 @@ internal class PostgresOperations(
                 val allocated = if (rows.size > 1 && skipId) {
                     preallocateSequenceIds(conn, schema, rows.size)
                 } else null
-                val insertCols = if (allocated != null) listOf(schema.idColumn) + cols else cols
+                val insertCols = if (allocated != null) listOf(schema.idColumnName) + cols else cols
                 val correlationIds: List<Any?>? = when {
                     rows.size == 1 -> null
                     allocated != null -> allocated.ids
-                    schema.idColumn in insertCols -> rows.map { it[schema.idColumn] }
+                    schema.idColumnName in insertCols -> rows.map { it[schema.idColumnName] }
                     else -> null
                 }
 
@@ -792,7 +792,7 @@ internal class PostgresOperations(
                         var idx = 1
                         chunkRows.forEachIndexed { rowI, row ->
                             for (col in insertCols) {
-                                val v = if (allocated != null && col == schema.idColumn) {
+                                val v = if (allocated != null && col == schema.idColumnName) {
                                     allocated.ids[offset + rowI]
                                 } else {
                                     row[col]
@@ -807,13 +807,13 @@ internal class PostgresOperations(
                                 // branch above): one row in, one row out.
                                 for (ir in chunkIndexedRows) {
                                     check(rs.next()) { "INSERT RETURNING produced fewer rows than expected" }
-                                    results[ir.index] = codec.decodeRow(rs, schema.table, schema.columns)
+                                    results[ir.index] = codec.decodeRow(rs, schema.tableName, schema.columns)
                                 }
                             } else {
                                 val byId = HashMap<Any?, Map<String, Any?>>(chunkRows.size * 2)
                                 while (rs.next()) {
-                                    val decoded = codec.decodeRow(rs, schema.table, schema.columns)
-                                    byId[idKey(schema, decoded[schema.idColumn])] = decoded
+                                    val decoded = codec.decodeRow(rs, schema.tableName, schema.columns)
+                                    byId[idKey(schema, decoded[schema.idColumnName])] = decoded
                                 }
                                 check(byId.size == chunkRows.size) {
                                     "INSERT RETURNING produced ${byId.size} distinct ids for ${chunkRows.size} rows"
@@ -864,7 +864,7 @@ internal class PostgresOperations(
      * Postgres.
      */
     private fun preallocateSequenceIds(conn: Connection, schema: EntitySchema, n: Int): PreallocatedIds? {
-        val quotedTable = "\"" + schema.table.replace("\"", "\"\"") + "\""
+        val quotedTable = "\"" + schema.tableName.replace("\"", "\"\"") + "\""
         var generatedAlways = false
         conn.prepareStatement(
             """
@@ -877,7 +877,7 @@ internal class PostgresOperations(
             """.trimIndent(),
         ).useQuietClose { stmt ->
             stmt.setString(1, quotedTable)
-            stmt.setString(2, schema.idColumn)
+            stmt.setString(2, schema.idColumnName)
             stmt.executeQuery().useQuietClose { rs ->
                 if (rs.next()) generatedAlways = rs.getBoolean(1) && !rs.wasNull()
             }
@@ -888,7 +888,7 @@ internal class PostgresOperations(
             "SELECT nextval(pg_get_serial_sequence(?, ?)) FROM generate_series(1, ?)",
         ).useQuietClose { stmt ->
             stmt.setString(1, quotedTable)
-            stmt.setString(2, schema.idColumn)
+            stmt.setString(2, schema.idColumnName)
             stmt.setInt(3, n)
             stmt.executeQuery().useQuietClose { rs ->
                 while (rs.next()) {
@@ -897,7 +897,7 @@ internal class PostgresOperations(
                     ids.add(
                         if (schema.idStrategy == IdStrategy.AUTO_INT) {
                             check(v in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong()) {
-                                "Preallocated id $v for '${schema.table}.${schema.idColumn}' exceeds the INT range"
+                                "Preallocated id $v for '${schema.tableName}.${schema.idColumnName}' exceeds the INT range"
                             }
                             v.toInt()
                         } else {
@@ -918,7 +918,7 @@ internal class PostgresOperations(
      * equality semantics.
      */
     private fun idKey(schema: EntitySchema, value: Any?): Any? {
-        val idType = schema.columns.first { it.name == schema.idColumn }.type
+        val idType = schema.columns.first { it.name == schema.idColumnName }.fieldType
         return codec.idCorrelationKey(idType, value)
     }
 
@@ -929,7 +929,7 @@ internal class PostgresOperations(
         predicates: List<Predicate<*>>,
     ): Int {
         val schema = schemaFor(table)
-        val cols = values.keys.filter { it != schema.idColumn }
+        val cols = values.keys.filter { it != schema.idColumnName }
         if (cols.isEmpty()) return 0
 
         val builder = PredicateSqlBuilder(registry)
@@ -998,11 +998,11 @@ internal class PostgresOperations(
         if (ids.isEmpty()) return emptyList()
 
         val schema = schemaFor(table)
-        require(idColumn == schema.idColumn) {
+        require(idColumn == schema.idColumnName) {
             "deleteManyByIds for '$table' requires its registered ID column " +
-                "'${schema.idColumn}', got '$idColumn'"
+                "'${schema.idColumnName}', got '$idColumn'"
         }
-        val idMetadata = schema.columns.first { it.name == schema.idColumn }
+        val idMetadata = schema.columns.first { it.name == schema.idColumnName }
         val distinctIds = ids.distinct()
 
         val predicateBuilder = PredicateSqlBuilder(registry)
@@ -1030,7 +1030,7 @@ internal class PostgresOperations(
                 }
                 stmt.executeQuery().useQuietClose { rs ->
                     while (rs.next()) {
-                        deletedIds += checkNotNull(codec.decodeColumn(rs, schema.table, idMetadata)) {
+                        deletedIds += checkNotNull(codec.decodeColumn(rs, schema.tableName, idMetadata)) {
                             "DELETE from '$table' returned a null ID"
                         }
                     }
@@ -1049,11 +1049,11 @@ internal class PostgresOperations(
      */
     fun readRowForUpdate(conn: Connection, table: String, id: Any): Map<String, Any?>? {
         val schema = schemaFor(table)
-        val sql = "SELECT * FROM ${quote(table)} WHERE ${quote(schema.idColumn)} = ? FOR UPDATE"
+        val sql = "SELECT * FROM ${quote(table)} WHERE ${quote(schema.idColumnName)} = ? FOR UPDATE"
         return conn.prepareStatement(sql).useQuietClose { stmt ->
             codec.bind(stmt, 1, schema.idType, id)
             stmt.executeQuery().useQuietClose { rs ->
-                if (rs.next()) codec.decodeRow(rs, schema.table, schema.columns) else null
+                if (rs.next()) codec.decodeRow(rs, schema.tableName, schema.columns) else null
             }
         }
     }

@@ -135,7 +135,7 @@ class EntktPluginTest {
             // its serializer expression.
             val entityFlat = entityContent.replace("\\s+".toRegex(), " ")
             assertTrue(
-                entityFlat.contains("mapper = JsonMapperIds.KOTLINX"),
+                entityFlat.contains("mapperId = JsonMapperIds.KOTLINX"),
                 "Default jsonMapper should stamp the kotlinx id into SCHEMA metadata",
             )
             assertTrue(
@@ -360,7 +360,7 @@ class EntktPluginTest {
                 .readText()
             val entityFlat = entityContent.replace("\\s+".toRegex(), " ")
             assertTrue(
-                entityFlat.contains("mapper = JsonMapperIds.JACKSON"),
+                entityFlat.contains("mapperId = JsonMapperIds.JACKSON"),
                 "entkt { jsonMapper.set(\"jackson\") } must reach the SCHEMA metadata: $entityFlat",
             )
             assertTrue(

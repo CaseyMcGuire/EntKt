@@ -16,7 +16,7 @@ internal fun listPage(
     privacyFiltered: Boolean,
     urls: ExplorerUrls,
 ): EntExplorerResponse = pageShell(200, entity.displayName, urls) {
-    h1 { +"${entity.displayName} " ; span("muted") { +"(${entity.schema.table})" } }
+    h1 { +"${entity.displayName} " ; span("muted") { +"(${entity.schema.tableName})" } }
     if (privacyFiltered) privacyBanner(ctx.size)
     filterChips(ctx, urls)
     filterForm(ctx, columns.filter { it.filterable }, urls)

@@ -345,9 +345,9 @@ class EntityGeneratorTest {
         finalize(user, Car())
         val output = generator.generate("User", user).toString()
 
-        // email is declared .uniqueIndex() so the generated ColumnMetadata should carry unique = true
-        assert(output.contains("unique = true")) {
-            "Should emit unique = true for the email column\n$output"
+        // email is declared .uniqueIndex() so the generated ColumnMetadata should carry hasUniqueIndex = true
+        assert(output.contains("hasUniqueIndex = true")) {
+            "Should emit hasUniqueIndex = true for the email column\n$output"
         }
     }
 
@@ -375,7 +375,7 @@ class EntityGeneratorTest {
         finalize(user, Car())
         val output = generator.generate("User", user).toString()
 
-        assert(Regex("""where\s*=\s*"active = true"""").containsMatchIn(output)) {
+        assert(Regex("""whereClause\s*=\s*"active = true"""").containsMatchIn(output)) {
             "Should emit where clause for partial index\n$output"
         }
     }
@@ -511,7 +511,7 @@ class EntityGeneratorTest {
         val schemaNames = mapOf<EntSchema, String>(parent to "Parent", child to "Child")
         // Should not throw — author_id is a synthesized edge FK column
         val output = generator.generate("Child", child, schemaNames).toString()
-        assert(output.contains("IndexMetadata(columns = listOf(\"author_id\")")) {
+        assert(output.contains("IndexMetadata(columnNames = listOf(\"author_id\")")) {
             "Should emit IndexMetadata for the .fk index on synthesized FK column\n$output"
         }
     }
@@ -696,11 +696,11 @@ class SensitiveColumnMetadataTest {
             .toString()
             .replace("\\s+".toRegex(), " ")
         kotlin.test.assertTrue(
-            """ColumnMetadata(name = "secret", type = FieldType.STRING, nullable = false, primaryKey = false, unique = false, sensitive = true)""" in entity,
+            """ColumnMetadata(name = "secret", fieldType = FieldType.STRING, isNullable = false, isPrimaryKey = false, hasUniqueIndex = false, isSensitive = true)""" in entity,
             entity,
         )
         kotlin.test.assertTrue(
-            """ColumnMetadata(name = "name", type = FieldType.STRING, nullable = false, primaryKey = false, unique = false)""" in entity,
+            """ColumnMetadata(name = "name", fieldType = FieldType.STRING, isNullable = false, isPrimaryKey = false, hasUniqueIndex = false)""" in entity,
             entity,
         )
     }

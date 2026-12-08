@@ -19,7 +19,7 @@ internal fun FlowContent.entityTable(entities: List<EntExplorerEntity<*, *>>, ur
                 for (entity in entities) {
                     tr {
                         td { a(href = urls.entityList(entity.routeName)) { +entity.displayName } }
-                        td { +entity.schema.table }
+                        td { +entity.schema.tableName }
                         td { +entity.columns.size.toString() }
                         td { +entity.edges.size.toString() }
                     }

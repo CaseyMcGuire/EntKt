@@ -55,10 +55,10 @@ class PgVectorCodegenTest {
     }
 
     @Test
-    fun `SCHEMA literal carries the vector index metadata (using + opclasses)`() {
+    fun `SCHEMA literal carries the vector index metadata (access method + operator classes)`() {
         val entity = gen().getValue("VecArticle")
-        assertTrue("""using = "hnsw"""" in entity, entity)
-        assertTrue("""opclasses = listOf("vector_cosine_ops")""" in entity, entity)
+        assertTrue("""accessMethod = "hnsw"""" in entity, entity)
+        assertTrue("""operatorClasses = listOf("vector_cosine_ops")""" in entity, entity)
     }
 
     @Test

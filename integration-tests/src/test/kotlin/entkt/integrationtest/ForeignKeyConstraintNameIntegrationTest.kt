@@ -16,9 +16,9 @@ class ForeignKeyConstraintNameIntegrationTest : PostgresTestBase() {
 
     /** The constraint name the generated schema carries for [column] of [table]. */
     private fun generatedConstraintName(table: String, column: String): String? {
-        val schema = EntClient.SCHEMAS.single { it.table == table }
+        val schema = EntClient.SCHEMAS.single { it.tableName == table }
         val foreignKeyColumn = schema.columns.single { it.name == column }
-        return foreignKeyColumn.references!!.constraintName
+        return foreignKeyColumn.foreignKey!!.constraintName
     }
 
     /** The names of the foreign keys on [column] of [table] in the database. */

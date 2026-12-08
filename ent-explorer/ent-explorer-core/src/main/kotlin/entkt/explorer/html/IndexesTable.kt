@@ -18,8 +18,8 @@ internal fun FlowContent.indexesTable(indexes: List<IndexMetadata>) {
                 for (idx in indexes) {
                     tr {
                         td { +idx.name }
-                        td { +idx.columns.joinToString(", ") }
-                        td { +if (idx.unique) "Yes" else "No" }
+                        td { +idx.columnNames.joinToString(", ") }
+                        td { +if (idx.isUnique) "Yes" else "No" }
                     }
                 }
             }

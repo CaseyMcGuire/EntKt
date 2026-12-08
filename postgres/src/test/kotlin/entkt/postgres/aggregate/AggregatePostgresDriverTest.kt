@@ -42,20 +42,20 @@ class AggregatePostgresDriverTest {
     }
 
     private val schema = EntitySchema(
-        table = "stats",
-        idColumn = "id",
+        tableName = "stats",
+        idColumnName = "id",
         idStrategy = IdStrategy.AUTO_LONG,
         columns = listOf(
-            ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
-            ColumnMetadata("amount", FieldType.INT, nullable = false),
-            ColumnMetadata("bonus", FieldType.LONG, nullable = true),
-            ColumnMetadata("rating", FieldType.DOUBLE, nullable = true),
-            ColumnMetadata("category", FieldType.STRING, nullable = false),
-            ColumnMetadata("status", FieldType.ENUM, nullable = false),
-            ColumnMetadata("created_at", FieldType.INSTANT, nullable = false),
-            ColumnMetadata("payload", FieldType.BYTES, nullable = true),
+            ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
+            ColumnMetadata("amount", FieldType.INT, isNullable = false),
+            ColumnMetadata("bonus", FieldType.LONG, isNullable = true),
+            ColumnMetadata("rating", FieldType.DOUBLE, isNullable = true),
+            ColumnMetadata("category", FieldType.STRING, isNullable = false),
+            ColumnMetadata("status", FieldType.ENUM, isNullable = false),
+            ColumnMetadata("created_at", FieldType.INSTANT, isNullable = false),
+            ColumnMetadata("payload", FieldType.BYTES, isNullable = true),
         ),
-        edges = emptyMap(),
+        edgeNameToEdgeMetadata = emptyMap(),
     )
 
     private val t0 = Instant.parse("2024-01-01T00:00:00Z")

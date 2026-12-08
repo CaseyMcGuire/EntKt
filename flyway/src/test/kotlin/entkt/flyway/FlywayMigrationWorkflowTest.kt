@@ -23,75 +23,75 @@ class FlywayMigrationWorkflowTest {
     // ---- Schema fixtures ----
 
     private val settingsSchema = EntitySchema(
-        table = "fw_settings",
-        idColumn = "id",
+        tableName = "fw_settings",
+        idColumnName = "id",
         idStrategy = IdStrategy.AUTO_INT,
         columns = listOf(
-            ColumnMetadata("id", FieldType.INT, nullable = false, primaryKey = true),
-            ColumnMetadata("label", FieldType.STRING, nullable = false, default = "anon"),
-            ColumnMetadata("quote_label", FieldType.STRING, nullable = false, default = "O'Brien"),
-            ColumnMetadata("enabled", FieldType.BOOL, nullable = false, default = true),
-            ColumnMetadata("retries", FieldType.INT, nullable = false, default = 3),
-            ColumnMetadata("big_count", FieldType.LONG, nullable = false, default = 100L),
-            ColumnMetadata("ratio", FieldType.DOUBLE, nullable = false, default = 1.5),
-            ColumnMetadata("color", FieldType.ENUM, nullable = false, default = FwColor.GREEN),
-            ColumnMetadata("created_at", FieldType.INSTANT, nullable = false, default = "now"),
-            ColumnMetadata("note", FieldType.STRING, nullable = true, default = "n/a"),
+            ColumnMetadata("id", FieldType.INT, isNullable = false, isPrimaryKey = true),
+            ColumnMetadata("label", FieldType.STRING, isNullable = false, defaultValue = "anon"),
+            ColumnMetadata("quote_label", FieldType.STRING, isNullable = false, defaultValue = "O'Brien"),
+            ColumnMetadata("enabled", FieldType.BOOL, isNullable = false, defaultValue = true),
+            ColumnMetadata("retries", FieldType.INT, isNullable = false, defaultValue = 3),
+            ColumnMetadata("big_count", FieldType.LONG, isNullable = false, defaultValue = 100L),
+            ColumnMetadata("ratio", FieldType.DOUBLE, isNullable = false, defaultValue = 1.5),
+            ColumnMetadata("color", FieldType.ENUM, isNullable = false, defaultValue = FwColor.GREEN),
+            ColumnMetadata("created_at", FieldType.INSTANT, isNullable = false, defaultValue = "now"),
+            ColumnMetadata("note", FieldType.STRING, isNullable = true, defaultValue = "n/a"),
         ),
-        edges = emptyMap(),
+        edgeNameToEdgeMetadata = emptyMap(),
     )
 
     private val usersSchema = EntitySchema(
-        table = "fw_users",
-        idColumn = "id",
+        tableName = "fw_users",
+        idColumnName = "id",
         idStrategy = IdStrategy.AUTO_INT,
         columns = listOf(
-            ColumnMetadata("id", FieldType.INT, nullable = false, primaryKey = true),
-            ColumnMetadata("name", FieldType.STRING, nullable = false),
-            ColumnMetadata("email", FieldType.STRING, nullable = false, unique = true),
+            ColumnMetadata("id", FieldType.INT, isNullable = false, isPrimaryKey = true),
+            ColumnMetadata("name", FieldType.STRING, isNullable = false),
+            ColumnMetadata("email", FieldType.STRING, isNullable = false, hasUniqueIndex = true),
         ),
-        edges = emptyMap(),
+        edgeNameToEdgeMetadata = emptyMap(),
     )
 
     private val postsSchema = EntitySchema(
-        table = "fw_posts",
-        idColumn = "id",
+        tableName = "fw_posts",
+        idColumnName = "id",
         idStrategy = IdStrategy.AUTO_INT,
         columns = listOf(
-            ColumnMetadata("id", FieldType.INT, nullable = false, primaryKey = true),
-            ColumnMetadata("title", FieldType.STRING, nullable = false),
+            ColumnMetadata("id", FieldType.INT, isNullable = false, isPrimaryKey = true),
+            ColumnMetadata("title", FieldType.STRING, isNullable = false),
             ColumnMetadata(
-                "author_id", FieldType.INT, nullable = true,
-                references = ForeignKeyRef("fw_users", "id"),
+                "author_id", FieldType.INT, isNullable = true,
+                foreignKey = ForeignKeyRef("fw_users", "id"),
             ),
         ),
-        edges = emptyMap(),
+        edgeNameToEdgeMetadata = emptyMap(),
     )
 
     private val usersSchemaWithBio = EntitySchema(
-        table = "fw_users",
-        idColumn = "id",
+        tableName = "fw_users",
+        idColumnName = "id",
         idStrategy = IdStrategy.AUTO_INT,
         columns = listOf(
-            ColumnMetadata("id", FieldType.INT, nullable = false, primaryKey = true),
-            ColumnMetadata("name", FieldType.STRING, nullable = false),
-            ColumnMetadata("email", FieldType.STRING, nullable = false, unique = true),
-            ColumnMetadata("bio", FieldType.STRING, nullable = true),
+            ColumnMetadata("id", FieldType.INT, isNullable = false, isPrimaryKey = true),
+            ColumnMetadata("name", FieldType.STRING, isNullable = false),
+            ColumnMetadata("email", FieldType.STRING, isNullable = false, hasUniqueIndex = true),
+            ColumnMetadata("bio", FieldType.STRING, isNullable = true),
         ),
-        edges = emptyMap(),
+        edgeNameToEdgeMetadata = emptyMap(),
     )
 
     private val usersSchemaWithNotNullBio = EntitySchema(
-        table = "fw_users",
-        idColumn = "id",
+        tableName = "fw_users",
+        idColumnName = "id",
         idStrategy = IdStrategy.AUTO_INT,
         columns = listOf(
-            ColumnMetadata("id", FieldType.INT, nullable = false, primaryKey = true),
-            ColumnMetadata("name", FieldType.STRING, nullable = false),
-            ColumnMetadata("email", FieldType.STRING, nullable = false, unique = true),
-            ColumnMetadata("bio", FieldType.STRING, nullable = false),
+            ColumnMetadata("id", FieldType.INT, isNullable = false, isPrimaryKey = true),
+            ColumnMetadata("name", FieldType.STRING, isNullable = false),
+            ColumnMetadata("email", FieldType.STRING, isNullable = false, hasUniqueIndex = true),
+            ColumnMetadata("bio", FieldType.STRING, isNullable = false),
         ),
-        edges = emptyMap(),
+        edgeNameToEdgeMetadata = emptyMap(),
     )
 
     // ---- Helpers ----
@@ -111,11 +111,11 @@ class FlywayMigrationWorkflowTest {
         // name PostgreSQL would silently truncate wedges the differ
         // permanently once applied.
         val longTable = EntitySchema(
-            table = "this_table_name_is_deliberately_far_too_long_to_survive_the_postgres_identifier_limit",
-            idColumn = "id",
+            tableName = "this_table_name_is_deliberately_far_too_long_to_survive_the_postgres_identifier_limit",
+            idColumnName = "id",
             idStrategy = IdStrategy.AUTO_LONG,
-            columns = listOf(ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true)),
-            edges = emptyMap(),
+            columns = listOf(ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true)),
+            edgeNameToEdgeMetadata = emptyMap(),
         )
         val dir = createTempDir()
         try {
@@ -310,24 +310,24 @@ class FlywayMigrationWorkflowTest {
         val dir = createTempDir()
         try {
             val noDefault = EntitySchema(
-                table = "fw_flags",
-                idColumn = "id",
+                tableName = "fw_flags",
+                idColumnName = "id",
                 idStrategy = IdStrategy.AUTO_INT,
                 columns = listOf(
-                    ColumnMetadata("id", FieldType.INT, nullable = false, primaryKey = true),
-                    ColumnMetadata("state", FieldType.STRING, nullable = false),
+                    ColumnMetadata("id", FieldType.INT, isNullable = false, isPrimaryKey = true),
+                    ColumnMetadata("state", FieldType.STRING, isNullable = false),
                 ),
-                edges = emptyMap(),
+                edgeNameToEdgeMetadata = emptyMap(),
             )
             val withDefault = EntitySchema(
-                table = "fw_flags",
-                idColumn = "id",
+                tableName = "fw_flags",
+                idColumnName = "id",
                 idStrategy = IdStrategy.AUTO_INT,
                 columns = listOf(
-                    ColumnMetadata("id", FieldType.INT, nullable = false, primaryKey = true),
-                    ColumnMetadata("state", FieldType.STRING, nullable = false, default = "pending"),
+                    ColumnMetadata("id", FieldType.INT, isNullable = false, isPrimaryKey = true),
+                    ColumnMetadata("state", FieldType.STRING, isNullable = false, defaultValue = "pending"),
                 ),
-                edges = emptyMap(),
+                edgeNameToEdgeMetadata = emptyMap(),
             )
 
             createWorkflow().generateNextMigrationFile(schemas = listOf(noDefault), migrationsDir = dir, description = "initial")
@@ -353,25 +353,25 @@ class FlywayMigrationWorkflowTest {
         val dir = createTempDir()
         try {
             val base = EntitySchema(
-                table = "fw_codes",
-                idColumn = "id",
+                tableName = "fw_codes",
+                idColumnName = "id",
                 idStrategy = IdStrategy.AUTO_INT,
                 columns = listOf(
-                    ColumnMetadata("id", FieldType.INT, nullable = false, primaryKey = true),
-                    ColumnMetadata("name", FieldType.STRING, nullable = false),
+                    ColumnMetadata("id", FieldType.INT, isNullable = false, isPrimaryKey = true),
+                    ColumnMetadata("name", FieldType.STRING, isNullable = false),
                 ),
-                edges = emptyMap(),
+                edgeNameToEdgeMetadata = emptyMap(),
             )
             val withUniqueDefaulted = EntitySchema(
-                table = "fw_codes",
-                idColumn = "id",
+                tableName = "fw_codes",
+                idColumnName = "id",
                 idStrategy = IdStrategy.AUTO_INT,
                 columns = listOf(
-                    ColumnMetadata("id", FieldType.INT, nullable = false, primaryKey = true),
-                    ColumnMetadata("name", FieldType.STRING, nullable = false),
-                    ColumnMetadata("code", FieldType.STRING, nullable = false, unique = true, default = "x"),
+                    ColumnMetadata("id", FieldType.INT, isNullable = false, isPrimaryKey = true),
+                    ColumnMetadata("name", FieldType.STRING, isNullable = false),
+                    ColumnMetadata("code", FieldType.STRING, isNullable = false, hasUniqueIndex = true, defaultValue = "x"),
                 ),
-                edges = emptyMap(),
+                edgeNameToEdgeMetadata = emptyMap(),
             )
 
             createWorkflow().generateNextMigrationFile(schemas = listOf(base), migrationsDir = dir, description = "initial")

@@ -45,112 +45,112 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private val USER_SCHEMA = EntitySchema(
-    table = "users",
-    idColumn = "id",
+    tableName = "users",
+    idColumnName = "id",
     idStrategy = IdStrategy.AUTO_LONG,
     columns = listOf(
-        ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
-        ColumnMetadata("name", FieldType.STRING, nullable = false),
-        ColumnMetadata("age", FieldType.INT, nullable = true),
-        ColumnMetadata("active", FieldType.BOOL, nullable = true),
+        ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
+        ColumnMetadata("name", FieldType.STRING, isNullable = false),
+        ColumnMetadata("age", FieldType.INT, isNullable = true),
+        ColumnMetadata("active", FieldType.BOOL, isNullable = true),
     ),
-    edges = mapOf(
+    edgeNameToEdgeMetadata = mapOf(
         "posts" to EdgeMetadata(
-            targetTable = "posts",
-            sourceColumn = "id",
-            targetColumn = "author_id",
+            targetTableName = "posts",
+            sourceColumnName = "id",
+            targetColumnName = "author_id",
         ),
     ),
 )
 
 private val POST_SCHEMA = EntitySchema(
-    table = "posts",
-    idColumn = "id",
+    tableName = "posts",
+    idColumnName = "id",
     idStrategy = IdStrategy.AUTO_LONG,
     columns = listOf(
-        ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
-        ColumnMetadata("title", FieldType.STRING, nullable = false),
-        ColumnMetadata("published", FieldType.BOOL, nullable = false),
-        ColumnMetadata("author_id", FieldType.LONG, nullable = true),
+        ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
+        ColumnMetadata("title", FieldType.STRING, isNullable = false),
+        ColumnMetadata("published", FieldType.BOOL, isNullable = false),
+        ColumnMetadata("author_id", FieldType.LONG, isNullable = true),
     ),
-    edges = mapOf(
+    edgeNameToEdgeMetadata = mapOf(
         "author" to EdgeMetadata(
-            targetTable = "users",
-            sourceColumn = "author_id",
-            targetColumn = "id",
+            targetTableName = "users",
+            sourceColumnName = "author_id",
+            targetColumnName = "id",
         ),
     ),
 )
 
 private val AUTO_INT_ITEM_SCHEMA = EntitySchema(
-    table = "auto_int_items",
-    idColumn = "id",
+    tableName = "auto_int_items",
+    idColumnName = "id",
     idStrategy = IdStrategy.AUTO_INT,
     columns = listOf(
-        ColumnMetadata("id", FieldType.INT, nullable = false, primaryKey = true),
-        ColumnMetadata("name", FieldType.STRING, nullable = false),
+        ColumnMetadata("id", FieldType.INT, isNullable = false, isPrimaryKey = true),
+        ColumnMetadata("name", FieldType.STRING, isNullable = false),
     ),
-    edges = emptyMap(),
+    edgeNameToEdgeMetadata = emptyMap(),
 )
 
 // ---------- M2M test schemas ----------
 
 private val M2M_USER_SCHEMA = EntitySchema(
-    table = "m2m_users",
-    idColumn = "id",
+    tableName = "m2m_users",
+    idColumnName = "id",
     idStrategy = IdStrategy.AUTO_LONG,
     columns = listOf(
-        ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
-        ColumnMetadata("name", FieldType.STRING, nullable = false),
-        ColumnMetadata("age", FieldType.INT, nullable = true),
+        ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
+        ColumnMetadata("name", FieldType.STRING, isNullable = false),
+        ColumnMetadata("age", FieldType.INT, isNullable = true),
     ),
-    edges = mapOf(
+    edgeNameToEdgeMetadata = mapOf(
         "groups" to EdgeMetadata(
-            targetTable = "m2m_groups",
-            sourceColumn = "id",
-            targetColumn = "id",
-            junctionTable = "m2m_user_groups",
-            junctionSourceColumn = "user_id",
-            junctionTargetColumn = "group_id",
+            targetTableName = "m2m_groups",
+            sourceColumnName = "id",
+            targetColumnName = "id",
+            junctionTableName = "m2m_user_groups",
+            junctionSourceColumnName = "user_id",
+            junctionTargetColumnName = "group_id",
         ),
     ),
 )
 
 private val M2M_GROUP_SCHEMA = EntitySchema(
-    table = "m2m_groups",
-    idColumn = "id",
+    tableName = "m2m_groups",
+    idColumnName = "id",
     idStrategy = IdStrategy.AUTO_LONG,
     columns = listOf(
-        ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
-        ColumnMetadata("name", FieldType.STRING, nullable = false),
+        ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
+        ColumnMetadata("name", FieldType.STRING, isNullable = false),
     ),
-    edges = mapOf(
+    edgeNameToEdgeMetadata = mapOf(
         "users" to EdgeMetadata(
-            targetTable = "m2m_users",
-            sourceColumn = "id",
-            targetColumn = "id",
-            junctionTable = "m2m_user_groups",
-            junctionSourceColumn = "group_id",
-            junctionTargetColumn = "user_id",
+            targetTableName = "m2m_users",
+            sourceColumnName = "id",
+            targetColumnName = "id",
+            junctionTableName = "m2m_user_groups",
+            junctionSourceColumnName = "group_id",
+            junctionTargetColumnName = "user_id",
         ),
     ),
 )
 
 private val M2M_USER_GROUP_SCHEMA = EntitySchema(
-    table = "m2m_user_groups",
-    idColumn = "id",
+    tableName = "m2m_user_groups",
+    idColumnName = "id",
     idStrategy = IdStrategy.AUTO_LONG,
     columns = listOf(
-        ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
-        ColumnMetadata("user_id", FieldType.LONG, nullable = false),
-        ColumnMetadata("group_id", FieldType.LONG, nullable = false),
+        ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
+        ColumnMetadata("user_id", FieldType.LONG, isNullable = false),
+        ColumnMetadata("group_id", FieldType.LONG, isNullable = false),
     ),
     // The unique pair index is what `insertIgnore(... ON CONFLICT (user_id,
     // group_id) DO NOTHING)` targets — a real link table always carries it.
     indexes = listOf(
-        IndexMetadata(columns = listOf("user_id", "group_id"), unique = true, name = "idx_m2m_user_group_pair"),
+        IndexMetadata(columnNames = listOf("user_id", "group_id"), isUnique = true, name = "idx_m2m_user_group_pair"),
     ),
-    edges = emptyMap(),
+    edgeNameToEdgeMetadata = emptyMap(),
 )
 
 private fun quoteIdent(identifier: String): String =
@@ -551,14 +551,14 @@ class PostgresDriverTest {
         val table = "audit\"logs"
         val nameColumn = "display\"name"
         val schema = EntitySchema(
-            table = table,
-            idColumn = "id",
+            tableName = table,
+            idColumnName = "id",
             idStrategy = IdStrategy.AUTO_LONG,
             columns = listOf(
-                ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
-                ColumnMetadata(nameColumn, FieldType.STRING, nullable = false),
+                ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
+                ColumnMetadata(nameColumn, FieldType.STRING, isNullable = false),
             ),
-            edges = emptyMap(),
+            edgeNameToEdgeMetadata = emptyMap(),
         )
 
         val driver = PostgresDriver(dataSource, autoDdl = true)
@@ -896,14 +896,14 @@ class PostgresDriverTest {
     @Test
     fun `unique column constraint rejects duplicate values`() {
         val schema = EntitySchema(
-            table = "emails",
-            idColumn = "id",
+            tableName = "emails",
+            idColumnName = "id",
             idStrategy = IdStrategy.AUTO_LONG,
             columns = listOf(
-                ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
-                ColumnMetadata("addr", FieldType.STRING, nullable = false, unique = true),
+                ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
+                ColumnMetadata("addr", FieldType.STRING, isNullable = false, hasUniqueIndex = true),
             ),
-            edges = emptyMap(),
+            edgeNameToEdgeMetadata = emptyMap(),
         )
         val driver = PostgresDriver(dataSource, autoDdl = true)
         driver.register(schema)
@@ -923,17 +923,17 @@ class PostgresDriverTest {
     @Test
     fun `composite unique index rejects duplicate combinations`() {
         val schema = EntitySchema(
-            table = "memberships",
-            idColumn = "id",
+            tableName = "memberships",
+            idColumnName = "id",
             idStrategy = IdStrategy.AUTO_LONG,
             columns = listOf(
-                ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
-                ColumnMetadata("user_id", FieldType.LONG, nullable = false),
-                ColumnMetadata("group_id", FieldType.LONG, nullable = false),
+                ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
+                ColumnMetadata("user_id", FieldType.LONG, isNullable = false),
+                ColumnMetadata("group_id", FieldType.LONG, isNullable = false),
             ),
-            edges = emptyMap(),
+            edgeNameToEdgeMetadata = emptyMap(),
             indexes = listOf(
-                IndexMetadata(columns = listOf("user_id", "group_id"), unique = true, name = "idx_user_group"),
+                IndexMetadata(columnNames = listOf("user_id", "group_id"), isUnique = true, name = "idx_user_group"),
             ),
         )
         val driver = PostgresDriver(dataSource, autoDdl = true)
@@ -956,17 +956,17 @@ class PostgresDriverTest {
     @Test
     fun `non-unique composite index is created without error`() {
         val schema = EntitySchema(
-            table = "events",
-            idColumn = "id",
+            tableName = "events",
+            idColumnName = "id",
             idStrategy = IdStrategy.AUTO_LONG,
             columns = listOf(
-                ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
-                ColumnMetadata("category", FieldType.STRING, nullable = false),
-                ColumnMetadata("priority", FieldType.INT, nullable = false),
+                ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
+                ColumnMetadata("category", FieldType.STRING, isNullable = false),
+                ColumnMetadata("priority", FieldType.INT, isNullable = false),
             ),
-            edges = emptyMap(),
+            edgeNameToEdgeMetadata = emptyMap(),
             indexes = listOf(
-                IndexMetadata(columns = listOf("category", "priority"), name = "idx_category_priority"),
+                IndexMetadata(columnNames = listOf("category", "priority"), name = "idx_category_priority"),
             ),
         )
         val driver = PostgresDriver(dataSource, autoDdl = true)
@@ -980,27 +980,27 @@ class PostgresDriverTest {
     @Test
     fun `nullable FK emits REFERENCES with ON DELETE SET NULL`() {
         val parentSchema = EntitySchema(
-            table = "fk_parents",
-            idColumn = "id",
+            tableName = "fk_parents",
+            idColumnName = "id",
             idStrategy = IdStrategy.AUTO_LONG,
             columns = listOf(
-                ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
-                ColumnMetadata("name", FieldType.STRING, nullable = false),
+                ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
+                ColumnMetadata("name", FieldType.STRING, isNullable = false),
             ),
-            edges = emptyMap(),
+            edgeNameToEdgeMetadata = emptyMap(),
         )
         val childSchema = EntitySchema(
-            table = "fk_children",
-            idColumn = "id",
+            tableName = "fk_children",
+            idColumnName = "id",
             idStrategy = IdStrategy.AUTO_LONG,
             columns = listOf(
-                ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
+                ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
                 ColumnMetadata(
-                    "parent_id", FieldType.LONG, nullable = true,
-                    references = ForeignKeyRef(table = "fk_parents", column = "id"),
+                    "parent_id", FieldType.LONG, isNullable = true,
+                    foreignKey = ForeignKeyRef(targetTableName = "fk_parents", targetColumnName = "id"),
                 ),
             ),
-            edges = emptyMap(),
+            edgeNameToEdgeMetadata = emptyMap(),
         )
         val driver = PostgresDriver(dataSource, autoDdl = true)
         driver.register(parentSchema)
@@ -1028,27 +1028,27 @@ class PostgresDriverTest {
     @Test
     fun `required FK emits REFERENCES with ON DELETE NO ACTION`() {
         val parentSchema = EntitySchema(
-            table = "fk_req_parents",
-            idColumn = "id",
+            tableName = "fk_req_parents",
+            idColumnName = "id",
             idStrategy = IdStrategy.AUTO_LONG,
             columns = listOf(
-                ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
-                ColumnMetadata("name", FieldType.STRING, nullable = false),
+                ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
+                ColumnMetadata("name", FieldType.STRING, isNullable = false),
             ),
-            edges = emptyMap(),
+            edgeNameToEdgeMetadata = emptyMap(),
         )
         val childSchema = EntitySchema(
-            table = "fk_req_children",
-            idColumn = "id",
+            tableName = "fk_req_children",
+            idColumnName = "id",
             idStrategy = IdStrategy.AUTO_LONG,
             columns = listOf(
-                ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
+                ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
                 ColumnMetadata(
-                    "parent_id", FieldType.LONG, nullable = false,
-                    references = ForeignKeyRef(table = "fk_req_parents", column = "id"),
+                    "parent_id", FieldType.LONG, isNullable = false,
+                    foreignKey = ForeignKeyRef(targetTableName = "fk_req_parents", targetColumnName = "id"),
                 ),
             ),
-            edges = emptyMap(),
+            edgeNameToEdgeMetadata = emptyMap(),
         )
         val driver = PostgresDriver(dataSource, autoDdl = true)
         driver.register(parentSchema)
@@ -1710,59 +1710,59 @@ class PostgresDriverTest {
     // ---------- ON DELETE referential actions ----------
 
     private val CASCADE_PARENT_SCHEMA = EntitySchema(
-        table = "cascade_parents",
-        idColumn = "id",
+        tableName = "cascade_parents",
+        idColumnName = "id",
         idStrategy = IdStrategy.AUTO_LONG,
         columns = listOf(
-            ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
-            ColumnMetadata("name", FieldType.STRING, nullable = false),
+            ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
+            ColumnMetadata("name", FieldType.STRING, isNullable = false),
         ),
-        edges = emptyMap(),
+        edgeNameToEdgeMetadata = emptyMap(),
     )
 
     private val CASCADE_CHILD_SCHEMA = EntitySchema(
-        table = "cascade_children",
-        idColumn = "id",
+        tableName = "cascade_children",
+        idColumnName = "id",
         idStrategy = IdStrategy.AUTO_LONG,
         columns = listOf(
-            ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
-            ColumnMetadata("name", FieldType.STRING, nullable = false),
+            ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
+            ColumnMetadata("name", FieldType.STRING, isNullable = false),
             ColumnMetadata(
-                "parent_id", FieldType.LONG, nullable = false,
-                references = ForeignKeyRef("cascade_parents", "id", OnDelete.CASCADE),
+                "parent_id", FieldType.LONG, isNullable = false,
+                foreignKey = ForeignKeyRef("cascade_parents", "id", OnDelete.CASCADE),
             ),
         ),
-        edges = emptyMap(),
+        edgeNameToEdgeMetadata = emptyMap(),
     )
 
     private val SET_NULL_CHILD_SCHEMA = EntitySchema(
-        table = "setnull_children",
-        idColumn = "id",
+        tableName = "setnull_children",
+        idColumnName = "id",
         idStrategy = IdStrategy.AUTO_LONG,
         columns = listOf(
-            ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
-            ColumnMetadata("name", FieldType.STRING, nullable = false),
+            ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
+            ColumnMetadata("name", FieldType.STRING, isNullable = false),
             ColumnMetadata(
-                "parent_id", FieldType.LONG, nullable = true,
-                references = ForeignKeyRef("cascade_parents", "id", OnDelete.SET_NULL),
+                "parent_id", FieldType.LONG, isNullable = true,
+                foreignKey = ForeignKeyRef("cascade_parents", "id", OnDelete.SET_NULL),
             ),
         ),
-        edges = emptyMap(),
+        edgeNameToEdgeMetadata = emptyMap(),
     )
 
     private val RESTRICT_CHILD_SCHEMA = EntitySchema(
-        table = "restrict_children",
-        idColumn = "id",
+        tableName = "restrict_children",
+        idColumnName = "id",
         idStrategy = IdStrategy.AUTO_LONG,
         columns = listOf(
-            ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
-            ColumnMetadata("name", FieldType.STRING, nullable = false),
+            ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
+            ColumnMetadata("name", FieldType.STRING, isNullable = false),
             ColumnMetadata(
-                "parent_id", FieldType.LONG, nullable = false,
-                references = ForeignKeyRef("cascade_parents", "id", OnDelete.RESTRICT),
+                "parent_id", FieldType.LONG, isNullable = false,
+                foreignKey = ForeignKeyRef("cascade_parents", "id", OnDelete.RESTRICT),
             ),
         ),
-        edges = emptyMap(),
+        edgeNameToEdgeMetadata = emptyMap(),
     )
 
     private fun freshCascade(childSchema: EntitySchema): PostgresDriver {
@@ -1824,17 +1824,17 @@ class PostgresDriverTest {
     @Test
     fun `SET_NULL on non-nullable column rejects at DDL render time`() {
         val badSchema = EntitySchema(
-            table = "bad_setnull",
-            idColumn = "id",
+            tableName = "bad_setnull",
+            idColumnName = "id",
             idStrategy = IdStrategy.AUTO_LONG,
             columns = listOf(
-                ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
+                ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
                 ColumnMetadata(
-                    "parent_id", FieldType.LONG, nullable = false,
-                    references = ForeignKeyRef("cascade_parents", "id", OnDelete.SET_NULL),
+                    "parent_id", FieldType.LONG, isNullable = false,
+                    foreignKey = ForeignKeyRef("cascade_parents", "id", OnDelete.SET_NULL),
                 ),
             ),
-            edges = emptyMap(),
+            edgeNameToEdgeMetadata = emptyMap(),
         )
         val pgDriver = PostgresDriver(dataSource, autoDdl = true)
         assertFailsWith<IllegalArgumentException> {

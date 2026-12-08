@@ -50,7 +50,7 @@ internal fun FlowContent.dataTable(
                         for (col in columns) {
                             val cell = row.values.firstOrNull { it.column == col.name }
                             td {
-                                if (col.name == entity.schema.idColumn) {
+                                if (col.name == entity.schema.idColumnName) {
                                     a(href = urls.entityDetail(ctx.route, row.id)) { +row.id }
                                 } else {
                                     valueCell(cell, truncateAt = LIST_CELL_MAX)

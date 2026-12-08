@@ -75,7 +75,7 @@ class JacksonJsonCodec(
         val deserializable = objectMapper.canDeserialize(javaType, cause)
         check(deserializable) {
             "JSON column '$table.${column.name}': the configured ObjectMapper cannot deserialize " +
-                "${meta.typeName} — is the type visible to Jackson (and jackson-module-kotlin " +
+                "${meta.kotlinTypeName} — is the type visible to Jackson (and jackson-module-kotlin " +
                 "registered for Kotlin classes)?" +
                 (cause.get()?.let { " Cause: ${it.message}" } ?: "")
         }
@@ -90,7 +90,7 @@ class JacksonJsonCodec(
             writer.writeValueAsString(value)
         } catch (e: Exception) {
             throw IllegalStateException(
-                "Failed to encode JSON column '$table.${column.name}' as ${meta.typeName} " +
+                "Failed to encode JSON column '$table.${column.name}' as ${meta.kotlinTypeName} " +
                     "(value is ${value::class.qualifiedName})",
                 e,
             )
@@ -106,7 +106,7 @@ class JacksonJsonCodec(
             objectMapper.readValue<Any>(text, javaTypeFor(table, column, meta))
         } catch (e: Exception) {
             throw IllegalStateException(
-                "Failed to decode JSON column '$table.${column.name}' as ${meta.typeName}",
+                "Failed to decode JSON column '$table.${column.name}' as ${meta.kotlinTypeName}",
                 e,
             )
         }
@@ -118,15 +118,15 @@ class JacksonJsonCodec(
                 // KType → java.lang.reflect.Type keeps the type arguments
                 // (List<Rect> arrives as a ParameterizedType), so Jackson
                 // deserializes typed elements, not maps.
-                objectMapper.typeFactory.constructType(it.kType.javaType)
+                objectMapper.typeFactory.constructType(it.kotlinType.javaType)
             } catch (e: Exception) {
                 throw IllegalStateException(
-                    "JSON column '$table.${column.name}': cannot map ${it.typeName} to a Jackson JavaType",
+                    "JSON column '$table.${column.name}': cannot map ${it.kotlinTypeName} to a Jackson JavaType",
                     e,
                 )
             }
         }
 
     private fun jsonMeta(table: String, column: ColumnMetadata): JsonColumnMetadata =
-        column.json ?: error("JSON column '$table.${column.name}' has no JSON metadata")
+        column.jsonMetadata ?: error("JSON column '$table.${column.name}' has no JSON metadata")
 }

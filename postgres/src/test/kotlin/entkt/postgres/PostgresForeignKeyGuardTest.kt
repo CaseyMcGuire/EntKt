@@ -13,35 +13,35 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 private val GUARD_USERS = EntitySchema(
-    table = "guard_users",
-    idColumn = "id",
+    tableName = "guard_users",
+    idColumnName = "id",
     idStrategy = IdStrategy.AUTO_LONG,
-    columns = listOf(ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true)),
-    edges = emptyMap(),
+    columns = listOf(ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true)),
+    edgeNameToEdgeMetadata = emptyMap(),
 )
 
 private val GUARD_TENANTS = EntitySchema(
-    table = "guard_tenants",
-    idColumn = "id",
+    tableName = "guard_tenants",
+    idColumnName = "id",
     idStrategy = IdStrategy.AUTO_LONG,
-    columns = listOf(ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true)),
-    edges = emptyMap(),
+    columns = listOf(ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true)),
+    edgeNameToEdgeMetadata = emptyMap(),
 )
 
 private val GUARD_POSTS = EntitySchema(
-    table = "guard_posts",
-    idColumn = "id",
+    tableName = "guard_posts",
+    idColumnName = "id",
     idStrategy = IdStrategy.AUTO_LONG,
     columns = listOf(
-        ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
+        ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
         ColumnMetadata(
             "author_id",
             FieldType.LONG,
-            nullable = false,
-            references = ForeignKeyRef("guard_users", "id", OnDelete.CASCADE),
+            isNullable = false,
+            foreignKey = ForeignKeyRef("guard_users", "id", OnDelete.CASCADE),
         ),
     ),
-    edges = emptyMap(),
+    edgeNameToEdgeMetadata = emptyMap(),
 )
 
 /**

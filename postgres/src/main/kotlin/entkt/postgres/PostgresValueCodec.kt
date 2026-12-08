@@ -34,11 +34,11 @@ internal class PostgresValueCodec(
     @Suppress("UNCHECKED_CAST")
     fun <T> copyJsonValue(table: String, column: ColumnMetadata, value: T): T {
         if (value == null) return value
-        val meta = column.json
+        val meta = column.jsonMetadata
             ?: error("JSON column '$table.${column.name}' has no serializer metadata")
-        if (!meta.klass.isInstance(value)) {
+        if (!meta.kotlinClass.isInstance(value)) {
             error(
-                "Column '$table.${column.name}' expects JSON of ${meta.typeName}, " +
+                "Column '$table.${column.name}' expects JSON of ${meta.kotlinTypeName}, " +
                     "got ${value::class.qualifiedName}",
             )
         }
@@ -55,12 +55,12 @@ internal class PostgresValueCodec(
      */
     fun bindColumn(stmt: PreparedStatement, idx: Int, schema: EntitySchema, col: String, value: Any?) {
         val column = schema.columns.firstOrNull { it.name == col }
-        if (column?.type == FieldType.JSON) {
-            bindJson(stmt, idx, schema.table, column, value)
+        if (column?.fieldType == FieldType.JSON) {
+            bindJson(stmt, idx, schema.tableName, column, value)
             return
         }
-        checkVectorDimensions(column?.storage as? ColumnStorage.Native, value, "Column '${schema.table}.$col'")
-        bind(stmt, idx, column?.type, value)
+        checkVectorDimensions(column?.storage as? ColumnStorage.Native, value, "Column '${schema.tableName}.$col'")
+        bind(stmt, idx, column?.fieldType, value)
     }
 
     /**
@@ -82,14 +82,14 @@ internal class PostgresValueCodec(
             stmt.setNull(idx, Types.OTHER)
             return
         }
-        val meta = column.json
+        val meta = column.jsonMetadata
             ?: error(
                 "Cannot write JSON to '$table.${column.name}': the column has no serializer metadata. Use the " +
                     "generated repos or register the schema so typed-JSON metadata is available.",
             )
-        if (!meta.klass.isInstance(value)) {
+        if (!meta.kotlinClass.isInstance(value)) {
             error(
-                "Column '$table.${column.name}' expects JSON of ${meta.typeName}, " +
+                "Column '$table.${column.name}' expects JSON of ${meta.kotlinTypeName}, " +
                     "got ${value::class.qualifiedName}",
             )
         }
@@ -268,7 +268,7 @@ internal class PostgresValueCodec(
     }
 
     fun decodeColumn(rs: ResultSet, table: String, col: ColumnMetadata): Any? {
-        return when (col.type) {
+        return when (col.fieldType) {
             FieldType.STRING, FieldType.ENUM -> rs.getString(col.name)
             FieldType.BOOL -> {
                 val v = rs.getBoolean(col.name)
@@ -300,7 +300,7 @@ internal class PostgresValueCodec(
             // JSON: SQL NULL bypasses decode; otherwise decode the jsonb text
             // through the driver's configured codec.
             FieldType.JSON -> rs.getString(col.name)?.let { text ->
-                if (col.json == null) error("JSON column '$table.${col.name}' has no serializer metadata")
+                if (col.jsonMetadata == null) error("JSON column '$table.${col.name}' has no serializer metadata")
                 jsonCodec.decode(table, col, text)
             }
         }

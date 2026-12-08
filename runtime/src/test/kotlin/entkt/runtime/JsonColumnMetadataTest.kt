@@ -19,10 +19,10 @@ class JsonColumnMetadataTest {
     fun `kotlinx mapper requires a serializer`() {
         val ex = assertFailsWith<IllegalArgumentException> {
             JsonColumnMetadata(
-                klass = String::class,
-                kType = typeOf<String>(),
-                typeName = "kotlin.String",
-                mapper = JsonMapperIds.KOTLINX,
+                kotlinClass = String::class,
+                kotlinType = typeOf<String>(),
+                kotlinTypeName = "kotlin.String",
+                mapperId = JsonMapperIds.KOTLINX,
                 kotlinxSerializer = null,
             )
         }
@@ -33,10 +33,10 @@ class JsonColumnMetadataTest {
     fun `non-kotlinx mappers must not carry a kotlinx serializer`() {
         val ex = assertFailsWith<IllegalArgumentException> {
             JsonColumnMetadata(
-                klass = String::class,
-                kType = typeOf<String>(),
-                typeName = "kotlin.String",
-                mapper = JsonMapperIds.JACKSON,
+                kotlinClass = String::class,
+                kotlinType = typeOf<String>(),
+                kotlinTypeName = "kotlin.String",
+                mapperId = JsonMapperIds.JACKSON,
                 kotlinxSerializer = String.serializer(),
             )
         }
@@ -46,17 +46,17 @@ class JsonColumnMetadataTest {
     @Test
     fun `both valid combinations construct`() {
         JsonColumnMetadata(
-            klass = String::class,
-            kType = typeOf<String>(),
-            typeName = "kotlin.String",
-            mapper = JsonMapperIds.KOTLINX,
+            kotlinClass = String::class,
+            kotlinType = typeOf<String>(),
+            kotlinTypeName = "kotlin.String",
+            mapperId = JsonMapperIds.KOTLINX,
             kotlinxSerializer = String.serializer(),
         )
         JsonColumnMetadata(
-            klass = String::class,
-            kType = typeOf<String>(),
-            typeName = "kotlin.String",
-            mapper = "moshi", // third-party ids are open by design
+            kotlinClass = String::class,
+            kotlinType = typeOf<String>(),
+            kotlinTypeName = "kotlin.String",
+            mapperId = "moshi", // third-party ids are open by design
         )
     }
 }

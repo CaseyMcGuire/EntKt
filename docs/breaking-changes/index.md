@@ -29,6 +29,37 @@ above it.
 
 ## Unreleased
 
+- **Rename the fields of the schema metadata types** (`runtime`, `codegen`)
+  The fields of the types a driver reads now say what they hold: a table or
+  column name ends in `Name`, a yes/no field starts with `is` or `has`, and a
+  map is named `keyToValue`. Values and behavior are unchanged.
+  - `EntitySchema`: `table` → `tableName`, `idColumn` → `idColumnName`,
+    `edges` → `edgeNameToEdgeMetadata`.
+  - `ColumnMetadata`: `type` → `fieldType`, `nullable` → `isNullable`,
+    `primaryKey` → `isPrimaryKey`, `unique` → `hasUniqueIndex`,
+    `references` → `foreignKey`, `sensitive` → `isSensitive`,
+    `default` → `defaultValue`, `json` → `jsonMetadata`.
+  - `JsonColumnMetadata`: `klass` → `kotlinClass`, `kType` → `kotlinType`,
+    `typeName` → `kotlinTypeName`, `mapper` → `mapperId`.
+  - `ForeignKeyRef`: `table` → `targetTableName`, `column` →
+    `targetColumnName`. The parameters of `resolveConstraintName` and
+    `defaultConstraintName` are now `tableName` and `columnName`.
+  - `IndexMetadata`: `columns` → `columnNames`, `unique` → `isUnique`,
+    `where` → `whereClause`, `using` → `accessMethod`, `opclasses` →
+    `operatorClasses`, `with` → `storageParameterNameToValue`.
+  - `EdgeMetadata`: `targetTable` → `targetTableName`, `sourceColumn` →
+    `sourceColumnName`, `targetColumn` → `targetColumnName`,
+    `junctionTable` → `junctionTableName`, `junctionSourceColumn` →
+    `junctionSourceColumnName`, `junctionTargetColumn` →
+    `junctionTargetColumnName`.
+  - `RequiredOneConstraint`: `targetTable` → `targetTableName`,
+    `targetColumn` → `targetColumnName`. The parameter of `constraintName`
+    is now `tableName`.
+
+  _Migration:_ regenerate entity code. Handwritten code that builds or reads
+  these types, such as a custom driver, a JSON codec or a test that builds an
+  `EntitySchema`, uses the new names.
+
 ## 0.1.0-alpha.8
 
 Upgrade the plugin and all EntKt dependencies together and regenerate the client. The per-entity rule aliases such as `UserLoadPrivacyRule` are gone: write `PrivacyRule { ... }` or `ValidationRule { ... }` inside `load`, `create`, `update` or `delete`, and name the runtime type with its viewer, client and item types for a rule class or a stored rule. UUID columns can now be sorted and range-compared.

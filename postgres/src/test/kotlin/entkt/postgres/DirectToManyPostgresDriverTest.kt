@@ -26,27 +26,27 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 private val D2M_AUTHOR_SCHEMA = EntitySchema(
-    table = "d2m_authors",
-    idColumn = "id",
+    tableName = "d2m_authors",
+    idColumnName = "id",
     idStrategy = IdStrategy.AUTO_LONG,
     columns = listOf(
-        ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
-        ColumnMetadata("name", FieldType.STRING, nullable = false),
+        ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
+        ColumnMetadata("name", FieldType.STRING, isNullable = false),
     ),
-    edges = emptyMap(),
+    edgeNameToEdgeMetadata = emptyMap(),
 )
 
 private val D2M_POST_SCHEMA = EntitySchema(
-    table = "d2m_posts",
-    idColumn = "id",
+    tableName = "d2m_posts",
+    idColumnName = "id",
     idStrategy = IdStrategy.AUTO_LONG,
     columns = listOf(
-        ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
-        ColumnMetadata("title", FieldType.STRING, nullable = false),
-        ColumnMetadata("published", FieldType.BOOL, nullable = false),
-        ColumnMetadata("author_id", FieldType.LONG, nullable = true),
+        ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
+        ColumnMetadata("title", FieldType.STRING, isNullable = false),
+        ColumnMetadata("published", FieldType.BOOL, isNullable = false),
+        ColumnMetadata("author_id", FieldType.LONG, isNullable = true),
     ),
-    edges = emptyMap(),
+    edgeNameToEdgeMetadata = emptyMap(),
 )
 
 /**
@@ -55,15 +55,15 @@ private val D2M_POST_SCHEMA = EntitySchema(
  * never start with an underscore, but hand-built schemas can.
  */
 private val D2M_COLLIDER_SCHEMA = EntitySchema(
-    table = "d2m_colliders",
-    idColumn = "id",
+    tableName = "d2m_colliders",
+    idColumnName = "id",
     idStrategy = IdStrategy.AUTO_LONG,
     columns = listOf(
-        ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
-        ColumnMetadata("__entkt_rank", FieldType.INT, nullable = false),
-        ColumnMetadata("owner_id", FieldType.LONG, nullable = true),
+        ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
+        ColumnMetadata("__entkt_rank", FieldType.INT, isNullable = false),
+        ColumnMetadata("owner_id", FieldType.LONG, isNullable = true),
     ),
-    edges = emptyMap(),
+    edgeNameToEdgeMetadata = emptyMap(),
 )
 
 /**
@@ -74,34 +74,34 @@ private val D2M_COLLIDER_SCHEMA = EntitySchema(
  */
 private val D2M_KEYED_SCHEMAS = listOf(
     EntitySchema(
-        table = "d2m_int_keyed",
-        idColumn = "id",
+        tableName = "d2m_int_keyed",
+        idColumnName = "id",
         idStrategy = IdStrategy.AUTO_LONG,
         columns = listOf(
-            ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
-            ColumnMetadata("owner_int", FieldType.INT, nullable = true),
+            ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
+            ColumnMetadata("owner_int", FieldType.INT, isNullable = true),
         ),
-        edges = emptyMap(),
+        edgeNameToEdgeMetadata = emptyMap(),
     ),
     EntitySchema(
-        table = "d2m_text_keyed",
-        idColumn = "id",
+        tableName = "d2m_text_keyed",
+        idColumnName = "id",
         idStrategy = IdStrategy.AUTO_LONG,
         columns = listOf(
-            ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
-            ColumnMetadata("owner_key", FieldType.STRING, nullable = true),
+            ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
+            ColumnMetadata("owner_key", FieldType.STRING, isNullable = true),
         ),
-        edges = emptyMap(),
+        edgeNameToEdgeMetadata = emptyMap(),
     ),
     EntitySchema(
-        table = "d2m_uuid_keyed",
-        idColumn = "id",
+        tableName = "d2m_uuid_keyed",
+        idColumnName = "id",
         idStrategy = IdStrategy.AUTO_LONG,
         columns = listOf(
-            ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
-            ColumnMetadata("owner_uuid", FieldType.UUID, nullable = true),
+            ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
+            ColumnMetadata("owner_uuid", FieldType.UUID, isNullable = true),
         ),
-        edges = emptyMap(),
+        edgeNameToEdgeMetadata = emptyMap(),
     ),
 )
 
@@ -114,7 +114,7 @@ class DirectToManyPostgresDriverTest {
                 stmt.execute("DROP TABLE IF EXISTS d2m_authors CASCADE")
                 stmt.execute("DROP TABLE IF EXISTS d2m_colliders CASCADE")
                 for (schema in D2M_KEYED_SCHEMAS) {
-                    stmt.execute("DROP TABLE IF EXISTS ${quote(schema.table)} CASCADE")
+                    stmt.execute("DROP TABLE IF EXISTS ${quote(schema.tableName)} CASCADE")
                 }
             }
         }
@@ -136,7 +136,7 @@ class DirectToManyPostgresDriverTest {
         driver.deleteMany("d2m_authors", emptyList())
         driver.deleteMany("d2m_colliders", emptyList())
         for (schema in D2M_KEYED_SCHEMAS) {
-            driver.deleteMany(schema.table, emptyList())
+            driver.deleteMany(schema.tableName, emptyList())
         }
     }
 
@@ -180,8 +180,8 @@ class DirectToManyPostgresDriverTest {
 
     private val renderOps = PostgresOperations(
         registry = mapOf(
-            D2M_AUTHOR_SCHEMA.table to D2M_AUTHOR_SCHEMA,
-            D2M_POST_SCHEMA.table to D2M_POST_SCHEMA,
+            D2M_AUTHOR_SCHEMA.tableName to D2M_AUTHOR_SCHEMA,
+            D2M_POST_SCHEMA.tableName to D2M_POST_SCHEMA,
         ),
         codec = PostgresValueCodec(entkt.runtime.driver.KotlinxJsonCodec()),
     )

@@ -16,7 +16,7 @@ internal fun schemaDetailPage(
     visibleRoutes: Set<String>,
     urls: ExplorerUrls,
 ): EntExplorerResponse = pageShell(200, "${entity.displayName} schema", urls) {
-    h1 { +"${entity.displayName} " ; span("muted") { +"(${entity.schema.table})" } }
+    h1 { +"${entity.displayName} " ; span("muted") { +"(${entity.schema.tableName})" } }
     val comment = entity.schema.comment
     if (!comment.isNullOrBlank()) {
         p("muted") { +comment }

@@ -22,21 +22,21 @@ import kotlin.test.assertTrue
 class PostgresIndexGuardTest {
 
     private fun docsSchema(indexes: List<IndexMetadata>, uniqueStatus: Boolean = false) = EntitySchema(
-        table = "index_guard_docs",
-        idColumn = "id",
+        tableName = "index_guard_docs",
+        idColumnName = "id",
         idStrategy = IdStrategy.AUTO_LONG,
         columns = listOf(
-            ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
-            ColumnMetadata("status", FieldType.STRING, nullable = false, unique = uniqueStatus),
-            ColumnMetadata("category", FieldType.STRING, nullable = false),
+            ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
+            ColumnMetadata("status", FieldType.STRING, isNullable = false, hasUniqueIndex = uniqueStatus),
+            ColumnMetadata("category", FieldType.STRING, isNullable = false),
         ),
-        edges = emptyMap(),
+        edgeNameToEdgeMetadata = emptyMap(),
         indexes = indexes,
     )
 
     private val statusCategory = IndexMetadata(
-        columns = listOf("status", "category"),
-        unique = false,
+        columnNames = listOf("status", "category"),
+        isUnique = false,
         name = "idx_guard_status_category",
     )
 
@@ -65,8 +65,8 @@ class PostgresIndexGuardTest {
         // restart would fail registration.
         val partial = statusCategory.copy(
             name = "idx_guard_active_status",
-            columns = listOf("status"),
-            where = "status = 'active'",
+            columnNames = listOf("status"),
+            whereClause = "status = 'active'",
         )
         freshDriver().register(docsSchema(listOf(partial)))
         freshDriver().register(docsSchema(listOf(partial)))
@@ -77,7 +77,7 @@ class PostgresIndexGuardTest {
         freshDriver().register(docsSchema(listOf(statusCategory)))
 
         val e = assertFailsWith<IllegalStateException> {
-            freshDriver().register(docsSchema(listOf(statusCategory.copy(unique = true))))
+            freshDriver().register(docsSchema(listOf(statusCategory.copy(isUnique = true))))
         }
         assertTrue("schema wants" in (e.message ?: ""), "mismatch must show both sides; was: ${e.message}")
         assertTrue("database has" in (e.message ?: ""), "mismatch must show both sides; was: ${e.message}")
@@ -89,7 +89,7 @@ class PostgresIndexGuardTest {
         freshDriver().register(docsSchema(listOf(statusCategory)))
 
         assertFailsWith<IllegalStateException> {
-            freshDriver().register(docsSchema(listOf(statusCategory.copy(columns = listOf("category", "status")))))
+            freshDriver().register(docsSchema(listOf(statusCategory.copy(columnNames = listOf("category", "status")))))
         }
     }
 
@@ -98,7 +98,7 @@ class PostgresIndexGuardTest {
         freshDriver().register(docsSchema(listOf(statusCategory)))
 
         assertFailsWith<IllegalStateException> {
-            freshDriver().register(docsSchema(listOf(statusCategory.copy(where = "status = 'active'"))))
+            freshDriver().register(docsSchema(listOf(statusCategory.copy(whereClause = "status = 'active'"))))
         }
     }
 }

@@ -31,19 +31,19 @@ class PostgresDdlForeignKeyTest {
     private val ddl = PostgresDdl()
 
     private val posts = EntitySchema(
-        table = "posts",
-        idColumn = "id",
+        tableName = "posts",
+        idColumnName = "id",
         idStrategy = IdStrategy.AUTO_LONG,
         columns = listOf(
-            ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
+            ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
             ColumnMetadata(
                 "author_id",
                 FieldType.LONG,
-                nullable = false,
-                references = ForeignKeyRef("users", "id", OnDelete.CASCADE),
+                isNullable = false,
+                foreignKey = ForeignKeyRef("users", "id", OnDelete.CASCADE),
             ),
         ),
-        edges = emptyMap(),
+        edgeNameToEdgeMetadata = emptyMap(),
     )
 
     @Test
@@ -92,12 +92,12 @@ class PostgresDdlForeignKeyTest {
     fun `nullable FK without an explicit action defaults to SET NULL`() {
         val schema = posts.copy(
             columns = listOf(
-                ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
+                ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
                 ColumnMetadata(
                     "author_id",
                     FieldType.LONG,
-                    nullable = true,
-                    references = ForeignKeyRef("users", "id"),
+                    isNullable = true,
+                    foreignKey = ForeignKeyRef("users", "id"),
                 ),
             ),
         )
@@ -112,12 +112,12 @@ class PostgresDdlForeignKeyTest {
     fun `required FK without an explicit action defaults to NO ACTION`() {
         val schema = posts.copy(
             columns = listOf(
-                ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
+                ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
                 ColumnMetadata(
                     "author_id",
                     FieldType.LONG,
-                    nullable = false,
-                    references = ForeignKeyRef("users", "id"),
+                    isNullable = false,
+                    foreignKey = ForeignKeyRef("users", "id"),
                 ),
             ),
         )
@@ -132,12 +132,12 @@ class PostgresDdlForeignKeyTest {
     private fun postsWithOnUpdate(onUpdate: OnUpdate?, nullable: Boolean): EntitySchema =
         posts.copy(
             columns = listOf(
-                ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
+                ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
                 ColumnMetadata(
                     "author_id",
                     FieldType.LONG,
-                    nullable = nullable,
-                    references = ForeignKeyRef("users", "id", OnDelete.CASCADE, onUpdate),
+                    isNullable = nullable,
+                    foreignKey = ForeignKeyRef("users", "id", OnDelete.CASCADE, onUpdate),
                 ),
             ),
         )
@@ -204,12 +204,12 @@ class PostgresDdlForeignKeyTest {
     private fun postsWithConstraintName(constraintName: String?): EntitySchema =
         posts.copy(
             columns = listOf(
-                ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
+                ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
                 ColumnMetadata(
                     "author_id",
                     FieldType.LONG,
-                    nullable = false,
-                    references = ForeignKeyRef("users", "id", OnDelete.CASCADE, constraintName = constraintName),
+                    isNullable = false,
+                    foreignKey = ForeignKeyRef("users", "id", OnDelete.CASCADE, constraintName = constraintName),
                 ),
             ),
         )
@@ -261,18 +261,18 @@ class PostgresDdlForeignKeyTest {
         // author_id declares the name editor_id gets by default.
         val schema = posts.copy(
             columns = listOf(
-                ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
+                ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
                 ColumnMetadata(
                     "author_id",
                     FieldType.LONG,
-                    nullable = false,
-                    references = ForeignKeyRef("users", "id", constraintName = "fk_posts_editor_id"),
+                    isNullable = false,
+                    foreignKey = ForeignKeyRef("users", "id", constraintName = "fk_posts_editor_id"),
                 ),
                 ColumnMetadata(
                     "editor_id",
                     FieldType.LONG,
-                    nullable = false,
-                    references = ForeignKeyRef("users", "id"),
+                    isNullable = false,
+                    foreignKey = ForeignKeyRef("users", "id"),
                 ),
             ),
         )
@@ -289,7 +289,7 @@ class PostgresDdlForeignKeyTest {
     @Test
     fun `a schema with no FK columns produces no constraints`() {
         val schema = posts.copy(
-            columns = listOf(ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true)),
+            columns = listOf(ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true)),
         )
         assertEquals(emptyList(), ddl.foreignKeysFor(schema))
     }
@@ -298,7 +298,7 @@ class PostgresDdlForeignKeyTest {
     fun `required inverse DDL and migration DDL agree on endpoints names and timing`() {
         val schema = EntitySchema(
             "users", "key", IdStrategy.EXPLICIT,
-            listOf(ColumnMetadata("key", FieldType.LONG, nullable = false, primaryKey = true)),
+            listOf(ColumnMetadata("key", FieldType.LONG, isNullable = false, isPrimaryKey = true)),
             emptyMap(),
             requiredOneConstraints = listOf(
                 RequiredOneConstraint("profile", "profiles", "owner_id"),

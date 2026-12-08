@@ -18,9 +18,9 @@ class ForeignKeyOnUpdateIntegrationTest : PostgresTestBase() {
 
     /** The update action the generated schema carries for [column] of [table]. */
     private fun generatedUpdateAction(table: String, column: String): OnUpdate? {
-        val schema = EntClient.SCHEMAS.single { it.table == table }
+        val schema = EntClient.SCHEMAS.single { it.tableName == table }
         val foreignKeyColumn = schema.columns.single { it.name == column }
-        return foreignKeyColumn.references!!.onUpdate
+        return foreignKeyColumn.foreignKey!!.onUpdate
     }
 
     /** The `pg_constraint.confupdtype` code stored for [constraintName] on [table]. */

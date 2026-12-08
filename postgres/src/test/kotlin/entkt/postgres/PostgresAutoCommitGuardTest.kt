@@ -34,20 +34,20 @@ class PostgresAutoCommitGuardTest {
     }
 
     private val items = EntitySchema(
-        table = "autocommit_guard_items",
-        idColumn = "id",
+        tableName = "autocommit_guard_items",
+        idColumnName = "id",
         idStrategy = IdStrategy.AUTO_LONG,
         columns = listOf(
-            ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
-            ColumnMetadata("name", FieldType.STRING, nullable = false),
+            ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
+            ColumnMetadata("name", FieldType.STRING, isNullable = false),
         ),
-        edges = emptyMap(),
+        edgeNameToEdgeMetadata = emptyMap(),
     )
 
     @BeforeTest
     fun resetTable() {
         SharedPostgres.dataSource.connection.use { conn ->
-            conn.createStatement().use { it.execute("DROP TABLE IF EXISTS \"${items.table}\"") }
+            conn.createStatement().use { it.execute("DROP TABLE IF EXISTS \"${items.tableName}\"") }
         }
     }
 
@@ -61,13 +61,13 @@ class PostgresAutoCommitGuardTest {
         broken.register(items)
 
         val e = assertFailsWith<IllegalStateException> {
-            broken.insert(items.table, mapOf("name" to "lost"))
+            broken.insert(items.tableName, mapOf("name" to "lost"))
         }
         assertTrue("autoCommit = true" in (e.message ?: ""), "actionable message; was: ${e.message}")
 
         // The guard fired before the statement ran — nothing to roll back.
         val good = PostgresDriver(SharedPostgres.dataSource).also { it.register(items) }
-        assertTrue(good.query(items.table, emptyList(), emptyList(), null, null).isEmpty())
+        assertTrue(good.query(items.tableName, emptyList(), emptyList(), null, null).isEmpty())
     }
 
     @Test
@@ -87,10 +87,10 @@ class PostgresAutoCommitGuardTest {
 
         val broken = PostgresDriver(NoAutoCommitDataSource(SharedPostgres.dataSource))
         broken.register(items)
-        val result = broken.withTransaction { tx -> tx.insert(items.table, mapOf("name" to "committed")) }
+        val result = broken.withTransaction { tx -> tx.insert(items.tableName, mapOf("name" to "committed")) }
         assertIs<DriverTransactionResult.Success<*>>(result)
 
-        val rows = good.query(items.table, emptyList(), emptyList(), null, null)
+        val rows = good.query(items.tableName, emptyList(), emptyList(), null, null)
         assertTrue(rows.any { it["name"] == "committed" }, "transactional write must be durable; rows: $rows")
     }
 }

@@ -412,7 +412,7 @@ class RepoGeneratorTest {
         }
         assert(output.contains("buildDeleteMutationOperation( entity = CarDescriptor, converter = CarDeleteConverter,"))
         assert(output.contains("buildDeleteManyMutationOperation( entity = CarDescriptor, converter = CarDeleteConverter,"))
-        assert(!output.contains("idColumn = Car.SCHEMA.idColumn")) {
+        assert(!output.contains("idColumn = Car.SCHEMA.idColumnName")) {
             "DELETE should derive its ID column from the injected descriptor\n$output"
         }
         val scalarBinding = output.substringAfter("deleteOperation =")

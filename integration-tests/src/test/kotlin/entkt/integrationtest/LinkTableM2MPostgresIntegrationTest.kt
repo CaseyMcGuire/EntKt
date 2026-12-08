@@ -79,7 +79,7 @@ class LinkTableM2MPostgresIntegrationTest {
         val driver = PostgresDriver(dataSource)
         seedSchemas()
 
-        val tables = EntClient.SCHEMAS.joinToString(", ") { "\"${it.table}\"" }
+        val tables = EntClient.SCHEMAS.joinToString(", ") { "\"${it.tableName}\"" }
         dataSource.connection.use { conn ->
             conn.createStatement().use {
                 it.execute("TRUNCATE TABLE $tables RESTART IDENTITY CASCADE")

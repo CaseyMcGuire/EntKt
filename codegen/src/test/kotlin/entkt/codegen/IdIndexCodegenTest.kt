@@ -64,9 +64,9 @@ class IdIndexCodegenTest {
 
     @Test
     fun `runtime metadata carries the id column in the index`() {
-        val message = buildEntitySchemas(inputs()).single { it.table == "messages" }
+        val message = buildEntitySchemas(inputs()).single { it.tableName == "messages" }
 
-        assertEquals(listOf("chat_id", "id"), message.indexes.single().columns)
+        assertEquals(listOf("chat_id", "id"), message.indexes.single().columnNames)
     }
 
     @Test
@@ -79,7 +79,7 @@ class IdIndexCodegenTest {
             .generate("Message", message, mapOf(chat to "Chat", message to "Message"))
             .toString()
 
-        assertContains(output, "IndexMetadata(columns = listOf(\"chat_id\", \"id\")")
+        assertContains(output, "IndexMetadata(columnNames = listOf(\"chat_id\", \"id\")")
     }
 
     @Test

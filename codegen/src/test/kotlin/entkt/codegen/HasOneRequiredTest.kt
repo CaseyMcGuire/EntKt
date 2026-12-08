@@ -72,10 +72,10 @@ class HasOneRequiredTest {
     @Test
     fun `migration metadata adds constraints without adding owner columns`() {
         val schemas = buildEntitySchemas(inputs())
-        val owner = schemas.single { it.table == "owners" }
+        val owner = schemas.single { it.tableName == "owners" }
         assertEquals(listOf("id"), owner.columns.map { it.name })
         assertEquals(expected, owner.requiredOneConstraints)
-        assertEquals(emptyList(), schemas.single { it.table == "profiles" }.requiredOneConstraints)
+        assertEquals(emptyList(), schemas.single { it.tableName == "profiles" }.requiredOneConstraints)
     }
 
     @Test

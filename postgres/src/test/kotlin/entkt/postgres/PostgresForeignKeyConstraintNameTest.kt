@@ -28,11 +28,11 @@ class PostgresForeignKeyConstraintNameTest {
     private val tableNames = setOf("fkname_parent", "fkname_child")
 
     private val parent = EntitySchema(
-        table = "fkname_parent",
-        idColumn = "id",
+        tableName = "fkname_parent",
+        idColumnName = "id",
         idStrategy = IdStrategy.AUTO_LONG,
-        columns = listOf(ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true)),
-        edges = emptyMap(),
+        columns = listOf(ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true)),
+        edgeNameToEdgeMetadata = emptyMap(),
     )
 
     private fun exec(vararg sql: String) {
@@ -46,19 +46,19 @@ class PostgresForeignKeyConstraintNameTest {
 
     /** The child schema, with its required FK declaring [constraintName], or none when it is null. */
     private fun child(constraintName: String?): EntitySchema = EntitySchema(
-        table = "fkname_child",
-        idColumn = "id",
+        tableName = "fkname_child",
+        idColumnName = "id",
         idStrategy = IdStrategy.AUTO_LONG,
         columns = listOf(
-            ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
+            ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
             ColumnMetadata(
                 "parent_id",
                 FieldType.LONG,
-                nullable = false,
-                references = ForeignKeyRef("fkname_parent", "id", constraintName = constraintName),
+                isNullable = false,
+                foreignKey = ForeignKeyRef("fkname_parent", "id", constraintName = constraintName),
             ),
         ),
-        edges = emptyMap(),
+        edgeNameToEdgeMetadata = emptyMap(),
     )
 
     private fun register(constraintName: String?) =
@@ -222,27 +222,27 @@ class PostgresForeignKeyConstraintNameTest {
     fun `two keys that resolve to one name are rejected before any table is created`() {
         // The first key declares the name the second one gets by default.
         val clashingChild = EntitySchema(
-            table = "fkname_child",
-            idColumn = "id",
+            tableName = "fkname_child",
+            idColumnName = "id",
             idStrategy = IdStrategy.AUTO_LONG,
             columns = listOf(
-                ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
+                ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
                 ColumnMetadata(
                     "parent_id",
                     FieldType.LONG,
-                    nullable = false,
-                    references = ForeignKeyRef(
+                    isNullable = false,
+                    foreignKey = ForeignKeyRef(
                         "fkname_parent", "id", constraintName = "fk_fkname_child_other_parent_id",
                     ),
                 ),
                 ColumnMetadata(
                     "other_parent_id",
                     FieldType.LONG,
-                    nullable = false,
-                    references = ForeignKeyRef("fkname_parent", "id"),
+                    isNullable = false,
+                    foreignKey = ForeignKeyRef("fkname_parent", "id"),
                 ),
             ),
-            edges = emptyMap(),
+            edgeNameToEdgeMetadata = emptyMap(),
         )
 
         val error = assertFailsWith<IllegalArgumentException> {

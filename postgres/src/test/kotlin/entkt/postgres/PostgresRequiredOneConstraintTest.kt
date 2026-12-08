@@ -29,7 +29,7 @@ class PostgresRequiredOneConstraintTest {
 
     private val users = EntitySchema(
         "required_users", "id", IdStrategy.EXPLICIT,
-        listOf(ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true)),
+        listOf(ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true)),
         emptyMap(),
         requiredOneConstraints = listOf(
             RequiredOneConstraint("profile", "required_profiles", "owner_id"),
@@ -40,10 +40,10 @@ class PostgresRequiredOneConstraintTest {
     private fun child(table: String, column: String) = EntitySchema(
         table, "id", IdStrategy.EXPLICIT,
         listOf(
-            ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
+            ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
             ColumnMetadata(
-                column, FieldType.LONG, nullable = false, unique = true,
-                references = ForeignKeyRef(users.table, "id", OnDelete.CASCADE),
+                column, FieldType.LONG, isNullable = false, hasUniqueIndex = true,
+                foreignKey = ForeignKeyRef(users.tableName, "id", OnDelete.CASCADE),
             ),
         ),
         emptyMap(),
@@ -75,9 +75,9 @@ class PostgresRequiredOneConstraintTest {
             // and repositories check the capability on the transaction driver.
             tx.registerAll(schemas)
             tx.checkRequiredOneConstraintsSupported(users)
-            tx.insert(users.table, mapOf("id" to id))
-            tx.insert(profiles.table, mapOf("id" to id, "owner_id" to id))
-            tx.insert(settings.table, mapOf("id" to id, "user_id" to id))
+            tx.insert(users.tableName, mapOf("id" to id))
+            tx.insert(profiles.tableName, mapOf("id" to id, "owner_id" to id))
+            tx.insert(settings.tableName, mapOf("id" to id, "user_id" to id))
         })
     }
 
@@ -89,7 +89,7 @@ class PostgresRequiredOneConstraintTest {
 
     private fun assertNoDrift() {
         val desired = NormalizedSchema.fromEntitySchemas(schemas, PostgresTypeMapper())
-        val actual = PostgresIntrospector(dataSource).introspect(schemas.map { it.table }.toSet())
+        val actual = PostgresIntrospector(dataSource).introspect(schemas.map { it.tableName }.toSet())
         val diff = SchemaDiffer().diff(desired, actual)
         assertTrue(diff.ops.isEmpty(), "unexpected automatic operations: ${diff.ops}")
         assertTrue(diff.manual.isEmpty(), "unexpected manual operations: ${diff.manual}")
@@ -119,9 +119,9 @@ class PostgresRequiredOneConstraintTest {
     fun `user and required children can be created in one transaction`() {
         val driver = registeredDriver()
         createUser(driver)
-        assertNotNull(driver.byId(users.table, 1L))
-        assertNotNull(driver.byId(profiles.table, 1L))
-        assertNotNull(driver.byId(settings.table, 1L))
+        assertNotNull(driver.byId(users.tableName, 1L))
+        assertNotNull(driver.byId(profiles.tableName, 1L))
+        assertNotNull(driver.byId(settings.tableName, 1L))
     }
 
     @Test
@@ -129,30 +129,30 @@ class PostgresRequiredOneConstraintTest {
         val driver = registeredDriver()
         var blockCompleted = false
         val result = driver.withTransaction { tx ->
-            tx.insert(users.table, mapOf("id" to 1L))
-            tx.insert(profiles.table, mapOf("id" to 1L, "owner_id" to 1L))
+            tx.insert(users.tableName, mapOf("id" to 1L))
+            tx.insert(profiles.tableName, mapOf("id" to 1L, "owner_id" to 1L))
             blockCompleted = true
         }
         assertTrue(blockCompleted, "the presence check must be deferred until commit")
         assertConstraintRejection(result)
-        assertNull(driver.byId(users.table, 1L))
-        assertNull(driver.byId(profiles.table, 1L))
+        assertNull(driver.byId(users.tableName, 1L))
+        assertNull(driver.byId(profiles.tableName, 1L))
     }
 
     @Test
     fun `autocommit cannot leave a user without its required children`() {
         val driver = registeredDriver()
-        val error = assertFailsWith<PSQLException> { driver.insert(users.table, mapOf("id" to 1L)) }
+        val error = assertFailsWith<PSQLException> { driver.insert(users.tableName, mapOf("id" to 1L)) }
         assertEquals("23503", error.sqlState)
-        assertNull(driver.byId(users.table, 1L))
+        assertNull(driver.byId(users.tableName, 1L))
     }
 
     @Test
     fun `deleting only a required child rejects commit`() {
         val driver = registeredDriver()
         createUser(driver)
-        assertConstraintRejection(driver.withTransaction { tx -> tx.delete(profiles.table, 1L) })
-        assertNotNull(driver.byId(profiles.table, 1L))
+        assertConstraintRejection(driver.withTransaction { tx -> tx.delete(profiles.tableName, 1L) })
+        assertNotNull(driver.byId(profiles.tableName, 1L))
     }
 
     @Test
@@ -160,11 +160,11 @@ class PostgresRequiredOneConstraintTest {
         val driver = registeredDriver()
         createUser(driver)
         assertIs<DriverTransactionResult.Success<*>>(driver.withTransaction { tx ->
-            tx.delete(profiles.table, 1L)
-            tx.insert(profiles.table, mapOf("id" to 2L, "owner_id" to 1L))
+            tx.delete(profiles.tableName, 1L)
+            tx.insert(profiles.tableName, mapOf("id" to 2L, "owner_id" to 1L))
         })
-        assertNull(driver.byId(profiles.table, 1L))
-        assertEquals(1L, driver.byId(profiles.table, 2L)?.get("owner_id"))
+        assertNull(driver.byId(profiles.tableName, 1L))
+        assertEquals(1L, driver.byId(profiles.tableName, 2L)?.get("owner_id"))
     }
 
     @Test
@@ -173,21 +173,21 @@ class PostgresRequiredOneConstraintTest {
         createUser(driver, 1L)
         createUser(driver, 2L)
         assertConstraintRejection(driver.withTransaction { tx ->
-            tx.delete(profiles.table, 1L)
-            tx.update(profiles.table, 2L, mapOf("owner_id" to 1L))
+            tx.delete(profiles.tableName, 1L)
+            tx.update(profiles.tableName, 2L, mapOf("owner_id" to 1L))
         })
-        assertEquals(1L, driver.byId(profiles.table, 1L)?.get("owner_id"))
-        assertEquals(2L, driver.byId(profiles.table, 2L)?.get("owner_id"))
+        assertEquals(1L, driver.byId(profiles.tableName, 1L)?.get("owner_id"))
+        assertEquals(2L, driver.byId(profiles.tableName, 2L)?.get("owner_id"))
     }
 
     @Test
     fun `deleting the owner and cascading its children satisfies requiredness`() {
         val driver = registeredDriver()
         createUser(driver)
-        assertTrue(driver.delete(users.table, 1L))
-        assertNull(driver.byId(users.table, 1L))
-        assertNull(driver.byId(profiles.table, 1L))
-        assertNull(driver.byId(settings.table, 1L))
+        assertTrue(driver.delete(users.tableName, 1L))
+        assertNull(driver.byId(users.tableName, 1L))
+        assertNull(driver.byId(profiles.tableName, 1L))
+        assertNull(driver.byId(settings.tableName, 1L))
     }
 
     @Test

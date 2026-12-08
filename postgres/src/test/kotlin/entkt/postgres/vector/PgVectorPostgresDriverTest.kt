@@ -52,18 +52,18 @@ class PgVectorPostgresDriverTest {
     }
 
     private val vecSchema = EntitySchema(
-        table = "vec_items",
-        idColumn = "id",
+        tableName = "vec_items",
+        idColumnName = "id",
         idStrategy = IdStrategy.AUTO_LONG,
         columns = listOf(
-            ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
-            ColumnMetadata("name", FieldType.STRING, nullable = false),
+            ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
+            ColumnMetadata("name", FieldType.STRING, isNullable = false),
             ColumnMetadata(
-                "embedding", FieldType.PGVECTOR, nullable = true,
+                "embedding", FieldType.PGVECTOR, isNullable = true,
                 storage = ColumnStorage.Native("postgres", "vector", "vector(3)", "postgres.vector", "vector", 3),
             ),
         ),
-        edges = emptyMap(),
+        edgeNameToEdgeMetadata = emptyMap(),
     )
 
     private fun fresh(): PostgresDriver {
@@ -259,21 +259,21 @@ class PgVectorPostgresDriverTest {
     @Test
     fun `autoDdl creates the extension, vector column, and a real hnsw index`() {
         val schema = EntitySchema(
-            table = "vec_indexed",
-            idColumn = "id",
+            tableName = "vec_indexed",
+            idColumnName = "id",
             idStrategy = IdStrategy.AUTO_LONG,
             columns = listOf(
-                ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
+                ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
                 ColumnMetadata(
-                    "embedding", FieldType.PGVECTOR, nullable = true,
+                    "embedding", FieldType.PGVECTOR, isNullable = true,
                     storage = ColumnStorage.Native("postgres", "vector", "vector(3)", "postgres.vector", "vector", 3),
                 ),
             ),
-            edges = emptyMap(),
+            edgeNameToEdgeMetadata = emptyMap(),
             indexes = listOf(
                 IndexMetadata(
-                    columns = listOf("embedding"), name = "idx_vec_indexed_hnsw",
-                    using = "hnsw", opclasses = listOf("vector_cosine_ops"),
+                    columnNames = listOf("embedding"), name = "idx_vec_indexed_hnsw",
+                    accessMethod = "hnsw", operatorClasses = listOf("vector_cosine_ops"),
                 ),
             ),
         )

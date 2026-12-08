@@ -10,10 +10,8 @@ package entkt.runtime.driver
  * everything they need at runtime lives here.
  */
 data class EntitySchema(
-    /** SQL-style table name (e.g. `"users"`). */
-    val table: String,
-    /** Column name of the primary key (almost always `"id"`). */
-    val idColumn: String,
+    val tableName: String,
+    val idColumnName: String,
     /**
      * Strategy used to generate ids on insert when the caller doesn't
      * supply one. The driver consults this when building a row.
@@ -35,10 +33,10 @@ data class EntitySchema(
      * identifier too, so a lookup with the value out of a `Predicate` matches.
      * Each entry is the join recipe — see [EdgeMetadata].
      */
-    val edges: Map<String, EdgeMetadata>,
+    val edgeNameToEdgeMetadata: Map<String, EdgeMetadata>,
     /**
-     * Composite indexes declared on the entity. Single-column unique
-     * constraints live on [ColumnMetadata.unique] instead.
+     * Indexes declared on the entity, over one or more columns. A unique index
+     * declared with `.uniqueIndex()` is on [ColumnMetadata.hasUniqueIndex] instead.
      */
     val indexes: List<IndexMetadata> = emptyList(),
     /** Required inverse to-one relationships, enforced at transaction commit. */

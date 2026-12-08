@@ -22,21 +22,21 @@ import kotlin.test.assertTrue
 class FlywayPgVectorTest {
 
     private val vectorSchema = EntitySchema(
-        table = "fw_vec",
-        idColumn = "id",
+        tableName = "fw_vec",
+        idColumnName = "id",
         idStrategy = IdStrategy.AUTO_LONG,
         columns = listOf(
-            ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
+            ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
             ColumnMetadata(
-                "embedding", FieldType.PGVECTOR, nullable = true,
+                "embedding", FieldType.PGVECTOR, isNullable = true,
                 storage = ColumnStorage.Native("postgres", "vector", "vector(3)", "postgres.vector", "vector", 3),
             ),
         ),
-        edges = emptyMap(),
+        edgeNameToEdgeMetadata = emptyMap(),
         indexes = listOf(
             IndexMetadata(
-                columns = listOf("embedding"), name = "idx_fw_vec_hnsw",
-                using = "hnsw", opclasses = listOf("vector_cosine_ops"),
+                columnNames = listOf("embedding"), name = "idx_fw_vec_hnsw",
+                accessMethod = "hnsw", operatorClasses = listOf("vector_cosine_ops"),
             ),
         ),
     )

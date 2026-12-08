@@ -26,11 +26,11 @@ class LoadPrivacyEvaluatorTest {
         override val clientName = "records"
         override val entityClass = Record::class
         override val schema = EntitySchema(
-            table = "records",
-            idColumn = "id",
+            tableName = "records",
+            idColumnName = "id",
             idStrategy = IdStrategy.EXPLICIT,
             columns = emptyList(),
-            edges = emptyMap(),
+            edgeNameToEdgeMetadata = emptyMap(),
         )
         override val edgesByStorageName: Map<String, EdgeMapping<Record, *>> = emptyMap()
 

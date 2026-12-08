@@ -46,7 +46,7 @@ internal fun schemaIndexPage(
                         val entity = match.entity
                         tr {
                             td { a(href = urls.schemaDetail(entity.routeName)) { +entity.displayName } }
-                            td { +entity.schema.table }
+                            td { +entity.schema.tableName }
                             td { +entity.columns.size.toString() }
                             td { +entity.edges.size.toString() }
                             if (q.isNotEmpty()) {

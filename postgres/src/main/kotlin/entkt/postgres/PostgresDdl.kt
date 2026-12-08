@@ -99,14 +99,14 @@ internal class PostgresDdl {
         val cols = schema.columns.joinToString(",\n  ") { col ->
             renderColumnDdl(schema, col)
         }
-        return "CREATE TABLE IF NOT EXISTS ${quote(schema.table)} (\n  $cols\n)"
+        return "CREATE TABLE IF NOT EXISTS ${quote(schema.tableName)} (\n  $cols\n)"
     }
 
     private fun renderColumnDdl(schema: EntitySchema, col: ColumnMetadata): String {
         val sqlType = sqlTypeFor(schema, col)
         val constraints = buildList {
-            if (col.primaryKey) add("PRIMARY KEY")
-            if (!col.nullable && !col.primaryKey && !isAutoSerial(schema, col)) add("NOT NULL")
+            if (col.isPrimaryKey) add("PRIMARY KEY")
+            if (!col.isNullable && !col.isPrimaryKey && !isAutoSerial(schema, col)) add("NOT NULL")
             // Foreign keys are deliberately NOT rendered inline — see
             // [foreignKeysFor].
         }.joinToString(" ")
@@ -147,10 +147,10 @@ internal class PostgresDdl {
     /** One [ForeignKeyDdl] per FK column, then one per required inverse. */
     private fun renderForeignKeysFor(schema: EntitySchema): List<ForeignKeyDdl> =
         schema.columns.mapNotNull { col ->
-            val ref = col.references ?: return@mapNotNull null
-            val name = typeMapper.normalizeIdentifier(ref.resolveConstraintName(schema.table, col.name))
-            val onDelete = ref.onDelete.toSql(col.nullable)
-            val onUpdate = ref.onUpdate.toSql(col.nullable)
+            val ref = col.foreignKey ?: return@mapNotNull null
+            val name = typeMapper.normalizeIdentifier(ref.resolveConstraintName(schema.tableName, col.name))
+            val onDelete = ref.onDelete.toSql(col.isNullable)
+            val onUpdate = ref.onUpdate.toSql(col.isNullable)
             // A key with no ON UPDATE clause is NO ACTION.
             val onUpdateClause = if (onUpdate == "NO ACTION") {
                 ""
@@ -158,34 +158,34 @@ internal class PostgresDdl {
                 " ON UPDATE $onUpdate"
             }
             ForeignKeyDdl(
-                table = schema.table,
+                table = schema.tableName,
                 column = col.name,
-                targetTable = ref.table,
-                targetColumn = ref.column,
+                targetTable = ref.targetTableName,
+                targetColumn = ref.targetColumnName,
                 onDelete = onDelete,
                 onDeleteCode = catalogActionCodeFor(onDelete),
                 onUpdate = onUpdate,
                 onUpdateCode = catalogActionCodeFor(onUpdate),
                 constraintName = name,
-                sql = "ALTER TABLE ${quote(schema.table)} ADD CONSTRAINT ${quote(name)} " +
-                    "FOREIGN KEY (${quote(col.name)}) REFERENCES ${quote(ref.table)}(${quote(ref.column)}) " +
+                sql = "ALTER TABLE ${quote(schema.tableName)} ADD CONSTRAINT ${quote(name)} " +
+                    "FOREIGN KEY (${quote(col.name)}) REFERENCES ${quote(ref.targetTableName)}(${quote(ref.targetColumnName)}) " +
                     "ON DELETE $onDelete$onUpdateClause",
             )
         } + schema.requiredOneConstraints.map { constraint ->
-            val name = typeMapper.normalizeIdentifier(constraint.constraintName(schema.table))
+            val name = typeMapper.normalizeIdentifier(constraint.constraintName(schema.tableName))
             ForeignKeyDdl(
-                table = schema.table,
-                column = schema.idColumn,
-                targetTable = constraint.targetTable,
-                targetColumn = constraint.targetColumn,
+                table = schema.tableName,
+                column = schema.idColumnName,
+                targetTable = constraint.targetTableName,
+                targetColumn = constraint.targetColumnName,
                 onDelete = "NO ACTION",
                 onDeleteCode = 'a',
                 onUpdate = "NO ACTION",
                 onUpdateCode = 'a',
                 constraintName = name,
-                sql = "ALTER TABLE ${quote(schema.table)} ADD CONSTRAINT ${quote(name)} " +
-                    "FOREIGN KEY (${quote(schema.idColumn)}) " +
-                    "REFERENCES ${quote(constraint.targetTable)}(${quote(constraint.targetColumn)}) " +
+                sql = "ALTER TABLE ${quote(schema.tableName)} ADD CONSTRAINT ${quote(name)} " +
+                    "FOREIGN KEY (${quote(schema.idColumnName)}) " +
+                    "REFERENCES ${quote(constraint.targetTableName)}(${quote(constraint.targetColumnName)}) " +
                     "ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED",
                 deferrable = true,
                 initiallyDeferred = true,
@@ -209,7 +209,7 @@ internal class PostgresDdl {
     /**
      * Build structured `CREATE [UNIQUE] INDEX IF NOT EXISTS` DDL for
      * both composite indexes declared via [EntitySchema.indexes] and
-     * single-column unique constraints from [ColumnMetadata.unique].
+     * single-column unique constraints from [ColumnMetadata.hasUniqueIndex].
      * Using standalone index DDL (rather than inline `UNIQUE` in
      * `CREATE TABLE`) ensures the constraint is applied even when the
      * table already exists.
@@ -224,11 +224,11 @@ internal class PostgresDdl {
     fun indexesFor(schema: EntitySchema): List<IndexDdl> {
         val columnTypes = schema.columns.associate { it.name.lowercase() to sqlTypeFor(schema, it) }
         val columnUniques = schema.columns
-            .filter { it.unique && !it.primaryKey }
+            .filter { it.hasUniqueIndex && !it.isPrimaryKey }
             .map { col ->
-                val name = typeMapper.normalizeIdentifier("idx_${schema.table}_${col.name}_unique")
+                val name = typeMapper.normalizeIdentifier("idx_${schema.tableName}_${col.name}_unique")
                 IndexDdl(
-                    table = schema.table,
+                    table = schema.tableName,
                     name = name,
                     unique = true,
                     columns = listOf(col.name),
@@ -236,37 +236,37 @@ internal class PostgresDdl {
                     using = null,
                     opclasses = null,
                     with = null,
-                    sql = "CREATE UNIQUE INDEX IF NOT EXISTS ${quote(name)} ON ${quote(schema.table)} (${quote(col.name)})",
+                    sql = "CREATE UNIQUE INDEX IF NOT EXISTS ${quote(name)} ON ${quote(schema.tableName)} (${quote(col.name)})",
                     columnTypes = columnTypes,
                 )
             }
 
         val compositeIndexes = schema.indexes.map { idx ->
             val name = typeMapper.normalizeIdentifier(idx.name)
-            val keyword = if (idx.unique) "CREATE UNIQUE INDEX" else "CREATE INDEX"
+            val keyword = if (idx.isUnique) "CREATE UNIQUE INDEX" else "CREATE INDEX"
             // Native (pgvector) index: USING <method> (col opclass[, ...]) WITH (...).
             // Btree: (col[, ...]) with an optional partial WHERE.
-            val cols = if (idx.using != null) {
-                idx.columns.mapIndexed { i, c -> "${quote(c)} ${idx.opclasses?.getOrNull(i).orEmpty()}".trim() }
+            val cols = if (idx.accessMethod != null) {
+                idx.columnNames.mapIndexed { i, c -> "${quote(c)} ${idx.operatorClasses?.getOrNull(i).orEmpty()}".trim() }
                     .joinToString(", ")
             } else {
-                idx.columns.joinToString(", ") { quote(it) }
+                idx.columnNames.joinToString(", ") { quote(it) }
             }
-            val usingClause = if (idx.using != null) " USING ${idx.using}" else ""
-            val withClause = idx.with?.takeIf { it.isNotEmpty() }
+            val usingClause = if (idx.accessMethod != null) " USING ${idx.accessMethod}" else ""
+            val withClause = idx.storageParameterNameToValue?.takeIf { it.isNotEmpty() }
                 ?.entries?.joinToString(", ") { "${it.key} = ${it.value}" }
                 ?.let { " WITH ($it)" } ?: ""
-            val whereSuffix = if (idx.where != null) " WHERE ${idx.where}" else ""
+            val whereSuffix = if (idx.whereClause != null) " WHERE ${idx.whereClause}" else ""
             IndexDdl(
-                table = schema.table,
+                table = schema.tableName,
                 name = name,
-                unique = idx.unique,
-                columns = idx.columns,
-                where = idx.where,
-                using = idx.using,
-                opclasses = idx.opclasses,
-                with = idx.with?.takeIf { it.isNotEmpty() },
-                sql = "$keyword IF NOT EXISTS ${quote(name)} ON ${quote(schema.table)}$usingClause ($cols)$withClause$whereSuffix",
+                unique = idx.isUnique,
+                columns = idx.columnNames,
+                where = idx.whereClause,
+                using = idx.accessMethod,
+                opclasses = idx.operatorClasses,
+                with = idx.storageParameterNameToValue?.takeIf { it.isNotEmpty() },
+                sql = "$keyword IF NOT EXISTS ${quote(name)} ON ${quote(schema.tableName)}$usingClause ($cols)$withClause$whereSuffix",
                 columnTypes = columnTypes,
             )
         }
@@ -278,11 +278,11 @@ internal class PostgresDdl {
     fun createIndexesSql(schema: EntitySchema): List<String> = indexesFor(schema).map { it.sql }
 
     private fun isAutoSerial(schema: EntitySchema, col: ColumnMetadata): Boolean {
-        if (!col.primaryKey) return false
+        if (!col.isPrimaryKey) return false
         return schema.idStrategy == IdStrategy.AUTO_INT ||
             schema.idStrategy == IdStrategy.AUTO_LONG
     }
 
     private fun sqlTypeFor(schema: EntitySchema, col: ColumnMetadata): String =
-        typeMapper.sqlTypeFor(col.type, col.primaryKey, schema.idStrategy, col.storage)
+        typeMapper.sqlTypeFor(col.fieldType, col.isPrimaryKey, schema.idStrategy, col.storage)
 }

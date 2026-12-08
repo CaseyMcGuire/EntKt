@@ -35,7 +35,7 @@ class ForeignKeyConstraintNameCompileTest {
             import com.example.ent.Pet
 
             fun constraintName(): String? =
-                Pet.SCHEMA.columns.single { it.name == "owner_id" }.references!!.constraintName
+                Pet.SCHEMA.columns.single { it.name == "owner_id" }.foreignKey!!.constraintName
             """.trimIndent(),
         )
 

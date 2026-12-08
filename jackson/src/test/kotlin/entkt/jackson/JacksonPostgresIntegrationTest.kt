@@ -43,32 +43,32 @@ class JacksonPostgresIntegrationTest {
     }
 
     private val jacksonSchema = EntitySchema(
-        table = "jackson_docs",
-        idColumn = "id",
+        tableName = "jackson_docs",
+        idColumnName = "id",
         idStrategy = IdStrategy.AUTO_LONG,
         columns = listOf(
-            ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
-            ColumnMetadata("name", FieldType.STRING, nullable = false),
+            ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
+            ColumnMetadata("name", FieldType.STRING, isNullable = false),
             ColumnMetadata(
-                "rect", FieldType.JSON, nullable = true,
-                json = JsonColumnMetadata(
-                    klass = Rect::class,
-                    kType = typeOf<Rect>(),
-                    typeName = "entkt.jackson.Rect",
-                    mapper = JsonMapperIds.JACKSON,
+                "rect", FieldType.JSON, isNullable = true,
+                jsonMetadata = JsonColumnMetadata(
+                    kotlinClass = Rect::class,
+                    kotlinType = typeOf<Rect>(),
+                    kotlinTypeName = "entkt.jackson.Rect",
+                    mapperId = JsonMapperIds.JACKSON,
                 ),
             ),
             ColumnMetadata(
-                "rects", FieldType.JSON, nullable = true,
-                json = JsonColumnMetadata(
-                    klass = List::class,
-                    kType = typeOf<List<Rect>>(),
-                    typeName = "kotlin.collections.List<entkt.jackson.Rect>",
-                    mapper = JsonMapperIds.JACKSON,
+                "rects", FieldType.JSON, isNullable = true,
+                jsonMetadata = JsonColumnMetadata(
+                    kotlinClass = List::class,
+                    kotlinType = typeOf<List<Rect>>(),
+                    kotlinTypeName = "kotlin.collections.List<entkt.jackson.Rect>",
+                    mapperId = JsonMapperIds.JACKSON,
                 ),
             ),
         ),
-        edges = emptyMap(),
+        edgeNameToEdgeMetadata = emptyMap(),
     )
 
     private fun fresh(): PostgresDriver {
@@ -106,23 +106,23 @@ class JacksonPostgresIntegrationTest {
     @Test
     fun `kotlinx-generated metadata is rejected by a Jackson-configured driver at register`() {
         val kotlinxSchema = EntitySchema(
-            table = "kotlinx_docs",
-            idColumn = "id",
+            tableName = "kotlinx_docs",
+            idColumnName = "id",
             idStrategy = IdStrategy.AUTO_LONG,
             columns = listOf(
-                ColumnMetadata("id", FieldType.LONG, nullable = false, primaryKey = true),
+                ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
                 ColumnMetadata(
-                    "meta", FieldType.JSON, nullable = true,
-                    json = JsonColumnMetadata(
-                        klass = String::class,
-                        kType = typeOf<String>(),
-                        typeName = "kotlin.String",
-                        mapper = JsonMapperIds.KOTLINX,
+                    "meta", FieldType.JSON, isNullable = true,
+                    jsonMetadata = JsonColumnMetadata(
+                        kotlinClass = String::class,
+                        kotlinType = typeOf<String>(),
+                        kotlinTypeName = "kotlin.String",
+                        mapperId = JsonMapperIds.KOTLINX,
                         kotlinxSerializer = String.serializer(),
                     ),
                 ),
             ),
-            edges = emptyMap(),
+            edgeNameToEdgeMetadata = emptyMap(),
         )
         val driver = PostgresDriver(dataSource, jsonCodec = JacksonJsonCodec(jacksonObjectMapper()))
         val ex = assertFailsWith<IllegalStateException> { driver.register(kotlinxSchema) }

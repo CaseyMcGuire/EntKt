@@ -82,7 +82,7 @@ interface DatabaseDriver {
     fun checkRequiredOneConstraintsSupported(schema: EntitySchema) {
         if (schema.requiredOneConstraints.isNotEmpty() && !supportsRequiredOneConstraints) {
             throw UnsupportedDriverCapabilityException(
-                "${schema.table} declares hasOne().required(), but ${this::class.simpleName} " +
+                "${schema.tableName} declares hasOne().required(), but ${this::class.simpleName} " +
                     "does not support required to-one constraints at transaction commit",
             )
         }
@@ -140,7 +140,7 @@ interface DatabaseDriver {
             val storage = col.storage
             if (storage is entkt.schema.ColumnStorage.Native && !supportsNativeStorage(storage.codec)) {
                 throw UnsupportedDriverCapabilityException(
-                    "${schema.table}.${col.name} uses ${storage.dialect} ${storage.sqlType}, but " +
+                    "${schema.tableName}.${col.name} uses ${storage.dialect} ${storage.sqlType}, but " +
                         "${this::class.simpleName} does not support codec '${storage.codec}'",
                 )
             }
@@ -157,28 +157,28 @@ interface DatabaseDriver {
      * Validate a schema's typed JSON columns at `register` time so problems
      * fail at `EntClient` construction rather than at first read/write:
      *  - a JSON column on a driver that doesn't [supportsTypedJson] is rejected;
-     *  - a JSON column must carry its [ColumnMetadata.json] serializer metadata
+     *  - a JSON column must carry its [ColumnMetadata.jsonMetadata] serializer metadata
      *    (the generated schema attaches it; a hand-built one must too);
      *  - a non-JSON column must NOT carry JSON metadata.
      */
     fun checkTypedJsonSupported(schema: EntitySchema) {
         for (col in schema.columns) {
-            val isJson = col.type == entkt.schema.FieldType.JSON
+            val isJson = col.fieldType == entkt.schema.FieldType.JSON
             if (isJson && !supportsTypedJson()) {
                 throw UnsupportedDriverCapabilityException(
-                    "${schema.table}.${col.name} is a typed JSON column, but " +
+                    "${schema.tableName}.${col.name} is a typed JSON column, but " +
                         "${this::class.simpleName} does not support typed JSON storage",
                 )
             }
-            if (isJson && col.json == null) {
+            if (isJson && col.jsonMetadata == null) {
                 throw IllegalStateException(
-                    "${schema.table}.${col.name} is a JSON column but has no JsonColumnMetadata; " +
+                    "${schema.tableName}.${col.name} is a JSON column but has no JsonColumnMetadata; " +
                         "register the generated schema (codegen attaches it) or supply JsonColumnMetadata",
                 )
             }
-            if (!isJson && col.json != null) {
+            if (!isJson && col.jsonMetadata != null) {
                 throw IllegalStateException(
-                    "${schema.table}.${col.name} carries JsonColumnMetadata but is not a JSON column",
+                    "${schema.tableName}.${col.name} carries JsonColumnMetadata but is not a JSON column",
                 )
             }
         }
