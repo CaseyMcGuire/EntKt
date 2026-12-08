@@ -94,6 +94,12 @@ private class IdxFlags : EntSchema("flags", clientName = "idxFlagses") {
     val byActive = index("idx_flags_active", active)
 }
 
+private class IdxUuidField : EntSchema("receipts", clientName = "idxUuidFields") {
+    override val id = EntId.long()
+    val externalId by uuid("external_id")
+    val byExternalId = index("idx_receipts_external_id", externalId)
+}
+
 private class IdxBytes : EntSchema("blobs", clientName = "idxByteses") {
     override val id = EntId.long()
     val data by bytes("data")
@@ -184,7 +190,7 @@ private class IdxPrefixCollision : EntSchema("pc", clientName = "idxPrefixCollis
     val i2 = index("idx_pc_2", a, bC)
 }
 
-// A comparable column named `query` as a non-leading indexed column: its
+// An ordered column named `query` as a non-leading indexed column: its
 // range overload `query { }` clashes with the stage's `query { }` terminal.
 private class IdxQueryColumn : EntSchema("qc", clientName = "idxQueryColumns") {
     override val id = EntId.long()
@@ -323,7 +329,7 @@ class IndexHelperGeneratorTest {
 
     @Test
     fun `range-bound stages never expose unique terminals`() {
-        // requesterId/recipientId are comparable, so a range overload exists,
+        // requesterId/recipientId are ordered, so a range overload exists,
         // but its terminal stage offers only query().
         val s = IdxFriendship(); finalize(s)
         val out = gen.generate("Friendship", s)!!.toString().flat()
@@ -356,12 +362,12 @@ class IndexHelperGeneratorTest {
     }
 
     @Test
-    fun `comparable next indexed columns generate range-block stages`() {
+    fun `ordered next indexed columns generate range-block stages`() {
         val out = postOutput()
         assertTrue("fun createdAt(block: IndexRangeBuilder<Post, Instant>" in out, out)
         assertTrue("fun sequence(block: IndexRangeBuilder<Post, Long>" in out, out)
         assertTrue("fun status(block: IndexRangeBuilder<Post, String>" in out, out)
-        // The empty-prefix lead column is comparable, so the root has a range too.
+        // The empty-prefix lead column is ordered, so the root has a range too.
         assertTrue("fun authorId(block: IndexRangeBuilder<Post, Long>" in out, out)
     }
 
@@ -373,7 +379,15 @@ class IndexHelperGeneratorTest {
     }
 
     @Test
-    fun `non-comparable indexed columns do not generate range-block stages`() {
+    fun `a uuid field at the start of an index generates a range-block stage`() {
+        val s = IdxUuidField(); finalize(s)
+        val out = gen.generate("Receipt", s)!!.toString().flat()
+        assertTrue("fun externalId(externalId: UUID)" in out, out)
+        assertTrue("fun externalId(block: IndexRangeBuilder<Receipt, UUID>" in out, out)
+    }
+
+    @Test
+    fun `unordered indexed columns do not generate range-block stages`() {
         val s = IdxFlags(); finalize(s)
         val out = gen.generate("Flag", s)!!.toString().flat()
         assertTrue("fun active(active: Boolean)" in out, out)
@@ -460,7 +474,7 @@ class IndexHelperGeneratorTest {
     }
 
     @Test
-    fun `comparable column named query collides with the query entrypoint`() {
+    fun `ordered column named query collides with the query entrypoint`() {
         val s = IdxQueryColumn(); finalize(s)
         val ex = assertFailsWith<IllegalStateException> { gen.generate("Qc", s) }
         assertTrue(ex.message?.contains("builder entrypoint") == true, ex.message ?: "")

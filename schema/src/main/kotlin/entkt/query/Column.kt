@@ -123,7 +123,7 @@ open class IntegralColumn<E : Any, T : Comparable<T>>(name: String) : NumericCol
 open class FloatingColumn<E : Any, T : Comparable<T>>(name: String) : NumericColumn<E, T>(name)
 
 /**
- * A groupable but non-comparable scalar column (BOOL, UUID).
+ * A groupable scalar column with no order (BOOL).
  */
 open class GroupableScalarColumn<E : Any, T>(name: String) : Column<E, T>(name), GroupableColumn<E, T> {
     @Suppress("UNCHECKED_CAST")

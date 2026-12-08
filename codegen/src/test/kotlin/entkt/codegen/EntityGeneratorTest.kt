@@ -237,15 +237,27 @@ class EntityGeneratorTest {
 
     @Test
     fun `id column ref type follows the schema's id declaration`() {
-        // User uses EntId.uuid() → GroupableScalarColumn<UUID> (UUID isn't
-        // comparable in the entkt query DSL, but is usable as an aggregate
-        // group key).
+        // User uses EntId.uuid() → OrderedColumn<UUID>: it sorts, ranges and
+        // groups, and is not a ComparableColumn.
         val user = User()
         finalize(user, Car())
         val output = generator.generate("User", user).toString()
 
-        assert(output.contains("val id: GroupableScalarColumn<User, UUID> = GroupableScalarColumn<User, UUID>(\"id\")")) {
-            "Should emit GroupableScalarColumn<User, UUID> for id on User (which declares EntId.uuid())\n$output"
+        assert(output.contains("val id: OrderedColumn<User, UUID> = OrderedColumn<User, UUID>(\"id\")")) {
+            "Should emit OrderedColumn<User, UUID> for id on User (which declares EntId.uuid())\n$output"
+        }
+    }
+
+    @Test
+    fun `a foreign key to a uuid id is an ordered column`() {
+        val user = User()
+        val car = Car()
+        finalize(user, car)
+        val output = generator.generate("Car", car, mapOf(user to "User", car to "Car")).toString()
+            .replace("\\s+".toRegex(), " ")
+
+        assert(output.contains("val userId: OrderedColumn<Car, UUID> = OrderedColumn<Car, UUID>(\"user_id\")")) {
+            "Should emit OrderedColumn<Car, UUID> for the foreign key to User\n$output"
         }
     }
 

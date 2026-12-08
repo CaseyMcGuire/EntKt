@@ -21,8 +21,7 @@ class IdIndexHelperCompileTest {
         val byChatAndId by index("idx_messages_chat_id_id", chat.fk, id)
     }
 
-    // A UUID id is not comparable in the query DSL, so its stage offers
-    // equality only.
+    // A UUID id is ordered, so its stage offers equality and a range block.
     private class Token : EntSchema("tokens", clientName = "tokens") {
         override val id = EntId.uuid()
         val tenantId by long("tenant_id")
@@ -61,6 +60,23 @@ class IdIndexHelperCompileTest {
                 listOf(Token.tenantId.eq(1L), Token.id.eq(tokenId)),
                 token.query().captureEntityQuery().predicates,
             )
+
+            // Keyset pagination by a UUID id: rows after a cursor id, in id order.
+            val afterCursor: TokenQuery = client.tokens.indexes.tenantId(1L).id { gt(tokenId) }.query {
+                orderBy(Token.id.asc())
+            }
+            assertEquals(
+                listOf(Token.tenantId.eq(1L), Token.id.gt(tokenId)),
+                afterCursor.captureEntityQuery().predicates,
+            )
+            assertEquals(listOf(Token.id.asc()), afterCursor.captureEntityQuery().orderBy)
+
+            val descending = client.tokens.query {
+                where(Token.id lte tokenId)
+                orderBy(Token.id.desc())
+            }.captureEntityQuery()
+            assertEquals(listOf(Token.id.lte(tokenId)), descending.predicates)
+            assertEquals(listOf(Token.id.desc()), descending.orderBy)
         }
         """.trimIndent(),
     )

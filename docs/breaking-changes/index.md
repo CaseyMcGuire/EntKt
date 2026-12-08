@@ -29,6 +29,18 @@ above it.
 
 ## Unreleased
 
+- **Make UUID columns ordered** (`schema`, `codegen`)
+  A UUID field, id or foreign key column is now an `OrderedColumn<E, UUID>`
+  instead of a `GroupableScalarColumn<E, UUID>`. It gains `gt`, `gte`, `lt`,
+  `lte`, `asc()`, `desc()` and `order(direction)`, and an index helper for a
+  UUID column gains a range block. The order is the database's, which compares
+  UUIDs by bytes; `UUID.compareTo` orders about half of all pairs differently.
+  `ComparableColumn` now extends `OrderedColumn`, and `IndexRangeBuilder` takes
+  any `OrderedColumn`. MIN and MAX still reject a UUID column.
+  _Migration:_ regenerate entity code. Code that names the type of a UUID
+  column writes `OrderedColumn<E, UUID>`, or `NullableOrderedColumn<E, UUID>`
+  for a nullable one.
+
 - **Remove the generated rule aliases** (`codegen`)
   The 14 per-entity aliases `{Entity}{Op}PrivacyRule`,
   `{Entity}{Op}BatchPrivacyRule`, `{Entity}{Op}ValidationRule` and

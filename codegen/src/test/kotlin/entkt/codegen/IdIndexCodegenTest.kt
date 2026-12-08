@@ -7,7 +7,6 @@ import entkt.schema.EntSchema
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 private class IdIndexChat : EntSchema("chats", clientName = "idIndexChats") {
@@ -101,8 +100,7 @@ class IdIndexCodegenTest {
     }
 
     @Test
-    fun `a uuid id gets an equality stage and no range block`() {
-        // UUID columns are not comparable in the query DSL.
+    fun `a uuid id gets an equality stage and a range block`() {
         val token = IdIndexToken()
         finalize(token)
 
@@ -112,6 +110,6 @@ class IdIndexCodegenTest {
             .replace("\\s+".toRegex(), " ")
 
         assertContains(output, "fun id(id: UUID)")
-        assertFalse("fun id(block:" in output, output)
+        assertContains(output, "fun id(block: IndexRangeBuilder<Token, UUID>")
     }
 }

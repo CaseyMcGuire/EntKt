@@ -39,7 +39,7 @@ class AggregateColumnMarkersTest {
     }
 
     @Test
-    fun `bool and uuid scalars are groupable but not comparable`() {
+    fun `a bool scalar is groupable but not comparable`() {
         val b = GroupableScalarColumn<Any, Boolean>("active")
         assertTrue(b is GroupableColumn<*, *>)
         assertFalse(b is ComparableColumn<*, *>)  // no min/max/sum/avg by type

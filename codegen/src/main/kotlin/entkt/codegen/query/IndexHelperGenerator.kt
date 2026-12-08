@@ -66,7 +66,7 @@ internal fun indexHelperValueParamName(col: ResolvedIndexColumn): String =
  * One indexed column resolved to everything index-helper codegen needs:
  * its physical [columnName], the generated column-ref [propertyName]
  * (which is also the helper method name), the non-null parameter
- * [paramType], whether it admits range blocks ([comparable]), whether it
+ * [paramType], whether it admits range blocks ([ordered]), whether it
  * is generally helper-eligible ([equalityEligible]), and [nullable] (used
  * to gate unique terminals).
  *
@@ -79,7 +79,7 @@ internal data class ResolvedIndexColumn(
     val columnName: String,
     val propertyName: String,
     val paramType: TypeName,
-    val comparable: Boolean,
+    val ordered: Boolean,
     val equalityEligible: Boolean,
     val nullable: Boolean,
 )
@@ -98,7 +98,7 @@ internal data class ResolvedIndex(
  * bound equality prefix reached by chaining stage methods.
  *
  * - [children]: the next equality columns valid after this prefix.
- * - [rangeColumns]: the next comparable columns that also get a `{ }`
+ * - [rangeColumns]: the next ordered columns that also get a `{ }`
  *   range overload (a range overload terminates the chain).
  * - [isUniqueTerminal]: true when this prefix exactly equals the full
  *   column list of an eligible unique index whose columns are all
@@ -114,11 +114,11 @@ internal class IndexPrefixNode(
 
 internal class IndexChild(val column: ResolvedIndexColumn, val node: IndexPrefixNode)
 
-/** A column type is range-eligible when it maps to a comparable query column (gt/gte/lt/lte). */
-private fun isComparable(type: FieldType): Boolean = when (type) {
+/** A column type is range-eligible when it maps to an ordered query column (gt/gte/lt/lte). */
+private fun isOrdered(type: FieldType): Boolean = when (type) {
     FieldType.STRING,
     FieldType.INT, FieldType.LONG, FieldType.FLOAT, FieldType.DOUBLE,
-    FieldType.INSTANT, FieldType.DATE -> true
+    FieldType.INSTANT, FieldType.DATE, FieldType.UUID -> true
     else -> false
 }
 
@@ -153,7 +153,7 @@ internal fun resolveIndexColumns(
         columnName = "id",
         propertyName = "id",
         paramType = idType.toTypeName(),
-        comparable = isComparable(idType),
+        ordered = isOrdered(idType),
         equalityEligible = isEqualityEligible(idType, null),
         nullable = false,
     )
@@ -163,7 +163,7 @@ internal fun resolveIndexColumns(
             columnName = field.columnName,
             propertyName = field.apiName,
             paramType = field.resolvedTypeName(),
-            comparable = isComparable(field.type),
+            ordered = isOrdered(field.type),
             equalityEligible = isEqualityEligible(field.type, field.storage),
             nullable = field.nullable,
         )
@@ -174,7 +174,7 @@ internal fun resolveIndexColumns(
             columnName = fk.columnName,
             propertyName = fk.propertyName,
             paramType = fk.idType.toTypeName(),
-            comparable = isComparable(fk.idType),
+            ordered = isOrdered(fk.idType),
             equalityEligible = isEqualityEligible(fk.idType, null),
             nullable = !fk.required,
         )
@@ -364,16 +364,16 @@ private fun buildIndexNode(
         }
     }
 
-    // A comparable column named `query` on a non-root stage would generate a
+    // An ordered column named `query` on a non-root stage would generate a
     // range-block overload `query(block: IndexRangeBuilder<…>.() -> Unit)` that
     // is an ambiguous single-lambda signature against the stage's own
     // `query(block: …QueryScope.() -> Unit = {})` entrypoint — `stage.query { }`
     // would not resolve. Fail with a clear error instead of emitting it.
     if (prefix.isNotEmpty()) {
-        val queryClash = nextOrder.values.firstOrNull { it.comparable && it.propertyName == "query" }
+        val queryClash = nextOrder.values.firstOrNull { it.ordered && it.propertyName == "query" }
         if (queryClash != null) {
             error(
-                "Index helper for comparable column 'query' after prefix " +
+                "Index helper for ordered column 'query' after prefix " +
                     "[${prefix.joinToString(", ") { it.propertyName }}] collides with the generated " +
                     "`query { ... }` builder entrypoint: its range-block overload is an ambiguous " +
                     "single-lambda signature. Rename the indexed column or its generated column-ref property.",
@@ -384,7 +384,7 @@ private fun buildIndexNode(
     val children = nextOrder.map { (colName, col) ->
         IndexChild(col, buildIndexNode(prefix + col, nextIndexes.getValue(colName)))
     }
-    val rangeColumns = nextOrder.values.filter { it.comparable }.toList()
+    val rangeColumns = nextOrder.values.filter { it.ordered }.toList()
 
     return IndexPrefixNode(prefix, children, rangeColumns, isUnique)
 }

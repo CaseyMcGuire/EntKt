@@ -459,9 +459,14 @@ internal fun columnClassFor(type: FieldType, nullable: Boolean, entityClass: Cla
             else ClassName("entkt.query", "ComparableColumn")
             cls.parameterizedBy(entityClass, type.toTypeName())
         }
-        FieldType.BOOL,
         FieldType.UUID -> {
-            // Groupable but not comparable: usable as a group key, not for min/max/sum/avg.
+            // Ordered but not comparable: sorts, ranges and groups, not for min/max/sum/avg.
+            val cls = if (nullable) ClassName("entkt.query", "NullableOrderedColumn")
+            else ClassName("entkt.query", "OrderedColumn")
+            cls.parameterizedBy(entityClass, type.toTypeName())
+        }
+        FieldType.BOOL -> {
+            // Groupable but not ordered: usable as a group key, not for sorting, ranges or min/max/sum/avg.
             val cls = if (nullable) ClassName("entkt.query", "NullableGroupableScalarColumn")
             else ClassName("entkt.query", "GroupableScalarColumn")
             cls.parameterizedBy(entityClass, type.toTypeName())
