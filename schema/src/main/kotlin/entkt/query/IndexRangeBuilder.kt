@@ -23,8 +23,8 @@ package entkt.query
  * [IllegalArgumentException] with a clear message rather than silently
  * producing an ambiguous query.
  */
-class IndexRangeBuilder<E : Any, T : Comparable<T>>(
-    private val column: ComparableColumn<E, T>,
+class IndexRangeBuilder<E : Any, T>(
+    private val column: OrderedColumn<E, T>,
 ) {
     private var lower: Predicate<E>? = null
     private var upper: Predicate<E>? = null

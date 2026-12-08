@@ -22,6 +22,23 @@ class AggregateColumnMarkersTest {
     }
 
     @Test
+    fun `an ordered column is groupable but not comparable`() {
+        val id = OrderedColumn<Any, java.util.UUID>("id")
+        assertTrue(id is GroupableColumn<*, *>)
+        assertFalse(id is ComparableColumn<*, *>)  // sorts and ranges, but no min/max by type
+        val key = java.util.UUID.fromString("7fffffff-ffff-4fff-8fff-ffffffffffff")
+        assertEquals(key, id.decodeKey(key))
+        assertEquals(null, id.decodeKey(null))
+    }
+
+    @Test
+    fun `a comparable column is an ordered column`() {
+        assertTrue(ComparableColumn<Any, java.time.Instant>("t") is OrderedColumn<*, *>)
+        assertTrue(StringColumn<Any>("s") is OrderedColumn<*, *>)
+        assertTrue(IntegralColumn<Any, Long>("n") is OrderedColumn<*, *>)
+    }
+
+    @Test
     fun `bool and uuid scalars are groupable but not comparable`() {
         val b = GroupableScalarColumn<Any, Boolean>("active")
         assertTrue(b is GroupableColumn<*, *>)
@@ -48,6 +65,7 @@ class AggregateColumnMarkersTest {
     fun `nullable columns mix in NullableGroupableColumn`() {
         assertTrue(NullableIntegralColumn<Any, Long>("n") is NullableGroupableColumn<*, *>)
         assertTrue(NullableComparableColumn<Any, java.time.Instant>("t") is NullableGroupableColumn<*, *>)
+        assertTrue(NullableOrderedColumn<Any, java.util.UUID>("o") is NullableGroupableColumn<*, *>)
         assertTrue(NullableGroupableScalarColumn<Any, java.util.UUID>("u") is NullableGroupableColumn<*, *>)
         assertTrue(NullableStringColumn<Any>("s") is NullableGroupableColumn<*, *>)
     }

@@ -46,11 +46,9 @@ interface NullableGroupableColumn<E : Any, K> : GroupableColumn<E, K>
  * e.g. `User.active`, `User.age`, `User.email`.
  *
  * Ordering helpers (`asc()` / `desc()`) deliberately do NOT live on the
- * base `Column`. They live on [ComparableColumn] / [EnumColumn] so that
- * non-comparable columns (notably a `Column<E, Bytes>` for
- * `FieldType.BYTES` — `Bytes` does not implement `Comparable`)
- * reject `orderBy(col.asc())` at compile time instead of crashing
- * inside the in-memory comparator at runtime.
+ * base `Column`. They live on [OrderedColumn] / [EnumColumn] so that a
+ * column with no order (notably a `Column<E, Bytes>` for
+ * `FieldType.BYTES`) rejects `orderBy(col.asc())` at compile time.
  */
 open class Column<E : Any, T>(override val name: String) : ColumnReference<E> {
     open infix fun eq(value: T): Predicate<E> = Predicate.Leaf(name, Op.EQ, value)
@@ -71,14 +69,12 @@ open class Column<E : Any, T>(override val name: String) : ColumnReference<E> {
 }
 
 /**
- * A column whose type admits ordering. Adds the range predicates and
- * the `asc()` / `desc()` order builders on top of the base equality
- * ops. See the [Column] KDoc for why ordering lives here and not on
- * the base.
+ * A column the database can sort and range-compare. The order is the
+ * database's: for a UUID it is not the order of `UUID.compareTo`.
  */
-open class ComparableColumn<E : Any, T : Comparable<T>>(name: String) :
+open class OrderedColumn<E : Any, T>(name: String) :
     Column<E, T>(name), GroupableColumn<E, T> {
-    // Group keys for comparable columns are already decoded to their Kotlin type
+    // Group keys for ordered columns are already decoded to their Kotlin type
     // by the driver (e.g. INSTANT → Instant, INT → Int), so decoding is identity.
     @Suppress("UNCHECKED_CAST")
     override fun decodeKey(raw: Any?): T? = raw as T?
@@ -97,6 +93,9 @@ open class ComparableColumn<E : Any, T : Comparable<T>>(name: String) :
      */
     fun order(direction: OrderDirection): OrderField<E> = OrderField(name, direction)
 }
+
+/** An ordered column that MIN and MAX also accept. */
+open class ComparableColumn<E : Any, T : Comparable<T>>(name: String) : OrderedColumn<E, T>(name)
 
 /**
  * A string column. Adds substring/prefix/suffix search on top of the
@@ -181,9 +180,8 @@ open class EnumColumn<E : Any, T : Enum<T>>(
 
     // Enums serialize to their .name string; ordering is alphabetical
     // on the name (not by ordinal). Declared here so EnumColumn can
-    // be used in orderBy(...) — the asc/desc helpers don't move down
-    // from ComparableColumn because the value type is `T : Enum<T>`,
-    // not `T : Comparable<T>`, and we store the .name.
+    // be used in orderBy(...). EnumColumn does not extend OrderedColumn,
+    // whose range predicates would bind the enum instead of its .name.
     fun asc(): OrderField<E> = OrderField(name, OrderDirection.ASC)
     fun desc(): OrderField<E> = OrderField(name, OrderDirection.DESC)
 
@@ -195,6 +193,8 @@ open class EnumColumn<E : Any, T : Enum<T>>(
 }
 
 class NullableColumn<E : Any, T>(name: String) : Column<E, T>(name), Nullable
+class NullableOrderedColumn<E : Any, T>(name: String) :
+    OrderedColumn<E, T>(name), Nullable, NullableGroupableColumn<E, T>
 class NullableComparableColumn<E : Any, T : Comparable<T>>(name: String) :
     ComparableColumn<E, T>(name), Nullable, NullableGroupableColumn<E, T>
 class NullableStringColumn<E : Any>(name: String) :

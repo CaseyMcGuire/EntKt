@@ -8,6 +8,15 @@ class ColumnOrderTest {
     private enum class Status { OPEN, CLOSED }
 
     @Test
+    fun `OrderedColumn order matches asc and desc by direction`() {
+        val id = OrderedColumn<Any, java.util.UUID>("id")
+        assertEquals(OrderField("id", OrderDirection.ASC), id.order(OrderDirection.ASC))
+        assertEquals(OrderField("id", OrderDirection.DESC), id.order(OrderDirection.DESC))
+        assertEquals(id.asc(), id.order(OrderDirection.ASC))
+        assertEquals(id.desc(), id.order(OrderDirection.DESC))
+    }
+
+    @Test
     fun `ComparableColumn order matches asc and desc by direction`() {
         val age = ComparableColumn<Any, Int>("age")
         assertEquals(OrderField("age", OrderDirection.ASC), age.order(OrderDirection.ASC))

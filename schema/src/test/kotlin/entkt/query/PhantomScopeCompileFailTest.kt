@@ -108,7 +108,7 @@ class PhantomScopeCompileFailTest {
     @Test
     fun `Column over Bytes (BYTES) does not expose asc`() {
         // `Column<E, Bytes>` is what FieldType.BYTES emits; it
-        // extends only Column<E, T> (no ComparableColumn / EnumColumn
+        // extends only Column<E, T> (no OrderedColumn / EnumColumn
         // ancestry), so asc() / desc() are unreachable — the in-memory
         // comparator carveout for non-comparable types is preserved at
         // the type system layer.
@@ -117,6 +117,24 @@ class PhantomScopeCompileFailTest {
             fun bad() = bytes.asc()
         """.trimIndent())
         assertCompileError(result, "Unresolved reference")
+    }
+
+    @Test
+    fun `a boolean column exposes neither ordering nor range predicates`() {
+        val equality = compile("""
+            val active = GroupableScalarColumn<User, Boolean>("active")
+            fun fine() = active eq true
+        """.trimIndent())
+        assertEquals(KotlinCompilation.ExitCode.OK, equality.exitCode, equality.messages)
+
+        for (member in listOf("asc", "gt")) {
+            val use = if (member == "asc") "active.asc()" else "active gt true"
+            val result = compile("""
+                val active = GroupableScalarColumn<User, Boolean>("active")
+                fun bad() = $use
+            """.trimIndent())
+            assertCompileError(result, "Unresolved reference '$member'")
+        }
     }
 
     // ---- @EntktInternal opt-in ----

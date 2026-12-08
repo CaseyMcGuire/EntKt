@@ -20,6 +20,22 @@ class IndexRangeBuilderTest {
     }
 
     @Test
+    fun `an ordered column that is not comparable takes every bound`() {
+        val id = OrderedColumn<RangeEntity, java.util.UUID>("id")
+        val low = java.util.UUID.fromString("00000000-0000-4000-8000-000000000001")
+        val high = java.util.UUID.fromString("ffffffff-ffff-4fff-8fff-ffffffffffff")
+
+        assertEquals(
+            listOf(Predicate.Leaf<RangeEntity>("id", Op.GT, low), Predicate.Leaf("id", Op.LTE, high)),
+            IndexRangeBuilder(id).apply { gt(low); lte(high) }.build(),
+        )
+        assertEquals(
+            listOf(Predicate.Leaf<RangeEntity>("id", Op.GTE, low), Predicate.Leaf("id", Op.LT, high)),
+            IndexRangeBuilder(id).apply { gte(low); lt(high) }.build(),
+        )
+    }
+
+    @Test
     fun `a single bound is allowed`() {
         val preds = IndexRangeBuilder(column).apply { gt(5) }.build()
         assertEquals(listOf(Predicate.Leaf<RangeEntity>("n", Op.GT, 5)), preds)
