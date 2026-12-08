@@ -22,18 +22,6 @@ import kotlin.reflect.KClass
 import kotlin.reflect.full.createInstance
 
 /**
- * Scan the given classpath entries (directories and JARs) for [EntSchema]
- * subclasses. Instantiates each class, collects all schema instances,
- * finalizes cross-schema references, and returns [SchemaInput] ready for
- * codegen or [buildEntitySchemas].
- */
-fun scanForSchemas(classpath: Iterable<File>): List<SchemaInput> {
-    val schemas = collectSchemas(classpath)
-    ensureFinalized(schemas)
-    return schemas
-}
-
-/**
  * Scan the given classpath entries for [EntSchema] subclasses and
  * instantiate them, but do **not** finalize or validate. The returned
  * inputs are unfinalized — callers must run [ensureFinalized] (or pass

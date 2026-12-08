@@ -29,6 +29,12 @@ above it.
 
 ## Unreleased
 
+- **Remove `scanForSchemas`** (`codegen`)
+  Nothing called it. It was `collectSchemas` followed by finalization, and
+  every consumer of the result finalizes the schemas itself.
+  _Migration:_ call `collectSchemas(classpath)` and pass the result to
+  `SchemaInspector.validate`, `EntGenerator.generate` or `buildEntitySchemas`.
+
 - **Make `EdgeMetadata` a sealed interface** (`runtime`, `codegen`)
   `EdgeMetadata` is now a sealed interface with two data classes.
   `EdgeMetadata.Direct` is an edge that joins the two tables on one pair of

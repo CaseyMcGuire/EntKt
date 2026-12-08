@@ -206,7 +206,7 @@ private fun isIdentifier(segment: String): Boolean {
  * Finalize all schemas in the list if they haven't been finalized yet,
  * then run every cross-schema validation check. This is a no-op for
  * finalization when schemas were already finalized (e.g. by
- * [scanForSchemas]), but the validation checks always run.
+ * [SchemaInspector.validate]), but the validation checks always run.
  */
 internal fun ensureFinalized(schemas: List<SchemaInput>) {
     finalizeSchemas(schemas)
