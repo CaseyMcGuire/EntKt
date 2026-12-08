@@ -12,7 +12,7 @@ Read that file and follow its applicable links, resolved against that URL. Instr
 - Keep generated code thin: it should primarily describe schema-specific data, wire dependencies, and delegate to ordinary Kotlin code.
 - Put reusable lifecycle algorithms, validation, privacy evaluation, failure handling, storage coordination, and other framework or business logic in non-generated, independently testable runtime code.
 - Do not avoid code generation when it provides meaningful type safety, ergonomics, or compile-time guarantees. Generate the smallest schema-specific adapter that can call the reusable implementation.
-- Prefer a separate same-named file for each top-level class or interface, including generated output. Colocate a private implementation type only when separating it would widen its visibility or obscure its ownership.
+- Give each generated top-level class or interface its own same-named file, as for hand-written code.
 
 ## Reference implementations
 - Use established ORM/entity systems as reference implementations for inspiration when designing schema APIs, generated surfaces, query behavior, privacy, migrations, eager loading, and documentation.
@@ -28,18 +28,9 @@ Read that file and follow its applicable links, resolved against that URL. Instr
 
 ## Scope discipline
 - Prefer the smallest safe change.
-- Do not perform opportunistic refactors.
-- Do not change unrelated files.
-- Ask before adding dependencies, changing architecture, or expanding scope.
-- If you think a broader fix is necessary, explain the tradeoff before editing.
+- Ask before changing architecture.
 - Don't worry about breaking changes. This is a greenfield project that isn't yet used in production. 
 
 ## Execution
 - For any task larger than a small bugfix, propose a plan first.
 - After planning, execute only step 1 unless explicitly told to continue.
-- Verify with the narrowest relevant test command.
-
-## Done when
-- Requested behavior is implemented.
-- Relevant checks pass.
-- Diff remains minimal and easy to review.
