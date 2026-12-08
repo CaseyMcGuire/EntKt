@@ -56,7 +56,7 @@ Generated rule helpers could look like:
 
 ```kotlin
 object PostPrivacy {
-    fun allowIfLoadedThroughUserPosts(): PostLoadPrivacyRule =
+    fun allowIfLoadedThroughUserPosts(): PrivacyRule<AppViewer, ReadOnlyEntClient, Post> =
         AllowLoadViaEdge(
             parentEntity = "User",
             edgeName = "posts",

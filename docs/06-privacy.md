@@ -159,10 +159,7 @@ order.
 
 `Client` must implement the runtime `EntRuleClient` marker. Generated `ReadOnlyEntClient`
 already does, so rule contexts retain their schema-specific read APIs.
-`Viewer` is the application's viewer type. Generated rule aliases such as
-`UserLoadPrivacyRule` bind both, so policies normally use the alias names. A
-class-style rule names the bound context,
-`PrivacyRuleContext<AppViewer, ReadOnlyEntClient>`, in its `run` signature.
+`Viewer` is the application's viewer type.
 
 ```kotlin
 import entkt.runtime.rule.EntRuleClient
@@ -193,6 +190,38 @@ fun interface PrivacyRule<in Viewer : Any, in Client : EntRuleClient, in Item> :
 Each operation gets its own item type (see [Rule Inputs](#rule-inputs)
 below), so rules are type-safe for the operation they guard. The same item type
 is used by scalar and batch rules.
+
+A rule written inside `load(...)`, `create(...)`, `update(...)` or
+`delete(...)` takes its viewer, client and item types from that call, so
+`PrivacyRule { context, item -> ... }` needs no type arguments. A rule declared
+anywhere else names all three:
+
+```kotlin
+// A rule kept in a value
+val allowSelf = PrivacyRule<AppViewer, ReadOnlyEntClient, User> { context, user ->
+    if (context.viewer.userId == user.id) PrivacyDecision.Allow
+    else PrivacyDecision.Continue
+}
+
+// A rule class
+class AllowSelf : PrivacyRule<AppViewer, ReadOnlyEntClient, User> {
+    override fun run(
+        context: PrivacyRuleContext<AppViewer, ReadOnlyEntClient>,
+        item: User,
+    ): PrivacyDecision =
+        if (context.viewer.userId == item.id) PrivacyDecision.Allow
+        else PrivacyDecision.Continue
+}
+```
+
+An application with many such rules can declare one alias of its own that
+covers every entity:
+
+```kotlin
+typealias AppPrivacyRule<Item> = PrivacyRule<AppViewer, ReadOnlyEntClient, Item>
+
+val allowAllUsers = AppPrivacyRule<User> { _, _ -> PrivacyDecision.Allow }
+```
 
 ### ContextPrivacyRule
 
@@ -292,7 +321,7 @@ fun <Viewer : Any, Client : EntRuleClient, Item> batchPrivacyRule(
     ) -> RuleDecisions<PrivacyDecision>,
 ): BatchPrivacyRule<Viewer, Client, Item>
 
-val allowReadablePosts: PostLoadBatchPrivacyRule =
+val allowReadablePosts: BatchPrivacyRule<AppViewer, ReadOnlyEntClient, Post> =
     batchPrivacyRule { context, batch ->
         val readableIds = loadReadablePostIds(
             client = context.client,
@@ -318,13 +347,14 @@ import entkt.runtime.privacy.allowAll
 import entkt.runtime.privacy.batchPrivacyRule
 import entkt.runtime.privacy.denyAll
 
-val requireAuthenticated: PostLoadBatchPrivacyRule = batchPrivacyRule { context, batch ->
-    if (context.viewer.userId == null) {
-        batch.denyAll("authentication required")
-    } else {
-        batch.allowAll()
+val requireAuthenticated: BatchPrivacyRule<AppViewer, ReadOnlyEntClient, Post> =
+    batchPrivacyRule { context, batch ->
+        if (context.viewer.userId == null) {
+            batch.denyAll("authentication required")
+        } else {
+            batch.allowAll()
+        }
     }
-}
 ```
 
 These helpers are equivalent to `batch.decideEach { PrivacyDecision.Allow }`
@@ -375,9 +405,8 @@ as `load(contextRule, scalarRule, batchRule)`. Rules are appended in
 argument order. An empty call or array registers nothing. The same applies
 to `create`, `update`, and `delete`.
 
-For an inline scalar rule, use `PrivacyRule { context, entity -> ... }` or
-the generated lifecycle-specific rule constructor. The registration method
-infers the client and item types:
+For an inline scalar rule, use `PrivacyRule { context, entity -> ... }`. The
+registration method infers the viewer, client and item types:
 
 ```kotlin
 load(PrivacyRule { context, entity ->
@@ -672,12 +701,21 @@ phase constructs one rule context and passes that exact instance to every
 reached rule. Rules share their input values without per-rule defensive copies;
 LOAD receives entities and CREATE receives prepared write candidates directly.
 
-### LOAD: the entity itself
+Each operation has one item type, used by scalar and batch rules alike:
 
-```kotlin
-typealias UserLoadPrivacyRule = PrivacyRule<AppViewer, ReadOnlyEntClient, User>
-typealias UserLoadBatchPrivacyRule = BatchPrivacyRule<AppViewer, ReadOnlyEntClient, User>
-```
+| Operation | Item type |
+|-----------|-----------|
+| LOAD | `User` |
+| CREATE | `UserWriteCandidate` |
+| UPDATE | `UserUpdateRuleInput` |
+| DELETE | `UserDeleteRuleInput` |
+
+A scalar rule for an operation is a
+`PrivacyRule<AppViewer, ReadOnlyEntClient, Item>` and a batch rule is a
+`BatchPrivacyRule<AppViewer, ReadOnlyEntClient, Item>`, with that operation's
+item type.
+
+### LOAD: the entity itself
 
 Scalar LOAD rules take `(context, user)`; batch rules take `(context, batch)`
 with a `RuleBatch<User>`. There is no generated LOAD input wrapper.
@@ -695,11 +733,6 @@ caller. Rules needing mutable scratch data must make their own copies.
 its separate boundary for detaching caller-owned mutable values.
 
 ### CREATE: the write candidate itself
-
-```kotlin
-typealias UserCreatePrivacyRule = PrivacyRule<AppViewer, ReadOnlyEntClient, UserWriteCandidate>
-typealias UserCreateBatchPrivacyRule = BatchPrivacyRule<AppViewer, ReadOnlyEntClient, UserWriteCandidate>
-```
 
 Scalar CREATE rules take `(context, candidate)`; batch rules receive
 `RuleBatch<UserWriteCandidate>`. Access fields directly, such as

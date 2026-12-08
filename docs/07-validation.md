@@ -22,7 +22,7 @@ object PostPolicy : EntityPolicy<Post, PostPolicyScope> {
     }
 }
 
-class RequireBodyForPublished : PostCreateValidationRule {
+class RequireBodyForPublished : ValidationRule<ReadOnlyEntClient, PostWriteCandidate> {
     override fun validate(
         context: ValidationRuleContext<ReadOnlyEntClient>,
         item: PostWriteCandidate,
@@ -34,7 +34,7 @@ class RequireBodyForPublished : PostCreateValidationRule {
         }
 }
 
-class CannotDeletePublishedPost : PostDeleteValidationRule {
+class CannotDeletePublishedPost : ValidationRule<ReadOnlyEntClient, PostDeleteRuleInput> {
     override fun validate(
         context: ValidationRuleContext<ReadOnlyEntClient>,
         item: PostDeleteRuleInput,
@@ -187,6 +187,19 @@ fun interface ValidationRule<in Client : EntRuleClient, in Item> :
 Each operation gets its own item type, shared by scalar and batch validators,
 so rules are type-safe for the operation they guard.
 
+A validator written inside `create(...)`, `update(...)` or `delete(...)` takes
+its client and item types from that call, so
+`ValidationRule { context, item -> ... }` needs no type arguments. A validator
+declared anywhere else names both: a class in its supertype, as in the
+[Quick Example](#quick-example), and a value on the constructor:
+
+```kotlin
+val titleIsRequired = ValidationRule<ReadOnlyEntClient, PostWriteCandidate> { _, candidate ->
+    if (candidate.title.isBlank()) ValidationDecision.Invalid("title is required", field = "title")
+    else ValidationDecision.Valid
+}
+```
+
 ### BatchValidationRule
 
 Use `batchValidationRule` when one validator should see the complete ordered
@@ -212,7 +225,7 @@ fun <Client : EntRuleClient, Item> batchValidationRule(
     ) -> RuleDecisions<ValidationDecision>,
 ): BatchValidationRule<Client, Item>
 
-val uniqueSlugs: PostCreateBatchValidationRule =
+val uniqueSlugs: BatchValidationRule<ReadOnlyEntClient, PostWriteCandidate> =
     batchValidationRule { context, batch ->
         val existingSlugs = loadExistingSlugs(
             context.client,
@@ -270,9 +283,8 @@ call, such as `create(scalarRule, batchRule, anotherScalarRule)`. Rules are
 appended in argument order. An empty call or array registers nothing. The
 same applies to `update` and `delete`.
 
-For an inline scalar validator, use `ValidationRule { context, item -> ... }`
-or the generated lifecycle-specific rule constructor. The registration method
-infers the client and item types:
+For an inline scalar validator, use `ValidationRule { context, item -> ... }`.
+The registration method infers the client and item types:
 
 ```kotlin
 create(ValidationRule { context, candidate ->
@@ -362,12 +374,19 @@ phase constructs one rule context and passes that exact instance to every
 validator. Inputs share their values without per-rule defensive copies and
 must be treated as read-only, including all nested values.
 
-### CREATE: the write candidate itself
+Each operation has one item type, used by scalar and batch validators alike:
 
-```kotlin
-typealias PostCreateValidationRule = ValidationRule<ReadOnlyEntClient, PostWriteCandidate>
-typealias PostCreateBatchValidationRule = BatchValidationRule<ReadOnlyEntClient, PostWriteCandidate>
-```
+| Operation | Item type |
+|-----------|-----------|
+| CREATE | `PostWriteCandidate` |
+| UPDATE | `PostUpdateRuleInput` |
+| DELETE | `PostDeleteRuleInput` |
+
+A scalar validator for an operation is a
+`ValidationRule<ReadOnlyEntClient, Item>` and a batch validator is a
+`BatchValidationRule<ReadOnlyEntClient, Item>`, with that operation's item type.
+
+### CREATE: the write candidate itself
 
 Scalar CREATE validators take `(context, candidate)`; batch validators receive
 `RuleBatch<PostWriteCandidate>`. Access fields directly, such as
@@ -563,7 +582,7 @@ foreign keys, and relationship integrity with database constraints
 of truth; the validator improves the error message.
 
 ```kotlin
-class UniqueSlug : PostCreateValidationRule {
+class UniqueSlug : ValidationRule<ReadOnlyEntClient, PostWriteCandidate> {
     override fun validate(
         context: ValidationRuleContext<ReadOnlyEntClient>,
         item: PostWriteCandidate,
@@ -576,7 +595,7 @@ class UniqueSlug : PostCreateValidationRule {
     }
 }
 
-class AuthorExists : PostCreateValidationRule {
+class AuthorExists : ValidationRule<ReadOnlyEntClient, PostWriteCandidate> {
     override fun validate(
         context: ValidationRuleContext<ReadOnlyEntClient>,
         item: PostWriteCandidate,
@@ -597,7 +616,7 @@ the calling save's terminal captures the thrown exception as
 Index helpers work too — they are query sugar and equally read-only:
 
 ```kotlin
-class UniqueEmail : UserCreateValidationRule {
+class UniqueEmail : ValidationRule<ReadOnlyEntClient, UserWriteCandidate> {
     override fun validate(
         context: ValidationRuleContext<ReadOnlyEntClient>,
         item: UserWriteCandidate,
@@ -700,7 +719,7 @@ query helpers, but cannot create, update, or delete entities.
 ### Cross-field validation
 
 ```kotlin
-class StartBeforeEnd : EventCreateValidationRule {
+class StartBeforeEnd : ValidationRule<ReadOnlyEntClient, EventWriteCandidate> {
     override fun validate(
         context: ValidationRuleContext<ReadOnlyEntClient>,
         item: EventWriteCandidate,
@@ -716,7 +735,7 @@ class StartBeforeEnd : EventCreateValidationRule {
 ### State transition validation
 
 ```kotlin
-class ValidStatusTransition : OrderUpdateValidationRule {
+class ValidStatusTransition : ValidationRule<ReadOnlyEntClient, OrderUpdateRuleInput> {
     private val allowed = mapOf(
         Status.PENDING to setOf(Status.CONFIRMED, Status.CANCELLED),
         Status.CONFIRMED to setOf(Status.SHIPPED, Status.CANCELLED),
@@ -740,7 +759,7 @@ class ValidStatusTransition : OrderUpdateValidationRule {
 ### Delete guard
 
 ```kotlin
-class CannotDeleteWithOpenInvoices : UserDeleteValidationRule {
+class CannotDeleteWithOpenInvoices : ValidationRule<ReadOnlyEntClient, UserDeleteRuleInput> {
     override fun validate(
         context: ValidationRuleContext<ReadOnlyEntClient>,
         item: UserDeleteRuleInput,

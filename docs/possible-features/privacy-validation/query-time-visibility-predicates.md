@@ -74,7 +74,7 @@ privacy {
         }
     }
 
-    load(UserLoadPrivacyRule { context, user ->
+    load(PrivacyRule { context, user ->
         // Final materialization authority remains available.
         PrivacyDecision.Allow
     })

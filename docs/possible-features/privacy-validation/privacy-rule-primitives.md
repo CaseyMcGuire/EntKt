@@ -36,12 +36,12 @@ The remaining problem is ergonomics. Application policies today tend to
 be hand-written lambdas:
 
 ```kotlin
-ArticleCreatePrivacyRule { context, candidate ->
+create(PrivacyRule { context, candidate ->
     val viewerId = context.viewer.userId
-        ?: return@ArticleCreatePrivacyRule PrivacyDecision.Deny("login required")
+        ?: return@PrivacyRule PrivacyDecision.Deny("login required")
     if (candidate.authorId == viewerId) PrivacyDecision.Allow
     else PrivacyDecision.Deny("authorId must be current viewer")
-}
+})
 ```
 
 That works, but it has three drawbacks:
@@ -199,13 +199,17 @@ Generated helper examples:
 
 ```kotlin
 object ArticlePrivacy {
-    fun allowAuthor(viewerId: (AppViewer) -> UUID?): ArticleLoadPrivacyRule =
+    fun allowAuthor(
+        viewerId: (AppViewer) -> UUID?,
+    ): PrivacyRule<AppViewer, ReadOnlyEntClient, Article> =
         allowIf("Article.authorId points to viewer") { ctx, item ->
             val id = viewerId(ctx.viewer)
             id != null && id == item.authorId
         }
 
-    fun requireAuthorIsViewer(viewerId: (AppViewer) -> UUID?): ArticleCreatePrivacyRule =
+    fun requireAuthorIsViewer(
+        viewerId: (AppViewer) -> UUID?,
+    ): PrivacyRule<AppViewer, ReadOnlyEntClient, ArticleWriteCandidate> =
         require("Article.authorId points to viewer") { ctx, item ->
             val id = viewerId(ctx.viewer)
             id != null && id == item.authorId
@@ -231,7 +235,7 @@ Example generated helper:
 
 ```kotlin
 object CommentPrivacy {
-    fun requireCanReadTopic(): CommentCreatePrivacyRule =
+    fun requireCanReadTopic(): PrivacyRule<AppViewer, ReadOnlyEntClient, CommentWriteCandidate> =
         require("viewer can read Comment.topic") { ctx, item ->
             ctx.client.topics.findById(ctx.viewerContext, item.topicId)
                 .visibleOrNull().getOrThrow() != null
@@ -249,8 +253,8 @@ remain failures, not be caught and treated as an unreadable target.
 Some policies need stronger reference permissions:
 
 ```kotlin
-fun requireCanUpdateTopic(): CommentUpdatePrivacyRule
-fun requireCanDeleteTopic(): CommentDeletePrivacyRule
+fun requireCanUpdateTopic(): PrivacyRule<AppViewer, ReadOnlyEntClient, CommentUpdateRuleInput>
+fun requireCanDeleteTopic(): PrivacyRule<AppViewer, ReadOnlyEntClient, CommentDeleteRuleInput>
 ```
 
 These delegate to the target entity's update or delete privacy by loading
@@ -265,7 +269,7 @@ connecting the viewer to the current entity:
 
 ```kotlin
 object OrganizationPrivacy {
-    fun allowIfViewerMembershipExists(): OrganizationLoadPrivacyRule =
+    fun allowIfViewerMembershipExists(): PrivacyRule<AppViewer, ReadOnlyEntClient, Organization> =
         allowIf("viewer has organization membership") { ctx, item ->
             val viewerId = ctx.viewer.userId ?: return@allowIf false
             ctx.client.employments.query()
@@ -288,11 +292,11 @@ Generate one optional helper object per entity:
 
 ```kotlin
 object ArticlePrivacy {
-    fun allowIfAuthorIdPointsToViewer(): ArticleLoadPrivacyRule
-    fun requireAuthorIdPointsToViewerOnCreate(): ArticleCreatePrivacyRule
-    fun requireAuthorIdPointsToViewerOnUpdate(): ArticleUpdatePrivacyRule
-    fun requireCanReadAuthorOnCreate(): ArticleCreatePrivacyRule
-    fun requireCanReadAuthorOnUpdate(): ArticleUpdatePrivacyRule
+    fun allowIfAuthorIdPointsToViewer(): PrivacyRule<AppViewer, ReadOnlyEntClient, Article>
+    fun requireAuthorIdPointsToViewerOnCreate(): PrivacyRule<AppViewer, ReadOnlyEntClient, ArticleWriteCandidate>
+    fun requireAuthorIdPointsToViewerOnUpdate(): PrivacyRule<AppViewer, ReadOnlyEntClient, ArticleUpdateRuleInput>
+    fun requireCanReadAuthorOnCreate(): PrivacyRule<AppViewer, ReadOnlyEntClient, ArticleWriteCandidate>
+    fun requireCanReadAuthorOnUpdate(): PrivacyRule<AppViewer, ReadOnlyEntClient, ArticleUpdateRuleInput>
 }
 ```
 
