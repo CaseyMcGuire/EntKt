@@ -29,6 +29,10 @@ above it.
 
 ## Unreleased
 
+## 0.1.0-alpha.8
+
+Upgrade the plugin and all EntKt dependencies together and regenerate the client. The per-entity rule aliases such as `UserLoadPrivacyRule` are gone: write `PrivacyRule { ... }` or `ValidationRule { ... }` inside `load`, `create`, `update` or `delete`, and name the runtime type with its viewer, client and item types for a rule class or a stored rule. UUID columns can now be sorted and range-compared.
+
 - **Make UUID columns ordered** (`schema`, `codegen`)
   A UUID field, id or foreign key column is now an `OrderedColumn<E, UUID>`
   instead of a `GroupableScalarColumn<E, UUID>`. It gains `gt`, `gte`, `lt`,

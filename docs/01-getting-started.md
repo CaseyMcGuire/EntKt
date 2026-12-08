@@ -17,7 +17,7 @@ generation into your build automatically.
 
 ### Using the Gradle plugin
 
-Resolve the `io.entkt` Gradle plugin and its matching `0.1.0-alpha.7` libraries
+Resolve the `io.entkt` Gradle plugin and its matching `0.1.0-alpha.8` libraries
 from Maven Central. To test a local checkout, follow the
 [local publishing instructions](publishing.md#local-preparation).
 
@@ -35,7 +35,7 @@ pluginManagement {
 // build.gradle.kts
 plugins {
     kotlin("jvm") version "2.3.20"
-    id("io.entkt") version "0.1.0-alpha.7"
+    id("io.entkt") version "0.1.0-alpha.8"
 }
 
 repositories {
@@ -58,11 +58,11 @@ entkt {
 
 dependencies {
     schemas(project(":schema"))  // your schema module
-    entktCodegen("io.entkt:codegen:0.1.0-alpha.7")
-    entktCodegen("io.entkt:postgres:0.1.0-alpha.7")
-    implementation("io.entkt:runtime:0.1.0-alpha.7")
-    implementation("io.entkt:postgres:0.1.0-alpha.7")
-    implementation("io.entkt:migrations:0.1.0-alpha.7")
+    entktCodegen("io.entkt:codegen:0.1.0-alpha.8")
+    entktCodegen("io.entkt:postgres:0.1.0-alpha.8")
+    implementation("io.entkt:runtime:0.1.0-alpha.8")
+    implementation("io.entkt:postgres:0.1.0-alpha.8")
+    implementation("io.entkt:migrations:0.1.0-alpha.8")
 }
 ```
 
