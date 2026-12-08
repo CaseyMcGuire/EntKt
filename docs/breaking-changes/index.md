@@ -29,6 +29,22 @@ above it.
 
 ## Unreleased
 
+- **Remove the generated rule aliases** (`codegen`)
+  The 14 per-entity aliases `{Entity}{Op}PrivacyRule`,
+  `{Entity}{Op}BatchPrivacyRule`, `{Entity}{Op}ValidationRule` and
+  `{Entity}{Op}BatchValidationRule` are no longer generated. Each was another
+  name for a runtime rule type with the entity's types filled in.
+  _Migration:_ regenerate entity code. A rule passed straight to `load`,
+  `create`, `update` or `delete` becomes `PrivacyRule { ... }` or
+  `ValidationRule { ... }`; the call supplies its types. A rule class, a rule
+  kept in a value and a declared type write the runtime type out:
+  `PrivacyRule<AppViewer, ReadOnlyEntClient, Item>` or
+  `ValidationRule<ReadOnlyEntClient, Item>`, and `BatchPrivacyRule` or
+  `BatchValidationRule` for a batch rule. `Item` is `{Entity}` for LOAD,
+  `{Entity}WriteCandidate` for CREATE, `{Entity}UpdateRuleInput` for UPDATE and
+  `{Entity}DeleteRuleInput` for DELETE. A label such as
+  `return@UserLoadPrivacyRule` becomes `return@PrivacyRule`.
+
 - **Give policy configs and the validation scope the client and item types** (`runtime`, `codegen`)
   `EntityPrivacyConfig`, `EntityValidationConfig` and `EntityValidationScope`
   now take the type parameters `EntityPrivacyScope` already has: the viewer

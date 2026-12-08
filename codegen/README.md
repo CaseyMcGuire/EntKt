@@ -31,10 +31,10 @@ examples below call it `AppViewer`. See
 | `UserRepo.kt` / `UserRepo` | Entity entry points exposed as `client.users`: `create`, `update`, `query`, `findById`, deletes, and supported bulk operations. `create` and `update` return runtime mutation operations; delete methods execute immediately. |
 | `UserIndexes.kt` / `UserIndexes` | Generated only when the schema has an eligible index. Exact indexes expose `find(viewerContext)` and `query { ... }`; range-capable indexes also expose a range DSL. Access them through `client.users.indexes`. |
 | `UserReadIndexes.kt` / `UserReadIndexes` | Corresponding index helpers on read-only repositories. All stages return `UserReadQuery` from `query { ... }`. Generated under the same eligibility rules as `UserIndexes`. |
-| `UserPrivacy.kt` | Typed privacy aliases, `UserWriteCandidate`, `UserUpdatePatch`, edge-change and pending-edge views, and the privacy/policy configuration scopes. See [Privacy](../docs/06-privacy.md). |
+| `UserPrivacy.kt` | `UserWriteCandidate`, `UserUpdatePatch`, edge-change and pending-edge views, and the privacy/policy configuration scopes. See [Privacy](../docs/06-privacy.md). |
 | `UserUpdateRuleInput.kt` / `UserUpdateRuleInput` | Update privacy/validation input containing the stored entity, candidate, requested and effective patches, and computed edge changes. |
 | `UserDeleteRuleInput.kt` / `UserDeleteRuleInput` | Alias of the runtime `DeleteRuleInput<User, UserWriteCandidate>`: the delete privacy/validation input containing the entity to delete and its candidate. |
-| `UserValidation.kt` | Typed validation aliases and validation configuration scopes. Validation reuses `UserWriteCandidate` and the rule inputs above. See [Validation](../docs/07-validation.md). |
+| `UserValidation.kt` | The validation configuration scope. Validation reuses `UserWriteCandidate` and the rule inputs above. See [Validation](../docs/07-validation.md). |
 
 Create and update drafts are mutable caller inputs. Before hooks receive
 separate immutable states and return replacements; they cannot execute the

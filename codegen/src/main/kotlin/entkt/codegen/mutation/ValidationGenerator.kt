@@ -10,19 +10,15 @@ import entkt.codegen.kotlinpoet.classType
 import entkt.codegen.kotlinpoet.kotlinFile
 import entkt.codegen.kotlinpoet.parameter
 import entkt.codegen.kotlinpoet.primaryConstructor
-import entkt.codegen.kotlinpoet.typeAlias
 import entkt.codegen.metadata.entityValidationConfigType
 import entkt.schema.EntSchema
 
-private val VALIDATION_RULE = ClassName("entkt.runtime.validation", "ValidationRule")
-private val BATCH_VALIDATION_RULE = ClassName("entkt.runtime.validation", "BatchValidationRule")
 private val ENTITY_VALIDATION_SCOPE = ClassName("entkt.runtime.validation", "EntityValidationScope")
 
 /**
  * Emits per-entity validation infrastructure:
  *
  * - `{Entity}ValidationScope` — binds the runtime registration DSL to the entity's client and item types
- * - `{Entity}{Op}ValidationRule` and `{Entity}{Op}BatchValidationRule` — typealiases for each operation's rule types
  *
  * Unlike privacy, validation has no LOAD operation and its shared rule context
  * does not carry a [ViewerContext] — validation is viewer-agnostic. The
@@ -53,32 +49,7 @@ internal class ValidationGenerator(
         val updateInput = ClassName(packageName, "${schemaName}UpdateRuleInput")
         val deleteInput = ClassName(packageName, "${schemaName}DeleteRuleInput")
 
-        // Rule typealiases
-        val createRule = "${schemaName}CreateValidationRule"
-        val updateRule = "${schemaName}UpdateValidationRule"
-        val deleteRule = "${schemaName}DeleteValidationRule"
-        val createBatchRule = "${schemaName}CreateBatchValidationRule"
-        val updateBatchRule = "${schemaName}UpdateBatchValidationRule"
-        val deleteBatchRule = "${schemaName}DeleteBatchValidationRule"
-
         return kotlinFile(packageName, "${schemaName}Validation") {
-            typeAlias(createRule, VALIDATION_RULE.parameterizedBy(clientClass, candidateClass)) {
-                addKdoc(
-                    "CREATE rules receive the prepared write candidate without per-rule defensive copies.\n" +
-                        "Treat the candidate and all nested values as read-only.\n",
-                )
-            }
-            typeAlias(updateRule, VALIDATION_RULE.parameterizedBy(clientClass, updateInput))
-            typeAlias(deleteRule, VALIDATION_RULE.parameterizedBy(clientClass, deleteInput))
-            typeAlias(createBatchRule, BATCH_VALIDATION_RULE.parameterizedBy(clientClass, candidateClass)) {
-                addKdoc(
-                    "Batch CREATE rules receive prepared write candidates without per-rule defensive copies.\n" +
-                        "Treat the candidates and all nested values as read-only.\n",
-                )
-            }
-            typeAlias(updateBatchRule, BATCH_VALIDATION_RULE.parameterizedBy(clientClass, updateInput))
-            typeAlias(deleteBatchRule, BATCH_VALIDATION_RULE.parameterizedBy(clientClass, deleteInput))
-
             addType(
                 buildValidationScope(
                     scopeClass,

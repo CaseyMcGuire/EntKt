@@ -27,20 +27,12 @@ class PrivacyGeneratorTest {
     private val generator = PrivacyGenerator("com.example.ent", TEST_VIEWER)
 
     @Test
-    fun `generates rule typealiases for all four operations`() {
+    fun `generates no type aliases for rules`() {
         val user = User()
         finalize(user, Car())
-        val output = generator.generate("User", user).toString()
-            .replace("\\s+".toRegex(), " ")
+        val file = generator.generate("User", user)
 
-        assertContains(output, "typealias UserLoadPrivacyRule = PrivacyRule<AppViewer, ReadOnlyEntClient, User>")
-        assertContains(output, "typealias UserCreatePrivacyRule = PrivacyRule<AppViewer, ReadOnlyEntClient, UserWriteCandidate>")
-        assertContains(output, "typealias UserUpdatePrivacyRule = PrivacyRule<AppViewer, ReadOnlyEntClient, UserUpdateRuleInput>")
-        assertContains(output, "typealias UserDeletePrivacyRule = PrivacyRule<AppViewer, ReadOnlyEntClient, UserDeleteRuleInput>")
-        assertContains(output, "typealias UserLoadBatchPrivacyRule = BatchPrivacyRule<AppViewer, ReadOnlyEntClient, User>")
-        assertContains(output, "typealias UserCreateBatchPrivacyRule = BatchPrivacyRule<AppViewer, ReadOnlyEntClient, UserWriteCandidate>")
-        assertContains(output, "typealias UserUpdateBatchPrivacyRule = BatchPrivacyRule<AppViewer, ReadOnlyEntClient, UserUpdateRuleInput>")
-        assertContains(output, "typealias UserDeleteBatchPrivacyRule = BatchPrivacyRule<AppViewer, ReadOnlyEntClient, UserDeleteRuleInput>")
+        assertEquals(emptyList(), file.members.filterIsInstance<TypeAliasSpec>().map { it.name })
     }
 
     @Test
@@ -53,8 +45,6 @@ class PrivacyGeneratorTest {
             output.contains("LoadPrivacyItem"),
             "LOAD rules should not require a generated wrapper\n$output",
         )
-        assertContains(output, "original entity without defensive copies")
-        assertContains(output, "Treat the entity and all nested values as read-only")
         assertFalse(
             output.contains("val client: EntClient"),
             "Privacy artifacts should not carry hook-only client state\n$output",
@@ -75,6 +65,20 @@ class PrivacyGeneratorTest {
         assertFalse(
             output.contains("val id:"),
             "WriteCandidate should not have id\n$output",
+        )
+    }
+
+    @Test
+    fun `the write candidate tells rule authors to treat it as read-only`() {
+        val user = User()
+        finalize(user, Car())
+        val candidate = generator.generate("User", user).members.filterIsInstance<TypeSpec>()
+            .single { it.name == "UserWriteCandidate" }
+
+        assertEquals(
+            "Rule inputs share their values without per-rule defensive copies.\n" +
+                "Treat all properties and nested values as read-only.\n",
+            candidate.kdoc.toString(),
         )
     }
 

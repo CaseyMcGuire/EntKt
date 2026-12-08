@@ -949,9 +949,9 @@ class EntGenerator(
         }
 
         // Different files can still emit classifiers with the same package
-        // name. For example, schema `Post` emits the top-level alias
-        // `PostLoadBatchPrivacyRule`, which would collide with an entity whose
-        // schema name is itself `PostLoadBatchPrivacyRule`. File-name checks
+        // name. For example, schema `Post` emits the top-level class
+        // `PostWriteCandidate`, which would collide with an entity whose
+        // schema name is itself `PostWriteCandidate`. File-name checks
         // cannot see declarations inside PostPrivacy.kt, so inspect the actual
         // generated top-level types and aliases before returning them.
         val topLevelTypes = files.flatMap { file ->

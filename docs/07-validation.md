@@ -683,12 +683,6 @@ For each schema, entkt provides:
 
 | Public type | Purpose |
 |-------------|---------|
-| `{Entity}CreateValidationRule` | Typealias for create validation rules |
-| `{Entity}UpdateValidationRule` | Typealias for update validation rules |
-| `{Entity}DeleteValidationRule` | Typealias for delete validation rules |
-| `{Entity}CreateBatchValidationRule` | Typealias for batch create validation rules |
-| `{Entity}UpdateBatchValidationRule` | Typealias for batch update validation rules |
-| `{Entity}DeleteBatchValidationRule` | Typealias for batch delete validation rules |
 | `ValidationRuleContext<Client>` | Shared validation read client for one evaluation phase |
 | `{Entity}WriteCandidate` | Shared writable-field values; direct input for CREATE privacy and validation rules |
 | `{Entity}UpdateRuleInput` | Shared per-entity input for update privacy and validation rules |

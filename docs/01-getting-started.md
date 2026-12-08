@@ -307,7 +307,7 @@ to read and write users:
 | `UserQuery` | Filtering, ordering, pagination, traversal, edge loading, and result-bearing read terminals |
 | `UserRepo` | Entry points such as `create`, `update`, `query`, `findById`, and the delete methods |
 | `UserIndexes` | Typed exact and range helpers generated when `User` declares an eligible index |
-| Lifecycle types | `UserBeforeSaveState`, `UserBeforeCreateState`, `UserBeforeUpdateState`, privacy/validation rule inputs, candidates, patches, rule aliases, and configuration scopes |
+| Lifecycle types | `UserBeforeSaveState`, `UserBeforeCreateState`, `UserBeforeUpdateState`, privacy/validation rule inputs, candidates, patches, and configuration scopes |
 | `EntClient` | The application entry point containing every generated repository |
 
 The generator also emits schema-set configuration, transaction, hook,

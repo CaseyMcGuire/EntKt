@@ -43,7 +43,7 @@ private class M2mMembershipSchema : EntSchema("memberships", clientName = "m2mMe
 // each class is literally named after the collision it provokes:
 // `Account` + `AccountCreateDraft` collide on the generated AccountCreateDraft.kt
 // file, `Account` + `AccountDescriptor` collide on the generated descriptor,
-// and `Post` + `PostLoadBatchPrivacyRule` collide on a generated top-level alias.
+// and `Post` + `PostWriteCandidate` collide on a top-level class declared inside PostPrivacy.kt.
 private class Account : EntSchema("artifact_bases", clientName = "accounts") {
     override val id = EntId.int()
     val name by string("name").uniqueIndex()
@@ -72,7 +72,7 @@ private class Post : EntSchema("collide_posts", clientName = "collidePosts") {
     val name by string("name")
 }
 
-private class PostLoadBatchPrivacyRule : EntSchema("collide_aliases", clientName = "collideAliases") {
+private class PostWriteCandidate : EntSchema("collide_candidates", clientName = "collideCandidates") {
     override val id = EntId.int()
     val note by string("note")
 }
@@ -163,8 +163,8 @@ class EntGeneratorTest {
 
         assertEquals(
             setOf(
-                "CarRepo", "CarPrivacy", "CarValidation", "CarUpdateRuleInput", "CarDeleteRuleInput",
-                "UserRepo", "UserPrivacy", "UserValidation", "UserUpdateRuleInput", "UserDeleteRuleInput",
+                "CarRepo", "CarPrivacy", "CarUpdateRuleInput", "CarDeleteRuleInput",
+                "UserRepo", "UserPrivacy", "UserUpdateRuleInput", "UserDeleteRuleInput",
             ),
             commentedFiles.toSet(),
             "Only rule input ownership and required-parameter creation should add generated documentation",
@@ -220,24 +220,24 @@ class EntGeneratorTest {
     }
 
     @Test
-    fun `schema name colliding with a generated batch rule alias is rejected`() {
+    fun `schema name colliding with a generated write candidate is rejected`() {
         val post = Post()
-        val aliasNamedEntity = PostLoadBatchPrivacyRule()
-        finalize(post, aliasNamedEntity)
+        val candidateNamedEntity = PostWriteCandidate()
+        finalize(post, candidateNamedEntity)
 
         val error = assertFailsWith<IllegalStateException> {
             generator.generate(
                 listOf(
                     SchemaInput(post),
-                    SchemaInput(aliasNamedEntity),
+                    SchemaInput(candidateNamedEntity),
                 ),
             )
         }
 
         assertContains(error.message!!, "Generated top-level type collisions")
-        assertContains(error.message!!, "'PostLoadBatchPrivacyRule'")
+        assertContains(error.message!!, "'PostWriteCandidate'")
         assertContains(error.message!!, "PostPrivacy.kt")
-        assertContains(error.message!!, "PostLoadBatchPrivacyRule.kt")
+        assertContains(error.message!!, "PostWriteCandidate.kt")
     }
 
     @Test
@@ -386,7 +386,7 @@ class EntGeneratorTest {
         assertContains(repository, "GeneratedIdRepository<Principal, User,")
         assertContains(
             sources.getValue("UserPrivacy"),
-            "typealias UserLoadPrivacyRule = PrivacyRule<Principal, ReadOnlyEntClient, User>",
+            "EntityPrivacyScope<Principal, ReadOnlyEntClient, User,",
         )
         assertContains(sources.getValue("UserBeforeCreateState"), "viewerContext: ViewerContext<Principal>")
         for ((name, source) in sources) {

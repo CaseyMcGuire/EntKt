@@ -16,7 +16,7 @@ import entkt.codegen.kotlinpoet.typeAlias
 private val UPDATE_RULE_INPUT = ClassName("entkt.runtime.mutation", "UpdateRuleInput")
 private val DELETE_RULE_INPUT = ClassName("entkt.runtime.mutation", "DeleteRuleInput")
 
-private const val RULE_INPUT_KDOC =
+internal const val RULE_INPUT_KDOC =
     "Rule inputs share their values without per-rule defensive copies.\n" +
         "Treat all properties and nested values as read-only.\n"
 

@@ -24,30 +24,13 @@ class ValidationGeneratorTest {
     private val generator = ValidationGenerator("com.example.ent")
 
     @Test
-    fun `generates rule typealiases for three operations`() {
+    fun `generates only the validation scope`() {
         val user = User()
         finalize(user, Car())
-        val output = generator.generate("User", user).toString()
-            .replace("\\s+".toRegex(), " ")
+        val file = generator.generate("User", user)
 
-        assert(output.contains("typealias UserCreateValidationRule = ValidationRule<ReadOnlyEntClient, UserWriteCandidate>")) {
-            "Should generate create rule typealias\n$output"
-        }
-        assert(output.contains("typealias UserUpdateValidationRule = ValidationRule<ReadOnlyEntClient, UserUpdateRuleInput>")) {
-            "Should generate update rule typealias\n$output"
-        }
-        assert(output.contains("typealias UserDeleteValidationRule = ValidationRule<ReadOnlyEntClient, UserDeleteRuleInput>")) {
-            "Should generate delete rule typealias\n$output"
-        }
-        assert(output.contains("typealias UserCreateBatchValidationRule = BatchValidationRule<ReadOnlyEntClient, UserWriteCandidate>")) {
-            "Should generate create batch rule typealias\n$output"
-        }
-        assert(output.contains("typealias UserUpdateBatchValidationRule = BatchValidationRule<ReadOnlyEntClient, UserUpdateRuleInput>")) {
-            "Should generate update batch rule typealias\n$output"
-        }
-        assert(output.contains("typealias UserDeleteBatchValidationRule = BatchValidationRule<ReadOnlyEntClient, UserDeleteRuleInput>")) {
-            "Should generate delete batch rule typealias\n$output"
-        }
+        assertEquals(emptyList(), file.members.filterIsInstance<TypeAliasSpec>().map { it.name })
+        assertEquals(listOf("UserValidationScope"), file.members.filterIsInstance<TypeSpec>().map { it.name })
     }
 
     @Test

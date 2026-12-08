@@ -19,7 +19,6 @@ import entkt.codegen.kotlinpoet.parameter
 import entkt.codegen.kotlinpoet.primaryConstructor
 import entkt.codegen.kotlinpoet.property
 import entkt.codegen.kotlinpoet.statement
-import entkt.codegen.kotlinpoet.typeAlias
 import entkt.codegen.metadata.HelperEligibleM2M
 import entkt.codegen.metadata.computeEdgeFks
 import entkt.codegen.metadata.entityPrivacyConfigType
@@ -28,11 +27,10 @@ import entkt.codegen.metadata.helperEligibleM2MEdges
 import entkt.codegen.metadata.resolvedTypeName
 import entkt.codegen.metadata.scalarFields
 import entkt.codegen.metadata.toTypeName
+import entkt.codegen.mutation.RULE_INPUT_KDOC
 import entkt.schema.EntSchema
 import entkt.schema.Field
 
-private val PRIVACY_RULE = ClassName("entkt.runtime.privacy", "PrivacyRule")
-private val BATCH_PRIVACY_RULE = ClassName("entkt.runtime.privacy", "BatchPrivacyRule")
 private val ENTITY_POLICY = ClassName("entkt.runtime.privacy", "EntityPolicy")
 private val ENTITY_PRIVACY_SCOPE = ClassName("entkt.runtime.privacy", "EntityPrivacyScope")
 private val FIELD_PATCH = ClassName("entkt.runtime.mutation", "FieldPatch")
@@ -48,8 +46,6 @@ private val EDGE_CHANGES = ClassName("entkt.runtime.mutation", "EdgeChanges")
  * - `{Entity}PrivacyScope` — binds the runtime registration DSL to the viewer type, the client, and the lifecycle item types
  * - `{Entity}PolicyScope` — outer scope passed to [EntityPolicy.configure]
  * - `{Entity}WriteCandidate` — snapshot of writable fields for write rules
- * - `{Entity}{Op}PrivacyRule` and `{Entity}{Op}BatchPrivacyRule` — typealiases for each operation's rule types,
- *   bound to the application's viewer type and the rule client
  *
  * CREATE, UPDATE, and DELETE rules share the lifecycle inputs emitted by
  * `LifecycleRuleInputGenerator` with validation rules.
@@ -95,46 +91,7 @@ internal class PrivacyGenerator(
         val updateInput = ClassName(packageName, "${schemaName}UpdateRuleInput")
         val deleteInput = ClassName(packageName, "${schemaName}DeleteRuleInput")
 
-        // Rule typealiases
-        val loadRule = "${schemaName}LoadPrivacyRule"
-        val createRule = "${schemaName}CreatePrivacyRule"
-        val updateRule = "${schemaName}UpdatePrivacyRule"
-        val deleteRule = "${schemaName}DeletePrivacyRule"
-        val loadBatchRule = "${schemaName}LoadBatchPrivacyRule"
-        val createBatchRule = "${schemaName}CreateBatchPrivacyRule"
-        val updateBatchRule = "${schemaName}UpdateBatchPrivacyRule"
-        val deleteBatchRule = "${schemaName}DeleteBatchPrivacyRule"
-
         return kotlinFile(packageName, "${schemaName}Privacy") {
-            typeAlias(loadRule, PRIVACY_RULE.parameterizedBy(viewer, readClientClass, entityClass)) {
-                addKdoc(
-                    "LOAD rules receive the original entity without defensive copies.\n" +
-                        "Treat the entity and all nested values as read-only.\n",
-                )
-            }
-            typeAlias(createRule, PRIVACY_RULE.parameterizedBy(viewer, readClientClass, candidateClass)) {
-                addKdoc(
-                    "CREATE rules receive the prepared write candidate without per-rule defensive copies.\n" +
-                        "Treat the candidate and all nested values as read-only.\n",
-                )
-            }
-            typeAlias(updateRule, PRIVACY_RULE.parameterizedBy(viewer, readClientClass, updateInput))
-            typeAlias(deleteRule, PRIVACY_RULE.parameterizedBy(viewer, readClientClass, deleteInput))
-            typeAlias(loadBatchRule, BATCH_PRIVACY_RULE.parameterizedBy(viewer, readClientClass, entityClass)) {
-                addKdoc(
-                    "Batch LOAD rules receive the original entities without defensive copies.\n" +
-                        "Treat the entities and all nested values as read-only.\n",
-                )
-            }
-            typeAlias(createBatchRule, BATCH_PRIVACY_RULE.parameterizedBy(viewer, readClientClass, candidateClass)) {
-                addKdoc(
-                    "Batch CREATE rules receive prepared write candidates without per-rule defensive copies.\n" +
-                        "Treat the candidates and all nested values as read-only.\n",
-                )
-            }
-            typeAlias(updateBatchRule, BATCH_PRIVACY_RULE.parameterizedBy(viewer, readClientClass, updateInput))
-            typeAlias(deleteBatchRule, BATCH_PRIVACY_RULE.parameterizedBy(viewer, readClientClass, deleteInput))
-
         // WriteCandidate
             addType(buildWriteCandidate(candidateClass, entityClass, fields, edgeFks))
 
@@ -212,6 +169,7 @@ internal class PrivacyGenerator(
             }
         }
         return immutableValueType(candidateClass, members).toBuilder()
+            .addKdoc(RULE_INPUT_KDOC)
             .addSuperinterface(WRITE_CANDIDATE.parameterizedBy(entityClass))
             .build()
     }

@@ -1128,6 +1128,4 @@ For each schema with a policy, entkt provides:
 | `{Entity}DeleteRuleInput` | Shared per-entity input for DELETE privacy and validation rules |
 | `{Entity}PrivacyScope` | DSL scope inside `privacy { }` |
 | `{Entity}PolicyScope` | Outer scope for `EntityPolicy.configure` (exposes `privacy {}` and `validation {}`) |
-| `{Entity}{Op}PrivacyRule` | Typealiases for rule types |
-| `{Entity}{Op}BatchPrivacyRule` | Typealiases for explicit batch-rule types |
 | `ReadOnlyEntClient` | Stable read-only client shared by privacy and validation rule contexts; each terminal requires an explicit `ViewerContext` (schema-set-level) |
