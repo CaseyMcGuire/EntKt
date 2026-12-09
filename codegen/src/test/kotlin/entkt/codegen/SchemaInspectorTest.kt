@@ -178,6 +178,13 @@ class SchemaInspectorTest {
     }
 
     @Test
+    fun `validate reports an edge whose target is not among the schemas`() {
+        val result = SchemaInspector.validate(listOf(InspPost()))
+        assertIs<SchemaValidationResult.Invalid>(result)
+        assertContains(result.reasons.single(), "target schema InspAuthor not found in registry")
+    }
+
+    @Test
     fun `validate reports a cause once when more than one rule finds it`() {
         // The join rule and the constraint-name rule both fail on the missing inverse.
         class Orphan : EntSchema("orphans", clientName = "orphans") { override val id = EntId.int() }

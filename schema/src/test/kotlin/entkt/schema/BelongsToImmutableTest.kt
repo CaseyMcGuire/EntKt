@@ -1,9 +1,7 @@
 package entkt.schema
 
 import kotlin.test.Test
-import kotlin.test.assertContains
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -49,12 +47,5 @@ class BelongsToImmutableTest {
             edges.getValue("author").kind,
         )
         assertEquals(listOf(listOf("owner_id"), listOf("writer_id")), record.indexes().map { it.fields })
-    }
-
-    @Test
-    fun `immutable cannot be changed after finalization`() {
-        val record = record()
-        val error = assertFailsWith<IllegalStateException> { record.editor.immutable() }
-        assertContains(error.message!!, "cannot be modified after schema finalization")
     }
 }

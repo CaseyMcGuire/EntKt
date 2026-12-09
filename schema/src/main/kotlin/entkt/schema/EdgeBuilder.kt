@@ -6,14 +6,8 @@ import kotlin.reflect.KProperty1
 
 /**
  * Call [prop].get([target]) while guarding against computed-getter
- * properties that register new declarations as a side effect.
- *
- * Two failure modes exist depending on finalization order:
- * - If [target] is already finalized, the getter's attempt to register
- *   a declaration throws [IllegalStateException] from `checkNotFinalized()`.
- *   We catch that and re-throw with a clear "computed getter" message.
- * - If [target] is not yet finalized, the getter silently registers a
- *   new declaration. We detect this via [EntSchema.declarationCount].
+ * properties that register new declarations as a side effect, which
+ * shows as a change in [EntSchema.declarationCount].
  */
 private fun <T : EntSchema> resolvePropertySafely(
     prop: KProperty1<T, *>,
@@ -22,15 +16,7 @@ private fun <T : EntSchema> resolvePropertySafely(
     context: String,
 ): Any? {
     val countBefore = target.declarationCount
-    val result = try {
-        prop.get(target)
-    } catch (e: IllegalStateException) {
-        error(
-            "Edge '$edgeName': $context reference '${prop.name}' on " +
-                "${target::class.simpleName} is a computed getter that created new " +
-                "declarations — use a field-backed val instead",
-        )
-    }
+    val result = prop.get(target)
     if (target.declarationCount != countBefore) {
         error(
             "Edge '$edgeName': $context reference '${prop.name}' on " +
@@ -48,7 +34,6 @@ abstract class EdgeBuilderBase(private val storageName: String? = null) {
 
     internal val diagnosticName: String
         get() = declarationName ?: storageName ?: "<unbound>"
-    internal var frozen: Boolean = false
     internal var declarationOwner: EntSchema? = null
 
     /**
@@ -94,10 +79,6 @@ abstract class EdgeBuilderBase(private val storageName: String? = null) {
             mixinAllowed = false,
             onMixinBinding = { declarationMixinClass = it },
         )
-    }
-
-    protected fun checkNotFrozen() {
-        check(!frozen) { "Edge '$diagnosticName' cannot be modified after schema finalization" }
     }
 
     abstract fun resolve(registry: Map<KClass<out EntSchema>, EntSchema>, owner: KClass<out EntSchema>)
@@ -146,10 +127,10 @@ class BelongsToBuilder<Target : EntSchema> internal constructor(
     private var resolvedTarget: EntSchema? = null
     private var resolvedRef: String? = null
 
-    fun nullable(): BelongsToBuilder<Target> = apply { checkNotFrozen(); required = false }
+    fun nullable(): BelongsToBuilder<Target> = apply { required = false }
 
     /** Adds a unique index on the foreign key column, which makes the relationship one-to-one. */
-    fun uniqueIndex(): BelongsToBuilder<Target> = apply { checkNotFrozen(); hasUniqueIndex = true }
+    fun uniqueIndex(): BelongsToBuilder<Target> = apply { hasUniqueIndex = true }
 
     /**
      * Allow assigning this relationship's FK only during creation. Generated update drafts,
@@ -157,11 +138,10 @@ class BelongsToBuilder<Target : EntSchema> internal constructor(
      * With [field], either this modifier or an immutable backing field makes the FK immutable.
      * This does not add a database constraint or change the [onDelete] action.
      */
-    fun immutable(): BelongsToBuilder<Target> = apply { checkNotFrozen(); immutable = true }
+    fun immutable(): BelongsToBuilder<Target> = apply { immutable = true }
 
     /** Reuse a scalar field whose storage name matches this relationship's declared FK column. */
     fun field(handle: FieldHandle<*>): BelongsToBuilder<Target> = apply {
-        checkNotFrozen()
         val fieldOwner = (handle as? FieldBuilder<*, *>)?.declarationOwner
         if (fieldOwner != null && declarationOwner != null && fieldOwner !== declarationOwner) {
             error(
@@ -176,21 +156,17 @@ class BelongsToBuilder<Target : EntSchema> internal constructor(
         explicitFieldHandle = handle
     }
     /** Sets the FK's `ON DELETE` action, which applies when the referenced row is deleted. */
-    fun onDelete(action: OnDelete): BelongsToBuilder<Target> = apply { checkNotFrozen(); onDelete = action }
+    fun onDelete(action: OnDelete): BelongsToBuilder<Target> = apply { onDelete = action }
 
     /** Sets the FK's `ON UPDATE` action, which applies when the referenced row's key changes. */
-    fun onUpdate(action: OnUpdate): BelongsToBuilder<Target> = apply { checkNotFrozen(); onUpdate = action }
+    fun onUpdate(action: OnUpdate): BelongsToBuilder<Target> = apply { onUpdate = action }
 
-    fun comment(text: String): BelongsToBuilder<Target> = apply { checkNotFrozen(); comment = text }
+    fun comment(text: String): BelongsToBuilder<Target> = apply { comment = text }
 
-    fun inverse(prop: KProperty1<Target, HasManyHandle<*>>): BelongsToBuilder<Target> = apply {
-        checkNotFrozen(); inverseRef = prop
-    }
+    fun inverse(prop: KProperty1<Target, HasManyHandle<*>>): BelongsToBuilder<Target> = apply { inverseRef = prop }
 
     @JvmName("inverseHasOne")
-    fun inverse(prop: KProperty1<Target, HasOneHandle<*>>): BelongsToBuilder<Target> = apply {
-        checkNotFrozen(); inverseRef = prop
-    }
+    fun inverse(prop: KProperty1<Target, HasOneHandle<*>>): BelongsToBuilder<Target> = apply { inverseRef = prop }
 
     operator fun provideDelegate(thisRef: Any?, property: KProperty<*>): BelongsToBuilder<Target> {
         bindDeclaration(property, thisRef)
@@ -287,7 +263,7 @@ class HasManyBuilder<Target : EntSchema> internal constructor(
     private var comment: String? = null
     private var resolvedTarget: EntSchema? = null
 
-    fun comment(text: String): HasManyBuilder<Target> = apply { checkNotFrozen(); comment = text }
+    fun comment(text: String): HasManyBuilder<Target> = apply { comment = text }
 
     operator fun provideDelegate(thisRef: Any?, property: KProperty<*>): HasManyBuilder<Target> {
         bindDeclaration(property, thisRef)
@@ -326,9 +302,9 @@ class HasOneBuilder<Target : EntSchema> internal constructor(
      * Create the owner and its related row in the same transaction. This is a
      * storage constraint, not a guarantee that a viewer may read the related row.
      */
-    fun required(): HasOneBuilder<Target> = apply { checkNotFrozen(); required = true }
+    fun required(): HasOneBuilder<Target> = apply { required = true }
 
-    fun comment(text: String): HasOneBuilder<Target> = apply { checkNotFrozen(); comment = text }
+    fun comment(text: String): HasOneBuilder<Target> = apply { comment = text }
 
     operator fun provideDelegate(thisRef: Any?, property: KProperty<*>): HasOneBuilder<Target> {
         bindDeclaration(property, thisRef)
@@ -411,7 +387,6 @@ class ManyToManyBuilder<Target : EntSchema> internal constructor(
         targetEdge: KProperty1<Junction, *>,
         mode: ManyToManyMode,
     ): ManyToManyBuilder<Target> = apply {
-        checkNotFrozen()
         check(this.mode == null) {
             "manyToMany edge '$diagnosticName' has both throughLink() and throughEntity() — pick one"
         }
@@ -421,7 +396,7 @@ class ManyToManyBuilder<Target : EntSchema> internal constructor(
         this.mode = mode
     }
 
-    fun comment(text: String): ManyToManyBuilder<Target> = apply { checkNotFrozen(); comment = text }
+    fun comment(text: String): ManyToManyBuilder<Target> = apply { comment = text }
 
     operator fun provideDelegate(thisRef: Any?, property: KProperty<*>): ManyToManyBuilder<Target> {
         bindDeclaration(property, thisRef)

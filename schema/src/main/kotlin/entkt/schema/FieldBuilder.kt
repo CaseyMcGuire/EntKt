@@ -9,7 +9,6 @@ abstract class FieldBuilder<Self : FieldBuilder<Self, V>, V> internal constructo
 ) : FieldHandle<V> {
     override val fieldType: FieldType get() = type
 
-    internal var frozen: Boolean = false
     @PublishedApi internal var declarationOwner: EntSchema? = null
 
     /**
@@ -71,10 +70,6 @@ abstract class FieldBuilder<Self : FieldBuilder<Self, V>, V> internal constructo
     /** Reading the delegated property yields the builder itself. */
     operator fun getValue(thisRef: Any?, property: KProperty<*>): Self = self()
 
-    protected fun checkNotFrozen() {
-        check(!frozen) { "Field '$fieldName' cannot be modified after schema finalization" }
-    }
-
     private var nullable: Boolean = false
     private var hasUniqueIndex: Boolean = false
     private var immutable: Boolean = false
@@ -86,19 +81,18 @@ abstract class FieldBuilder<Self : FieldBuilder<Self, V>, V> internal constructo
     private var jsonType: kotlin.reflect.KType? = null
 
     protected fun setUpdateDefault(value: UpdateDefault) {
-        checkNotFrozen()
         this.updateDefault = value
     }
     private var comment: String? = null
 
     private fun self(): Self = this as Self
 
-    fun nullable(): Self = apply { checkNotFrozen(); nullable = true }.let { self() }
-    fun immutable(): Self = apply { checkNotFrozen(); immutable = true }.let { self() }
-    fun sensitive(): Self = apply { checkNotFrozen(); sensitive = true }.let { self() }
-    protected fun setDefault(value: Any) { checkNotFrozen(); default = value }
-    protected fun setUniqueIndex() { checkNotFrozen(); hasUniqueIndex = true }
-    fun comment(text: String): Self = apply { checkNotFrozen(); comment = text }.let { self() }
+    fun nullable(): Self = apply { nullable = true }.let { self() }
+    fun immutable(): Self = apply { immutable = true }.let { self() }
+    fun sensitive(): Self = apply { sensitive = true }.let { self() }
+    protected fun setDefault(value: Any) { default = value }
+    protected fun setUniqueIndex() { hasUniqueIndex = true }
+    fun comment(text: String): Self = apply { comment = text }.let { self() }
 
     @PublishedApi
     internal fun setEnumClass(klass: kotlin.reflect.KClass<out Enum<*>>) {

@@ -8,6 +8,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 // Example enums
@@ -754,14 +755,16 @@ class SchemaTest {
     }
 
     @Test
-    fun `schema finalize can only be called once`() {
-        class Solo : EntSchema("solos", clientName = "solos") { override val id = EntId.int() }
-        val solo = Solo()
-        buildRegistry(solo)
+    fun `finalize resolves each edge against the registry it is given`() {
+        val owner = User()
+        val firstCar = Car()
+        val secondCar = Car()
 
-        assertFailsWith<IllegalStateException> {
-            buildRegistry(solo)
-        }
+        buildRegistry(owner, firstCar)
+        assertSame(firstCar, owner.edges().single().target)
+
+        buildRegistry(owner, secondCar)
+        assertSame(secondCar, owner.edges().single().target)
     }
 
     @Test
@@ -783,6 +786,14 @@ class SchemaTest {
             buildRegistry(ComputedGetterTarget(), ComputedGetterSource())
         }
         assertContains(err.message!!, "computed getter")
+    }
+
+    @Test
+    fun `computed getter inverse is rejected when the schema that refers to it is finalized first`() {
+        val err = assertFailsWith<IllegalStateException> {
+            buildRegistry(ComputedGetterSource(), ComputedGetterTarget())
+        }
+        assertContains(err.message!!, "created new declarations")
     }
 
     @Test

@@ -1,9 +1,7 @@
 package entkt.schema
 
 import kotlin.test.Test
-import kotlin.test.assertContains
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -35,12 +33,5 @@ class HasOneRequiredTest {
         assertTrue((edges.getValue("profile").kind as EdgeKind.HasOne).required)
         assertFalse((edges.getValue("optionalProfile").kind as EdgeKind.HasOne).required)
         assertEquals("Required at commit", edges.getValue("profile").comment)
-    }
-
-    @Test
-    fun `required cannot change after finalization`() {
-        val owner = owner()
-        val error = assertFailsWith<IllegalStateException> { owner.optionalProfile.required() }
-        assertContains(error.message!!, "cannot be modified after schema finalization")
     }
 }

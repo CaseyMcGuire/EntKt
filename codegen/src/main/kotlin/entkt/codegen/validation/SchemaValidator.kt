@@ -6,6 +6,12 @@ import kotlin.reflect.KClass
 /** Decides whether a set of schemas is valid for code generation and migrations. */
 object SchemaValidator {
 
+    /** Finalization looks schemas up by class, so these must hold before it runs. */
+    private val rulesBeforeFinalization: List<SchemaValidationRule> = listOf(
+        NamedSchemaClassRule,
+        UniqueSchemaClassRule,
+    )
+
     private val rules: List<SchemaValidationRule> = listOf(
         UniqueSchemaNameRule,
         RelationNameRule,
@@ -24,25 +30,16 @@ object SchemaValidator {
 
     /** Applies every rule to [schemas] and returns every reason they are not valid. */
     fun validate(schemas: List<EntSchema>): SchemaValidationResult {
-        // Each of these four steps stops validation when it fails: the rules after them need
-        // named schemas, one per class, whose edges point at each other.
-        val namedSchemaClassResult = applyRule(NamedSchemaClassRule, schemas)
-        if (namedSchemaClassResult is SchemaValidationResult.Invalid) {
-            return namedSchemaClassResult
-        }
-        val uniqueSchemaClassResult = applyRule(UniqueSchemaClassRule, schemas)
-        if (uniqueSchemaClassResult is SchemaValidationResult.Invalid) {
-            return uniqueSchemaClassResult
+        // Each step needs the ones before it to pass, so validation stops at the first that fails.
+        val resultBeforeFinalization = applyRules(rulesBeforeFinalization, schemas)
+        if (resultBeforeFinalization is SchemaValidationResult.Invalid) {
+            return resultBeforeFinalization
         }
         val finalizationResult = finalizeSchemas(schemas)
         if (finalizationResult is SchemaValidationResult.Invalid) {
             return finalizationResult
         }
-        val edgeTargetResult = applyRule(EdgeTargetRule, schemas)
-        if (edgeTargetResult is SchemaValidationResult.Invalid) {
-            return edgeTargetResult
-        }
-        return mergeResults(rules.map { rule -> applyRule(rule, schemas) })
+        return applyRules(rules, schemas)
     }
 
     /** Throws one error listing every reason when [schemas] are not valid. */
@@ -55,6 +52,9 @@ object SchemaValidator {
             )
         }
     }
+
+    private fun applyRules(rules: List<SchemaValidationRule>, schemas: List<EntSchema>): SchemaValidationResult =
+        mergeResults(rules.map { rule -> applyRule(rule, schemas) })
 
     private fun applyRule(rule: SchemaValidationRule, schemas: List<EntSchema>): SchemaValidationResult = when (rule) {
         is SchemaValidationRule.PerSchema -> applyRuleToEachSchema(rule, schemas)
@@ -78,19 +78,16 @@ object SchemaValidator {
     }
 
     /**
-     * Finalizes the schemas that are not finalized yet, which links each edge to its target.
+     * Finalizes each schema, which points its edges at their targets among [schemas].
      * It changes the schemas, so it is a step of its own and not a rule.
      */
     private fun finalizeSchemas(schemas: List<EntSchema>): SchemaValidationResult {
         val registry: Map<KClass<out EntSchema>, EntSchema> = schemas.associate { it::class to it }
         for (schema in schemas) {
-            if (schema.isFinalized) {
-                continue
-            }
             try {
                 schema.finalize(registry)
             } catch (e: Exception) {
-                // A failed finalization leaves the schemas half-linked, so the rest are not attempted.
+                // A failed finalization leaves edges unresolved, so the rest are not attempted.
                 return SchemaValidationResult.Invalid(listOf(e.message ?: e.toString()))
             }
         }

@@ -4,6 +4,7 @@ import entkt.codegen.fixtures.Car
 import entkt.codegen.fixtures.User
 import entkt.codegen.validation.SchemaValidationResult
 import entkt.codegen.validation.SchemaValidator
+import entkt.schema.EdgeKind
 import entkt.schema.EntId
 import entkt.schema.EntSchema
 import kotlin.reflect.KClass
@@ -13,6 +14,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 private fun finalize(vararg schemas: EntSchema) {
@@ -20,7 +22,7 @@ private fun finalize(vararg schemas: EntSchema) {
     schemas.forEach { it.finalize(registry) }
 }
 
-// M2M test schemas for through.target identity validation
+// M2M test schemas for resolving a junction against the validated schemas
 private class M2mGroupSchema : EntSchema("groups", clientName = "m2mGroupSchemas") {
     override val id = EntId.int()
     val name by string("name")
@@ -534,27 +536,17 @@ class EntGeneratorTest {
     }
 
     @Test
-    fun `validation rejects stale M2M junction instance`() {
-        // Finalize group, person, membership together (registry 1).
+    fun `validation resolves edges against the schemas it is given`() {
         val group = M2mGroupSchema()
         val person = M2mPersonSchema()
-        val membership1 = M2mMembershipSchema()
-        finalize(group, person, membership1)
+        SchemaValidator.validateOrThrow(listOf(group, person, M2mMembershipSchema()))
 
-        // Now build a schema set with the same group/person but a *new* junction instance.
-        // group.edges() still holds through.target = membership1 from registry 1,
-        // but the schema set contains membership2 — identity mismatch.
-        val membership2 = M2mMembershipSchema()
-        val schemas = listOf(
-            group,
-            person,
-            membership2,
-        )
-        val err = assertFailsWith<IllegalStateException> {
-            SchemaValidator.validateOrThrow(schemas)
-        }
-        assertContains(err.message!!, "junction schema instance")
-        assertContains(err.message!!, "memberships")
+        // The same group and person are validated again with another junction instance.
+        val laterMembership = M2mMembershipSchema()
+        SchemaValidator.validateOrThrow(listOf(group, person, laterMembership))
+
+        val members = group.edges().single()
+        assertSame(laterMembership, (members.kind as EdgeKind.ManyToMany).through.junction)
     }
 }
 

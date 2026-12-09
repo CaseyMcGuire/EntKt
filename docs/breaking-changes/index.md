@@ -29,6 +29,17 @@ above it.
 
 ## Unreleased
 
+- **Remove `EntSchema.isFinalized` and the freeze after `finalize`** (`schema`, `codegen`)
+  `EntSchema.finalize` can be called more than once, and each call resolves
+  the schema's edges against the registry it is given. Nothing is frozen
+  afterwards: a modifier such as `.nullable()` or a new declaration no
+  longer throws. Validation and generation finalize every schema on every
+  call, so a schema finalized earlier alongside other instances is no longer
+  rejected; its edges point at the schemas in the list it was last
+  validated with.
+  _Migration:_ remove reads of `isFinalized`. Code that relied on a second
+  `finalize` call or a late modifier throwing no longer gets that error.
+
 - **Remove `EntGenerator.writeTo`** (`codegen`)
   It only wrote each file that `generate` returns, and nothing but a test
   called it.

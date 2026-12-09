@@ -128,22 +128,15 @@ abstract class EntSchema(
     private val edgeBuilders: MutableList<EdgeBuilderBase> = mutableListOf()
     private val indexBuilders: MutableList<IndexBuilder> = mutableListOf()
 
-    var isFinalized: Boolean = false
-        private set
-
     internal val declarationCount: Int get() = fieldBuilders.size + edgeBuilders.size + indexBuilders.size
 
     /** The primary key */
     abstract val id: EntId
 
-    internal fun checkNotFinalized() {
-        check(!isFinalized) { "Schema '${this::class.simpleName}' cannot add declarations after finalization" }
-    }
-
     // ── Field builder methods ──────────────────────────────────────
 
     private fun <T : FieldBuilder<*, *>> registerField(builder: T): T =
-        builder.also { validateName(it.fieldName, "Field"); checkNotFinalized(); it.declarationOwner = this; fieldBuilders.add(it) }
+        builder.also { validateName(it.fieldName, "Field"); it.declarationOwner = this; fieldBuilders.add(it) }
 
     protected fun string(name: String): StringFieldBuilder = registerField(StringFieldBuilder(name))
     protected fun bool(name: String): BoolFieldBuilder = registerField(BoolFieldBuilder(name))
@@ -185,7 +178,6 @@ abstract class EntSchema(
     internal fun <E : Enum<E>> enum(name: String, enumClass: KClass<E>): EnumFieldBuilder<E> =
         EnumFieldBuilder<E>(name).also {
             validateName(name, "Field")
-            checkNotFinalized()
             it.setEnumClass(enumClass)
             it.declarationOwner = this
             fieldBuilders.add(it)
@@ -243,7 +235,6 @@ abstract class EntSchema(
     internal fun <T : Any> registerJson(name: String, type: KType): JsonFieldBuilder<T> =
         JsonFieldBuilder<T>(name).also {
             validateName(name, "Field")
-            checkNotFinalized()
             validateJsonType(name, type)
             it.setJsonType(type)
             it.declarationOwner = this
@@ -302,7 +293,6 @@ abstract class EntSchema(
         }
         return PgVectorFieldBuilder(name).also {
             validateName(name, "Field")
-            checkNotFinalized()
             it.setNativeStorage(
                 ColumnStorage.Native(
                     dialect = "postgres",
@@ -359,7 +349,6 @@ abstract class EntSchema(
         if (constraintName != null) {
             validateConstraintName(constraintName)
         }
-        checkNotFinalized()
         val builder = BelongsToBuilder<Target>(column, target, constraintName)
         builder.declarationOwner = this
         edgeBuilders.add(builder)
@@ -374,7 +363,6 @@ abstract class EntSchema(
     internal fun <Target : EntSchema> hasMany(
         target: KClass<Target>,
     ): HasManyBuilder<Target> = HasManyBuilder<Target>(target).also {
-        checkNotFinalized()
         it.declarationOwner = this
         edgeBuilders.add(it)
     }
@@ -387,7 +375,6 @@ abstract class EntSchema(
     internal fun <Target : EntSchema> hasOne(
         target: KClass<Target>,
     ): HasOneBuilder<Target> = HasOneBuilder<Target>(target).also {
-        checkNotFinalized()
         it.declarationOwner = this
         edgeBuilders.add(it)
     }
@@ -400,7 +387,6 @@ abstract class EntSchema(
     internal fun <Target : EntSchema> manyToMany(
         target: KClass<Target>,
     ): ManyToManyBuilder<Target> = ManyToManyBuilder<Target>(target).also {
-        checkNotFinalized()
         it.declarationOwner = this
         edgeBuilders.add(it)
     }
@@ -408,7 +394,6 @@ abstract class EntSchema(
     // ── Index builder methods ──────────────────────────────────────
 
     protected fun index(name: String, vararg fields: IndexableColumn): IndexBuilder {
-        checkNotFinalized()
         validateName(name, "Index")
         for (col in fields) {
             val owner = when (col) {
@@ -435,7 +420,6 @@ abstract class EntSchema(
      */
     @PublishedApi
     internal fun registerPostgresVectorIndex(name: String, field: IndexableColumn): IndexBuilder {
-        checkNotFinalized()
         validateName(name, "Index")
         val owner = when (field) {
             is FieldBuilder<*, *> -> field.declarationOwner
@@ -465,7 +449,6 @@ abstract class EntSchema(
         index(name, *fields)
 
     protected fun <M : EntMixin> include(factory: (EntMixin.Scope) -> M): M {
-        checkNotFinalized()
         val mixin = factory(EntMixin.Scope(this))
         validateMixinBindings(mixin)
         return mixin
@@ -541,21 +524,16 @@ abstract class EntSchema(
      * Resolve symbolic cross-schema references (KClass targets, KProperty1
      * inverse and through refs) against the canonical schema registry.
      * Must be called after all schemas are collected and before [fields],
-     * [edges], or [indexes] are accessed.
+     * [edges], or [indexes] are accessed. Each call resolves against the
+     * registry it is given.
      */
     fun finalize(registry: Map<KClass<out EntSchema>, EntSchema>) {
-        check(!isFinalized) { "Schema '${this::class.simpleName}' has already been finalized" }
         validateDeclarationBindings()
         for (edge in edgeBuilders) {
             edge.resolve(registry, this::class)
         }
         validateIndexDeclarationBindings()
         validateIndexIdColumns()
-        // Freeze all builders so mutations after finalization are rejected
-        for (field in fieldBuilders) { field.frozen = true }
-        for (edge in edgeBuilders) { edge.frozen = true }
-        for (index in indexBuilders) { index.frozen = true }
-        isFinalized = true
     }
 
     /**
@@ -776,8 +754,6 @@ abstract class EntSchema(
     }
 
     fun edges(): List<Edge> {
-        if (edgeBuilders.isEmpty()) return emptyList()
-        check(isFinalized) { "Schema '${this::class.simpleName}' must be finalized before accessing edges" }
         val built = edgeBuilders.map { it.build() }
         val seen = mutableSetOf<String>()
         for (edge in built) {

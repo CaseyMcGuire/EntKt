@@ -9,7 +9,6 @@ class IndexBuilder internal constructor(
     /** True when created via `postgresVectorIndex(...)` — gates `.hnsw()`/`.ivfflat()`. */
     private val isVectorIndex: Boolean = false,
 ) {
-    internal var frozen: Boolean = false
     internal var declarationOwner: EntSchema? = null
     internal var declarationName: String? = null
     internal var declarationMixinClass: KClass<*>? = null
@@ -19,7 +18,6 @@ class IndexBuilder internal constructor(
      * Ordinary `=` declarations retain the column-based helpers only.
      */
     operator fun provideDelegate(thisRef: Any?, property: KProperty<*>): IndexBuilder {
-        checkNotFrozen()
         declarationName = bindDeclarationName(
             property = property,
             kind = "Index",
@@ -35,18 +33,14 @@ class IndexBuilder internal constructor(
 
     operator fun getValue(thisRef: Any?, property: KProperty<*>): IndexBuilder = this
 
-    private fun checkNotFrozen() {
-        check(!frozen) { "Index cannot be modified after schema finalization" }
-    }
-
     private var unique: Boolean = false
     private var where: String? = null
     private var using: String? = null
     private var opclasses: List<String>? = null
     private var with: Map<String, String>? = null
 
-    fun unique(): IndexBuilder = apply { checkNotFrozen(); unique = true }
-    fun where(clause: String): IndexBuilder = apply { checkNotFrozen(); where = clause }
+    fun unique(): IndexBuilder = apply { unique = true }
+    fun where(clause: String): IndexBuilder = apply { where = clause }
 
     /**
      * Attach native index metadata (access method + per-column operator class +
@@ -56,7 +50,6 @@ class IndexBuilder internal constructor(
      */
     @PublishedApi
     internal fun setVectorIndex(using: String, opclasses: List<String>, with: Map<String, String>?) {
-        checkNotFrozen()
         require(isVectorIndex) {
             "Index '$name': .hnsw()/.ivfflat() is only valid on a postgresVectorIndex(...), not a plain index()"
         }

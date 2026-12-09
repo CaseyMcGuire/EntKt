@@ -3,7 +3,6 @@ package entkt.schema
 import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -44,14 +43,5 @@ class DateFieldTest {
         assertNull(closedOn.default)
         assertNull(closedOn.updateDefault)
         assertEquals(listOf("closed_on"), event.indexes().single().fields)
-    }
-
-    @Test
-    fun `date modifiers cannot change a finalized schema`() {
-        val event = Event()
-        event.finalize(mapOf(Event::class to event))
-
-        assertFailsWith<IllegalStateException> { event.startsOn.default(LocalDate.of(2026, 1, 1)) }
-        assertFailsWith<IllegalStateException> { event.calendar.closedOn.uniqueIndex() }
     }
 }

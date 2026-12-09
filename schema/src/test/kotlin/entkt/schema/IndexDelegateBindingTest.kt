@@ -67,21 +67,6 @@ class IndexDelegateBindingTest {
     }
 
     @Test
-    fun `named index builder cannot be rebound or modified after finalization`() {
-        class Record : EntSchema("records", clientName = "records") {
-            override val id = EntId.long()
-            val code by string("code")
-            val byCode by index("idx_code", code)
-        }
-
-        val schema = Record()
-        finalized(schema)
-        assertFailsWith<IllegalStateException> { schema.byCode.unique() }
-        assertFailsWith<IllegalStateException> { schema.byCode.where("true") }
-        assertFailsWith<IllegalStateException> { schema.byCode.provideDelegate(schema, Record::byCode) }
-    }
-
-    @Test
     fun `one index cannot bind two declaration names`() {
         val error = assertFailsWith<IllegalStateException> {
             object : EntSchema("records", clientName = "records") {
