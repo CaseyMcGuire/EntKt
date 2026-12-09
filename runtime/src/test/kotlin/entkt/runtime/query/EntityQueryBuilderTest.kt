@@ -227,14 +227,14 @@ class EntityQueryBuilderTest {
     }
 
     @Test
-    fun `framework compilation delegates through the same host guard and context`() {
+    fun `framework query resolution delegates through the same host guard and context`() {
         val host = RecordingHost()
         val predicate = Predicate.Leaf<Item>("active", Op.EQ, true)
         val query = ItemQuery(NoopDriver, host).where(predicate)
 
-        val compiled = query.compileEntityQuery(vc, ReadOperation.DELETE_CANDIDATES)
+        val resolvedQuery = query.resolveEntityQuery(vc, ReadOperation.DELETE_CANDIDATES)
 
-        assertEquals(listOf(predicate), compiled.predicates)
+        assertEquals(listOf(predicate), resolvedQuery.predicates)
         assertEquals(1, host.guardCalls)
         assertEquals(ReadOperation.DELETE_CANDIDATES, host.interceptorContexts.single().operation)
         assertSame(vc, host.interceptorContexts.single().viewerContext)

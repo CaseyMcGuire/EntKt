@@ -37,41 +37,39 @@ private const val EDGE_PREDICATE_MAX_DEPTH: Int = 32
 /**
  * Resolves one entity-query node into the immutable query executed by storage.
  *
- * The compilation pipeline is:
- *
- * 1. Recursively compile any traversal source and turn it into a bridge predicate.
+ * 1. Resolve any traversal source and turn it into a predicate on the target.
  * 2. Construct the interceptor context for the current entity and traversal path.
  * 3. Combine caller predicates with framework-owned structural predicates.
  * 4. Run entity interceptors followed by global interceptors.
- * 5. Recursively compile interceptor behavior inside edge predicates.
+ * 5. Apply target interceptors inside nested edge predicates.
  * 6. Return the completed [StorageQuerySpec].
  *
  * Selected relationships and junction discovery enter the same interceptor and
  * edge-predicate stages with their relationship context supplied explicitly.
  */
 @EntktInternal
-class ReadQueryCompiler<Viewer : Any>(
+class ReadQueryResolver<Viewer : Any>(
     private val driver: DatabaseDriver,
     private val registeredInterceptors: EntInterceptorsConfig<Viewer>,
 ) {
     /** Apply traversal and interceptor stages at every node in [query]. */
-    fun <Entity : EntEntity<*>> compile(
+    fun <Entity : EntEntity<*>> resolve(
         query: EntityQuery<Entity>,
         operation: ReadOperation,
         viewerContext: ViewerContext<Viewer>,
         lockMode: QueryLockMode = QueryLockMode.None,
     ): StorageQuerySpec<Entity> {
-        val compiledNode = compileQueryNode(query, operation, viewerContext, lockMode)
-        return compiledNode.query
+        val resolvedNode = resolveQueryNode(query, operation, viewerContext, lockMode)
+        return resolvedNode.query
     }
 
-    /** Compile one selected edge target with its relationship and traversal context. */
-    internal fun <Entity : EntEntity<*>> compileSelectedEdge(
+    /** Resolve one selected edge target with its relationship and traversal context. */
+    internal fun <Entity : EntEntity<*>> resolveSelectedEdge(
         query: EntityQuery<Entity>,
         context: RelationshipReadContext<Viewer>,
         structuralPredicates: List<Predicate<Entity>>,
         structuralSingleBindTransport: Boolean = false,
-    ): StorageQuerySpec<Entity> = compileRelatedNode(
+    ): StorageQuerySpec<Entity> = resolveRelatedNode(
         entity = query.entity,
         callerPredicates = query.predicates,
         orderBy = query.orderBy,
@@ -84,14 +82,14 @@ class ReadQueryCompiler<Viewer : Any>(
         structuralSingleBindTransport = structuralSingleBindTransport,
     )
 
-    /** Compile a selected relationship target constrained to the discovered target keys. */
-    internal fun <Entity : EntEntity<*>> compileRelationshipTargetQuery(
+    /** Resolve a selected relationship target constrained to the discovered target keys. */
+    internal fun <Entity : EntEntity<*>> resolveRelationshipTargetQuery(
         query: EntityQuery<Entity>,
         targetColumn: String,
         targetKeys: Collection<*>,
         context: RelationshipReadContext<Viewer>,
         structuralSingleBindTransport: Boolean = false,
-    ): StorageQuerySpec<Entity> = compileSelectedEdge(
+    ): StorageQuerySpec<Entity> = resolveSelectedEdge(
         query = query,
         context = context,
         structuralPredicates = listOf(
@@ -100,12 +98,12 @@ class ReadQueryCompiler<Viewer : Any>(
         structuralSingleBindTransport = structuralSingleBindTransport,
     )
 
-    /** Compile the junction-discovery read for a selected many-to-many edge. */
-    internal fun <Entity : EntEntity<*>> compileJunction(
+    /** Resolve the junction-discovery read for a selected many-to-many edge. */
+    internal fun <Entity : EntEntity<*>> resolveJunctionQuery(
         entity: EntityMapping<Entity>,
         context: RelationshipReadContext<Viewer>,
         structuralPredicates: List<Predicate<Entity>>,
-    ): StorageQuerySpec<Entity> = compileRelatedNode(
+    ): StorageQuerySpec<Entity> = resolveRelatedNode(
         entity = entity,
         callerPredicates = emptyList(),
         orderBy = emptyList(),
@@ -118,7 +116,7 @@ class ReadQueryCompiler<Viewer : Any>(
         structuralSingleBindTransport = false,
     )
 
-    private fun <Entity : EntEntity<*>> compileRelatedNode(
+    private fun <Entity : EntEntity<*>> resolveRelatedNode(
         entity: EntityMapping<Entity>,
         callerPredicates: List<Predicate<Entity>>,
         orderBy: List<OrderField<Entity>>,
@@ -146,7 +144,7 @@ class ReadQueryCompiler<Viewer : Any>(
             path = immutablePath(context.interceptorPath),
             flags = emptySet(),
         )
-        return compileStorageQuery(
+        return resolveStorageQuery(
             entity = entity,
             callerPredicates = callerPredicates,
             orderBy = effectiveOrder,
@@ -160,13 +158,13 @@ class ReadQueryCompiler<Viewer : Any>(
         )
     }
 
-    /** Resolve traversal context, then compile this node. Source compilation never inherits [lockMode]. */
-    private fun <Entity : EntEntity<*>> compileQueryNode(
+    /** Resolve this node and its traversal context. [lockMode] applies only to this node. */
+    private fun <Entity : EntEntity<*>> resolveQueryNode(
         query: EntityQuery<Entity>,
         operation: ReadOperation,
         viewerContext: ViewerContext<Viewer>,
         lockMode: QueryLockMode = QueryLockMode.None,
-    ): CompiledQueryNode<Viewer, Entity> {
+    ): ResolvedQueryNode<Viewer, Entity> {
         val traversal = resolveTraversal(query, viewerContext)
         val context = QueryContext(
             viewerContext = viewerContext,
@@ -179,7 +177,7 @@ class ReadQueryCompiler<Viewer : Any>(
             flags = emptySet(),
             lockMode = lockMode,
         )
-        val queryForStorage = compileStorageQuery(
+        val queryForStorage = resolveStorageQuery(
             entity = query.entity,
             callerPredicates = query.predicates,
             orderBy = query.orderBy,
@@ -190,7 +188,7 @@ class ReadQueryCompiler<Viewer : Any>(
             initialAnnotations = traversal?.annotations ?: emptyMap(),
             context = context,
         )
-        return CompiledQueryNode(queryForStorage, context)
+        return ResolvedQueryNode(queryForStorage, context)
     }
 
     /** Resolve a chained query source into its storage bridge and interceptor context. */
@@ -208,7 +206,7 @@ class ReadQueryCompiler<Viewer : Any>(
         viewerContext: ViewerContext<Viewer>,
     ): ResolvedTraversal<Target> {
         val typedSource = source as QuerySource.Traversal<EntEntity<*>, Target>
-        val sourceNode = compileQueryNode(
+        val sourceNode = resolveQueryNode(
             typedSource.source,
             ReadOperation.EDGE_TRAVERSAL,
             viewerContext,
@@ -252,8 +250,8 @@ class ReadQueryCompiler<Viewer : Any>(
         )
     }
 
-    /** Build one storage query, run its interceptors, and compile nested edge predicates. */
-    private fun <Entity : EntEntity<*>> compileStorageQuery(
+    /** Build one storage query, run its interceptors, and resolve nested edge predicates. */
+    private fun <Entity : EntEntity<*>> resolveStorageQuery(
         entity: EntityMapping<Entity>,
         callerPredicates: List<Predicate<Entity>>,
         orderBy: List<OrderField<Entity>>,
@@ -399,7 +397,7 @@ class ReadQueryCompiler<Viewer : Any>(
             as? EdgeMapping<Source, EntEntity<*>>
             ?: return predicate
         val inner = predicate.inner as Predicate<EntEntity<*>>
-        val targetQuery = compileEdgePredicateTarget(
+        val targetQuery = resolveEdgePredicateTarget(
             edge,
             listOf(inner),
             context,
@@ -420,7 +418,7 @@ class ReadQueryCompiler<Viewer : Any>(
         val edge = entity.edgeByStorageName(predicate.edge)
             as? EdgeMapping<Source, EntEntity<*>>
             ?: return predicate
-        val targetQuery = compileEdgePredicateTarget(edge, emptyList(), context)
+        val targetQuery = resolveEdgePredicateTarget(edge, emptyList(), context)
         edgeAnnotations.putAll(targetQuery.annotations)
         val combined = targetQuery.predicates.reduceOrNull(Predicate<EntEntity<*>>::and)
         return if (combined == null) {
@@ -430,7 +428,7 @@ class ReadQueryCompiler<Viewer : Any>(
         }
     }
 
-    private fun <Source : EntEntity<*>, Target : EntEntity<*>> compileEdgePredicateTarget(
+    private fun <Source : EntEntity<*>, Target : EntEntity<*>> resolveEdgePredicateTarget(
         edge: EdgeMapping<Source, Target>,
         predicates: List<Predicate<Target>>,
         parentContext: QueryContext<Viewer>,
@@ -453,7 +451,7 @@ class ReadQueryCompiler<Viewer : Any>(
             path = immutablePath(parentContext.path + step),
             flags = emptySet(),
         )
-        return compileStorageQuery(
+        return resolveStorageQuery(
             entity = edge.target,
             callerPredicates = predicates,
             orderBy = emptyList(),
@@ -484,7 +482,7 @@ class ReadQueryCompiler<Viewer : Any>(
         val path: List<EdgeStep>,
     )
 
-    private data class CompiledQueryNode<Viewer : Any, Entity : EntEntity<*>>(
+    private data class ResolvedQueryNode<Viewer : Any, Entity : EntEntity<*>>(
         val query: StorageQuerySpec<Entity>,
         val context: QueryContext<Viewer>,
     )

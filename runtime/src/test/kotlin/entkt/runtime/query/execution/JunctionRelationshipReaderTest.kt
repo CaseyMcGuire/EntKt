@@ -199,7 +199,7 @@ class JunctionRelationshipReaderTest {
     }
 
     @Test
-    fun `empty source batch still compiles both interceptor stages without database reads`() {
+    fun `empty source batch runs both interceptor stages without database reads`() {
         val driver = RowsDriver(rows = emptyMap())
         val contexts = mutableListOf<QueryContext<TestViewer>>()
         val reader = reader(driver, contexts)
@@ -234,7 +234,7 @@ class JunctionRelationshipReaderTest {
         }
         return JunctionRelationshipReader(
             driver = driver,
-            queryCompiler = ReadQueryCompiler(
+            queryResolver = ReadQueryResolver(
                 driver = driver,
                 registeredInterceptors = interceptors,
             ),

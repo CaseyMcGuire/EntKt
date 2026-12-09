@@ -93,7 +93,7 @@ class QueryGeneratorTest {
             "fun all(",
             "fun firstOrNull(",
             "fun readOne(",
-            "fun compileEntityQuery(",
+            "fun resolveEntityQuery(",
             "_readQueryExecutor",
             "requireClient(",
         )) {
@@ -104,8 +104,8 @@ class QueryGeneratorTest {
         assert(!output.contains("RootQueryRequest")) {
             "root reads should not allocate an argument-bundling request object\n$output"
         }
-        assert(!output.contains("private val _queryCompiler")) {
-            "generated queries should not assemble query-compilation dependencies\n$output"
+        assert(!output.contains("ReadQueryResolver")) {
+            "the runtime should own the read query resolver\n$output"
         }
         assert(!output.contains("private val _graphLoader")) {
             "generated queries should not construct graph loaders separately\n$output"
@@ -120,7 +120,7 @@ class QueryGeneratorTest {
             "privacy-context capture should be a named loader dependency\n$output"
         }
         assert(!output.contains("GeneratedRootQueryPreparation")) {
-            "root query compilation should be owned by the runtime loader\n$output"
+            "root query resolution should be owned by the runtime loader\n$output"
         }
         assert(!output.contains("GeneratedLoadPrivacyEvaluator")) {
             "root LOAD privacy should use a configured runtime evaluator instead of a generated type\n$output"

@@ -127,12 +127,12 @@ abstract class EntityQueryBuilder<
         )
     }
 
-    /** Compile this builder's captured shape for a framework-owned storage operation. */
+    /** Resolve this builder's captured shape for a framework-owned storage operation. */
     @EntktInternal
-    fun compileEntityQuery(
+    fun resolveEntityQuery(
         viewerContext: ViewerContext<Viewer>,
         operation: ReadOperation,
-    ): StorageQuerySpec<Entity> = requireReadQueryExecutor().compileEntityQuery(
+    ): StorageQuerySpec<Entity> = requireReadQueryExecutor().resolveEntityQuery(
         viewerContext = viewerContext,
         query = captureEntityQuery(),
         operation = operation,

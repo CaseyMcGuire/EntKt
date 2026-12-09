@@ -235,7 +235,6 @@ private val FIXED_QUERY_PROPERTIES: List<String> = listOf(
 private val FIXED_QUERY_FUNCTIONS: List<String> = listOf(
     "all",
     "captureEntityQuery",
-    "compileEntityQuery",
     "configure",
     "configureQuery",
     "firstOrNull",
@@ -243,6 +242,7 @@ private val FIXED_QUERY_FUNCTIONS: List<String> = listOf(
     "offset",
     "orderBy",
     "readOne",
+    "resolveEntityQuery",
     "newQuery",
     "traversalQuery",
     "whereAllForInternalUse",

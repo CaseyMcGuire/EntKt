@@ -4,8 +4,8 @@
 
 Possible future feature. This is not implemented.
 
-Read interceptors and runtime query compilation already own the effective
-query shape. The old generated per-terminal `explain*` family has since been
+The read query resolver applies interceptors to produce the effective query
+shape. The old generated per-terminal `explain*` family has since been
 removed. This note retains execution tracing, SQL/plan diagnostics, query-count
 estimates, and loader diagnostics as future work; it must not assume those old
 terminal names still exist.
@@ -59,10 +59,9 @@ query execution strategy.
 
 ## Implemented Baseline
 
-Read interceptors and `ReadQueryCompiler` produce the effective storage query
-used by runtime reads. A future
-inspection API should consume current immutable query descriptions and reuse
-compilation semantics rather than restore removed terminal aliases.
+`ReadQueryResolver` produces the effective storage query used by runtime reads.
+A future inspection API should use the same resolver and the current immutable
+query descriptions. The old terminal aliases have been removed.
 
 Set-based nested loading and native direct to-many windows are implemented.
 [Remaining eager-loader work](set-based-eager-graph-loader.md) concerns native
@@ -75,7 +74,7 @@ then provide query-count estimates only when supported by the runtime plan.
 Neither estimates nor a public query-plan wrapper are claimed as current API.
 
 Future diagnostics can add a richer machine-readable wrapper around the
-compiled query description:
+resolved query description.
 
 ```kotlin
 data class QueryDiagnostics(
@@ -113,9 +112,8 @@ trace.privacyChecks
 trace.interceptorApplications
 ```
 
-Separate dry-run inspection from runtime tracing: inspection describes a
-compiled query without executing storage reads, while tracing records actual
-driver calls, callback-issued queries, batches, and future loader cache hits.
+Dry-run inspection describes a resolved query before execution. Runtime tracing
+records actual driver calls, callback-issued queries, batches, and future loader cache hits.
 The public inspection method and plan types remain design choices.
 
 ## Query Logging
@@ -250,7 +248,7 @@ See [Request-Scoped Entity Loading](request-scoped-entity-loading.md).
 
 ## Interceptor Diagnostics
 
-Runtime compilation already applies interceptor predicates. Future diagnostics
+The read query resolver already applies interceptor predicates. Future diagnostics
 and execution tracing should expose which interceptors ran and what they
 changed:
 
@@ -278,7 +276,7 @@ Future SQL visibility semantics belong to
 
 Before implementation, add tests for:
 
-- diagnostics reuse runtime query compilation and match executed predicates
+- diagnostics reuse runtime query resolution and match executed predicates
 - inspection uses current row-terminal shapes without restoring removed aliases
 - eager-load diagnostics report the expected generated batch reads
 - interceptor attribution appears in diagnostics and runtime traces

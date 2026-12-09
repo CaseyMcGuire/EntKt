@@ -16,21 +16,21 @@ import entkt.runtime.query.ToManyEdgeMapping
 /**
  * Loads one many-to-many relationship through its junction entity.
  *
- * The reader compiles and reads junction memberships, discovers and loads the
+ * The reader resolves the junction query, reads memberships, discovers and loads the
  * selected targets, correlates targets to every source in target-query order,
  * applies each source's relationship window, and retains the correlation until
  * graph evaluation returns the privacy-checked target batch for attachment.
  *
  * Junction rows run the `EAGER_JUNCTION` interceptor lifecycle but intentionally do not undergo
- * junction-entity LOAD privacy. The discovered target entities run the normal selected-edge
- * compilation and are returned to the graph evaluator for target LOAD privacy and recursion.
+ * junction-entity LOAD privacy. The reader resolves the query for the discovered targets
+ * and returns them to the graph evaluator for target LOAD privacy and recursion.
  *
  * @property driver database driver used for junction discovery and target reads.
- * @property queryCompiler compiler that applies the appropriate interceptor context to each read.
+ * @property queryResolver applies the appropriate interceptor context to each read.
  */
 internal class JunctionRelationshipReader<Viewer : Any>(
     private val driver: DatabaseDriver,
-    private val queryCompiler: ReadQueryCompiler<Viewer>,
+    private val queryResolver: ReadQueryResolver<Viewer>,
 ) {
     /**
      * Loads and correlates one junction-backed selected relationship.
@@ -71,8 +71,8 @@ internal class JunctionRelationshipReader<Viewer : Any>(
             context = context,
         )
 
-        // Compile and read all discovered targets in the selected target query's order.
-        val targetQuery = queryCompiler.compileRelationshipTargetQuery(
+        // Resolve the target query and read the discovered targets in its order.
+        val targetQuery = queryResolver.resolveRelationshipTargetQuery(
             query = selection.target,
             targetColumn = "id",
             targetKeys = junctionRead.targetKeys,
@@ -147,7 +147,7 @@ internal class JunctionRelationshipReader<Viewer : Any>(
         sourceKeys: List<SourceKey>,
         context: RelationshipReadContext<Viewer>,
     ): JunctionRead<SourceKey, TargetKey> {
-        val junctionQuery = queryCompiler.compileJunction(
+        val junctionQuery = queryResolver.resolveJunctionQuery(
             entity = storage.junctionEntity,
             context = context,
             structuralPredicates = listOf(

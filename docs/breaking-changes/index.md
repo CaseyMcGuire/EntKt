@@ -29,6 +29,12 @@ above it.
 
 ## Unreleased
 
+- **Rename `ReadQueryCompiler` to `ReadQueryResolver`** (`runtime`)
+  The opt-in runtime API now uses `resolve` for preparing a read for storage.
+  _Migration:_ Replace `ReadQueryCompiler.compile(...)` with
+  `ReadQueryResolver.resolve(...)`. On `EntityQueryBuilder` and `ReadQueryExecutor`,
+  replace `compileEntityQuery(...)` with `resolveEntityQuery(...)`.
+
 - **Remove the `schemaNames` parameter of `computeEdgeFks`** (`codegen`)
   `computeEdgeFks(schema, schemaNames)` is now `computeEdgeFks(schema)`. The
   map from schema to entity name is gone: an edge's target is always named

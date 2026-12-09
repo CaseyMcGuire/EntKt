@@ -122,7 +122,7 @@ class DeleteManyMutationOperation<Viewer : Any, RuleClient : EntRuleClient, Enti
         return deletedIdSnapshot.size
     }
 
-    /** Compile and execute one raw DELETE_CANDIDATES query without applying LOAD privacy. */
+    /** Resolve and execute one raw DELETE_CANDIDATES query without applying LOAD privacy. */
     private fun selectMany(
         execution: MutationExecution,
         viewerContext: ViewerContext<Viewer>,
@@ -137,7 +137,7 @@ class DeleteManyMutationOperation<Viewer : Any, RuleClient : EntRuleClient, Enti
             offset = null,
             edges = emptyList(),
         )
-        val querySpec = readQueryExecutor.compileEntityQuery(
+        val querySpec = readQueryExecutor.resolveEntityQuery(
             viewerContext = viewerContext,
             query = query,
             operation = ReadOperation.DELETE_CANDIDATES,

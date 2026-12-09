@@ -20,7 +20,7 @@ import java.util.concurrent.CancellationException
  * Runs every terminal over a captured entity query.
  *
  * This is the single runtime entry point generated queries construct. It owns the
- * shared query compilation and entity-graph loading so generated code
+ * shared query resolution and entity-graph loading so generated code
  * does not assemble or coordinate read execution itself.
  */
 @EntktInternal
@@ -28,13 +28,13 @@ class ReadQueryExecutor<Viewer : Any, Entity : EntEntity<*>>(
     private val driver: DatabaseDriver,
     private val executionHost: ReadQueryExecutionHost<Viewer>,
 ) {
-    private val queryCompiler = ReadQueryCompiler(
+    private val queryResolver = ReadQueryResolver(
         driver = driver,
         registeredInterceptors = executionHost.entityInterceptors,
     )
 
     private val entityGraphLoader = EntityGraphLoader(
-        storage = DatabaseGraphStorage(driver, queryCompiler),
+        storage = DatabaseGraphStorage(driver, queryResolver),
         loadPrivacyDispatcher = executionHost,
     )
 
@@ -113,13 +113,13 @@ class ReadQueryExecutor<Viewer : Any, Entity : EntEntity<*>>(
         }
     }
 
-    /** Compile a captured entity query for a framework-owned storage operation. */
-    fun compileEntityQuery(
+    /** Resolve a captured entity query for a framework-owned storage operation. */
+    fun resolveEntityQuery(
         viewerContext: ViewerContext<Viewer>,
         query: EntityQuery<Entity>,
         operation: ReadOperation,
     ): StorageQuerySpec<Entity> {
         executionHost.checkReadExecution()
-        return queryCompiler.compile(query, operation, viewerContext)
+        return queryResolver.resolve(query, operation, viewerContext)
     }
 }

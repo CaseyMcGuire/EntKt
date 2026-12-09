@@ -402,8 +402,8 @@ public class EntInterceptorsConfig<Viewer : Any> public constructor() {
     }
 
     /**
-     * Used by generated read compilation to obtain the configured
-     * entity chain. The unchecked cast here is the other half
+     * Supplies the read query resolver with the configured entity
+     * interceptors. The unchecked cast here is the other half
      * of the soundness boundary established at [addEntity];
      * `@EntktInternal` keeps it off the application-callable
      * surface.

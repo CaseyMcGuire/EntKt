@@ -225,7 +225,7 @@ internal class ClientGenerator(
             }
                 // Interceptor registrations copied at client construction
                 // and shared unchanged with transaction clients.
-                // Runtime query compilation reads this value at each terminal.
+                // The read query resolver uses this configuration at each terminal.
                 //
                 // Marked `@EntktInternal` so same-module application
                 // code can't reach the raw EntInterceptorsConfig and

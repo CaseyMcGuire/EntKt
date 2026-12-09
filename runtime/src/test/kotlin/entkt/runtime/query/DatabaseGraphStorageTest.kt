@@ -17,7 +17,7 @@ import entkt.runtime.entity.EntityMapping
 import entkt.runtime.privacy.ViewerContext
 import entkt.runtime.privacy.TestViewer
 import entkt.runtime.query.execution.DatabaseGraphStorage
-import entkt.runtime.query.execution.ReadQueryCompiler
+import entkt.runtime.query.execution.ReadQueryResolver
 import entkt.runtime.query.execution.RelationshipReadContext
 import entkt.runtime.result.EntDatabaseConflictException
 import kotlin.reflect.KClass
@@ -492,7 +492,7 @@ class DatabaseGraphStorageTest {
         interceptors: EntInterceptorsConfig<TestViewer> = EntInterceptorsConfig<TestViewer>(),
     ): DatabaseGraphStorage<TestViewer> = DatabaseGraphStorage(
         driver = driver,
-        queryCompiler = ReadQueryCompiler(
+        queryResolver = ReadQueryResolver(
             driver = driver,
             registeredInterceptors = interceptors,
         ),

@@ -262,16 +262,16 @@ class EntityRepositoryTest {
                 val predicates = listOf(Predicate.Leaf<Widget>("name", Op.EQ, "one"))
                 val filtered = query.where(predicates.single())
 
-                val compiled = filtered.compileEntityQuery(viewerContext, ReadOperation.DELETE_CANDIDATES)
+                val resolvedQuery = filtered.resolveEntityQuery(viewerContext, ReadOperation.DELETE_CANDIDATES)
 
-                assertEquals(predicates, compiled.predicates)
+                assertEquals(predicates, resolvedQuery.predicates)
                 assertEquals(listOf(ReadOperation.DELETE_CANDIDATES), fixture.readOperations)
                 assertTrue(fixture.readViewers.isEmpty())
                 val failure = IllegalStateException("read scope ended")
                 fixture.readFailure = failure
 
                 assertSame(failure, assertFailsWith<IllegalStateException> {
-                    query.compileEntityQuery(viewerContext, ReadOperation.DELETE_CANDIDATES)
+                    query.resolveEntityQuery(viewerContext, ReadOperation.DELETE_CANDIDATES)
                 })
                 assertEquals(listOf(ReadOperation.DELETE_CANDIDATES), fixture.readOperations)
             }

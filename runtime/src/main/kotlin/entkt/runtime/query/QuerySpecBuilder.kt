@@ -8,7 +8,7 @@ import entkt.query.QueryFlag
 import entkt.runtime.result.EntQueryRejectedException
 
 /**
- * Mutable query state used by the read compiler while it runs interceptors.
+ * Mutable query state used by the read query resolver while it runs interceptors.
  *
  * Caller, framework-structural, and interceptor predicates remain separately
  * attributed so interceptor scopes can expose accurate [QueryShape] and
@@ -25,7 +25,7 @@ public class QuerySpecBuilder<E : Any> public constructor(
     structuralPredicates: List<Predicate<E>>,
     /**
      * The effective ordering storage will execute. For selected relationships,
-     * the read compiler appends primary-key ordering as a stable tie-breaker
+     * the read query resolver appends primary-key ordering as a stable tie-breaker
      * before running interceptors. Otherwise this equals [callerOrderBy].
      */
     orderBy: List<OrderField<E>>,
@@ -41,7 +41,7 @@ public class QuerySpecBuilder<E : Any> public constructor(
      */
     callerOrderBy: List<OrderField<E>> = orderBy,
     /**
-     * The driver's bind-capacity gate supplied by the read compiler. Invoked
+     * The driver's bind-capacity gate supplied by the read query resolver. Invoked
      * with the running conservative minimum bind count (summed O(1)
      * `IN`-operand sizes via
      * [entkt.runtime.driver.minimumBindParameters]) immediately
@@ -259,7 +259,7 @@ public class QuerySpecBuilder<E : Any> public constructor(
  * gaining access to interceptor mutation APIs.
  *
  * Typed in `E`: every layer above the
- * storage call carries the entity scope through. The compiled query's
+ * storage call carries the entity scope through. The resolved query's
  * `query.predicates: List<Predicate<E>>` flows into
  * `driver.query(table, query.predicates, ...)` through the
  * `List<out T>` variance — the driver method takes
@@ -276,7 +276,7 @@ public data class StorageQuerySpec<E : Any> public constructor(
      * [structuralPredicateCount] are framework structural predicates
      * (by-id leaves, traversal bridges, eager relationship `IN`s),
      * and the remainder are interceptor contributions. [QuerySpecBuilder.build]
-     * produces this order from the builder's tagged buckets. The read compiler
+     * produces this order from the builder's tagged buckets. The read query resolver
      * rewrites edge-predicate trees positionally, so
      * the slices stay valid on a positionally-mapped `copy`.
      */
@@ -487,7 +487,7 @@ internal class GlobalInterceptScopeImpl(
 }
 
 /**
- * A registered interceptor plus its stable name. The read compiler evaluates
+ * A registered interceptor plus its stable name. The read query resolver evaluates
  * registrations in the order supplied by [EntInterceptors].
  */
 @ConsistentCopyVisibility

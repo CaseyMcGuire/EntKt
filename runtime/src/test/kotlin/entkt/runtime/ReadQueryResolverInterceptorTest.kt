@@ -14,7 +14,7 @@ import entkt.runtime.query.RegisteredInterceptor
 import entkt.runtime.query.QueryInterceptor
 import entkt.runtime.query.StorageQuerySpec
 import entkt.runtime.query.EntInterceptorsConfig
-import entkt.runtime.query.execution.ReadQueryCompiler
+import entkt.runtime.query.execution.ReadQueryResolver
 import entkt.runtime.result.EntQueryRejectedException
 
 import entkt.query.Op
@@ -34,16 +34,16 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /**
- * Coverage for the query-compilation stage that runs the interceptor chain
+ * Coverage for the query resolver running the interceptor chain
  * against a [QuerySpecBuilder], plus the live-vs-snapshot behavior
  * of `scope.shape`, the attribution buckets, and the
  * `scope.reject(...)` short-circuit.
  */
-class ReadQueryCompilerInterceptorTest {
+class ReadQueryResolverInterceptorTest {
 
     private class Post
 
-    private val queryCompiler = ReadQueryCompiler(
+    private val queryResolver = ReadQueryResolver(
         driver = NoopDriver,
         registeredInterceptors = EntInterceptorsConfig<TestViewer>(),
     )
@@ -82,7 +82,7 @@ class ReadQueryCompilerInterceptorTest {
         entityInterceptors: List<RegisteredInterceptor<TestViewer, Entity>>,
         globalInterceptors: List<RegisteredGlobalInterceptor<TestViewer>>,
     ) {
-        queryCompiler.runInterceptors(
+        queryResolver.runInterceptors(
             builder = builder,
             context = context,
             entityName = entity,

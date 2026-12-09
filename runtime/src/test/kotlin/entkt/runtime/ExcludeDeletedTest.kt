@@ -11,7 +11,7 @@ import entkt.runtime.privacy.ViewerContext
 import entkt.runtime.query.QueryContext
 import entkt.runtime.query.QuerySpecBuilder
 import entkt.runtime.query.EntInterceptorsConfig
-import entkt.runtime.query.execution.ReadQueryCompiler
+import entkt.runtime.query.execution.ReadQueryResolver
 
 import entkt.query.Op
 import entkt.query.OrderField
@@ -22,7 +22,7 @@ import kotlin.test.assertTrue
 
 /**
  * Unit coverage for [ExcludeDeleted]. Exercises the interceptor
- * directly through query compilation — the soft-delete
+ * directly through the query resolver — the soft-delete
  * convention's end-to-end behavior on real reads is covered by the
  * Postgres-backed integration test elsewhere.
  */
@@ -30,7 +30,7 @@ class ExcludeDeletedTest {
 
     private class Post
 
-    private val queryCompiler = ReadQueryCompiler(
+    private val queryResolver = ReadQueryResolver(
         driver = NoopDriver,
         registeredInterceptors = EntInterceptorsConfig<TestViewer>(),
     )
@@ -61,7 +61,7 @@ class ExcludeDeletedTest {
         interceptor: ExcludeDeleted<Post>,
         queryBuilder: QuerySpecBuilder<Post> = builder(),
     ): StorageQuerySpec<Post> {
-        queryCompiler.runInterceptors(
+        queryResolver.runInterceptors(
             builder = queryBuilder,
             context = rootContext(),
             entityName = "Post",

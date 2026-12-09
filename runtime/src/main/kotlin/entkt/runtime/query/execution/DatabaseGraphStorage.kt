@@ -24,7 +24,7 @@ import entkt.runtime.query.ToOneEdgeMapping
 /**
  * Reads root entities and selected relationships from the database for entity-graph evaluation.
  *
- * This class owns the database-facing portion of graph loading. It compiles each captured
+ * This class owns the database-facing portion of graph loading. It resolves each captured
  * [EntityQuery], executes set-based reads through [driver], decodes rows, and preserves the
  * correlation between every source entity and its loaded targets. It does not evaluate LOAD
  * privacy or recursively load target subgraphs; instead, relationship reads return a
@@ -35,17 +35,17 @@ import entkt.runtime.query.ToOneEdgeMapping
  * [JunctionRelationshipReader] because junction discovery is a distinct two-read algorithm with
  * its own interceptor lifecycle.
  *
- * @property driver database driver used to execute compiled storage queries.
- * @property queryCompiler compiler that applies traversal and interceptor behavior to each read.
+ * @property driver database driver used to execute storage queries.
+ * @property queryResolver resolves traversals and applies interceptors for each read.
  */
 internal class DatabaseGraphStorage<Viewer : Any>(
     private val driver: DatabaseDriver,
-    private val queryCompiler: ReadQueryCompiler<Viewer>,
+    private val queryResolver: ReadQueryResolver<Viewer>,
 ) : GraphStorage<Viewer> {
-    private val junctionRelationshipReader = JunctionRelationshipReader(driver, queryCompiler)
+    private val junctionRelationshipReader = JunctionRelationshipReader(driver, queryResolver)
 
     /**
-     * Compiles and executes the root node of an entity query.
+     * Resolves and executes the root node of an entity query.
      *
      * [maximumRows] is an internal terminal bound, such as the single-row bound used by
      * `firstOrNull`. It can only tighten the limit captured in [query]. The returned
@@ -65,7 +65,7 @@ internal class DatabaseGraphStorage<Viewer : Any>(
         viewerContext: ViewerContext<Viewer>,
         lockMode: QueryLockMode,
     ): List<Entity> {
-        val queryForStorage = queryCompiler.compile(query, operation, viewerContext, lockMode)
+        val queryForStorage = queryResolver.resolve(query, operation, viewerContext, lockMode)
         val storageLimit = maximumRows?.let { maximum ->
             minOf(maximum, queryForStorage.limit ?: maximum)
         } ?: queryForStorage.limit
@@ -87,7 +87,7 @@ internal class DatabaseGraphStorage<Viewer : Any>(
      * targets after privacy and recursive graph evaluation, then restores the original per-source
      * grouping and relationship order.
      *
-     * Query compilation still occurs for an empty [sources] batch so interceptor behavior does not
+     * Query resolution still occurs for an empty [sources] batch so interceptor behavior does not
      * depend on whether a preceding database read happened to return rows.
      *
      * @param selection selected edge and recursively captured target query.
@@ -135,7 +135,7 @@ internal class DatabaseGraphStorage<Viewer : Any>(
         val edge = selection.edge as? ToOneEdgeMapping<Source, Target>
             ?: error("Foreign-key-on-source edge '${selection.edge.name}' must be to-one")
         val targetKeys = sources.mapNotNull(storage.sourceForeignKey).distinct()
-        val targetQuery = queryCompiler.compileRelationshipTargetQuery(
+        val targetQuery = queryResolver.resolveRelationshipTargetQuery(
             query = selection.target,
             targetColumn = storage.targetColumn,
             targetKeys = targetKeys,
@@ -197,7 +197,7 @@ internal class DatabaseGraphStorage<Viewer : Any>(
         sourceKeys: List<Any>,
         context: RelationshipReadContext<Viewer>,
     ): LoadedRelationship<Source, Target> {
-        val targetQuery = queryCompiler.compileRelationshipTargetQuery(
+        val targetQuery = queryResolver.resolveRelationshipTargetQuery(
             query = selection.target,
             targetColumn = storage.targetColumn,
             targetKeys = sourceKeys,
@@ -233,7 +233,7 @@ internal class DatabaseGraphStorage<Viewer : Any>(
         context: RelationshipReadContext<Viewer>,
     ): LoadedRelationship<Source, Target> {
         val capability = driver.directToManyWindowCapability()
-        val targetQuery = queryCompiler.compileRelationshipTargetQuery(
+        val targetQuery = queryResolver.resolveRelationshipTargetQuery(
             query = selection.target,
             targetColumn = storage.targetColumn,
             targetKeys = sourceKeys,
@@ -299,7 +299,7 @@ internal class DatabaseGraphStorage<Viewer : Any>(
         )
     }
 
-    /** Execute a compiled storage query and decode its bounded result rows. */
+    /** Execute a resolved storage query and decode its bounded result rows. */
     private fun <Entity : EntEntity<*>> readEntities(
         entity: EntityMapping<Entity>,
         query: StorageQuerySpec<Entity>,
