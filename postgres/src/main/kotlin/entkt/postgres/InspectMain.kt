@@ -1,12 +1,12 @@
 package entkt.postgres
 
 import entkt.codegen.ExplainedSchemaGraph
-import entkt.codegen.SchemaInput
 import entkt.codegen.SchemaInspector
 import entkt.codegen.buildEntitySchemas
 import entkt.codegen.collectSchemas
 import entkt.migrations.MigrationOp
 import entkt.migrations.NormalizedSchema
+import entkt.schema.EntSchema
 import java.io.File
 
 /**
@@ -96,7 +96,7 @@ fun main(args: Array<String>) {
  * reference tables not included in the output. A warning header is
  * printed so the user knows the DDL is not directly runnable.
  */
-private fun renderSql(graph: ExplainedSchemaGraph, schemas: List<SchemaInput>, filtered: Boolean) {
+private fun renderSql(graph: ExplainedSchemaGraph, schemas: List<EntSchema>, filtered: Boolean) {
     if (filtered) {
         println("-- NOTE: --filter is active; output may reference tables not shown here.")
         println("-- This is a partial DDL excerpt, not a runnable migration.")

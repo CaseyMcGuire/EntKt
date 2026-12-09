@@ -10,7 +10,7 @@ import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
 import com.squareup.kotlinpoet.TypeSpec
 import com.squareup.kotlinpoet.TypeVariableName
 import com.squareup.kotlinpoet.STAR
-import entkt.codegen.SchemaInput
+import entkt.codegen.entityName
 import entkt.codegen.kotlinpoet.annotation
 import entkt.codegen.kotlinpoet.codeBlock
 import entkt.codegen.kotlinpoet.function
@@ -19,6 +19,7 @@ import entkt.codegen.kotlinpoet.kotlinFile
 import entkt.codegen.kotlinpoet.parameter
 import entkt.codegen.kotlinpoet.property
 import entkt.codegen.metadata.viewerContextType
+import entkt.schema.EntSchema
 
 private val PRIVACY_EVALUATION = ClassName("entkt.runtime.privacy", "PrivacyEvaluation")
 private val LIST = ClassName("kotlin.collections", "List")
@@ -55,7 +56,7 @@ internal class ReadRuntimeGenerator(
 ) {
     private val viewerContext = viewerContextType(viewer)
 
-    fun generate(schemas: List<SchemaInput>): FileSpec {
+    fun generate(schemas: List<EntSchema>): FileSpec {
         // Same accessor order as EntClient's repo properties.
         val sorted = topologicalSort(schemas)
 
@@ -69,16 +70,16 @@ internal class ReadRuntimeGenerator(
                     addMember("%T::class", ENTKT_INTERNAL)
                 },
             )
-            for (input in schemas) {
-                addType(buildReadSurface(input))
+            for (schema in schemas) {
+                addType(buildReadSurface(schema))
             }
             addType(buildReadRuntime(sorted))
         }
     }
 
-    private fun buildReadSurface(input: SchemaInput): TypeSpec {
-        val entityClass = ClassName(packageName, input.name)
-        return interfaceType("${input.name}ReadSurface") {
+    private fun buildReadSurface(schema: EntSchema): TypeSpec {
+        val entityClass = ClassName(packageName, schema.entityName)
+        return interfaceType("${schema.entityName}ReadSurface") {
             addAnnotation(ENTKT_INTERNAL)
             function(
                 "evaluateLoadPrivacy",
@@ -91,41 +92,41 @@ internal class ReadRuntimeGenerator(
         }
     }
 
-    private fun buildReadRuntime(sorted: List<SchemaInput>): TypeSpec {
+    private fun buildReadRuntime(sorted: List<EntSchema>): TypeSpec {
         return interfaceType("EntReadRuntime") {
             addAnnotation(ENTKT_INTERNAL)
             addSuperinterface(READ_QUERY_EXECUTION_HOST.parameterizedBy(viewer))
             addFunction(buildEvaluateLoadPrivacy(sorted))
 
-            for (input in sorted) {
-                property(input.clientName, ClassName(packageName, "${input.name}ReadSurface")) {
+            for (schema in sorted) {
+                property(schema.clientName, ClassName(packageName, "${schema.entityName}ReadSurface")) {
                     addModifiers(KModifier.ABSTRACT)
                 }
             }
         }
     }
 
-    private fun buildEvaluateLoadPrivacy(sorted: List<SchemaInput>): FunSpec {
+    private fun buildEvaluateLoadPrivacy(sorted: List<EntSchema>): FunSpec {
         // A type parameter shadows an imported class of the same name, so it must not
         // take the simple name of the viewer type or of an entity this function names.
         val names = NameAllocator()
         names.newName(viewer.simpleName)
-        for (input in sorted) {
-            names.newName(input.name)
+        for (schema in sorted) {
+            names.newName(schema.entityName)
         }
         val entityType = TypeVariableName(names.newName("Entity"), ENT_ENTITY.parameterizedBy(STAR))
         val body = codeBlock {
             add("return when (entity) {\n")
-            for (input in sorted) {
+            for (schema in sorted) {
                 add(
                     "  %T -> this.%N.evaluateLoadPrivacy(\n" +
                         "    viewerContext,\n" +
                         "    entities as %T<%T>,\n" +
                         "  ) as %T<%L>\n",
-                    ClassName(packageName, "${input.name}Descriptor"),
-                    input.clientName,
+                    ClassName(packageName, "${schema.entityName}Descriptor"),
+                    schema.clientName,
                     LIST,
-                    ClassName(packageName, input.name),
+                    ClassName(packageName, schema.entityName),
                     PRIVACY_EVALUATION,
                     entityType,
                 )

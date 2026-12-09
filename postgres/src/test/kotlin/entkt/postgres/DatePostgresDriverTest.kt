@@ -1,6 +1,5 @@
 package entkt.postgres
 
-import entkt.codegen.SchemaInput
 import entkt.codegen.buildEntitySchemas
 import entkt.migrations.NormalizedSchema
 import entkt.migrations.SchemaDiffer
@@ -24,7 +23,7 @@ class DatePostgresDriverTest {
     private val dataSource = SharedPostgres.dataSource
 
     private fun schema(date: LocalDate) =
-        buildEntitySchemas(listOf(SchemaInput(DateDefaultRecord(date)))).single()
+        buildEntitySchemas(listOf(DateDefaultRecord(date))).single()
 
     private fun fresh(date: LocalDate): PostgresDriver {
         val schema = schema(date)

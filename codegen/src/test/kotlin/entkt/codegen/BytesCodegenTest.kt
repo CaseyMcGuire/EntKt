@@ -17,7 +17,7 @@ class BytesCodegenTest {
         val schema = BinaryRecord()
         schema.finalize(mapOf(BinaryRecord::class to schema))
         EntGenerator("com.example.ent", TEST_VIEWER_TYPE, generateEntExplorer = true)
-            .generate(listOf(SchemaInput(schema)))
+            .generate(listOf(schema))
             .associate { it.name to it.toString().replace(Regex("\\s+"), " ") }
     }
 

@@ -1,6 +1,5 @@
 package entkt.postgres.vector
 
-import entkt.codegen.SchemaInput
 import entkt.codegen.buildEntitySchemas
 import entkt.migrations.NormalizedSchema
 import entkt.migrations.SchemaDiffer
@@ -60,7 +59,7 @@ class PgVectorIntrospectRoundTripTest {
 
     private fun desiredSchema(vararg schemas: EntSchema): NormalizedSchema =
         NormalizedSchema.fromEntitySchemas(
-            buildEntitySchemas(schemas.map { SchemaInput(it) }),
+            buildEntitySchemas(schemas.toList()),
             typeMapper,
         )
 
@@ -76,7 +75,7 @@ class PgVectorIntrospectRoundTripTest {
             }
         }
         val runtimeSchemas = buildEntitySchemas(
-            listOf(SchemaInput(RtArticle()), SchemaInput(RtIvf())),
+            listOf(RtArticle(), RtIvf()),
         )
         val driver = PostgresDriver(dataSource, autoDdl = true)
         runtimeSchemas.forEach { driver.register(it) }

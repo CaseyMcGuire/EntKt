@@ -7,7 +7,7 @@ import com.squareup.kotlinpoet.INT
 import com.squareup.kotlinpoet.KModifier
 import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
 import com.squareup.kotlinpoet.TypeSpec
-import entkt.codegen.SchemaInput
+import entkt.codegen.entityName
 import entkt.codegen.kotlinpoet.annotation
 import entkt.codegen.kotlinpoet.classType
 import entkt.codegen.kotlinpoet.codeBlock
@@ -77,7 +77,7 @@ internal class ReadClientGenerator(
     private val viewerContext = viewerContextType(viewer)
 
     fun generate(
-        schemas: List<SchemaInput>,
+        schemas: List<EntSchema>,
         schemaNames: Map<EntSchema, String>,
     ): FileSpec {
         // Same accessor/parameter order as EntClient's repo properties and
@@ -97,8 +97,8 @@ internal class ReadClientGenerator(
                 },
             )
 
-            for (input in schemas) {
-                addType(buildReadRepo(input, schemaNames))
+            for (schema in schemas) {
+                addType(buildReadRepo(schema, schemaNames))
             }
             addType(buildClientInterface(sorted))
             addType(buildClientImpl(sorted))
@@ -106,15 +106,15 @@ internal class ReadClientGenerator(
     }
 
     private fun buildReadRepo(
-        input: SchemaInput,
+        schema: EntSchema,
         schemaNames: Map<EntSchema, String>,
     ): TypeSpec {
-        val schemaName = input.name
+        val schemaName = schema.entityName
         val entityClass = ClassName(packageName, schemaName)
         val queryClass = QuerySurface.ReadOnly.queryClass(packageName, schemaName)
         val indexesClass = QuerySurface.ReadOnly.indexesClass(packageName, schemaName)
         val readSurfaceClass = ClassName(packageName, "${schemaName}ReadSurface")
-        val idType = input.schema.id.type.toTypeName()
+        val idType = schema.id.type.toTypeName()
 
         return classType("${schemaName}ReadRepo") {
             addSuperinterface(readSurfaceClass)
@@ -162,25 +162,25 @@ internal class ReadClientGenerator(
             addFunction(buildQueryEntry(entityClass, queryClass, clientRef = "runtime"))
             // Read-only index stages must return read-only queries too, not
             // recover the full-client query surface through an index helper.
-            if (indexHelperTree(input.schema, schemaNames) != null) {
+            if (indexHelperTree(schema, schemaNames) != null) {
                 addProperty(buildIndexesProperty(indexesClass, clientRef = "runtime"))
             }
             addFunction(buildFindById(entityClass, queryClass, idType, viewerContext, clientRef = "runtime"))
         }
     }
 
-    private fun buildClientInterface(sorted: List<SchemaInput>): TypeSpec {
+    private fun buildClientInterface(sorted: List<EntSchema>): TypeSpec {
         return interfaceType("ReadOnlyEntClient") {
             addSuperinterface(ENT_RULE_CLIENT)
-            for (input in sorted) {
-                property(input.clientName, ClassName(packageName, "${input.name}ReadRepo")) {
+            for (schema in sorted) {
+                property(schema.clientName, ClassName(packageName, "${schema.entityName}ReadRepo")) {
                     addModifiers(KModifier.ABSTRACT)
                 }
             }
         }
     }
 
-    private fun buildClientImpl(sorted: List<SchemaInput>): TypeSpec {
+    private fun buildClientImpl(sorted: List<EntSchema>): TypeSpec {
         return classType("ReadOnlyEntClientImpl") {
             addAnnotation(ENTKT_INTERNAL)
             addModifiers(KModifier.INTERNAL)
@@ -195,10 +195,10 @@ internal class ReadClientGenerator(
                     "transactionExecutionToken",
                     TRANSACTION_EXECUTION_TOKEN.copy(nullable = true),
                 )
-                for (input in sorted) {
+                for (schema in sorted) {
                     parameter(
-                        "${input.clientName}Host",
-                        ClassName(packageName, "${input.name}ReadSurface"),
+                        "${schema.clientName}Host",
+                        ClassName(packageName, "${schema.entityName}ReadSurface"),
                     )
                 }
             }
@@ -231,9 +231,9 @@ internal class ReadClientGenerator(
                 addModifiers(KModifier.OVERRIDE)
                 initializer("entityInterceptors")
             }
-            for (input in sorted) {
-                val propName = input.clientName
-                val repoClass = ClassName(packageName, "${input.name}ReadRepo")
+            for (schema in sorted) {
+                val propName = schema.clientName
+                val repoClass = ClassName(packageName, "${schema.entityName}ReadRepo")
                 property(
                     // One override satisfies both supertypes: ReadOnlyEntClient's
                     // `${prop}: ${Entity}ReadRepo` accessor exactly, and
@@ -249,8 +249,8 @@ internal class ReadClientGenerator(
 
             addInitializerBlock(
                 codeBlock {
-                    for (input in sorted) {
-                        statement("%L.runtime = this", input.clientName)
+                    for (schema in sorted) {
+                        statement("%L.runtime = this", schema.clientName)
                     }
                 },
             )

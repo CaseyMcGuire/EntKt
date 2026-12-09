@@ -9,7 +9,7 @@ import kotlin.reflect.KClass
  * finalization when schemas were already finalized (e.g. by
  * [SchemaInspector.validate]), but the validation checks always run.
  */
-internal fun ensureFinalized(schemas: List<SchemaInput>) {
+internal fun ensureFinalized(schemas: List<EntSchema>) {
     finalizeSchemas(schemas)
     SchemaValidator.validateSchemaGraphOrThrow(schemas)
 }
@@ -18,22 +18,22 @@ internal fun ensureFinalized(schemas: List<SchemaInput>) {
  * Reject duplicate schema classes, build the registry, and finalize
  * any schemas that haven't been finalized yet.
  */
-private fun finalizeSchemas(schemas: List<SchemaInput>) {
-    val byClass = schemas.groupBy { it.schema::class }
+private fun finalizeSchemas(schemas: List<EntSchema>) {
+    val byClass = schemas.groupBy { it::class }
     for ((klass, group) in byClass) {
         if (group.size > 1) {
             error(
-                "Multiple SchemaInput entries use the same class '${klass.simpleName}' — " +
+                "Multiple schemas are instances of the same class '${klass.simpleName}' — " +
                     "each schema class must appear exactly once",
             )
         }
     }
-    if (schemas.any { !it.schema.isFinalized }) {
+    if (schemas.any { !it.isFinalized }) {
         val registry: Map<KClass<out EntSchema>, EntSchema> =
-            schemas.associate { it.schema::class to it.schema }
-        for (input in schemas) {
-            if (!input.schema.isFinalized) {
-                input.schema.finalize(registry)
+            schemas.associate { it::class to it }
+        for (schema in schemas) {
+            if (!schema.isFinalized) {
+                schema.finalize(registry)
             }
         }
     }

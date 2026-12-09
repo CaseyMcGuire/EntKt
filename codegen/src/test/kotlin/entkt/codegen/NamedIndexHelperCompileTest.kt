@@ -63,7 +63,7 @@ class NamedIndexHelperCompileTest {
         val registry = schemas.associateBy { it::class }
         schemas.forEach { it.finalize(registry) }
         val generated = EntGenerator("com.example.ent", TEST_VIEWER_TYPE)
-            .generate(schemas.map(::SchemaInput)).toCompileTestSources()
+            .generate(schemas).toCompileTestSources()
         return compileSources(generated + application)
     }
 

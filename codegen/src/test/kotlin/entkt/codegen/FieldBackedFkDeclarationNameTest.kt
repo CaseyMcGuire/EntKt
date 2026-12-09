@@ -29,7 +29,7 @@ class FieldBackedFkDeclarationNameTest {
     }
 
     private fun validate(vararg pairs: Pair<String, EntSchema>): List<String> =
-        SchemaInspector.validate(pairs.map { SchemaInput(it.second) }).errors
+        SchemaInspector.validate(pairs.map { it.second }).errors
 
     // ──────────────────────────────────────────────────────────────
     // FK property name uses the captured declaration name
@@ -271,7 +271,7 @@ class FieldBackedFkDeclarationNameTest {
 
         val ex = kotlin.test.assertFailsWith<IllegalStateException> {
             EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(
-                listOf(SchemaInput(Target()), SchemaInput(Post())),
+                listOf(Target(), Post()),
             )
         }
         assertTrue(

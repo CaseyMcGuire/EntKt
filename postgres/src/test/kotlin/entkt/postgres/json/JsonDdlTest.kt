@@ -1,6 +1,5 @@
 package entkt.postgres.json
 
-import entkt.codegen.SchemaInput
 import entkt.codegen.buildEntitySchemas
 import entkt.migrations.MigrationOp
 import entkt.migrations.NormalizedSchema
@@ -30,7 +29,7 @@ class JsonDdlTest {
 
     private fun normalized(vararg schemas: EntSchema): NormalizedSchema =
         NormalizedSchema.fromEntitySchemas(
-            buildEntitySchemas(schemas.map { SchemaInput(it) }),
+            buildEntitySchemas(schemas.toList()),
             typeMapper,
         )
 

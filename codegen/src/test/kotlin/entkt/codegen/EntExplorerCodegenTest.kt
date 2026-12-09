@@ -47,7 +47,7 @@ class EntExplorerCodegenTest {
         val registry = all.associateBy { it::class }
         all.forEach { it.finalize(registry) }
         return EntGenerator("com.example.ent", TEST_VIEWER_TYPE, generateEntExplorer = generateEntExplorer)
-            .generate(all.map { SchemaInput(it) })
+            .generate(all)
             .associate {
                 val source = it.toString()
                 it.name to if (normalizeWhitespace) source.replace("\\s+".toRegex(), " ") else source

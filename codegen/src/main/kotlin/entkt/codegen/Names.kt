@@ -1,6 +1,7 @@
 package entkt.codegen
 
 import entkt.schema.Edge
+import entkt.schema.EntSchema
 import entkt.schema.Field
 
 // ------------------------------------------------------------------
@@ -10,7 +11,7 @@ import entkt.schema.Field
 // A generated public identifier comes from exactly one of:
 //
 //   - the concrete schema class simple name (entity and entity-prefixed
-//     types) — see `SchemaInput.name`;
+//     types) — [entityName] below;
 //   - the schema's declared `clientName` (client/config properties);
 //   - a field or edge's Kotlin declaration name, bound through `by`
 //     (everything else) — [apiName] below;
@@ -23,6 +24,18 @@ import entkt.schema.Field
 //
 // See `docs/02-schema.md#names`.
 // ------------------------------------------------------------------
+
+/**
+ * The name of the generated entity class, and the prefix of its other
+ * generated types (`UserQuery`, `UserRepo`).
+ */
+internal val EntSchema.entityName: String
+    get() = this::class.simpleName
+        ?: error(
+            "Anonymous schema classes cannot be generated: an entity name comes from the " +
+                "concrete schema class, and an anonymous object has none. Declare the schema " +
+                "as a named class.",
+        )
 
 /** The database column name for this field. */
 internal val Field.columnName: String get() = name

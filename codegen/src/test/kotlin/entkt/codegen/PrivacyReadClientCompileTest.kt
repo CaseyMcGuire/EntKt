@@ -40,7 +40,7 @@ class PrivacyReadClientCompileTest {
         car.finalize(registry)
         user.finalize(registry)
         return EntGenerator("com.example.ent", TEST_VIEWER_TYPE)
-            .generate(listOf(SchemaInput(car), SchemaInput(user)))
+            .generate(listOf(car, user))
             .toCompileTestSources()
     }
 

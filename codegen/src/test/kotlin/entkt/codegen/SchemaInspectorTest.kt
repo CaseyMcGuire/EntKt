@@ -132,14 +132,11 @@ private class InspCascadeChild : EntSchema("cascade_children", clientName = "ins
 
 class SchemaInspectorTest {
 
-    private fun inputs(vararg schemas: EntSchema): List<SchemaInput> =
-        schemas.map { SchemaInput(it) }
-
     // ── validate ────────────────────────────────────────────────────
 
     @Test
     fun `validate passes for a valid schema graph`() {
-        val result = SchemaInspector.validate(inputs(InspAuthor(), InspPost()))
+        val result = SchemaInspector.validate(listOf(InspAuthor(), InspPost()))
         assertTrue(result.valid)
         assertTrue(result.errors.isEmpty())
     }
@@ -149,8 +146,8 @@ class SchemaInspectorTest {
         class DupA : EntSchema("shared", clientName = "dupAs") { override val id = EntId.int() }
         class DupB : EntSchema("shared", clientName = "dupBs") { override val id = EntId.int() }
         val result = SchemaInspector.validate(listOf(
-            SchemaInput(DupA()),
-            SchemaInput(DupB()),
+            DupA(),
+            DupB(),
         ))
         assertFalse(result.valid)
         assertContains(result.errors.first(), "shared")
@@ -165,8 +162,8 @@ class SchemaInspectorTest {
             val orphans by hasMany<Orphan>()
         }
         val result = SchemaInspector.validate(listOf(
-            SchemaInput(Parent()),
-            SchemaInput(Orphan()),
+            Parent(),
+            Orphan(),
         ))
         assertFalse(result.valid)
         assertContains(result.errors.first(), "inverse")
@@ -183,9 +180,9 @@ class SchemaInspectorTest {
             val b by hasMany<TargetB>()
         }
         val result = SchemaInspector.validate(listOf(
-            SchemaInput(BadParent()),
-            SchemaInput(TargetA()),
-            SchemaInput(TargetB()),
+            BadParent(),
+            TargetA(),
+            TargetB(),
         ))
         assertFalse(result.valid)
         assertTrue(result.errors.size >= 2, "expected multiple errors but got: ${result.errors}")
@@ -200,7 +197,7 @@ class SchemaInspectorTest {
             "this_table_name_is_deliberately_far_too_long_to_survive_the_postgres_identifier_limit",
             clientName = "longTables",
         ) { override val id = EntId.int() }
-        val result = SchemaInspector.validate(listOf(SchemaInput(LongTable())))
+        val result = SchemaInspector.validate(listOf(LongTable()))
         assertFalse(result.valid)
         assertContains(result.errors.first(), "truncates")
         assertContains(result.errors.first(), "table name")
@@ -214,10 +211,20 @@ class SchemaInspectorTest {
                 "this_column_name_is_deliberately_far_too_long_to_survive_the_postgres_identifier_limit",
             )
         }
-        val result = SchemaInspector.validate(listOf(SchemaInput(LongColumn())))
+        val result = SchemaInspector.validate(listOf(LongColumn()))
         assertFalse(result.valid)
         assertContains(result.errors.first(), "truncates")
         assertContains(result.errors.first(), "column name")
+    }
+
+    @Test
+    fun `validate reports an anonymous schema class`() {
+        val anonymousSchema = object : EntSchema("things", clientName = "things") {
+            override val id = EntId.int()
+        }
+        val result = SchemaInspector.validate(listOf(anonymousSchema))
+        assertFalse(result.valid)
+        assertContains(result.errors.single(), "Anonymous schema classes cannot be generated")
     }
 
     @Test
@@ -232,8 +239,8 @@ class SchemaInspectorTest {
         }
         val err = assertFailsWith<IllegalStateException> {
             SchemaInspector.explain(listOf(
-                SchemaInput(Parent()),
-                SchemaInput(Orphan()),
+                Parent(),
+                Orphan(),
             ))
         }
         assertContains(err.message!!, "Schema validation failed")
@@ -244,7 +251,7 @@ class SchemaInspectorTest {
 
     @Test
     fun `explain captures id type and strategy`() {
-        val graph = SchemaInspector.explain(inputs(InspAuthor(), InspPost()))
+        val graph = SchemaInspector.explain(listOf(InspAuthor(), InspPost()))
         val author = graph.schemas.first { it.schemaName == "InspAuthor" }
         assertEquals(FieldType.LONG, author.id.type)
         assertEquals("AUTO_LONG", author.id.strategy)
@@ -252,7 +259,7 @@ class SchemaInspectorTest {
 
     @Test
     fun `explain captures UUID id strategy`() {
-        val graph = SchemaInspector.explain(inputs(InspProfileUser(), InspProfile()))
+        val graph = SchemaInspector.explain(listOf(InspProfileUser(), InspProfile()))
         val profile = graph.schemas.first { it.schemaName == "InspProfile" }
         assertEquals(FieldType.UUID, profile.id.type)
         assertEquals("CLIENT_UUID", profile.id.strategy)
@@ -262,7 +269,7 @@ class SchemaInspectorTest {
 
     @Test
     fun `explain lists fields with types and modifiers`() {
-        val graph = SchemaInspector.explain(inputs(InspAuthor(), InspPost()))
+        val graph = SchemaInspector.explain(listOf(InspAuthor(), InspPost()))
         val post = graph.schemas.first { it.schemaName == "InspPost" }
 
         assertEquals(2, post.fields.size)
@@ -280,7 +287,7 @@ class SchemaInspectorTest {
 
     @Test
     fun `explain reports unique fields`() {
-        val graph = SchemaInspector.explain(inputs(InspAuthor(), InspPost()))
+        val graph = SchemaInspector.explain(listOf(InspAuthor(), InspPost()))
         val author = graph.schemas.first { it.schemaName == "InspAuthor" }
         val email = author.fields.first { it.name == "email" }
         assertTrue(email.unique)
@@ -288,7 +295,7 @@ class SchemaInspectorTest {
 
     @Test
     fun `explain reports nullable fields`() {
-        val graph = SchemaInspector.explain(inputs(InspProfileUser(), InspProfile()))
+        val graph = SchemaInspector.explain(listOf(InspProfileUser(), InspProfile()))
         val profile = graph.schemas.first { it.schemaName == "InspProfile" }
         val bio = profile.fields.first { it.name == "bio" }
         assertTrue(bio.nullable)
@@ -300,7 +307,7 @@ class SchemaInspectorTest {
             override val id = EntId.int()
             val priority by enum<InspPriority>("priority").default(InspPriority.LOW)
         }
-        val graph = SchemaInspector.explain(listOf(SchemaInput(Task())))
+        val graph = SchemaInspector.explain(listOf(Task()))
         val field = graph.schemas[0].fields.first { it.name == "priority" }
         assertEquals("LOW", field.default) // not "low!!"
     }
@@ -308,7 +315,7 @@ class SchemaInspectorTest {
     @Test
     fun `explain carries edge-driven uniqueness onto reused FK field`() {
         // holder_id field is NOT declared .uniqueIndex(), but the edge adds .uniqueIndex()
-        val graph = SchemaInspector.explain(inputs(InspAccountHolder(), InspAccount()))
+        val graph = SchemaInspector.explain(listOf(InspAccountHolder(), InspAccount()))
         val account = graph.schemas.first { it.schemaName == "InspAccount" }
         val holderId = account.fields.first { it.name == "holder_id" }
         assertTrue(holderId.unique, "edge .uniqueIndex() should be reflected on the backing field")
@@ -318,7 +325,7 @@ class SchemaInspectorTest {
 
     @Test
     fun `explain lists synthesized FK on belongsTo`() {
-        val graph = SchemaInspector.explain(inputs(InspAuthor(), InspPost()))
+        val graph = SchemaInspector.explain(listOf(InspAuthor(), InspPost()))
         val post = graph.schemas.first { it.schemaName == "InspPost" }
 
         assertEquals(1, post.foreignKeys.size)
@@ -335,7 +342,7 @@ class SchemaInspectorTest {
 
     @Test
     fun `explain lists explicit field FK on belongsTo`() {
-        val graph = SchemaInspector.explain(inputs(
+        val graph = SchemaInspector.explain(listOf(
             InspTag(), InspArticle(), InspArticleTag(),
         ))
         val junction = graph.schemas.first { it.schemaName == "InspArticleTag" }
@@ -349,7 +356,7 @@ class SchemaInspectorTest {
 
     @Test
     fun `explain shows onDelete CASCADE`() {
-        val graph = SchemaInspector.explain(inputs(InspCascadeParent(), InspCascadeChild()))
+        val graph = SchemaInspector.explain(listOf(InspCascadeParent(), InspCascadeChild()))
         val child = graph.schemas.first { it.schemaName == "InspCascadeChild" }
         val fk = child.foreignKeys[0]
         assertEquals("CASCADE", fk.onDelete)
@@ -363,8 +370,8 @@ class SchemaInspectorTest {
             val target by belongsTo<Target>("target_id").onUpdate(OnUpdate.CASCADE)
         }
         val graph = SchemaInspector.explain(listOf(
-            SchemaInput(Target()),
-            SchemaInput(Source()),
+            Target(),
+            Source(),
         ))
         val source = graph.schemas.first { it.schemaName == "Source" }
         val fk = source.foreignKeys[0]
@@ -380,8 +387,8 @@ class SchemaInspectorTest {
             val target by belongsTo<Target>("target_id", constraintName = "fk_source_target")
         }
         val graph = SchemaInspector.explain(listOf(
-            SchemaInput(Target()),
-            SchemaInput(Source()),
+            Target(),
+            Source(),
         ))
         val source = graph.schemas.first { it.schemaName == "Source" }
         val fk = source.foreignKeys[0]
@@ -399,8 +406,8 @@ class SchemaInspectorTest {
             val second by belongsTo<Target>("second_id")
         }
         val result = SchemaInspector.validate(listOf(
-            SchemaInput(Target()),
-            SchemaInput(Source()),
+            Target(),
+            Source(),
         ))
 
         assertFalse(result.valid)
@@ -419,8 +426,8 @@ class SchemaInspectorTest {
             val target by belongsTo<Target>("target_id", constraintName = "sources_pkey")
         }
         val result = SchemaInspector.validate(listOf(
-            SchemaInput(Target()),
-            SchemaInput(Source()),
+            Target(),
+            Source(),
         ))
 
         assertFalse(result.valid)
@@ -439,8 +446,8 @@ class SchemaInspectorTest {
             val target by belongsTo<Target>("target_id").nullable()
         }
         val graph = SchemaInspector.explain(listOf(
-            SchemaInput(Target()),
-            SchemaInput(Source()),
+            Target(),
+            Source(),
         ))
         val source = graph.schemas.first { it.schemaName == "Source" }
         val fk = source.foreignKeys[0]
@@ -452,7 +459,7 @@ class SchemaInspectorTest {
 
     @Test
     fun `explain captures belongsTo edge with FK and inverse`() {
-        val graph = SchemaInspector.explain(inputs(InspAuthor(), InspPost()))
+        val graph = SchemaInspector.explain(listOf(InspAuthor(), InspPost()))
         val post = graph.schemas.first { it.schemaName == "InspPost" }
         val authorEdge = post.edges.first { it.name == "author" }
         assertEquals("belongsTo", authorEdge.kind)
@@ -464,7 +471,7 @@ class SchemaInspectorTest {
 
     @Test
     fun `explain captures hasMany edge with inverse`() {
-        val graph = SchemaInspector.explain(inputs(InspAuthor(), InspPost()))
+        val graph = SchemaInspector.explain(listOf(InspAuthor(), InspPost()))
         val author = graph.schemas.first { it.schemaName == "InspAuthor" }
         val postsEdge = author.edges.first { it.name == "posts" }
         assertEquals("hasMany", postsEdge.kind)
@@ -475,7 +482,7 @@ class SchemaInspectorTest {
 
     @Test
     fun `explain captures hasOne edge`() {
-        val graph = SchemaInspector.explain(inputs(InspProfileUser(), InspProfile()))
+        val graph = SchemaInspector.explain(listOf(InspProfileUser(), InspProfile()))
         val user = graph.schemas.first { it.schemaName == "InspProfileUser" }
         val profileEdge = user.edges.first { it.name == "profile" }
         assertEquals("hasOne", profileEdge.kind)
@@ -484,7 +491,7 @@ class SchemaInspectorTest {
 
     @Test
     fun `explain captures manyToMany edge with through`() {
-        val graph = SchemaInspector.explain(inputs(
+        val graph = SchemaInspector.explain(listOf(
             InspTag(), InspArticle(), InspArticleTag(),
         ))
         val tag = graph.schemas.first { it.schemaName == "InspTag" }
@@ -502,7 +509,7 @@ class SchemaInspectorTest {
 
     @Test
     fun `explain reports the add-remove-set write surface for a writable throughLink side`() {
-        val graph = SchemaInspector.explain(inputs(
+        val graph = SchemaInspector.explain(listOf(
             InspLinkPost(), InspLinkTag(), InspLinkPostTag(),
         ))
         val post = graph.schemas.first { it.schemaName == "InspLinkPost" }
@@ -512,7 +519,7 @@ class SchemaInspectorTest {
 
     @Test
     fun `explain reports the write surface for both pair-swapped throughLink sides`() {
-        val graph = SchemaInspector.explain(inputs(
+        val graph = SchemaInspector.explain(listOf(
             InspLinkPost(), InspLinkTag(), InspLinkPostTag(),
         ))
         val tag = graph.schemas.first { it.schemaName == "InspLinkTag" }
@@ -525,7 +532,7 @@ class SchemaInspectorTest {
     fun `explain does not synthesize reverse manyToMany edges on target schema`() {
         // M2M schema modeling (post-revert): no auto-synthesized reverse edges. The
         // explain output reflects only declared edges.
-        val graph = SchemaInspector.explain(inputs(
+        val graph = SchemaInspector.explain(listOf(
             InspTag(), InspArticle(), InspArticleTag(),
         ))
         val article = graph.schemas.first { it.schemaName == "InspArticle" }
@@ -536,7 +543,7 @@ class SchemaInspectorTest {
 
     @Test
     fun `explain lists explicit and synthesized indexes`() {
-        val graph = SchemaInspector.explain(inputs(InspAuthor(), InspPost()))
+        val graph = SchemaInspector.explain(listOf(InspAuthor(), InspPost()))
         val author = graph.schemas.first { it.schemaName == "InspAuthor" }
 
         assertEquals(2, author.indexes.size)
@@ -556,7 +563,7 @@ class SchemaInspectorTest {
 
     @Test
     fun `explain includes synthesized unique index for unique edge FK`() {
-        val graph = SchemaInspector.explain(inputs(InspProfileUser(), InspProfile()))
+        val graph = SchemaInspector.explain(listOf(InspProfileUser(), InspProfile()))
         val profile = graph.schemas.first { it.schemaName == "InspProfile" }
 
         val synthIdx = profile.indexes.first { it.name == "idx_profiles_user_id_unique" }
@@ -566,7 +573,7 @@ class SchemaInspectorTest {
 
     @Test
     fun `explain shows partial index with WHERE clause`() {
-        val graph = SchemaInspector.explain(inputs(InspEvent()))
+        val graph = SchemaInspector.explain(listOf(InspEvent()))
         val event = graph.schemas.first { it.schemaName == "InspEvent" }
 
         val partialIdx = event.indexes.first { it.name == "idx_events_deleted_at" }
@@ -578,7 +585,7 @@ class SchemaInspectorTest {
 
     @Test
     fun `explain includes mixin fields`() {
-        val graph = SchemaInspector.explain(inputs(InspEvent()))
+        val graph = SchemaInspector.explain(listOf(InspEvent()))
         val event = graph.schemas.first { it.schemaName == "InspEvent" }
 
         val fieldNames = event.fields.map { it.name }
@@ -594,7 +601,7 @@ class SchemaInspectorTest {
 
     @Test
     fun `explain indexes can reference mixin fields`() {
-        val graph = SchemaInspector.explain(inputs(InspEvent()))
+        val graph = SchemaInspector.explain(listOf(InspEvent()))
         val event = graph.schemas.first { it.schemaName == "InspEvent" }
 
         val idx = event.indexes.first { it.name == "idx_events_created_at" }
@@ -605,7 +612,7 @@ class SchemaInspectorTest {
 
     @Test
     fun `explain preserves input order`() {
-        val graph = SchemaInspector.explain(inputs(InspPost(), InspAuthor()))
+        val graph = SchemaInspector.explain(listOf(InspPost(), InspAuthor()))
         assertEquals("InspPost", graph.schemas[0].schemaName)
         assertEquals("InspAuthor", graph.schemas[1].schemaName)
     }
@@ -614,7 +621,7 @@ class SchemaInspectorTest {
 
     @Test
     fun `renderText produces expected format`() {
-        val graph = SchemaInspector.explain(inputs(InspAuthor(), InspPost()))
+        val graph = SchemaInspector.explain(listOf(InspAuthor(), InspPost()))
         val text = SchemaInspector.renderText(graph)
 
         // Header row
@@ -655,7 +662,7 @@ class SchemaInspectorTest {
     @Test
     fun `renderText omits empty sections`() {
         class Bare : EntSchema("bare", clientName = "bares") { override val id = EntId.int() }
-        val graph = SchemaInspector.explain(listOf(SchemaInput(Bare())))
+        val graph = SchemaInspector.explain(listOf(Bare()))
         val text = SchemaInspector.renderText(graph)
 
         assertContains(text, "Schema: Bare")
@@ -668,7 +675,7 @@ class SchemaInspectorTest {
 
     @Test
     fun `renderText includes throughLink write helpers on both declared sides`() {
-        val graph = SchemaInspector.explain(inputs(
+        val graph = SchemaInspector.explain(listOf(
             InspLinkPost(), InspLinkTag(), InspLinkPostTag(),
         ))
         val text = SchemaInspector.renderText(graph)
@@ -681,7 +688,7 @@ class SchemaInspectorTest {
 
     @Test
     fun `renderJson produces valid structure`() {
-        val graph = SchemaInspector.explain(inputs(InspAuthor(), InspPost()))
+        val graph = SchemaInspector.explain(listOf(InspAuthor(), InspPost()))
         val json = SchemaInspector.renderJson(graph)
 
         assertContains(json, "\"schemas\":")
@@ -695,7 +702,7 @@ class SchemaInspectorTest {
 
     @Test
     fun `renderJson includes foreign keys and edges`() {
-        val graph = SchemaInspector.explain(inputs(InspAuthor(), InspPost()))
+        val graph = SchemaInspector.explain(listOf(InspAuthor(), InspPost()))
         val json = SchemaInspector.renderJson(graph)
 
         // FK on Post
@@ -713,7 +720,7 @@ class SchemaInspectorTest {
 
     @Test
     fun `renderJson includes manyToMany through`() {
-        val graph = SchemaInspector.explain(inputs(
+        val graph = SchemaInspector.explain(listOf(
             InspTag(), InspArticle(), InspArticleTag(),
         ))
         val json = SchemaInspector.renderJson(graph)
@@ -726,7 +733,7 @@ class SchemaInspectorTest {
 
     @Test
     fun `renderJson includes throughLink write helpers`() {
-        val graph = SchemaInspector.explain(inputs(
+        val graph = SchemaInspector.explain(listOf(
             InspLinkPost(), InspLinkTag(), InspLinkPostTag(),
         ))
         val json = SchemaInspector.renderJson(graph)
@@ -737,7 +744,7 @@ class SchemaInspectorTest {
     @Test
     fun `renderJson empty schema has empty arrays`() {
         class Bare : EntSchema("bare", clientName = "bares") { override val id = EntId.int() }
-        val graph = SchemaInspector.explain(listOf(SchemaInput(Bare())))
+        val graph = SchemaInspector.explain(listOf(Bare()))
         val json = SchemaInspector.renderJson(graph)
 
         assertContains(json, "\"fields\": [")
@@ -750,7 +757,7 @@ class SchemaInspectorTest {
 
     @Test
     fun `filter by schema name`() {
-        val graph = SchemaInspector.explain(inputs(InspAuthor(), InspPost()))
+        val graph = SchemaInspector.explain(listOf(InspAuthor(), InspPost()))
         val filtered = SchemaInspector.filter(graph, "InspAuthor")
         assertEquals(1, filtered.schemas.size)
         assertEquals("InspAuthor", filtered.schemas[0].schemaName)
@@ -758,7 +765,7 @@ class SchemaInspectorTest {
 
     @Test
     fun `filter by table name`() {
-        val graph = SchemaInspector.explain(inputs(InspAuthor(), InspPost()))
+        val graph = SchemaInspector.explain(listOf(InspAuthor(), InspPost()))
         val filtered = SchemaInspector.filter(graph, "posts")
         assertEquals(1, filtered.schemas.size)
         assertEquals("InspPost", filtered.schemas[0].schemaName)
@@ -766,7 +773,7 @@ class SchemaInspectorTest {
 
     @Test
     fun `filter is case-insensitive`() {
-        val graph = SchemaInspector.explain(inputs(InspAuthor(), InspPost()))
+        val graph = SchemaInspector.explain(listOf(InspAuthor(), InspPost()))
         val filtered = SchemaInspector.filter(graph, "author")
         assertEquals(1, filtered.schemas.size)
         assertEquals("InspAuthor", filtered.schemas[0].schemaName)
@@ -774,7 +781,7 @@ class SchemaInspectorTest {
 
     @Test
     fun `filter matches substring`() {
-        val graph = SchemaInspector.explain(inputs(InspAuthor(), InspPost()))
+        val graph = SchemaInspector.explain(listOf(InspAuthor(), InspPost()))
         val filtered = SchemaInspector.filter(graph, "ost")
         assertEquals(1, filtered.schemas.size)
         assertEquals("InspPost", filtered.schemas[0].schemaName)
@@ -782,7 +789,7 @@ class SchemaInspectorTest {
 
     @Test
     fun `filter null or blank returns full graph`() {
-        val graph = SchemaInspector.explain(inputs(InspAuthor(), InspPost()))
+        val graph = SchemaInspector.explain(listOf(InspAuthor(), InspPost()))
         assertEquals(2, SchemaInspector.filter(graph, null).schemas.size)
         assertEquals(2, SchemaInspector.filter(graph, "").schemas.size)
         assertEquals(2, SchemaInspector.filter(graph, "  ").schemas.size)
@@ -790,7 +797,7 @@ class SchemaInspectorTest {
 
     @Test
     fun `filter no match returns empty graph`() {
-        val graph = SchemaInspector.explain(inputs(InspAuthor(), InspPost()))
+        val graph = SchemaInspector.explain(listOf(InspAuthor(), InspPost()))
         val filtered = SchemaInspector.filter(graph, "nonexistent")
         assertTrue(filtered.schemas.isEmpty())
     }
@@ -799,7 +806,7 @@ class SchemaInspectorTest {
     fun `explain distinguishes declaration, client, and storage identities`() {
         // Every name diverges, so any surface that collapsed two of the
         // three identities would show the wrong string here.
-        val graph = SchemaInspector.explain(inputs(DivergentUser(), DivergentDoc()))
+        val graph = SchemaInspector.explain(listOf(DivergentUser(), DivergentDoc()))
         val doc = graph.schemas.first { it.schemaName == "DivergentDoc" }
 
         assertEquals("DivergentDoc", doc.schemaName)

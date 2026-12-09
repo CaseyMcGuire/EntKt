@@ -108,8 +108,8 @@ class EntGeneratorTest {
         val user = User()
         finalize(car, user)
         val schemas = listOf(
-            SchemaInput(car),
-            SchemaInput(user),
+            car,
+            user,
         )
         val files = generator.generate(schemas)
 
@@ -157,7 +157,7 @@ class EntGeneratorTest {
         finalize(car, user)
         val commentStart = Regex("(?m)^\\s*(?://|/\\*)")
 
-        val commentedFiles = generator.generate(listOf(SchemaInput(car), SchemaInput(user)))
+        val commentedFiles = generator.generate(listOf(car, user))
             .filter { commentStart.containsMatchIn(it.toString()) }
             .map { it.name }
 
@@ -179,8 +179,8 @@ class EntGeneratorTest {
         val error = assertFailsWith<IllegalStateException> {
             generator.generate(
                 listOf(
-                    SchemaInput(base),
-                    SchemaInput(suffixed),
+                    base,
+                    suffixed,
                 ),
             )
         }
@@ -196,8 +196,8 @@ class EntGeneratorTest {
         val error = assertFailsWith<IllegalStateException> {
             generator.generate(
                 listOf(
-                    SchemaInput(base),
-                    SchemaInput(descriptorNamedEntity),
+                    base,
+                    descriptorNamedEntity,
                 ),
             )
         }
@@ -212,7 +212,7 @@ class EntGeneratorTest {
             finalize(base, suffixed)
 
             val error = assertFailsWith<IllegalStateException> {
-                generator.generate(listOf(SchemaInput(base), SchemaInput(suffixed)))
+                generator.generate(listOf(base, suffixed))
             }
 
             assertContains(error.message!!, "${suffixed::class.simpleName}.kt")
@@ -228,8 +228,8 @@ class EntGeneratorTest {
         val error = assertFailsWith<IllegalStateException> {
             generator.generate(
                 listOf(
-                    SchemaInput(post),
-                    SchemaInput(candidateNamedEntity),
+                    post,
+                    candidateNamedEntity,
                 ),
             )
         }
@@ -247,10 +247,10 @@ class EntGeneratorTest {
         // asserting each side separately — is what keeps a future check
         // from being added to one entry point only.
         for (inputs in listOf(
-            listOf(SchemaInput(DupClientA()), SchemaInput(DupClientB())),
-            listOf(SchemaInput(ReservedClientName())),
+            listOf(DupClientA(), DupClientB()),
+            listOf(ReservedClientName()),
         )) {
-            inputs.forEach { finalize(it.schema) }
+            inputs.forEach { finalize(it) }
             val inspectorErrors = SchemaInspector.validate(inputs).errors
             val generatorError = assertFailsWith<IllegalStateException> {
                 EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(inputs)
@@ -275,7 +275,7 @@ class EntGeneratorTest {
         val schema = ReservedClientName()
         finalize(schema)
         val error = assertFailsWith<IllegalStateException> {
-            generator.generate(listOf(SchemaInput(schema)))
+            generator.generate(listOf(schema))
         }
         assertContains(error.message!!, "collides with a fixed member of the generated client")
         assertContains(error.message!!, "'driver'")
@@ -290,8 +290,8 @@ class EntGeneratorTest {
         val error = assertFailsWith<IllegalStateException> {
             generator.generate(
                 listOf(
-                    SchemaInput(box),
-                    SchemaInput(boxe),
+                    box,
+                    boxe,
                 ),
             )
         }
@@ -301,12 +301,25 @@ class EntGeneratorTest {
     }
 
     @Test
+    fun `an anonymous schema class is rejected`() {
+        val anonymousSchema = object : EntSchema("things", clientName = "things") {
+            override val id = EntId.int()
+        }
+
+        val error = assertFailsWith<IllegalStateException> {
+            generator.generate(listOf(anonymousSchema))
+        }
+
+        assertContains(error.message!!, "Anonymous schema classes cannot be generated")
+    }
+
+    @Test
     fun `schema named EntTransactionClient is rejected as a reserved client type`() {
         val schema = EntTransactionClient()
         finalize(schema)
 
         val error = assertFailsWith<IllegalStateException> {
-            generator.generate(listOf(SchemaInput(schema)))
+            generator.generate(listOf(schema))
         }
 
         assertContains(error.message!!, "reserved generated client capability type")
@@ -318,7 +331,7 @@ class EntGeneratorTest {
         finalize(schema)
 
         val error = assertFailsWith<IllegalStateException> {
-            generator.generate(listOf(SchemaInput(schema)))
+            generator.generate(listOf(schema))
         }
 
         assertContains(error.message!!, "reserved generated client capability type")
@@ -378,7 +391,7 @@ class EntGeneratorTest {
         finalize(car, user)
 
         val files = EntGenerator("com.example.ent", "com.acme.identity.Principal")
-            .generate(listOf(SchemaInput(car), SchemaInput(user)))
+            .generate(listOf(car, user))
         val sources = files.associate { file -> file.name to file.toString() }
 
         val repository = sources.getValue("UserRepo")
@@ -400,8 +413,8 @@ class EntGeneratorTest {
         val user = User()
         finalize(car, user)
         val schemas = listOf(
-            SchemaInput(car),
-            SchemaInput(user),
+            car,
+            user,
         )
         val files = generator.generate(schemas)
 
@@ -416,8 +429,8 @@ class EntGeneratorTest {
         val user = User()
         finalize(car, user)
         val schemas = listOf(
-            SchemaInput(car),
-            SchemaInput(user),
+            car,
+            user,
         )
         val outputDir = Files.createTempDirectory("entkt-test")
         try {
@@ -482,8 +495,8 @@ class EntGeneratorTest {
         val users = Users()
         val orgs = Orgs()
         val schemas = listOf(
-            SchemaInput(users),
-            SchemaInput(orgs),
+            users,
+            orgs,
         )
         val err = assertFailsWith<IllegalStateException> {
             ensureFinalized(schemas)
@@ -506,8 +519,8 @@ class EntGeneratorTest {
         val users = Users()
         val orgs = Orgs()
         val schemas = listOf(
-            SchemaInput(users),
-            SchemaInput(orgs),
+            users,
+            orgs,
         )
         val err = assertFailsWith<IllegalStateException> {
             ensureFinalized(schemas)
@@ -531,8 +544,8 @@ class EntGeneratorTest {
         val users = Users()
         val orgs = Orgs()
         val schemas = listOf(
-            SchemaInput(users),
-            SchemaInput(orgs),
+            users,
+            orgs,
         )
         val err = assertFailsWith<IllegalStateException> {
             ensureFinalized(schemas)
@@ -554,9 +567,9 @@ class EntGeneratorTest {
         // but the schema set contains membership2 — identity mismatch.
         val membership2 = M2mMembershipSchema()
         val schemas = listOf(
-            SchemaInput(group),
-            SchemaInput(person),
-            SchemaInput(membership2),
+            group,
+            person,
+            membership2,
         )
         val err = assertFailsWith<IllegalStateException> {
             ensureFinalized(schemas)

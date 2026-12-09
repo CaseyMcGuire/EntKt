@@ -691,7 +691,7 @@ class SensitiveColumnMetadataTest {
         val s = Vault()
         s.finalize(mapOf(s::class to s))
         val entity = EntGenerator("com.example.ent", TEST_VIEWER_TYPE)
-            .generate(listOf(SchemaInput(s)))
+            .generate(listOf(s))
             .first { it.name == "Vault" }
             .toString()
             .replace("\\s+".toRegex(), " ")

@@ -31,7 +31,7 @@ class SchemaCommentTest {
     @Test
     fun `direct schema metadata preserves absent blank and multiline comments`() {
         for (value in listOf(null, "", " \n\t", comment)) {
-            val schema = buildEntitySchemas(listOf(SchemaInput(Commented(value)))).single()
+            val schema = buildEntitySchemas(listOf(Commented(value))).single()
 
             assertEquals(value, schema.comment)
             assertEquals("Display name.", schema.columns.single { it.name == "name" }.comment)
@@ -40,7 +40,7 @@ class SchemaCommentTest {
 
     @Test
     fun `uncommented schemas retain the default without emitting an extra argument`() {
-        val inputs = listOf(SchemaInput(Uncommented()))
+        val inputs = listOf(Uncommented())
         val generated = EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(inputs)
         val entity = generated.single { it.name == "Uncommented" }.toString()
 
@@ -50,7 +50,7 @@ class SchemaCommentTest {
 
     @Test
     fun `compiled generated comments match direct metadata without interpreting their text`() {
-        val inputs = listOf(SchemaInput(Commented(comment)), SchemaInput(Uncommented()))
+        val inputs = listOf(Commented(comment), Uncommented())
         val generated = EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(inputs)
         val application = SourceFile.kotlin(
             "SchemaCommentProbe.kt",

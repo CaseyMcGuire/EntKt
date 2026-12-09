@@ -1,7 +1,8 @@
 package entkt.codegen.manifest
 
-import entkt.codegen.SchemaInput
+import entkt.codegen.entityName
 import entkt.codegen.metadata.helperEligibleM2MEdges
+import entkt.schema.EntSchema
 /**
  * One generated Kotlin member that codegen will emit on a specific
  * generated artifact (an entity data class, a builder, a hook state,
@@ -199,20 +200,20 @@ internal class GeneratedMemberManifest(val schema: String) {
  * error that almost certainly caused the M2M-resolution throw.
  */
 internal fun runMemberCollisionCheck(
-    schemas: List<SchemaInput>,
-    schemaNames: Map<entkt.schema.EntSchema, String>,
+    schemas: List<EntSchema>,
+    schemaNames: Map<EntSchema, String>,
     strict: Boolean = false,
 ): List<MemberCollision> {
     val collisions = mutableListOf<MemberCollision>()
-    for (input in schemas) {
+    for (schema in schemas) {
         val helperEligible = if (strict) {
             // No try/catch: an M2M-resolution failure means we'd
             // build an incomplete manifest and silently miss
             // mutator-property collisions on the update draft.
-            helperEligibleM2MEdges(input.schema, schemaNames)
+            helperEligibleM2MEdges(schema, schemaNames)
         } else {
             try {
-                helperEligibleM2MEdges(input.schema, schemaNames)
+                helperEligibleM2MEdges(schema, schemaNames)
             } catch (e: Exception) {
                 emptyList()
             }
@@ -220,10 +221,10 @@ internal fun runMemberCollisionCheck(
         val manifest = if (strict) {
             // No try/catch: a manifest-build failure here is a real
             // bug that the generator path must surface, not skip.
-            buildMemberManifest(input.name, input.schema, schemaNames, helperEligible)
+            buildMemberManifest(schema.entityName, schema, schemaNames, helperEligible)
         } else {
             try {
-                buildMemberManifest(input.name, input.schema, schemaNames, helperEligible)
+                buildMemberManifest(schema.entityName, schema, schemaNames, helperEligible)
             } catch (e: Exception) {
                 continue
             }

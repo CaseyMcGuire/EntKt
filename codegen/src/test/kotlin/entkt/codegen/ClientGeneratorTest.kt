@@ -18,13 +18,13 @@ class ClientGeneratorTest {
 
     private val generator = ClientGenerator("com.example.ent", TEST_VIEWER)
 
-    private fun buildSchemas(): List<SchemaInput> {
+    private fun buildSchemas(): List<EntSchema> {
         val car = Car()
         val user = User()
         finalize(car, user)
         return listOf(
-            SchemaInput(car),
-            SchemaInput(user),
+            car,
+            user,
         )
     }
 
@@ -517,7 +517,7 @@ class ClientGeneratorTest {
         schemas.forEach { it.finalize(registry) }
 
         val output = ClientGenerator("com.example.ent", TEST_VIEWER)
-            .generate(schemas.map { SchemaInput(it) })
+            .generate(schemas)
             .toString()
 
         for (prop in listOf("people", "news", "audit")) {

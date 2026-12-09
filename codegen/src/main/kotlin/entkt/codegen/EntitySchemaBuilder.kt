@@ -24,14 +24,14 @@ import kotlin.reflect.full.createInstance
 /**
  * Scan the given classpath entries for [EntSchema] subclasses and
  * instantiate them, but do **not** finalize or validate. The returned
- * inputs are unfinalized — callers must run [ensureFinalized] (or pass
+ * schemas are unfinalized — callers must run [ensureFinalized] (or pass
  * them to [SchemaInspector.validate]/[SchemaInspector.explain]) before
  * accessing edges or generating code.
  *
  * @throws SchemaCollectionException when the classpath cannot be scanned
  *   or a schema class cannot be instantiated
  */
-fun collectSchemas(classpath: Iterable<File>): List<SchemaInput> {
+fun collectSchemas(classpath: Iterable<File>): List<EntSchema> {
     try {
         return instantiateSchemasOnClasspath(classpath)
     } catch (e: Exception) {
@@ -39,12 +39,12 @@ fun collectSchemas(classpath: Iterable<File>): List<SchemaInput> {
     }
 }
 
-private fun instantiateSchemasOnClasspath(classpath: Iterable<File>): List<SchemaInput> {
+private fun instantiateSchemasOnClasspath(classpath: Iterable<File>): List<EntSchema> {
     val classLoader = URLClassLoader(
         classpath.map { it.toURI().toURL() }.toTypedArray(),
         EntSchema::class.java.classLoader,
     )
-    val schemas = mutableListOf<SchemaInput>()
+    val schemas = mutableListOf<EntSchema>()
     val loadFailures = mutableListOf<String>()
     val schemaFailures = mutableListOf<String>()
     for (file in classpath) {
@@ -70,14 +70,14 @@ private fun instantiateSchemasOnClasspath(classpath: Iterable<File>): List<Schem
     }
     // Sort by schema name so output is deterministic regardless of
     // classpath scan order (directory walk, JAR entry order).
-    return schemas.sortedBy { it.name }
+    return schemas.sortedBy { it.entityName }
 }
 
 private fun scanDirectory(
     root: File,
     dir: File,
     classLoader: ClassLoader,
-    out: MutableList<SchemaInput>,
+    out: MutableList<EntSchema>,
     loadFailures: MutableList<String>,
     schemaFailures: MutableList<String>,
 ) {
@@ -96,7 +96,7 @@ private fun scanDirectory(
 private fun scanJar(
     jar: File,
     classLoader: ClassLoader,
-    out: MutableList<SchemaInput>,
+    out: MutableList<EntSchema>,
     loadFailures: MutableList<String>,
     schemaFailures: MutableList<String>,
 ) {
@@ -117,7 +117,7 @@ private fun tryLoadSchema(
     className: String,
     loadFailures: MutableList<String>,
     schemaFailures: MutableList<String>,
-): SchemaInput? {
+): EntSchema? {
     val clazz = try {
         classLoader.loadClass(className)
     } catch (_: ClassNotFoundException) {
@@ -151,22 +151,22 @@ private fun tryLoadSchema(
         schemaFailures.add("${clazz.simpleName}: construction failed: ${e.cause?.message ?: e.message}")
         return null
     }
-    return SchemaInput(instance)
+    return instance
 }
 
 /**
- * Builds [EntitySchema] objects directly from [SchemaInput] definitions,
+ * Builds [EntitySchema] objects directly from [EntSchema] definitions,
  * using the same logic as the codegen emitter but producing runtime
  * objects instead of KotlinPoet code.
  *
  * This is used by the Flyway migration workflow so it can compute
  * schema diffs without needing the compiled generated code.
  */
-fun buildEntitySchemas(inputs: List<SchemaInput>): List<EntitySchema> {
-    ensureFinalized(inputs)
-    val schemaNames = inputs.associate { it.schema to it.name }
-    return inputs.map { input ->
-        buildEntitySchema(input.name, input.schema, schemaNames)
+fun buildEntitySchemas(schemas: List<EntSchema>): List<EntitySchema> {
+    ensureFinalized(schemas)
+    val schemaNames = schemas.associate { it to it.entityName }
+    return schemas.map { schema ->
+        buildEntitySchema(schema.entityName, schema, schemaNames)
     }
 }
 

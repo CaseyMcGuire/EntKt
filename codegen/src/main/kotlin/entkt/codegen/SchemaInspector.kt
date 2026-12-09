@@ -21,27 +21,27 @@ import entkt.schema.OnUpdate
 object SchemaInspector {
 
     /** Validate the schema graph. See [SchemaValidator.validate]. */
-    fun validate(inputs: List<SchemaInput>): ValidationResult = SchemaValidator.validate(inputs)
+    fun validate(schemas: List<EntSchema>): ValidationResult = SchemaValidator.validate(schemas)
 
     /**
      * Build a normalized, inspectable view of the schema graph.
      * Runs the full validation path first — if the schema graph is
      * invalid, throws rather than rendering a misleading output.
-     * Inputs do not need to be pre-finalized.
+     * Schemas do not need to be pre-finalized.
      */
-    fun explain(inputs: List<SchemaInput>): ExplainedSchemaGraph {
-        val validation = validate(inputs)
+    fun explain(schemas: List<EntSchema>): ExplainedSchemaGraph {
+        val validation = validate(schemas)
         if (!validation.valid) {
             error(
                 "Schema validation failed:\n" +
                     validation.errors.joinToString("\n") { "  - $it" },
             )
         }
-        val schemaNames = inputs.associate { it.schema to it.name }
-        val schemas = inputs.map { input ->
-            explainSchema(input.name, input.schema, schemaNames)
+        val schemaNames = schemas.associate { it to it.entityName }
+        val explainedSchemas = schemas.map { schema ->
+            explainSchema(schema.entityName, schema, schemaNames)
         }
-        return ExplainedSchemaGraph(schemas)
+        return ExplainedSchemaGraph(explainedSchemas)
     }
 
     /**

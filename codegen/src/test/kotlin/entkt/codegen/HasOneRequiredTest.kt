@@ -33,7 +33,7 @@ class HasOneRequiredTest {
         val owner by belongsTo<Owner>("owner_key").uniqueIndex().inverse(Owner::preferences)
     }
 
-    private fun inputs() = listOf(Owner(), Profile(), Preferences()).map(::SchemaInput)
+    private fun inputs() = listOf(Owner(), Profile(), Preferences())
 
     private class Manager : EntSchema("managers", clientName = "managers") {
         override val id = EntId.long()
@@ -54,7 +54,7 @@ class HasOneRequiredTest {
 
     @Test
     fun `validation reports a foreign key named like the reverse key of a required hasOne`() {
-        val result = SchemaInspector.validate(listOf(Manager(), Account(), AccountProfile()).map(::SchemaInput))
+        val result = SchemaInspector.validate(listOf(Manager(), Account(), AccountProfile()))
 
         assertEquals(false, result.valid)
         assertContains(
@@ -111,7 +111,7 @@ class HasOneRequiredTest {
     @Test
     fun `required hasOne cannot silently omit a missing inverse`() {
         val error = assertFailsWith<IllegalStateException> {
-            buildEntitySchemas(listOf(MissingInverse(), UnlinkedProfile()).map(::SchemaInput))
+            buildEntitySchemas(listOf(MissingInverse(), UnlinkedProfile()))
         }
         assertContains(error.message!!, "no inverse belongsTo")
     }
@@ -129,7 +129,7 @@ class HasOneRequiredTest {
     @Test
     fun `required hasOne still requires a unique inverse FK`() {
         val error = assertFailsWith<IllegalStateException> {
-            buildEntitySchemas(listOf(NonUniqueOwner(), NonUniqueProfile()).map(::SchemaInput))
+            buildEntitySchemas(listOf(NonUniqueOwner(), NonUniqueProfile()))
         }
         assertContains(error.message!!, "must have .uniqueIndex()")
     }

@@ -39,7 +39,7 @@ interface EntktCodegenPlugin {
 }
 
 data class CodegenPluginContext(
-    val schemas: List<SchemaInput>,
+    val schemas: List<EntSchema>,
     val packageName: String,
     val normalizedSchema: List<EntitySchema>,
 )

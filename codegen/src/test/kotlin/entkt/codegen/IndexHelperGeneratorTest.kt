@@ -499,12 +499,12 @@ class IndexHelperGeneratorTest {
         // SchemaInspector.validate (and therefore explain, which validates
         // first) must surface the same collision codegen rejects, rather
         // than advertising helper paths for an invalid surface.
-        val result = SchemaInspector.validate(listOf(SchemaInput(IdxRangeNameCollision())))
+        val result = SchemaInspector.validate(listOf(IdxRangeNameCollision()))
         assertTrue(!result.valid, "expected validation to fail")
         assertTrue(result.errors.any { it.contains("collision") }, result.errors.toString())
 
         assertFailsWith<IllegalStateException> {
-            SchemaInspector.explain(listOf(SchemaInput(IdxRangeNameCollision())))
+            SchemaInspector.explain(listOf(IdxRangeNameCollision()))
         }
     }
 

@@ -31,8 +31,8 @@ private class IdIndexToken : EntSchema("tokens", clientName = "idIndexTokens") {
  */
 class IdIndexCodegenTest {
 
-    private fun inputs(): List<SchemaInput> =
-        listOf(SchemaInput(IdIndexChat()), SchemaInput(IdIndexMessage()))
+    private fun inputs(): List<EntSchema> =
+        listOf(IdIndexChat(), IdIndexMessage())
 
     private fun finalize(vararg schemas: EntSchema) {
         val registry = schemas.associateBy { it::class }

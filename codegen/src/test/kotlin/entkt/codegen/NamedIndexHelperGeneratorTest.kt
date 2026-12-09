@@ -165,7 +165,7 @@ class NamedIndexHelperGeneratorTest {
         assertContains(error.message!!, "partial indexes do not support equality helpers")
         assertContains(error.message!!, "Use `=` instead of `by`")
 
-        val validation = SchemaInspector.validate(listOf(SchemaInput(Record())))
+        val validation = SchemaInspector.validate(listOf(Record()))
         assertFalse(validation.valid)
         assertContains(validation.errors.joinToString(), "cannot generate a named accessor")
     }

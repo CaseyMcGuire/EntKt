@@ -90,12 +90,12 @@ private fun runFlywayCommand(args: Array<String>) {
     val classpath = System.getProperty("java.class.path")
         .split(File.pathSeparator)
         .map { File(it) }
-    val schemaInputs = collectSchemas(classpath)
-    if (schemaInputs.isEmpty()) {
+    val schemas = collectSchemas(classpath)
+    if (schemas.isEmpty()) {
         throw FlywayCommandFailure("No EntSchema classes found on the classpath")
     }
 
-    val validation = SchemaInspector.validate(schemaInputs)
+    val validation = SchemaInspector.validate(schemas)
     if (!validation.valid) {
         val messageLines = mutableListOf("Schema validation failed:")
         for (error in validation.errors) {
@@ -104,7 +104,7 @@ private fun runFlywayCommand(args: Array<String>) {
         throw FlywayCommandFailure(messageLines.joinToString("\n"))
     }
 
-    val entitySchemas = buildEntitySchemas(schemaInputs)
+    val entitySchemas = buildEntitySchemas(schemas)
     val excludedTableNames = parseExcludedTableNames(options)
     val workflow = FlywayMigrationWorkflow(shadowDockerConfig, excludedTableNames)
     val description = options["description"] ?: "migration"

@@ -13,7 +13,7 @@ import kotlin.test.assertEquals
 class ConditionalPrivacyRulesCompileTest {
     private fun compile(registration: String): JvmCompilationResult {
         val generated = EntGenerator("com.example.ent", TEST_VIEWER_TYPE)
-            .generate(listOf(SchemaInput(Car()), SchemaInput(User())))
+            .generate(listOf(Car(), User()))
             .toCompileTestSources()
         val policy = SourceFile.kotlin(
             "UserPolicy.kt",

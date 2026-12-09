@@ -27,7 +27,7 @@ class PgVectorCodegenTest {
         val s = VecArticle()
         finalizeVec(s)
         return EntGenerator("com.example.ent", TEST_VIEWER_TYPE)
-            .generate(listOf(SchemaInput(s)))
+            .generate(listOf(s))
             .associate { it.name to it.toString().replace("\\s+".toRegex(), " ") }
     }
 

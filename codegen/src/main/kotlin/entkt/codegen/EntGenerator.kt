@@ -29,35 +29,6 @@ import entkt.schema.EntSchema
 import java.nio.file.Path
 
 /**
- * One schema handed to codegen.
- *
- * [name] is derived from the concrete schema class and cannot be
- * overridden by the caller: the class name is the single authority for
- * entity and entity-prefixed generated type names (`User`, `UserQuery`,
- * `UserRepo`, …). A second caller-supplied name could disagree with the
- * class and silently produce artifacts that no schema declares.
- *
- * The generated *client* property comes from [EntSchema.clientName], and
- * storage identity from `tableName` — three independent names, none
- * derived from the others.
- *
- * See `docs/02-schema.md#names`.
- */
-data class SchemaInput(
-    val schema: EntSchema,
-) {
-    val name: String = schema::class.simpleName
-        ?: error(
-            "Anonymous schema classes cannot be generated: an entity name comes from the " +
-                "concrete schema class, and an anonymous object has none. Declare the schema " +
-                "as a named class.",
-        )
-
-    /** The generated client/configuration property name for this schema. */
-    val clientName: String get() = schema.clientName
-}
-
-/**
  * Resolve the configured `viewerType`. Code generation needs only the name: the
  * type is compiled with the generated sources, not loaded from the schema classpath.
  *
@@ -142,17 +113,17 @@ class EntGenerator(
     private val readClientGenerator = ReadClientGenerator(packageName, viewer)
     private val clientGenerator = ClientGenerator(packageName, viewer)
 
-    fun generate(schemas: List<SchemaInput>): List<FileSpec> {
+    fun generate(schemas: List<EntSchema>): List<FileSpec> {
         ensureFinalized(schemas)
-        val schemaNames: Map<EntSchema, String> = schemas.associate { it.schema to it.name }
+        val schemaNames: Map<EntSchema, String> = schemas.associate { it to it.entityName }
 
         // These client capability types are declared inside EntClient.kt
         // rather than in same-named FileSpecs, so the file-collision check
         // below cannot detect schemas that would emit the same top-level
         // Kotlin types.
         val reservedClientType = schemas.firstOrNull {
-            it.name == "EntTransactionClient" || it.name == "EntClientScope"
-        }?.name
+            it.entityName == "EntTransactionClient" || it.entityName == "EntClientScope"
+        }?.entityName
         if (reservedClientType != null) {
             error(
                 "Schema name '$reservedClientType' collides with a reserved generated " +
@@ -198,9 +169,8 @@ class EntGenerator(
                     shadowedNameErrors.joinToString("\n") { "  - $it" },
             )
         }
-        val perSchema = schemas.flatMap { input ->
-            val name = input.name
-            val schema = input.schema
+        val perSchema = schemas.flatMap { schema ->
+            val name = schema.entityName
             buildList {
                 add(entityGenerator.generate(name, schema, schemaNames))
                 addAll(mutationGenerator.generate(name, schema, schemaNames))
@@ -287,7 +257,7 @@ class EntGenerator(
         return files
     }
 
-    fun writeTo(outputDir: Path, schemas: List<SchemaInput>) {
+    fun writeTo(outputDir: Path, schemas: List<EntSchema>) {
         generate(schemas).forEach { fileSpec ->
             fileSpec.writeTo(outputDir)
         }

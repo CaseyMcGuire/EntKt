@@ -10,8 +10,8 @@ import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
 import com.squareup.kotlinpoet.PropertySpec
 import com.squareup.kotlinpoet.TypeSpec
 import com.squareup.kotlinpoet.asTypeName
-import entkt.codegen.SchemaInput
 import entkt.codegen.columnName
+import entkt.codegen.entityName
 import entkt.codegen.kotlinpoet.codeBlock
 import entkt.codegen.kotlinpoet.function
 import entkt.codegen.kotlinpoet.kotlinFile
@@ -64,19 +64,18 @@ internal class EntExplorerGenerator(
 ) {
     private val viewerContext = viewerContextType(viewer)
 
-    fun generate(schemas: List<SchemaInput>, schemaNames: Map<EntSchema, String>): List<FileSpec> {
+    fun generate(schemas: List<EntSchema>, schemaNames: Map<EntSchema, String>): List<FileSpec> {
         val files = schemas.map { generateAdapter(it, schemaNames) }
         return files + generateRegistry(schemas)
     }
 
 
-    private fun generateAdapter(input: SchemaInput, schemaNames: Map<EntSchema, String>): FileSpec {
-        val name = input.name
-        val schema = input.schema
+    private fun generateAdapter(schema: EntSchema, schemaNames: Map<EntSchema, String>): FileSpec {
+        val name = schema.entityName
         val entityClass = ClassName(packageName, name)
         val clientClass = ClassName(packageName, "EntClient")
         val objectName = "${name}ExplorerEntity"
-        val repoProp = input.clientName
+        val repoProp = schema.clientName
 
         val columns = columnMetadataFor(schema, schemaNames)
 
@@ -107,9 +106,9 @@ internal class EntExplorerGenerator(
                 initializer("columns.associateBy { it.name }")
             }
             addProperty(buildEnumNamesProperty(schema))
-            addFunction(buildListFunction(input, clientClass, entityClass, repoProp))
-            addFunction(buildGetFunction(input, clientClass, entityClass, repoProp))
-            addFunction(buildToRowFunction(input, entityClass, schemaNames))
+            addFunction(buildListFunction(schema, clientClass, entityClass, repoProp))
+            addFunction(buildGetFunction(schema, clientClass, entityClass, repoProp))
+            addFunction(buildToRowFunction(schema, entityClass, schemaNames))
             addFunction(buildPredicateFunction(entityClass))
         }
 
@@ -228,7 +227,7 @@ internal class EntExplorerGenerator(
     }
 
     private fun buildListFunction(
-        input: SchemaInput,
+        schema: EntSchema,
         clientClass: ClassName,
         entityClass: ClassName,
         repoProp: String,
@@ -291,12 +290,12 @@ internal class EntExplorerGenerator(
     }
 
     private fun buildGetFunction(
-        input: SchemaInput,
+        schema: EntSchema,
         clientClass: ClassName,
         entityClass: ClassName,
         repoProp: String,
     ): FunSpec {
-        val idParse = when (input.schema.id.type) {
+        val idParse = when (schema.id.type) {
             FieldType.INT -> CodeBlock.of("id.toIntOrNull() ?: return null")
             FieldType.LONG -> CodeBlock.of("id.toLongOrNull() ?: return null")
             FieldType.UUID -> CodeBlock.of(
@@ -323,11 +322,10 @@ internal class EntExplorerGenerator(
     }
 
     private fun buildToRowFunction(
-        input: SchemaInput,
+        schema: EntSchema,
         entityClass: ClassName,
         schemaNames: Map<EntSchema, String>,
     ): FunSpec {
-        val schema = input.schema
         val columns = columnMetadataFor(schema, schemaNames)
         val fieldsByColumn = schema.fields().associateBy { it.columnName }
         val fkByColumn = computeEdgeFks(schema, schemaNames).associateBy { it.columnName }
@@ -387,9 +385,9 @@ internal class EntExplorerGenerator(
             })
         }
 
-    private fun generateRegistry(schemas: List<SchemaInput>): FileSpec {
+    private fun generateRegistry(schemas: List<EntSchema>): FileSpec {
         val clientClass = ClassName(packageName, "EntClient")
-        val entityList = schemas.joinToString(", ") { "${it.name}ExplorerEntity" }
+        val entityList = schemas.joinToString(", ") { "${it.entityName}ExplorerEntity" }
         return kotlinFile(packageName, "GeneratedEntExplorerRegistry") {
             property(
                     "GeneratedEntExplorerRegistry",

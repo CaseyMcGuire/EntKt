@@ -65,7 +65,7 @@ class ShadowedKotlinNameValidationTest {
     @Test
     fun `validate rejects schema names that shadow Kotlin default imports`() {
         val result = SchemaInspector.validate(
-            listOf(SchemaInput(Int()), SchemaInput(MutableSet()), SchemaInput(Regex()), SchemaInput(Plain())),
+            listOf(Int(), MutableSet(), Regex(), Plain()),
         )
         assertTrue(!result.valid)
         assertShadowDiagnostic(result.errors, "Int")
@@ -79,7 +79,7 @@ class ShadowedKotlinNameValidationTest {
         val registry = mapOf<kotlin.reflect.KClass<out EntSchema>, EntSchema>(schema::class to schema)
         schema.finalize(registry)
         val ex = assertFailsWith<IllegalStateException> {
-            EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(listOf(SchemaInput(schema)))
+            EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(listOf(schema))
         }
         assertTrue(
             "Kotlin declaration" in (ex.message ?: ""),
@@ -89,7 +89,7 @@ class ShadowedKotlinNameValidationTest {
 
     @Test
     fun `ordinary schema names pass the shadowed-name check`() {
-        val result = SchemaInspector.validate(listOf(SchemaInput(Plain())))
+        val result = SchemaInspector.validate(listOf(Plain()))
         assertTrue(
             result.errors.none { it.contains("Kotlin declaration") },
             "no shadowed-name diagnostic expected; got: ${result.errors}",

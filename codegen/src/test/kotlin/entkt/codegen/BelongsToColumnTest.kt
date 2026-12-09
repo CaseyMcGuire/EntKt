@@ -79,7 +79,7 @@ class BelongsToColumnTest {
         assertEquals("record_ref", m2m.junctionSourceColumn)
         assertEquals("tag_key", m2m.junctionTargetColumn)
 
-        val explained = SchemaInspector.explain(schemas.map(::SchemaInput)).schemas.single { it.schemaName == "Record" }
+        val explained = SchemaInspector.explain(schemas).schemas.single { it.schemaName == "Record" }
         assertEquals(expected, explained.foreignKeys.associate { it.propertyName to it.column })
     }
 
@@ -99,7 +99,7 @@ class BelongsToColumnTest {
 
     @Test
     fun `generated reads writes and named index helpers preserve Kotlin ID names with literal columns`() {
-        val generated = EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(schemas().map(::SchemaInput))
+        val generated = EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(schemas())
         val application = SourceFile.kotlin(
             "Application.kt",
             """

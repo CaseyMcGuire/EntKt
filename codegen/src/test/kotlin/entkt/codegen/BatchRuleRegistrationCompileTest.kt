@@ -20,7 +20,7 @@ class BatchRuleRegistrationCompileTest {
 
     private fun compile(vararg application: SourceFile): JvmCompilationResult {
         val generated = EntGenerator("com.example.ent", TEST_VIEWER_TYPE)
-            .generate(listOf(SchemaInput(Widget())))
+            .generate(listOf(Widget()))
             .toCompileTestSources()
         return compileSources(generated + application)
     }

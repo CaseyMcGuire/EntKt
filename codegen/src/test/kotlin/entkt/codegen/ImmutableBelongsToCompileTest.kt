@@ -54,7 +54,7 @@ class ImmutableBelongsToCompileTest {
         assertEquals("writer_id", fks.getValue("writer").columnName)
         assertEquals(42L, fks.getValue("writer").default)
 
-        val types = EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(schemas.map(::SchemaInput))
+        val types = EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(schemas)
             .flatMap { it.members.filterIsInstance<TypeSpec>() }
             .associateBy { it.name }
         for (name in immutableProperties) {
@@ -71,7 +71,7 @@ class ImmutableBelongsToCompileTest {
 
     private fun compile(body: String): JvmCompilationResult {
         val generated = EntGenerator("com.example.ent", TEST_VIEWER_TYPE)
-            .generate(schemas().map(::SchemaInput)).toCompileTestSources()
+            .generate(schemas()).toCompileTestSources()
         val application = SourceFile.kotlin(
             "Application.kt",
             """
@@ -182,7 +182,7 @@ class ImmutableBelongsToCompileTest {
         for (immutableSource in listOf(true, false)) {
             val error = assertFailsWith<IllegalStateException> {
                 EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(
-                    listOf(LinkOwner(throughLink = true), LinkTarget(), Link(immutableSource)).map(::SchemaInput),
+                    listOf(LinkOwner(throughLink = true), LinkTarget(), Link(immutableSource)),
                 )
             }
             assertContains(error.message!!, "${if (immutableSource) "source" else "target"} FK edge")
@@ -190,7 +190,7 @@ class ImmutableBelongsToCompileTest {
             assertContains(error.message!!, "use throughEntity")
 
             EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(
-                listOf(LinkOwner(throughLink = false), LinkTarget(), Link(immutableSource)).map(::SchemaInput),
+                listOf(LinkOwner(throughLink = false), LinkTarget(), Link(immutableSource)),
             )
         }
     }

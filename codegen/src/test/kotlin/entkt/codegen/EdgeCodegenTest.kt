@@ -1722,9 +1722,9 @@ class EdgeCodegenTest {
     fun `same-orientation alias throughEntity declarations on one schema are rejected`() {
         val err = assertFailsWith<IllegalStateException> {
             EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(listOf(
-                SchemaInput(M2MAliasGroup()),
-                SchemaInput(M2MAliasUser()),
-                SchemaInput(M2MAliasMembership()),
+                M2MAliasGroup(),
+                M2MAliasUser(),
+                M2MAliasMembership(),
             ))
         }
         assertContains(err.message!!, "Same-orientation alias")
@@ -1737,9 +1737,9 @@ class EdgeCodegenTest {
         // BiUser declares (user, group); BiGroup declares (group, user) — same
         // canonical identity, pair-swapped orientations. Both should be accepted.
         EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(listOf(
-            SchemaInput(BiUser()),
-            SchemaInput(BiGroup()),
-            SchemaInput(BiMembership()),
+            BiUser(),
+            BiGroup(),
+            BiMembership(),
         ))
     }
 
@@ -1748,8 +1748,8 @@ class EdgeCodegenTest {
         // FollowUser.following uses (follower, followed); FollowUser.followers
         // uses (followed, follower) — pair-swapped, same canonical identity.
         EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(listOf(
-            SchemaInput(FollowUser()),
-            SchemaInput(Follow()),
+            FollowUser(),
+            Follow(),
         ))
     }
 
@@ -1759,9 +1759,9 @@ class EdgeCodegenTest {
         // of one symmetric link table. With the unique pair index + a
         // leading-column index per side, this finalizes and generates.
         EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(listOf(
-            SchemaInput(LinkUser()),
-            SchemaInput(LinkGroup()),
-            SchemaInput(LinkMembership()),
+            LinkUser(),
+            LinkGroup(),
+            LinkMembership(),
         ))
     }
 
@@ -1769,9 +1769,9 @@ class EdgeCodegenTest {
     fun `same-orientation throughLink aliases are rejected`() {
         val err = assertFailsWith<IllegalStateException> {
             EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(listOf(
-                SchemaInput(SameOrientUser()),
-                SchemaInput(SameOrientGroup()),
-                SchemaInput(SameOrientMembership()),
+                SameOrientUser(),
+                SameOrientGroup(),
+                SameOrientMembership(),
             ))
         }
         assertContains(err.message!!, "Same-orientation alias")
@@ -1781,9 +1781,9 @@ class EdgeCodegenTest {
     fun `pair-swapped throughLink missing the other-side leading index is rejected`() {
         val err = assertFailsWith<IllegalStateException> {
             EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(listOf(
-                SchemaInput(NoLeadUser()),
-                SchemaInput(NoLeadGroup()),
-                SchemaInput(NoLeadMembership()),
+                NoLeadUser(),
+                NoLeadGroup(),
+                NoLeadMembership(),
             ))
         }
         assertContains(err.message!!, "no non-partial index leading with")
@@ -1793,9 +1793,9 @@ class EdgeCodegenTest {
     fun `mixed throughLink and throughEntity on same canonical identity is rejected`() {
         val err = assertFailsWith<IllegalStateException> {
             EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(listOf(
-                SchemaInput(MixedLinkUser()),
-                SchemaInput(MixedLinkGroup()),
-                SchemaInput(MixedLinkMembership()),
+                MixedLinkUser(),
+                MixedLinkGroup(),
+                MixedLinkMembership(),
             ))
         }
         assertContains(err.message!!, "Mixed M2M write models")
@@ -1808,9 +1808,9 @@ class EdgeCodegenTest {
         // MultiRelProject declares two manyToMany via MultiRelAssignment but
         // with distinct edge pairs ({project, assignee} vs {project, reviewer}).
         EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(listOf(
-            SchemaInput(MultiRelProject()),
-            SchemaInput(MultiRelPet()),
-            SchemaInput(MultiRelAssignment()),
+            MultiRelProject(),
+            MultiRelPet(),
+            MultiRelAssignment(),
         ))
     }
 
@@ -1879,9 +1879,9 @@ class EdgeCodegenTest {
     @Test
     fun `helper-eligible throughLink junction passes validation`() {
         EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(listOf(
-            SchemaInput(LinkPost()),
-            SchemaInput(LinkTag()),
-            SchemaInput(LinkPostTag()),
+            LinkPost(),
+            LinkTag(),
+            LinkPostTag(),
         ))
     }
 
@@ -1889,9 +1889,9 @@ class EdgeCodegenTest {
     fun `throughLink junction with payload column is rejected`() {
         val err = assertFailsWith<IllegalStateException> {
             EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(listOf(
-                SchemaInput(PayloadLinkPost()),
-                SchemaInput(PayloadLinkTag()),
-                SchemaInput(PayloadLinkPostTag()),
+                PayloadLinkPost(),
+                PayloadLinkTag(),
+                PayloadLinkPostTag(),
             ))
         }
         assertContains(err.message!!, "payload field")
@@ -1902,9 +1902,9 @@ class EdgeCodegenTest {
     fun `throughLink junction with nullable belongsTo is rejected`() {
         val err = assertFailsWith<IllegalStateException> {
             EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(listOf(
-                SchemaInput(NullableLinkPost()),
-                SchemaInput(NullableLinkTag()),
-                SchemaInput(NullableLinkPostTag()),
+                NullableLinkPost(),
+                NullableLinkTag(),
+                NullableLinkPostTag(),
             ))
         }
         assertContains(err.message!!, "is nullable")
@@ -1915,9 +1915,9 @@ class EdgeCodegenTest {
     fun `throughLink junction without explicit OnDelete CASCADE is rejected`() {
         val err = assertFailsWith<IllegalStateException> {
             EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(listOf(
-                SchemaInput(NoCascadeLinkPost()),
-                SchemaInput(NoCascadeLinkTag()),
-                SchemaInput(NoCascadeLinkPostTag()),
+                NoCascadeLinkPost(),
+                NoCascadeLinkTag(),
+                NoCascadeLinkPostTag(),
             ))
         }
         assertContains(err.message!!, "onDelete=")
@@ -1928,9 +1928,9 @@ class EdgeCodegenTest {
     fun `throughLink junction without unique composite index is rejected`() {
         val err = assertFailsWith<IllegalStateException> {
             EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(listOf(
-                SchemaInput(NoIndexLinkPost()),
-                SchemaInput(NoIndexLinkTag()),
-                SchemaInput(NoIndexLinkPostTag()),
+                NoIndexLinkPost(),
+                NoIndexLinkTag(),
+                NoIndexLinkPostTag(),
             ))
         }
         assertContains(err.message!!, "missing a non-partial unique composite index")
@@ -1941,9 +1941,9 @@ class EdgeCodegenTest {
     fun `throughLink junction with partial unique index is rejected`() {
         val err = assertFailsWith<IllegalStateException> {
             EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(listOf(
-                SchemaInput(PartialIdxLinkPost()),
-                SchemaInput(PartialIdxLinkTag()),
-                SchemaInput(PartialIdxLinkPostTag()),
+                PartialIdxLinkPost(),
+                PartialIdxLinkTag(),
+                PartialIdxLinkPostTag(),
             ))
         }
         assertContains(err.message!!, "missing a non-partial unique composite index")
@@ -1954,9 +1954,9 @@ class EdgeCodegenTest {
         // The unique pair index matches unordered, so (tag_id, post_id)
         // is accepted for a lone declaration just like (post_id, tag_id).
         EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(listOf(
-            SchemaInput(ReverseOrderIdxLinkPost()),
-            SchemaInput(ReverseOrderIdxLinkTag()),
-            SchemaInput(ReverseOrderIdxLinkPostTag()),
+            ReverseOrderIdxLinkPost(),
+            ReverseOrderIdxLinkTag(),
+            ReverseOrderIdxLinkPostTag(),
         ))
     }
 
@@ -1964,10 +1964,10 @@ class EdgeCodegenTest {
     fun `throughLink junction with extra synthesized-FK belongsTo is rejected`() {
         val err = assertFailsWith<IllegalStateException> {
             EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(listOf(
-                SchemaInput(TenantLink()),
-                SchemaInput(TenantedLinkPost()),
-                SchemaInput(TenantedLinkTag()),
-                SchemaInput(TenantedLinkPostTag()),
+                TenantLink(),
+                TenantedLinkPost(),
+                TenantedLinkTag(),
+                TenantedLinkPostTag(),
             ))
         }
         assertContains(err.message!!, "extra belongsTo edge")
@@ -1979,10 +1979,10 @@ class EdgeCodegenTest {
     fun `throughLink junction with extra field-backed belongsTo is rejected`() {
         val err = assertFailsWith<IllegalStateException> {
             EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(listOf(
-                SchemaInput(TenantLink()),
-                SchemaInput(FieldBackedTenantedLinkPost()),
-                SchemaInput(FieldBackedTenantedLinkTag()),
-                SchemaInput(FieldBackedTenantedLinkPostTag()),
+                TenantLink(),
+                FieldBackedTenantedLinkPost(),
+                FieldBackedTenantedLinkTag(),
+                FieldBackedTenantedLinkPostTag(),
             ))
         }
         assertContains(err.message!!, "extra belongsTo edge")
@@ -1994,9 +1994,9 @@ class EdgeCodegenTest {
     fun `throughLink junction with unique() belongsTo is rejected`() {
         val err = assertFailsWith<IllegalStateException> {
             EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(listOf(
-                SchemaInput(UniqueEdgeLinkPost()),
-                SchemaInput(UniqueEdgeLinkTag()),
-                SchemaInput(UniqueEdgeLinkPostTag()),
+                UniqueEdgeLinkPost(),
+                UniqueEdgeLinkTag(),
+                UniqueEdgeLinkPostTag(),
             ))
         }
         assertContains(err.message!!, "declares `.uniqueIndex()`")
@@ -2008,9 +2008,9 @@ class EdgeCodegenTest {
     fun `throughLink junction with extra unique single-column FK index is rejected`() {
         val err = assertFailsWith<IllegalStateException> {
             EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(listOf(
-                SchemaInput(UniqueSingleIdxLinkPost()),
-                SchemaInput(UniqueSingleIdxLinkTag()),
-                SchemaInput(UniqueSingleIdxLinkPostTag()),
+                UniqueSingleIdxLinkPost(),
+                UniqueSingleIdxLinkTag(),
+                UniqueSingleIdxLinkPostTag(),
             ))
         }
         assertContains(err.message!!, "unique single-column index")
@@ -2021,9 +2021,9 @@ class EdgeCodegenTest {
     fun `throughLink junction with EXPLICIT id strategy is rejected`() {
         val err = assertFailsWith<IllegalStateException> {
             EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(listOf(
-                SchemaInput(ExplicitIdLinkPost()),
-                SchemaInput(ExplicitIdLinkTag()),
-                SchemaInput(ExplicitIdLinkPostTag()),
+                ExplicitIdLinkPost(),
+                ExplicitIdLinkTag(),
+                ExplicitIdLinkPostTag(),
             ))
         }
         assertContains(err.message!!, "EXPLICIT")

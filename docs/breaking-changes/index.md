@@ -29,6 +29,19 @@ above it.
 
 ## Unreleased
 
+- **Remove `SchemaInput`** (`codegen`)
+  `SchemaInput` held only the schema, so the functions that took or returned
+  it now use `EntSchema` directly: `collectSchemas` returns `List<EntSchema>`,
+  and `SchemaInspector.validate`, `SchemaInspector.explain`,
+  `EntGenerator.generate`, `EntGenerator.writeTo` and `buildEntitySchemas`
+  take one. An anonymous schema class used to fail when `SchemaInput(...)`
+  was built. Now `validate` reports it, and `generate` and
+  `buildEntitySchemas` throw.
+  _Migration:_ pass the schema itself: `SchemaInput(User())` becomes `User()`.
+  Where code read `input.schema`, use the schema. Replace `input.clientName`
+  with `schema.clientName` and `input.name` with
+  `schema::class.simpleName`.
+
 - **Remove `scanForSchemas`** (`codegen`)
   Nothing called it. It was `collectSchemas` followed by finalization, and
   every consumer of the result finalizes the schemas itself.

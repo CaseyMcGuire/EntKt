@@ -66,7 +66,7 @@ class RequiredCreateCompileTest {
     ): JvmCompilationResult {
         val registry = schemas.associateBy { it::class }
         schemas.forEach { it.finalize(registry) }
-        val generated = EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(schemas.map(::SchemaInput))
+        val generated = EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(schemas)
         val application = SourceFile.kotlin(
             "Application.kt",
             """

@@ -21,7 +21,7 @@ import kotlin.test.fail
 class MemberCollisionValidationTest {
 
     private fun validate(vararg schemas: Pair<String, EntSchema>): List<String> {
-        val inputs = schemas.map { SchemaInput(it.second) }
+        val inputs = schemas.map { it.second }
         val result = SchemaInspector.validate(inputs)
         return result.errors
     }
