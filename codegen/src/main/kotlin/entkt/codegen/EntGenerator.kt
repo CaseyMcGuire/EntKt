@@ -28,42 +28,6 @@ import entkt.codegen.validation.ShadowedKotlinNameRule
 import entkt.schema.EntSchema
 import java.nio.file.Path
 
-/**
- * Resolve the configured `viewerType`. Code generation needs only the name: the
- * type is compiled with the generated sources, not loaded from the schema classpath.
- *
- * The simple name must not be one of [ShadowedKotlinNameRule.SHADOWABLE_KOTLIN_NAMES]. Generated files
- * import the viewer type, and that import would shadow the Kotlin declaration
- * wherever an emitter writes it as raw text.
- */
-internal fun parseViewerType(viewerType: String): ClassName {
-    val segments = viewerType.split('.')
-    val hasPackage = segments.size >= 2
-    val wellFormed = hasPackage && segments.all { segment -> isIdentifier(segment) }
-    require(wellFormed) {
-        "viewerType must be the fully qualified name of a top-level, non-generic class or interface, " +
-            "such as \"com.example.auth.AppViewer\", but was \"$viewerType\""
-    }
-    val packageName = segments.dropLast(1).joinToString(".")
-    val simpleName = segments.last()
-    require(simpleName !in ShadowedKotlinNameRule.SHADOWABLE_KOTLIN_NAMES) {
-        "viewerType \"$viewerType\" is named after the Kotlin declaration '$simpleName'. Generated " +
-            "sources import the viewer type, and that import would shadow the Kotlin declaration " +
-            "and make the generated code uncompilable. Rename the viewer type."
-    }
-    return ClassName(packageName, simpleName)
-}
-
-private fun isIdentifier(segment: String): Boolean {
-    if (segment.isEmpty()) {
-        return false
-    }
-    if (!Character.isJavaIdentifierStart(segment[0])) {
-        return false
-    }
-    return segment.all { character -> Character.isJavaIdentifierPart(character) }
-}
-
 class EntGenerator(
     private val packageName: String,
     /**
@@ -150,11 +114,57 @@ class EntGenerator(
             clientGenerator.generate(schemas) +
             entExplorerFiles
 
-        // Two same-named FileSpecs would silently overwrite each other in
-        // writeTo(): raw-name uniqueness doesn't stop a schema name from
-        // colliding with another schema's derived artifact (a schema named
-        // `UserCreateDraft` vs schema `User`'s generated create draft). Check
-        // the actual output set so any future generator is covered too.
+        // A schema name can collide with a name generated for another schema, which only the
+        // generated files show.
+        requireUniqueFileNames(files)
+        requireUniqueTopLevelTypeNames(files)
+        return files
+    }
+
+    fun writeTo(outputDir: Path, schemas: List<EntSchema>) {
+        generate(schemas).forEach { fileSpec ->
+            fileSpec.writeTo(outputDir)
+        }
+    }
+
+    /**
+     * Resolve the configured `viewerType`. Code generation needs only the name: the
+     * type is compiled with the generated sources, not loaded from the schema classpath.
+     *
+     * The simple name must not be one of [ShadowedKotlinNameRule.SHADOWABLE_KOTLIN_NAMES]. Generated files
+     * import the viewer type, and that import would shadow the Kotlin declaration
+     * wherever an emitter writes it as raw text.
+     */
+    private fun parseViewerType(viewerType: String): ClassName {
+        val segments = viewerType.split('.')
+        val hasPackage = segments.size >= 2
+        val wellFormed = hasPackage && segments.all { segment -> isIdentifier(segment) }
+        require(wellFormed) {
+            "viewerType must be the fully qualified name of a top-level, non-generic class or interface, " +
+                "such as \"com.example.auth.AppViewer\", but was \"$viewerType\""
+        }
+        val viewerPackageName = segments.dropLast(1).joinToString(".")
+        val simpleName = segments.last()
+        require(simpleName !in ShadowedKotlinNameRule.SHADOWABLE_KOTLIN_NAMES) {
+            "viewerType \"$viewerType\" is named after the Kotlin declaration '$simpleName'. Generated " +
+                "sources import the viewer type, and that import would shadow the Kotlin declaration " +
+                "and make the generated code uncompilable. Rename the viewer type."
+        }
+        return ClassName(viewerPackageName, simpleName)
+    }
+
+    private fun isIdentifier(segment: String): Boolean {
+        if (segment.isEmpty()) {
+            return false
+        }
+        if (!Character.isJavaIdentifierStart(segment[0])) {
+            return false
+        }
+        return segment.all { character -> Character.isJavaIdentifierPart(character) }
+    }
+
+    /** Two files with one name would overwrite each other when they are written. */
+    private fun requireUniqueFileNames(files: List<FileSpec>) {
         val fileCollisions = files
             .groupBy { it.packageName to it.name }
             .filterValues { it.size > 1 }
@@ -171,13 +181,10 @@ class EntGenerator(
                     },
             )
         }
+    }
 
-        // Different files can still emit classifiers with the same package
-        // name. For example, schema `Post` emits the top-level class
-        // `PostWriteCandidate`, which would collide with an entity whose
-        // schema name is itself `PostWriteCandidate`. File-name checks
-        // cannot see declarations inside PostPrivacy.kt, so inspect the actual
-        // generated top-level types and aliases before returning them.
+    /** A file can declare a type that is not named after it, such as `PostWriteCandidate` in `PostPrivacy.kt`. */
+    private fun requireUniqueTopLevelTypeNames(files: List<FileSpec>) {
         val topLevelTypes = files.flatMap { file ->
             file.members.mapNotNull { member ->
                 when (member) {
@@ -199,13 +206,6 @@ class EntGenerator(
                         }
                     },
             )
-        }
-        return files
-    }
-
-    fun writeTo(outputDir: Path, schemas: List<EntSchema>) {
-        generate(schemas).forEach { fileSpec ->
-            fileSpec.writeTo(outputDir)
         }
     }
 }

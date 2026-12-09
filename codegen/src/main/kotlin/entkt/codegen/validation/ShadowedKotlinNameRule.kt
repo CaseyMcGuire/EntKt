@@ -10,7 +10,7 @@ internal object ShadowedKotlinNameRule : SchemaValidationRule.PerSchema {
      * imports, so an entity named `Int` would shadow `kotlin.Int` there and the output would not
      * compile. The set is deliberately wider than what generated code writes today: rejecting a
      * name costs a rename, missing one costs compiler errors in generated code.
-     * [entkt.codegen.parseViewerType] rejects the same names for the viewer type.
+     * [entkt.codegen.EntGenerator] rejects the same names for the viewer type.
      */
     internal val SHADOWABLE_KOTLIN_NAMES = setOf(
         "Any", "Boolean", "Byte", "ByteArray", "Char", "Comparable", "Double",
