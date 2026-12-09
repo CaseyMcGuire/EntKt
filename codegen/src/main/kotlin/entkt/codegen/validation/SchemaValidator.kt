@@ -14,7 +14,8 @@ object SchemaValidator {
     )
 
     private val rules: List<SchemaValidationRule> = listOf(
-        UniqueSchemaNameRule,
+        UniqueEntityNameRule,
+        UniqueTableNameRule,
         RelationNameRule,
         ManyToManyOrientationRule,
         ThroughLinkJunctionRule,
@@ -24,7 +25,8 @@ object SchemaValidator {
         IndexHelperRule,
         ConstraintNameRule,
         MemberCollisionRule,
-        ClientNameRule,
+        ReservedClientNameRule,
+        UniqueClientNameRule,
         ShadowedKotlinNameRule,
         ReservedClientTypeNameRule,
     )

@@ -132,6 +132,17 @@ private class InspCascadeChild : EntSchema("cascade_children", clientName = "ins
 
 // ── Tests ───────────────────────────────────────────────────────────
 
+// Two classes with one simple name, which only different scopes allow.
+private fun buildFirstTwin(): EntSchema {
+    class Twin : EntSchema("first_twins", clientName = "firstTwins") { override val id = EntId.int() }
+    return Twin()
+}
+
+private fun buildSecondTwin(): EntSchema {
+    class Twin : EntSchema("second_twins", clientName = "secondTwins") { override val id = EntId.int() }
+    return Twin()
+}
+
 class SchemaInspectorTest {
 
     // ── validate ────────────────────────────────────────────────────
@@ -152,6 +163,13 @@ class SchemaInspectorTest {
         ))
         assertIs<SchemaValidationResult.Invalid>(result)
         assertContains(result.reasons.first(), "shared")
+    }
+
+    @Test
+    fun `validate catches two schema classes with one name`() {
+        val result = SchemaInspector.validate(listOf(buildFirstTwin(), buildSecondTwin()))
+        assertIs<SchemaValidationResult.Invalid>(result)
+        assertContains(result.reasons.single(), "Multiple schemas share the name 'Twin'")
     }
 
     @Test
