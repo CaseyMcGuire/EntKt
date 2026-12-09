@@ -531,6 +531,24 @@ private class MixedLinkMembership : EntSchema("mixed_memberships", clientName = 
     val group by belongsTo<MixedLinkGroup>("group_id")
 }
 
+// One pair declared twice in the same direction with two write models, so it breaks both
+// many-to-many rules at once.
+private class TwoProblemUser : EntSchema("two_problem_users", clientName = "twoProblemUsers") {
+    override val id = EntId.long()
+    val groups by manyToMany<TwoProblemGroup>()
+        .throughLink<TwoProblemMembership>(TwoProblemMembership::user, TwoProblemMembership::group)
+    val groupsAlias by manyToMany<TwoProblemGroup>()
+        .throughEntity<TwoProblemMembership>(TwoProblemMembership::user, TwoProblemMembership::group)
+}
+private class TwoProblemGroup : EntSchema("two_problem_groups", clientName = "twoProblemGroups") {
+    override val id = EntId.long()
+}
+private class TwoProblemMembership : EntSchema("two_problem_memberships", clientName = "twoProblemMemberships") {
+    override val id = EntId.long()
+    val user by belongsTo<TwoProblemUser>("user_id")
+    val group by belongsTo<TwoProblemGroup>("group_id")
+}
+
 // Multi-relationship junction (distinct canonical identities) is
 // allowed even though both share the junction class.
 private class MultiRelProject : EntSchema("multi_rel_projects", clientName = "multiRelProjects") {
@@ -1767,6 +1785,19 @@ class EdgeCodegenTest {
         assertContains(err.message!!, "Mixed M2M write models")
         assertContains(err.message!!, "throughLink")
         assertContains(err.message!!, "throughEntity")
+    }
+
+    @Test
+    fun `mixed write models in one orientation report both problems`() {
+        val err = assertFailsWith<IllegalStateException> {
+            EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(listOf(
+                TwoProblemUser(),
+                TwoProblemGroup(),
+                TwoProblemMembership(),
+            ))
+        }
+        assertContains(err.message!!, "Mixed M2M write models")
+        assertContains(err.message!!, "Same-orientation alias")
     }
 
     @Test

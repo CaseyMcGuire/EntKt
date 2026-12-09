@@ -17,6 +17,7 @@ object SchemaValidator {
         UniqueEntityNameRule,
         UniqueTableNameRule,
         RelationNameRule,
+        ManyToManyWriteModelRule,
         ManyToManyOrientationRule,
         ThroughLinkJunctionRule,
         ColumnMetadataRule,
