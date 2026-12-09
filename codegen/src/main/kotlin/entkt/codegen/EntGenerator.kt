@@ -11,8 +11,6 @@ import entkt.codegen.client.RepoGenerator
 import entkt.codegen.entity.EntityGenerator
 import entkt.codegen.entity.PrivacyGenerator
 import entkt.codegen.entity.EntExplorerGenerator
-import entkt.codegen.manifest.formatMemberCollisionDiagnostic
-import entkt.codegen.manifest.runMemberCollisionCheck
 import entkt.codegen.mutation.CreateGenerator
 import entkt.codegen.mutation.CreateConverterGenerator
 import entkt.codegen.mutation.DeleteConverterGenerator
@@ -114,60 +112,7 @@ class EntGenerator(
     private val clientGenerator = ClientGenerator(packageName, viewer)
 
     fun generate(schemas: List<EntSchema>): List<FileSpec> {
-        ensureFinalized(schemas)
-
-        // These client capability types are declared inside EntClient.kt
-        // rather than in same-named FileSpecs, so the file-collision check
-        // below cannot detect schemas that would emit the same top-level
-        // Kotlin types.
-        val reservedClientType = schemas.firstOrNull {
-            it.entityName == "EntTransactionClient" || it.entityName == "EntClientScope"
-        }?.entityName
-        if (reservedClientType != null) {
-            error(
-                "Schema name '$reservedClientType' collides with a reserved generated " +
-                    "client capability type",
-            )
-        }
-
-        // generated-member collision checks: reject schemas that would emit duplicate Kotlin
-        // member names on the same generated artifact. Runs here
-        // (not only via SchemaInspector.validate) so direct callers
-        // of EntGenerator.generate(...) can't bypass the check.
-        // `strict = true` lets manifest-build failures propagate —
-        // the hard validation path must not silently skip the
-        // collision check for a schema with a broken manifest.
-        // Throws with every detected collision joined, so callers
-        // see all problems in one error message rather than
-        // resolving them one at a time.
-        val collisions = runMemberCollisionCheck(schemas, strict = true)
-        if (collisions.isNotEmpty()) {
-            error(
-                "Generated member-name collisions detected:\n" +
-                    collisions.joinToString("\n") { "  - " + formatMemberCollisionDiagnostic(it) },
-            )
-        }
-
-        // Shared with [SchemaInspector.validate] via
-        // [findClientNameErrors] so the inspector cannot report a schema
-        // as valid that generation then rejects.
-        val clientNameErrors = SchemaValidator.findClientNameErrors(schemas)
-        if (clientNameErrors.isNotEmpty()) {
-            error(
-                "Generated client property errors detected:\n" +
-                    clientNameErrors.joinToString("\n") { "  - $it" },
-            )
-        }
-
-        // Shared with [SchemaInspector.validate] via
-        // [findShadowedKotlinTypeNameErrors], same contract as above.
-        val shadowedNameErrors = SchemaValidator.findShadowedKotlinTypeNameErrors(schemas)
-        if (shadowedNameErrors.isNotEmpty()) {
-            error(
-                "Schema name errors detected:\n" +
-                    shadowedNameErrors.joinToString("\n") { "  - $it" },
-            )
-        }
+        SchemaValidator.validateOrThrow(schemas)
         val perSchema = schemas.flatMap { schema ->
             val entityName = schema.entityName
             buildList {

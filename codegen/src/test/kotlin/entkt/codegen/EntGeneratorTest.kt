@@ -338,6 +338,39 @@ class EntGeneratorTest {
     }
 
     @Test
+    fun `validate reports a schema named after a reserved client type`() {
+        val result = SchemaInspector.validate(listOf(EntClientScope()))
+
+        assertFalse(result.valid)
+        assertContains(result.errors.single(), "reserved generated client capability type")
+    }
+
+    @Test
+    fun `generate rejects a table name that validate rejects`() {
+        class LongTable : EntSchema(
+            "this_table_name_is_deliberately_far_too_long_to_survive_the_postgres_identifier_limit",
+            clientName = "longTables",
+        ) { override val id = EntId.int() }
+
+        val error = assertFailsWith<IllegalStateException> {
+            generator.generate(listOf(LongTable()))
+        }
+
+        assertContains(error.message!!, "truncates")
+    }
+
+    @Test
+    fun `generate lists every validation error in one message`() {
+        val error = assertFailsWith<IllegalStateException> {
+            generator.generate(listOf(DupClientA(), DupClientB(), EntClientScope()))
+        }
+
+        assertContains(error.message!!, "Schema validation failed")
+        assertContains(error.message!!, "all declare clientName = 'records'")
+        assertContains(error.message!!, "reserved generated client capability type")
+    }
+
+    @Test
     fun `viewerType must be the fully qualified name of a top-level class`() {
         val invalidViewerTypes = listOf(
             "",
@@ -481,7 +514,7 @@ class EntGeneratorTest {
     }
 
     @Test
-    fun `ensureFinalized rejects duplicate index names across schemas`() {
+    fun `validation rejects duplicate index names across schemas`() {
         class Users : EntSchema("users", clientName = "userses") {
             override val id = EntId.int()
             val email by string("email")
@@ -499,14 +532,14 @@ class EntGeneratorTest {
             orgs,
         )
         val err = assertFailsWith<IllegalStateException> {
-            ensureFinalized(schemas)
+            SchemaValidator.validateOrThrow(schemas)
         }
         assertContains(err.message!!, "idx_email")
         assertContains(err.message!!, "globally unique")
     }
 
     @Test
-    fun `ensureFinalized rejects index name colliding with table name`() {
+    fun `validation rejects index name colliding with table name`() {
         class Users : EntSchema("users", clientName = "userses") {
             override val id = EntId.int()
             val email by string("email")
@@ -523,14 +556,14 @@ class EntGeneratorTest {
             orgs,
         )
         val err = assertFailsWith<IllegalStateException> {
-            ensureFinalized(schemas)
+            SchemaValidator.validateOrThrow(schemas)
         }
         assertContains(err.message!!, "users")
         assertContains(err.message!!, "collides with")
     }
 
     @Test
-    fun `ensureFinalized rejects index name colliding with synthesized unique index`() {
+    fun `validation rejects index name colliding with synthesized unique index`() {
         class Users : EntSchema("users", clientName = "userses") {
             override val id = EntId.int()
             val email by string("email").uniqueIndex()
@@ -548,14 +581,14 @@ class EntGeneratorTest {
             orgs,
         )
         val err = assertFailsWith<IllegalStateException> {
-            ensureFinalized(schemas)
+            SchemaValidator.validateOrThrow(schemas)
         }
         assertContains(err.message!!, "idx_users_email_unique")
         assertContains(err.message!!, "collides with")
     }
 
     @Test
-    fun `ensureFinalized rejects stale M2M junction instance`() {
+    fun `validation rejects stale M2M junction instance`() {
         // Finalize group, person, membership together (registry 1).
         val group = M2mGroupSchema()
         val person = M2mPersonSchema()
@@ -572,7 +605,7 @@ class EntGeneratorTest {
             membership2,
         )
         val err = assertFailsWith<IllegalStateException> {
-            ensureFinalized(schemas)
+            SchemaValidator.validateOrThrow(schemas)
         }
         assertContains(err.message!!, "junction schema instance")
         assertContains(err.message!!, "memberships")

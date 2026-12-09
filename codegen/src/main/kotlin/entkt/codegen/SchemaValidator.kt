@@ -1,7 +1,8 @@
 package entkt.codegen
 
+import entkt.codegen.manifest.findMemberCollisions
 import entkt.codegen.manifest.formatMemberCollisionDiagnostic
-import entkt.codegen.manifest.runMemberCollisionCheck
+import entkt.codegen.metadata.ColumnDescriptor
 import entkt.codegen.metadata.columnMetadataFor
 import entkt.codegen.metadata.idStrategyName
 import entkt.codegen.metadata.resolveEdgeJoin
@@ -11,168 +12,19 @@ import entkt.codegen.query.indexHelperTree
 import entkt.runtime.driver.findConstraintNameClashes
 import entkt.schema.EdgeKind
 import entkt.schema.EntSchema
+import entkt.schema.Index
 import entkt.schema.ManyToManyThrough
 import entkt.schema.OnDelete
 
 /** The checks that decide whether a set of schemas is valid for code generation and migrations. */
 object SchemaValidator {
 
-    /**
-     * Validate the schema graph: finalization, cross-schema constraints,
-     * member-name collisions, and relation-name uniqueness. Returns a
-     * [ValidationResult] rather than throwing.
-     */
-    fun validate(schemas: List<EntSchema>): ValidationResult {
-        val errors = mutableListOf<String>()
-
-        // Finalization can leave schemas in a partially-resolved state on
-        // failure, so if it fails we report the error and stop early.
-        try {
-            ensureFinalized(schemas)
-        } catch (e: Exception) {
-            return ValidationResult(valid = false, errors = listOf(e.message ?: e.toString()))
-        }
-
-        // Run column/edge/index resolution per schema, collecting all
-        // errors rather than stopping at the first one.
-        for (schema in schemas) {
-            validateSchema(schema, errors)
-        }
-
-        // generated-member collision checks: generated-member-name collision detection. Runs
-        // AFTER per-schema column/edge/index resolution so that
-        // FK metadata is available to the manifest builder.
-        // Shared with [EntGenerator.generate] via
-        // [runMemberCollisionCheck] so direct codegen callers
-        // that bypass this validator still get the check.
-        for (collision in runMemberCollisionCheck(schemas)) {
-            errors.add(formatMemberCollisionDiagnostic(collision))
-        }
-
-        // Cross-schema client-property checks, shared with
-        // [EntGenerator.generate] so this validator cannot call a schema
-        // valid that generation rejects.
-        errors.addAll(findClientNameErrors(schemas))
-
-        // Schema names that would shadow Kotlin default imports inside
-        // the generated package — shared with [EntGenerator.generate]
-        // under the same contract.
-        errors.addAll(findShadowedKotlinTypeNameErrors(schemas))
-
-        return if (errors.isEmpty()) {
-            ValidationResult(valid = true, errors = emptyList())
-        } else {
-            ValidationResult(valid = false, errors = errors)
-        }
-    }
-
     /** PostgreSQL NAMEDATALEN - 1: identifiers beyond this are silently truncated. */
     private const val MAX_IDENTIFIER_BYTES = 63
 
-    private fun checkIdentifierLength(
-        kind: String,
-        entityName: String,
-        identifier: String,
-        errors: MutableList<String>,
-    ) {
-        val bytes = identifier.toByteArray(Charsets.UTF_8).size
-        if (bytes > MAX_IDENTIFIER_BYTES) {
-            errors.add(
-                "$entityName: $kind name '$identifier' is $bytes bytes, but PostgreSQL silently " +
-                    "truncates identifiers longer than $MAX_IDENTIFIER_BYTES bytes (quoted or not). " +
-                    "The truncated name would permanently desynchronize the migration differ from " +
-                    "the database — shorten the name.",
-            )
-        }
-    }
-
-    private fun validateSchema(
-        schema: EntSchema,
-        errors: MutableList<String>,
-    ) {
-        val errorCountBeforeThisSchema = errors.size
-        val columns = columnMetadataFor(schema)
-
-        // PostgreSQL silently truncates identifiers longer than 63
-        // bytes (NAMEDATALEN - 1) — quoting does not exempt them. A
-        // too-long table or column name would ship, get truncated
-        // server-side, and then never introspect back under its
-        // declared name: the migration differ re-emits the same create
-        // on every run (and for columns also proposes dropping the
-        // real, truncated one). Index and FK-constraint names are
-        // hash-truncated by the renderers' normalizeIdentifier and are
-        // safe; table and column names have no such normalization, so
-        // reject them up front.
-        checkIdentifierLength("table", schema.entityName, schema.tableName, errors)
-        for (col in columns) {
-            checkIdentifierLength("column", schema.entityName, col.name, errors)
-        }
-
-        // Report every edge whose join cannot be resolved.
-        for (edge in schema.edges()) {
-            try {
-                if (edge.kind is EdgeKind.ManyToMany) {
-                    resolveM2MEdgeJoin(edge, schema)
-                } else {
-                    resolveEdgeJoin(edge, schema)
-                }
-            } catch (e: Exception) {
-                errors.add(e.message ?: e.toString())
-            }
-        }
-
-        // Index-helper generation collisions (two columns resolving to the
-        // same helper name at one stage, or two index prefixes resolving to
-        // the same generated stage-class name) fail codegen. Build the helper
-        // tree here too so validate() / explain() report the same problem
-        // instead of advertising (via ExplainedIndex.helpers) a helper
-        // surface codegen would reject. Shared with codegen through
-        // [indexHelperTree].
-        try {
-            indexHelperTree(schema)
-        } catch (e: Exception) {
-            errors.add(e.message ?: e.toString())
-        }
-
-        // Constraint names are checked on the entity schema the migration path builds, and only
-        // for a schema that is otherwise valid, so an earlier error is not reported twice.
-        if (errors.size == errorCountBeforeThisSchema) {
-            try {
-                val entitySchema = buildEntitySchema(schema.entityName, schema)
-                for (clash in entitySchema.findConstraintNameClashes(::normalizeIdentifier)) {
-                    errors.add("${schema.entityName}: $clash")
-                }
-            } catch (e: Exception) {
-                errors.add(e.message ?: e.toString())
-            }
-        }
-    }
-
-    /** The cross-schema checks that read finalized schemas. Throws at the first problem. */
-    internal fun validateSchemaGraphOrThrow(schemas: List<EntSchema>) {
-        validateEdgeTargetIdentity(schemas)
-        validateUniqueNamesAndTables(schemas)
-        // Generated-member-name collision detection (generated-member collision checks) is run by
-        // [EntGenerator.generate] after this finalization step via
-        // [runMemberCollisionCheck], producing per-artifact diagnostics.
-        // The older single-namespace `validateMemberNames` was removed
-        // because the manifest-based check is a strict superset on the
-        // cases it covered and reports the schema, artifact, and source
-        // for each collision rather than a single "both generate
-        // property" message.
-        validateRelationNames(schemas)
-        validateM2MOrientation(schemas)
-        validateThroughLinkJunctions(schemas)
-    }
-
     /**
-     * Members the generated clients always declare, public and private
-     * alike. A schema whose `clientName` matches one of these would emit a
-     * second declaration of that name on `EntClient`, so the name is
-     * reserved.
-     *
-     * Hand-maintained mirror of `ClientGenerator`, like the fixed-member
-     * lists in the generated-member manifest.
+     * Members the generated clients always declare. A schema's `clientName` becomes a property
+     * on `EntClient`, so it cannot be one of these. Kept in step with `ClientGenerator` by hand.
      */
     private val FIXED_CLIENT_MEMBERS: Set<String> = setOf(
         "SCHEMAS", "checkReadExecution", "checkTransactionRequirement", "config",
@@ -186,60 +38,12 @@ object SchemaValidator {
     )
 
     /**
-     * Every problem with a schema's declared `clientName`, as one diagnostic
-     * per problem.
-     *
-     * These are cross-schema and cross-artifact checks, so they cannot live
-     * in the per-schema generated-member manifest. Both codegen entry points
-     * run them — [EntGenerator.generate] by throwing, [SchemaInspector.validate]
-     * by collecting — so validation never reports a schema as valid that
-     * generation would reject.
-     */
-    internal fun findClientNameErrors(schemas: List<EntSchema>): List<String> = buildList {
-        // `clientName` is emitted verbatim as a property on the generated
-        // clients, so it can collide with a fixed member there.
-        for (schema in schemas.filter { it.clientName in FIXED_CLIENT_MEMBERS }) {
-            add(
-                "schema '${schema.entityName}' declares clientName = '${schema.clientName}', which collides " +
-                    "with a fixed member of the generated client. Choose another clientName.",
-            )
-        }
-
-        // Two schemas declaring the same one would emit conflicting
-        // declarations on every client artifact. Distinct schema class names
-        // do not help: the client property is explicit and independent of
-        // the class.
-        for ((prop, group) in schemas.groupBy { it.clientName }.filterValues { it.size > 1 }) {
-            add(
-                "schemas ${group.joinToString(", ") { "'${it.entityName}'" }} all declare " +
-                    "clientName = '$prop'",
-            )
-        }
-    }
-
-    /**
-     * Kotlin declarations that generated sources may reference as bare,
-     * unimported names. All generated files share one package with the
-     * entity classes they describe, and a same-package declaration
-     * outranks Kotlin's DEFAULT imports (explicit imports outrank both),
-     * so the breaking class is precisely a name an emitter writes as raw
-     * text: it carries no import, resolves to the same-package entity, and
-     * the output does not compile — in files that may never otherwise
-     * mention the entity. Names emitted through KotlinPoet `%T`
-     * references are safe (they get an explicit import, which wins), but
-     * raw emissions have recurred across emitters — `Regex` in the
-     * `match()` validator was found after the eager sites — and any
-     * missed one ships uncompilable source with no diagnostic. So the set
-     * is deliberately conservative: every name generated code references
-     * bare today, plus the primitive/stdlib family as margin for future
-     * emitters. Over-rejecting a name like `Int` costs a rename prompted
-     * by a clear message; under-rejecting costs a wall of compiler errors
-     * in generated code.
-     *
-     * The application's viewer type is rejected for the same names, by
-     * [parseViewerType]. Every generated file that names the viewer imports
-     * it explicitly, and an explicit import outranks the default imports
-     * too.
+     * Kotlin names that generated code may write without an import. Generated files share a
+     * package with the entity classes, and a same-package class outranks Kotlin's default
+     * imports, so an entity named `Int` would shadow `kotlin.Int` there and the output would not
+     * compile. The set is deliberately wider than what generated code writes today: rejecting a
+     * name costs a rename, missing one costs compiler errors in generated code.
+     * [parseViewerType] rejects the same names for the viewer type.
      */
     internal val SHADOWABLE_KOTLIN_NAMES = setOf(
         "Any", "Boolean", "Byte", "ByteArray", "Char", "Comparable", "Double",
@@ -249,14 +53,186 @@ object SchemaValidator {
         "Short", "String", "Suppress", "Throwable", "Unit",
     )
 
+    /** The generated client file declares these types, so a schema class cannot use their names. */
+    private val RESERVED_CLIENT_TYPE_NAMES = setOf("EntTransactionClient", "EntClientScope")
+
+    /** Returns every validation error in [schemas]. */
+    fun validate(schemas: List<EntSchema>): ValidationResult {
+        val errors = findErrors(schemas)
+        return ValidationResult(valid = errors.isEmpty(), errors = errors)
+    }
+
+    /** Throws one error listing every validation problem when [schemas] are not valid. */
+    internal fun validateOrThrow(schemas: List<EntSchema>) {
+        val errors = findErrors(schemas)
+        if (errors.isNotEmpty()) {
+            error(
+                "Schema validation failed:\n" +
+                    errors.joinToString("\n") { "  - $it" },
+            )
+        }
+    }
+
+    private fun findErrors(schemas: List<EntSchema>): List<String> {
+        // The first three steps stop validation when they fail: every later check needs named
+        // schemas whose edges point at each other.
+        val anonymousSchemaErrors = findAnonymousSchemaErrors(schemas)
+        if (anonymousSchemaErrors.isNotEmpty()) {
+            return anonymousSchemaErrors
+        }
+        val finalizationErrors = finalizeSchemas(schemas)
+        if (finalizationErrors.isNotEmpty()) {
+            return finalizationErrors
+        }
+        val edgeTargetErrors = findEdgeTargetErrors(schemas)
+        if (edgeTargetErrors.isNotEmpty()) {
+            return edgeTargetErrors
+        }
+
+        val errors = mutableListOf<String>()
+        errors.addAll(findDuplicateNameErrors(schemas))
+        errors.addAll(findRelationNameErrors(schemas))
+        errors.addAll(findManyToManyOrientationErrors(schemas))
+        errors.addAll(findThroughLinkJunctionErrors(schemas))
+
+        val schemasWithErrors = mutableSetOf<EntSchema>()
+        for (schema in schemas) {
+            val schemaErrors = findSchemaErrors(schema)
+            if (schemaErrors.isNotEmpty()) {
+                schemasWithErrors.add(schema)
+            }
+            errors.addAll(schemaErrors)
+        }
+        for (schema in schemas) {
+            val hasEarlierError = schema in schemasWithErrors
+            errors.addAll(findMemberCollisionErrors(schema, hasEarlierError))
+        }
+
+        errors.addAll(findClientNameErrors(schemas))
+        errors.addAll(findShadowedKotlinTypeNameErrors(schemas))
+        errors.addAll(findReservedClientTypeNameErrors(schemas))
+        return errors
+    }
+
+    private fun findAnonymousSchemaErrors(schemas: List<EntSchema>): List<String> {
+        val hasAnonymousSchema = schemas.any { schema -> schema::class.simpleName == null }
+        if (hasAnonymousSchema) {
+            return listOf(ANONYMOUS_SCHEMA_ERROR)
+        }
+        return emptyList()
+    }
+
+    private fun findMemberCollisionErrors(schema: EntSchema, hasEarlierError: Boolean): List<String> {
+        try {
+            val collisions = findMemberCollisions(schema)
+            return collisions.map { collision -> formatMemberCollisionDiagnostic(collision) }
+        } catch (e: Exception) {
+            // A schema that already has an error most likely fails here for the same reason.
+            if (hasEarlierError) {
+                return emptyList()
+            }
+            return listOf("${schema.entityName}: the generated members could not be listed: ${e.message ?: e}")
+        }
+    }
+
+    private fun findSchemaErrors(schema: EntSchema): List<String> {
+        val columns = try {
+            columnMetadataFor(schema)
+        } catch (e: Exception) {
+            // Nothing else about this schema can be checked without its columns.
+            return listOf(e.message ?: e.toString())
+        }
+
+        val errors = mutableListOf<String>()
+        errors.addAll(findIdentifierLengthErrors(schema, columns))
+        errors.addAll(findEdgeJoinErrors(schema))
+        errors.addAll(findIndexHelperErrors(schema))
+        // Constraint names are checked only for a schema that is otherwise valid, so an earlier
+        // error is not reported twice.
+        if (errors.isEmpty()) {
+            errors.addAll(findConstraintNameErrors(schema))
+        }
+        return errors
+    }
+
     /**
-     * Cross-schema check shared by [EntGenerator.generate] (throwing) and
-     * [SchemaInspector.validate] (collecting): entity schema names that
-     * shadow the Kotlin declarations in [SHADOWABLE_KOTLIN_NAMES] are
-     * rejected — see that property's KDoc for why generation cannot make
-     * such names work.
+     * Only table and column names are checked: index and constraint names are shortened by
+     * normalizeIdentifier, but a truncated table or column name never matches its declaration again.
      */
-    internal fun findShadowedKotlinTypeNameErrors(schemas: List<EntSchema>): List<String> = buildList {
+    private fun findIdentifierLengthErrors(schema: EntSchema, columns: List<ColumnDescriptor>): List<String> {
+        val kindAndIdentifierPairs = listOf("table" to schema.tableName) + columns.map { column -> "column" to column.name }
+        val errors = mutableListOf<String>()
+        for ((kind, identifier) in kindAndIdentifierPairs) {
+            val byteCount = identifier.toByteArray(Charsets.UTF_8).size
+            if (byteCount > MAX_IDENTIFIER_BYTES) {
+                errors.add(
+                    "${schema.entityName}: $kind name '$identifier' is $byteCount bytes, but PostgreSQL silently " +
+                        "truncates identifiers longer than $MAX_IDENTIFIER_BYTES bytes (quoted or not). " +
+                        "The truncated name would permanently desynchronize the migration differ from " +
+                        "the database — shorten the name.",
+                )
+            }
+        }
+        return errors
+    }
+
+    /** Resolves each edge's join only to report the ones that cannot be resolved. */
+    private fun findEdgeJoinErrors(schema: EntSchema): List<String> {
+        val errors = mutableListOf<String>()
+        for (edge in schema.edges()) {
+            try {
+                if (edge.kind is EdgeKind.ManyToMany) {
+                    resolveM2MEdgeJoin(edge, schema)
+                } else {
+                    resolveEdgeJoin(edge, schema)
+                }
+            } catch (e: Exception) {
+                errors.add(e.message ?: e.toString())
+            }
+        }
+        return errors
+    }
+
+    /** Builds the index-helper tree only to report the name collisions that would fail generation. */
+    private fun findIndexHelperErrors(schema: EntSchema): List<String> {
+        try {
+            indexHelperTree(schema)
+            return emptyList()
+        } catch (e: Exception) {
+            return listOf(e.message ?: e.toString())
+        }
+    }
+
+    /** Constraint names are checked on the entity schema that the migration path builds. */
+    private fun findConstraintNameErrors(schema: EntSchema): List<String> {
+        try {
+            val entitySchema = buildEntitySchema(schema.entityName, schema)
+            val clashes = entitySchema.findConstraintNameClashes(::normalizeIdentifier)
+            return clashes.map { clash -> "${schema.entityName}: $clash" }
+        } catch (e: Exception) {
+            return listOf(e.message ?: e.toString())
+        }
+    }
+
+    /** These checks span schemas, so they cannot live in the per-schema generated-member manifest. */
+    private fun findClientNameErrors(schemas: List<EntSchema>): List<String> = buildList {
+        for (schema in schemas.filter { it.clientName in FIXED_CLIENT_MEMBERS }) {
+            add(
+                "schema '${schema.entityName}' declares clientName = '${schema.clientName}', which collides " +
+                    "with a fixed member of the generated client. Choose another clientName.",
+            )
+        }
+
+        // Two schemas with one clientName would declare the same property twice on every generated client.
+        for ((prop, group) in schemas.groupBy { it.clientName }.filterValues { it.size > 1 }) {
+            add(
+                "schemas ${group.joinToString(", ") { "'${it.entityName}'" }} all declare " +
+                    "clientName = '$prop'",
+            )
+        }
+    }
+
+    private fun findShadowedKotlinTypeNameErrors(schemas: List<EntSchema>): List<String> = buildList {
         for (schema in schemas.filter { it.entityName in SHADOWABLE_KOTLIN_NAMES }) {
             add(
                 "schema '${schema.entityName}' is named after the Kotlin declaration '${schema.entityName}', which " +
@@ -267,92 +243,103 @@ object SchemaValidator {
         }
     }
 
+    private fun findReservedClientTypeNameErrors(schemas: List<EntSchema>): List<String> = buildList {
+        for (schema in schemas.filter { it.entityName in RESERVED_CLIENT_TYPE_NAMES }) {
+            add("Schema name '${schema.entityName}' collides with a reserved generated client capability type")
+        }
+    }
+
     /**
-     * Verify that all edge targets and M2M junction targets are instances
-     * in the current schema set. Pre-finalized schemas may have been
-     * resolved against a different registry whose instances are not the
-     * same objects, causing identity-based lookups to silently miss.
+     * Finds edges whose target is not one of [schemas]. That happens when a schema that was
+     * finalized earlier, alongside other instances, is passed in with fresh ones.
      */
-    private fun validateEdgeTargetIdentity(schemas: List<EntSchema>) {
+    private fun findEdgeTargetErrors(schemas: List<EntSchema>): List<String> {
+        val errors = mutableListOf<String>()
         val instanceSet = schemas.toSet()
         for (schema in schemas) {
             for (edge in schema.edges()) {
                 if (edge.target !in instanceSet) {
-                    error(
+                    errors.add(
                         "Edge '${edge.apiName}' (storage '${edge.name}') on schema '${schema.entityName}' " +
                             "resolved to a target " +
                             "instance not in the current schema set — this typically means a " +
                             "pre-finalized schema was mixed with freshly-constructed peers. " +
-                            "Pass all schemas unfinalized and let ensureFinalized() resolve them together.",
+                            "Pass all schemas unfinalized so they are finalized together.",
                     )
                 }
                 val m2m = edge.kind as? EdgeKind.ManyToMany
                 if (m2m != null && m2m.through.junction !in instanceSet) {
-                    error(
+                    errors.add(
                         "Edge '${edge.apiName}' (storage '${edge.name}') on schema '${schema.entityName}' " +
                             "has a ManyToMany junction " +
                             "schema instance (table '${m2m.through.junction.tableName}') not in the " +
                             "current schema set — this typically means a pre-finalized schema was " +
                             "mixed with a freshly-constructed junction. Pass all schemas unfinalized " +
-                            "and let ensureFinalized() resolve them together.",
+                            "so they are finalized together.",
                     )
                 }
             }
         }
+        return errors
     }
 
-    /** Reject duplicate schema class names and duplicate table names. */
-    private fun validateUniqueNamesAndTables(schemas: List<EntSchema>) {
+    private fun findDuplicateNameErrors(schemas: List<EntSchema>): List<String> {
+        val errors = mutableListOf<String>()
         val byName = schemas.groupBy { it.entityName }
         for ((name, group) in byName) {
             if (group.size > 1) {
                 val tables = group.joinToString(", ") { it.tableName }
-                error("Multiple schemas share the name '$name' (tables: $tables) — schema class names must be unique")
+                errors.add("Multiple schemas share the name '$name' (tables: $tables) — schema class names must be unique")
             }
         }
         val byTable = schemas.groupBy { it.tableName }
         for ((table, group) in byTable) {
             if (group.size > 1) {
                 val names = group.joinToString(", ") { it.entityName }
-                error("Multiple schemas map to table '$table': $names")
+                errors.add("Multiple schemas map to table '$table': $names")
             }
         }
+        return errors
     }
 
     /**
-     * PostgreSQL relation names (tables, indexes, sequences) share a
-     * namespace. Collect every name that will become a Postgres relation
-     * and reject collisions: table names, explicit index names, and
-     * synthesized unique-column index names (idx_<table>_<col>_unique).
+     * PostgreSQL keeps tables and indexes in one namespace, so an index name can collide with a
+     * table name or with an index on another table.
      */
-    private fun validateRelationNames(schemas: List<EntSchema>) {
+    private fun findRelationNameErrors(schemas: List<EntSchema>): List<String> {
+        val errors = mutableListOf<String>()
         val relationOwners = mutableMapOf<String, String>()
         for (schema in schemas) {
             relationOwners[schema.tableName] = "table '${schema.entityName}'"
         }
         for (schema in schemas) {
             val table = schema.tableName
-            // Explicit index names from index("name", ...)
-            for (idx in schema.indexes()) {
+            val indexes: List<Index>
+            val columns: List<ColumnDescriptor>
+            try {
+                indexes = schema.indexes()
+                columns = columnMetadataFor(schema)
+            } catch (e: Exception) {
+                // findSchemaErrors reports why this schema's indexes or columns cannot be resolved.
+                continue
+            }
+            for (idx in indexes) {
                 val prev = relationOwners.put(idx.name, "index '${idx.name}' on '${schema.entityName}'")
                 if (prev != null) {
-                    error(
+                    errors.add(
                         "Index name '${idx.name}' on schema '${schema.entityName}' collides with " +
                             "$prev — relation names must be globally unique",
                     )
                 }
             }
-            // Synthesized unique-column index names. The Postgres driver
-            // emits CREATE UNIQUE INDEX idx_<table>_<col>_unique for every
-            // non-PK unique column — including fields that gain uniqueness
-            // from a .uniqueIndex() edge via .field(handle).
-            val columns = columnMetadataFor(schema)
+            // The Postgres driver creates idx_<table>_<col>_unique for every unique column that is
+            // not the primary key.
             for (col in columns) {
                 if (!col.unique || col.primaryKey) continue
                 val synth = "idx_${table}_${col.name}_unique"
                 val prev = relationOwners.put(synth, "synthesized unique index '$synth' on '${schema.entityName}'")
                 if (prev != null) {
-                    error(
+                    errors.add(
                         "Synthesized unique index '$synth' for column '${col.name}' on " +
                             "schema '${schema.entityName}' collides with $prev — " +
                             "relation names must be globally unique",
@@ -360,14 +347,12 @@ object SchemaValidator {
                 }
             }
         }
+        return errors
     }
 
     /**
-     * Canonical relationship identity for an M2M declaration: the junction
-     * schema name plus the *unordered* junction-edge pair (sorted), so both
-     * orientations of the same link table map to the same key. Shared by
-     * [validateM2MOrientation] and [validateThroughLinkJunctions] so they agree
-     * on what counts as "the same relationship" / a two-sided declaration.
+     * Identifies one many-to-many relationship: the junction and its two junction edges in
+     * sorted order, so a declaration from either side gets the same key.
      */
     private fun m2mCanonicalKey(junctionName: String, sourceEdge: String, targetEdge: String): Triple<String, String, String> {
         val (lo, hi) = if (sourceEdge <= targetEdge) sourceEdge to targetEdge else targetEdge to sourceEdge
@@ -375,34 +360,14 @@ object SchemaValidator {
     }
 
     /**
-     * Reject incompatible M2M declarations that share a canonical relationship
-     * identity (same junction class plus the same unordered pair of junction
-     * `belongsTo` edges), for both `throughLink` and `throughEntity`.
-     *
-     * Per relationship identity:
-     * - **One** declaration: always allowed (the lone-side case).
-     * - **Two** declarations: allowed **only if pair-swapped** — one's
-     *   `(sourceEdge, targetEdge)` is the other's `(targetEdge, sourceEdge)`.
-     *   This is how both orientations of a symmetric link table are declared.
-     *   Two declarations with the **same** orientation are rejected as
-     *   a same-orientation alias.
-     * - **Three or more** declarations: rejected (only two distinct orientations
-     *   exist over a 2-edge junction, so 3+ necessarily repeats one).
-     * - **Mixed** `throughLink` + `throughEntity` over one identity: rejected —
-     *   the same junction edge pair must be modelled consistently.
-     *
-     * `ManyToManyBuilder.resolve()` already enforces that `sourceEdge` points back
-     * at the declaring schema and `targetEdge` at the M2M target type parameter, so
-     * a same-orientation alias across two distinct declaring schemas is unreachable
-     * (the junction `belongsTo` cannot target both schemas) — same-orientation
-     * aliases only need detecting within a single declaring schema.
+     * Two many-to-many declarations may share a junction and edge pair only as the two sides of
+     * one relationship: both `throughLink` or both `throughEntity`, with the source and target
+     * edges swapped.
      */
-    private fun validateM2MOrientation(schemas: List<EntSchema>) {
+    private fun findManyToManyOrientationErrors(schemas: List<EntSchema>): List<String> {
         data class M2MDecl(
             val declaringSchema: String,
-            /** Storage edge name — part of the canonical relationship key. */
             val edgeName: String,
-            /** Kotlin declaration name, for the diagnostics below. */
             val edgeApiName: String,
             val junctionName: String,
             val sourceEdge: String,
@@ -435,6 +400,7 @@ object SchemaValidator {
             }
         }
 
+        val errors = mutableListOf<String>()
         val byCanonical = declarations.groupBy { canonicalKey(it) }
         for ((_, group) in byCanonical) {
             if (group.size < 2) continue
@@ -445,29 +411,23 @@ object SchemaValidator {
                     "${it.mode} on '${it.declaringSchema}.${it.edgeApiName}' " +
                         "(storage '${it.edgeName}'; junction edges ${it.sourceEdge}, ${it.targetEdge})"
                 }
-                error(
+                errors.add(
                     "Mixed M2M write models for the same canonical relationship over junction " +
                         "'${group[0].junctionName}' with edge pair {${group[0].sourceEdge}, ${group[0].targetEdge}}: " +
                         "$descriptions. The same junction edge pair must be modelled consistently — " +
                         "both sides as throughLink (pair-swapped) or both as throughEntity, not one of each.",
                 )
+                continue
             }
 
-            // Same-mode group (throughLink or throughEntity): two declarations
-            // are allowed only when they are pair-swapped — one (source, target),
-            // the other (target, source) — the two endpoints of one relationship.
-            // Same-orientation declarations are alias traversal names over the
-            // same relationship and direction; reject them. (Three or more over a
-            // two-element edge pair always force a same-orientation collision by
-            // pigeonhole, so this also covers the ≥3 case.) symmetric link-table writes makes
-            // throughLink consistent with the throughEntity bidirectional shape.
+            // Three or more declarations always repeat an orientation, so this rejects them too.
             val byOrientation = group.groupBy { it.sourceEdge to it.targetEdge }
             for ((orientation, sameOrientation) in byOrientation) {
                 if (sameOrientation.size < 2) continue
                 val descriptions = sameOrientation.joinToString(", ") {
                     "'${it.declaringSchema}.${it.edgeApiName}' (storage '${it.edgeName}')"
                 }
-                error(
+                errors.add(
                     "Same-orientation alias M2M declarations on junction '${group[0].junctionName}' " +
                         "with orientation key (${orientation.first}, ${orientation.second}): $descriptions. " +
                         "Two declarations over one junction must be pair-swapped (the two endpoints, " +
@@ -477,35 +437,16 @@ object SchemaValidator {
                 )
             }
         }
+        return errors
     }
 
     /**
-     * Verify that every `throughLink(...)` M2M edge points at a junction
-     * schema satisfying the direct-helper safety constraints from M2M schema modeling
-     * (junction-shape rules). Schemas that fail any rule are rejected with
-     * a message naming the failing junction and the rule that didn't hold;
-     * the caller's options are to fix the junction shape or switch the
-     * edge to `throughEntity(...)`.
-     *
-     * Rules enforced here:
-     * 1. Junction has exactly `id` + the two FK columns (no payload fields).
-     * 2. Both junction `belongsTo` edges are non-null.
-     * 3. The FK backing fields carry no write-time modifiers (sensitive,
-     *    default, updateDefault, immutable).
-     * 4. Both junction `belongsTo` edges declare `OnDelete.CASCADE`
-     *    explicitly.
-     * 5. Junction id strategy is not `EXPLICIT` (auto-numeric or
-     *    client-UUID only).
-     * 6. Junction declares a non-partial unique index on the unordered FK
-     *    pair `{sourceFkColumn, targetFkColumn}` (either column order).
-     * 6b. For a relationship declared from both endpoints, each side
-     *    additionally needs a non-partial index leading with its own source FK.
+     * `throughLink` helpers write junction rows straight through the driver, without the
+     * junction's repo. Each rule below rejects a junction that those writes would get wrong.
      */
-    private fun validateThroughLinkJunctions(schemas: List<EntSchema>) {
-        // Canonical relationship identities (junction + unordered edge pair)
-        // declared from BOTH endpoints. Each side
-        // of such a declaration reads by its OWN source FK, so each needs a
-        // source-FK-leading index (Rule 6b). A lone declaration is exempt.
+    private fun findThroughLinkJunctionErrors(schemas: List<EntSchema>): List<String> {
+        val errors = mutableListOf<String>()
+        // The relationships declared from both sides, which Rule 6b applies to.
         val twoSidedKeys: Set<Triple<String, String, String>> = run {
             val counts = mutableMapOf<Triple<String, String, String>, Int>()
             for (schema in schemas) {
@@ -532,22 +473,28 @@ object SchemaValidator {
 
                 val junctionEdges = junction.edges()
                 val sourceJunctionEdge = junctionEdges.firstOrNull { it.name == through.sourceEdge }
-                    ?: error("$ctx: sourceEdge '${through.sourceEdge}' not found on junction (codegen invariant)")
+                if (sourceJunctionEdge == null) {
+                    errors.add("$ctx: sourceEdge '${through.sourceEdge}' not found on junction (codegen invariant)")
+                    continue
+                }
                 val targetJunctionEdge = junctionEdges.firstOrNull { it.name == through.targetEdge }
-                    ?: error("$ctx: targetEdge '${through.targetEdge}' not found on junction (codegen invariant)")
+                if (targetJunctionEdge == null) {
+                    errors.add("$ctx: targetEdge '${through.targetEdge}' not found on junction (codegen invariant)")
+                    continue
+                }
                 val sourceBt = sourceJunctionEdge.kind as EdgeKind.BelongsTo
                 val targetBt = targetJunctionEdge.kind as EdgeKind.BelongsTo
 
                 // Rule 2: non-null junction FKs.
                 if (!sourceBt.required) {
-                    error(
+                    errors.add(
                         "$ctx: source junction edge '${sourceJunctionEdge.apiName}' (storage '${sourceJunctionEdge.name}') is nullable; " +
                             "throughLink requires both junction belongsTo edges to be non-null. " +
                             "Drop `.nullable()` on the junction, or model this relationship as throughEntity.",
                     )
                 }
                 if (!targetBt.required) {
-                    error(
+                    errors.add(
                         "$ctx: target junction edge '${targetJunctionEdge.apiName}' (storage '${targetJunctionEdge.name}') is nullable; " +
                             "throughLink requires both junction belongsTo edges to be non-null. " +
                             "Drop `.nullable()` on the junction, or model this relationship as throughEntity.",
@@ -556,7 +503,7 @@ object SchemaValidator {
 
                 // Rule 4: OnDelete.CASCADE explicit.
                 if (sourceBt.onDelete != OnDelete.CASCADE) {
-                    error(
+                    errors.add(
                         "$ctx: source junction edge '${sourceJunctionEdge.apiName}' (storage '${sourceJunctionEdge.name}') has onDelete=" +
                             "${sourceBt.onDelete}; throughLink requires explicit OnDelete.CASCADE on " +
                             "both junction belongsTo edges. Add `.onDelete(OnDelete.CASCADE)` or " +
@@ -564,7 +511,7 @@ object SchemaValidator {
                     )
                 }
                 if (targetBt.onDelete != OnDelete.CASCADE) {
-                    error(
+                    errors.add(
                         "$ctx: target junction edge '${targetJunctionEdge.apiName}' (storage '${targetJunctionEdge.name}') has onDelete=" +
                             "${targetBt.onDelete}; throughLink requires explicit OnDelete.CASCADE on " +
                             "both junction belongsTo edges. Add `.onDelete(OnDelete.CASCADE)` or " +
@@ -572,12 +519,9 @@ object SchemaValidator {
                     )
                 }
 
-                // Rule 4a: junction belongsTo edges must not declare `.uniqueIndex()` —
-                // that would constrain each source/target endpoint to at most
-                // one junction row, turning the M2M into 1:1 and breaking
-                // helper semantics like repeated `tags.add(...)` calls.
+                // Rule 4a: no `.uniqueIndex()` on a junction edge.
                 if (sourceBt.unique) {
-                    error(
+                    errors.add(
                         "$ctx: source junction edge '${sourceJunctionEdge.apiName}' (storage '${sourceJunctionEdge.name}') declares `.uniqueIndex()`; this " +
                             "constrains each ${sourceJunctionEdge.target.entityName} " +
                             "to at most one junction row, turning the relationship into 1:1 and breaking " +
@@ -587,7 +531,7 @@ object SchemaValidator {
                     )
                 }
                 if (targetBt.unique) {
-                    error(
+                    errors.add(
                         "$ctx: target junction edge '${targetJunctionEdge.apiName}' (storage '${targetJunctionEdge.name}') declares `.uniqueIndex()`; this " +
                             "constrains each ${targetJunctionEdge.target.entityName} " +
                             "to at most one junction row, turning the relationship into 1:1 and breaking " +
@@ -597,18 +541,11 @@ object SchemaValidator {
                     )
                 }
 
-                // Resolve FK column names — after `.field(handle)` if explicit,
-                // otherwise the column declared directly by belongsTo.
                 val sourceFkCol = sourceBt.column
                 val targetFkCol = targetBt.column
 
-                // Rule 1a: no extra belongsTo edges beyond the two named in
-                // throughLink. An extra junction belongsTo adds an FK column
-                // (synthesized or field-backed) the helpers will not populate.
-                // `scalarFields()` filters out *all* belongsTo backing columns
-                // — including the unnamed extra one — so without this check a
-                // third belongsTo would silently slip past Rule 1b's payload
-                // scan even though the junction has three FK columns.
+                // Rule 1a: no belongsTo edge besides the two named ones. Rule 1b cannot catch one,
+                // because scalarFields() leaves out every belongsTo column.
                 val extraBelongsTo = junctionEdges
                     .filter { it.kind is EdgeKind.BelongsTo }
                     .filter { it !== sourceJunctionEdge && it !== targetJunctionEdge }
@@ -618,7 +555,7 @@ object SchemaValidator {
                         val col = bt.column
                         "'${it.apiName}' (storage '${it.name}', FK column '$col' → ${it.target.entityName})"
                     }
-                    error(
+                    errors.add(
                         "$ctx: junction declares extra belongsTo edge(s) beyond the named " +
                             "sourceEdge/targetEdge: $names. throughLink helpers only populate the two " +
                             "FK columns named in the manyToMany declaration, so any additional " +
@@ -627,14 +564,11 @@ object SchemaValidator {
                     )
                 }
 
-                // Rule 1b: no payload scalar fields. `scalarFields()` excludes
-                // columns that back a belongsTo edge; with Rule 1a above, the
-                // only remaining belongsTo-backed columns are the two named
-                // FKs, so any leftover scalar here is genuine payload.
+                // Rule 1b: no payload fields.
                 val payload = scalarFields(junction)
                 if (payload.isNotEmpty()) {
                     val names = payload.joinToString(", ") { "'${it.apiName}' (column '${it.name}')" }
-                    error(
+                    errors.add(
                         "$ctx: junction carries payload field(s) $names besides the id and the two " +
                             "FK columns; throughLink helpers bypass the junction repo, so payload " +
                             "fields would silently skip defaults/hooks/validation. Move these fields " +
@@ -647,7 +581,7 @@ object SchemaValidator {
                 for ((label, junctionEdge) in listOf("source" to sourceJunctionEdge, "target" to targetJunctionEdge)) {
                     val belongsTo = junctionEdge.kind as EdgeKind.BelongsTo
                     if (belongsTo.immutable) {
-                        error(
+                        errors.add(
                             "$ctx: $label FK edge '${junctionEdge.apiName}' (storage '${junctionEdge.name}') is `.immutable()`; " +
                                 "throughLink helpers never update junction rows, so the marker adds " +
                                 "no enforcement on this path. Drop it or use throughEntity.",
@@ -656,45 +590,40 @@ object SchemaValidator {
                     val fkCol = belongsTo.column
                     val backing = fieldsByName[fkCol] ?: continue // synthesized FK has no backing Field, nothing to check
                     if (backing.sensitive) {
-                        error(
+                        errors.add(
                             "$ctx: $label FK backing field '${backing.apiName}' (column '${backing.name}') is `.sensitive()`; " +
                                 "throughLink helpers bypass junction toString redaction, so the " +
                                 "modifier would silently not apply. Drop it or use throughEntity.",
                         )
                     }
                     if (backing.default != null) {
-                        error(
+                        errors.add(
                             "$ctx: $label FK backing field '${backing.apiName}' (column '${backing.name}') has a `.default(...)`; " +
                                 "throughLink helpers insert junction rows directly through the driver " +
                                 "and never apply field defaults. Drop the default or use throughEntity.",
                         )
                     }
                     if (backing.updateDefault != null) {
-                        error(
+                        errors.add(
                             "$ctx: $label FK backing field '${backing.apiName}' (column '${backing.name}') has an " +
                                 "`.updateDefault(...)`; throughLink helpers do not update junction " +
                                 "rows after insert, so the marker is inert. Drop it or use throughEntity.",
                         )
                     }
                     if (backing.immutable) {
-                        error(
+                        errors.add(
                             "$ctx: $label FK backing field '${backing.apiName}' (column '${backing.name}') is `.immutable()`; " +
                                 "throughLink helpers never update junction rows, so the marker adds " +
                                 "no enforcement on this path. Drop it or use throughEntity.",
                         )
                     }
-                    // Note: a `.uniqueIndex()` on the backing field can't survive
-                    // schema finalization unless the belongsTo edge also declares
-                    // `.uniqueIndex()` (the existing edge/field consistency check
-                    // from to-one FK nullability rejects the mismatch). When the edge DOES
-                    // declare `.uniqueIndex()`, Rule 4a above fires before we ever look
-                    // at the backing field — so a separate Rule 3 unique
-                    // check would be dead code.
+                    // No check for a unique backing field: finalization requires its edge to be
+                    // unique too, and Rule 4a has already rejected that.
                 }
 
                 // Rule 5: id strategy not EXPLICIT.
                 if (idStrategyName(junction) == "EXPLICIT") {
-                    error(
+                    errors.add(
                         "$ctx: junction id strategy is EXPLICIT (caller-provided id); throughLink " +
                             "helpers cannot mint caller ids. Use an auto-numeric id (EntId.long() / " +
                             "EntId.int()) or a client-UUID id (EntId.uuid()), or model this " +
@@ -702,12 +631,13 @@ object SchemaValidator {
                     )
                 }
 
-                // Rule 6: a non-partial unique composite index on the unordered
-                // FK pair — either column order satisfies it (symmetric link-table writes). Pair
-                // uniqueness is order-independent, and a pair-swapped second
-                // declaration's "source-first" order is the reverse.
-                val indexes = try { junction.indexes() } catch (e: Exception) {
-                    error("$ctx: junction indexes could not be resolved: ${e.message}")
+                // Rule 6: a non-partial unique index on the two FK columns, in either order.
+                val indexes = try {
+                    junction.indexes()
+                } catch (e: Exception) {
+                    // The remaining rules are all about the junction's indexes.
+                    errors.add("$ctx: junction indexes could not be resolved: ${e.message}")
+                    continue
                 }
                 val qualifying = indexes.firstOrNull {
                     it.unique &&
@@ -716,7 +646,7 @@ object SchemaValidator {
                         it.fields.toSet() == setOf(sourceFkCol, targetFkCol)
                 }
                 if (qualifying == null) {
-                    error(
+                    errors.add(
                         "$ctx: junction is missing a non-partial unique composite index on the " +
                             "pair ($sourceFkCol, $targetFkCol) (either column order). Declare one with " +
                             "`index(\"<name>\", <source_fk>, <target_fk>).unique()` (no `.where(...)`), " +
@@ -724,26 +654,15 @@ object SchemaValidator {
                     )
                 }
 
-                // Rule 6b (symmetric link-table writes): when the relationship is declared from both
-                // endpoints, THIS side does source-keyed reads (set exact-set,
-                // add/remove deltas, read traversal, eager-load) by its own
-                // source FK — require a non-partial index whose LEADING column is
-                // that FK. The unique pair index satisfies only the side it leads
-                // with; the opposite endpoint needs its own leading-column index.
-                // A LONE declaration is exempt — NOT because it always has a
-                // source-leading index (Rule 6 accepts the unique pair index in
-                // either column order, so a lone side's only index may lead with
-                // the target FK), but for backward compatibility: lone
-                // declarations are the pre-existing case, and tightening this
-                // would reject schemas the old source-first rule's relaxation now
-                // accepts. The cost is a possible sequential-scan source read on
-                // such a lone junction — a performance gap, not a correctness
-                // issue. See the spec's Backward Compatibility note.
+                // Rule 6b: each side of a two-sided relationship reads by its own source FK, so it
+                // needs an index that leads with it; the unique pair index covers only one side.
+                // A lone declaration is exempt, so its source reads can be sequential scans when
+                // its pair index leads with the target FK.
                 val isTwoSided = m2mCanonicalKey(junctionName, through.sourceEdge, through.targetEdge) in twoSidedKeys
                 if (isTwoSided) {
                     val hasLeading = indexes.any { it.where == null && it.fields.firstOrNull() == sourceFkCol }
                     if (!hasLeading) {
-                        error(
+                        errors.add(
                             "$ctx is one side of a two-sided link table, so it reads by its source FK " +
                                 "'$sourceFkCol', but the junction has no non-partial index leading with " +
                                 "'$sourceFkCol'. Declare one leading with the source FK, e.g. " +
@@ -753,20 +672,13 @@ object SchemaValidator {
                     }
                 }
 
-                // Rule 6a: no extra unique index that constrains a single FK
-                // column (partial or not). A `unique()` index on just
-                // `source_fk` or `target_fk` would force at most one junction
-                // row per endpoint — same broken-M2M effect as Rule 4a's
-                // `.uniqueIndex()` on the belongsTo edge. The contract explicitly
-                // allows additional non-unique single-column indexes (for
-                // join planning), so we only reject the unique single-FK
-                // case here.
+                // Rule 6a: no unique index on one FK column alone.
                 val badFkUniqueIndex = indexes.firstOrNull { idx ->
                     idx.unique && idx.fields.size == 1 &&
                         (idx.fields.single() == sourceFkCol || idx.fields.single() == targetFkCol)
                 }
                 if (badFkUniqueIndex != null) {
-                    error(
+                    errors.add(
                         "$ctx: junction declares unique single-column index '${badFkUniqueIndex.name}' " +
                             "on '${badFkUniqueIndex.fields.single()}'; this constrains each endpoint " +
                             "to at most one junction row, turning the M2M into 1:1 and breaking helper " +
@@ -776,5 +688,6 @@ object SchemaValidator {
                 }
             }
         }
+        return errors
     }
 }

@@ -29,6 +29,20 @@ above it.
 
 ## Unreleased
 
+- **Apply every validation rule in `generate` and `buildEntitySchemas`** (`codegen`)
+  `EntGenerator.generate` and `buildEntitySchemas` now reject everything
+  `SchemaInspector.validate` rejects, such as a table name longer than 63
+  bytes. Each throws one `IllegalStateException` that starts with "Schema
+  validation failed:" and lists every problem. Before, each ran only some of
+  the checks and stopped at the first failure. `validate` itself now reports
+  every problem in one run: it used to stop at the first duplicate table
+  name, index-name collision or many-to-many rule it found. It also reports
+  a schema class named `EntTransactionClient` or `EntClientScope`, which only
+  `generate` rejected.
+  _Migration:_ none for the Gradle tasks. Code that calls `generate` or
+  `buildEntitySchemas` directly and matches on the error text matches the new
+  message.
+
 - **Rename `ReadQueryCompiler` to `ReadQueryResolver`** (`runtime`)
   The opt-in runtime API now uses `resolve` for preparing a read for storage.
   _Migration:_ Replace `ReadQueryCompiler.compile(...)` with

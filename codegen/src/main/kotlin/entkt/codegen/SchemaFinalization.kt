@@ -4,37 +4,34 @@ import entkt.schema.EntSchema
 import kotlin.reflect.KClass
 
 /**
- * Finalize all schemas in the list if they haven't been finalized yet,
- * then run every cross-schema validation check. This is a no-op for
- * finalization when schemas were already finalized (e.g. by
- * [SchemaInspector.validate]), but the validation checks always run.
+ * Finalizes the schemas that are not finalized yet, which links each edge to its target.
+ * Returns the errors that stopped it.
  */
-internal fun ensureFinalized(schemas: List<EntSchema>) {
-    finalizeSchemas(schemas)
-    SchemaValidator.validateSchemaGraphOrThrow(schemas)
-}
-
-/**
- * Reject duplicate schema classes, build the registry, and finalize
- * any schemas that haven't been finalized yet.
- */
-private fun finalizeSchemas(schemas: List<EntSchema>) {
-    val byClass = schemas.groupBy { it::class }
-    for ((klass, group) in byClass) {
-        if (group.size > 1) {
-            error(
-                "Multiple schemas are instances of the same class '${klass.simpleName}' — " +
+internal fun finalizeSchemas(schemas: List<EntSchema>): List<String> {
+    val duplicateClassErrors = mutableListOf<String>()
+    for ((schemaClass, instances) in schemas.groupBy { it::class }) {
+        if (instances.size > 1) {
+            duplicateClassErrors.add(
+                "Multiple schemas are instances of the same class '${schemaClass.simpleName}' — " +
                     "each schema class must appear exactly once",
             )
         }
     }
-    if (schemas.any { !it.isFinalized }) {
-        val registry: Map<KClass<out EntSchema>, EntSchema> =
-            schemas.associate { it::class to it }
-        for (schema in schemas) {
-            if (!schema.isFinalized) {
-                schema.finalize(registry)
-            }
+    if (duplicateClassErrors.isNotEmpty()) {
+        return duplicateClassErrors
+    }
+
+    val registry: Map<KClass<out EntSchema>, EntSchema> = schemas.associate { it::class to it }
+    for (schema in schemas) {
+        if (schema.isFinalized) {
+            continue
+        }
+        try {
+            schema.finalize(registry)
+        } catch (e: Exception) {
+            // A failed finalization leaves the schemas half-linked, so the rest are not attempted.
+            return listOf(e.message ?: e.toString())
         }
     }
+    return emptyList()
 }

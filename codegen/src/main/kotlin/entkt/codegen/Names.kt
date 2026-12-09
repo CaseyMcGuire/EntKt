@@ -25,17 +25,17 @@ import entkt.schema.Field
 // See `docs/02-schema.md#names`.
 // ------------------------------------------------------------------
 
+internal const val ANONYMOUS_SCHEMA_ERROR =
+    "Anonymous schema classes cannot be generated: an entity name comes from the " +
+        "concrete schema class, and an anonymous object has none. Declare the schema " +
+        "as a named class."
+
 /**
  * The name of the generated entity class, and the prefix of its other
  * generated types (`UserQuery`, `UserRepo`).
  */
 internal val EntSchema.entityName: String
-    get() = this::class.simpleName
-        ?: error(
-            "Anonymous schema classes cannot be generated: an entity name comes from the " +
-                "concrete schema class, and an anonymous object has none. Declare the schema " +
-                "as a named class.",
-        )
+    get() = this::class.simpleName ?: error(ANONYMOUS_SCHEMA_ERROR)
 
 /** The database column name for this field. */
 internal val Field.columnName: String get() = name

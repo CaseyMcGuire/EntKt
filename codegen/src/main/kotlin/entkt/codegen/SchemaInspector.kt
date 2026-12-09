@@ -30,13 +30,7 @@ object SchemaInspector {
      * Schemas do not need to be pre-finalized.
      */
     fun explain(schemas: List<EntSchema>): ExplainedSchemaGraph {
-        val validation = validate(schemas)
-        if (!validation.valid) {
-            error(
-                "Schema validation failed:\n" +
-                    validation.errors.joinToString("\n") { "  - $it" },
-            )
-        }
+        SchemaValidator.validateOrThrow(schemas)
         val explainedSchemas = schemas.map { schema ->
             explainSchema(schema.entityName, schema)
         }

@@ -24,9 +24,9 @@ import kotlin.reflect.full.createInstance
 /**
  * Scan the given classpath entries for [EntSchema] subclasses and
  * instantiate them, but do **not** finalize or validate. The returned
- * schemas are unfinalized — callers must run [ensureFinalized] (or pass
- * them to [SchemaInspector.validate]/[SchemaInspector.explain]) before
- * accessing edges or generating code.
+ * schemas are unfinalized — pass them to [SchemaInspector.validate],
+ * [EntGenerator.generate] or [buildEntitySchemas], which finalize them,
+ * before accessing edges.
  *
  * @throws SchemaCollectionException when the classpath cannot be scanned
  *   or a schema class cannot be instantiated
@@ -163,7 +163,7 @@ private fun tryLoadSchema(
  * schema diffs without needing the compiled generated code.
  */
 fun buildEntitySchemas(schemas: List<EntSchema>): List<EntitySchema> {
-    ensureFinalized(schemas)
+    SchemaValidator.validateOrThrow(schemas)
     return schemas.map { schema ->
         buildEntitySchema(schema.entityName, schema)
     }

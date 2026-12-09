@@ -168,69 +168,11 @@ internal class GeneratedMemberManifest(val schema: String) {
     fun snapshot(): List<GeneratedMember> = entries.toList()
 }
 
-/**
- * Run the generated-member collision checks manifest + collision check across [schemas] and
- * return every detected [MemberCollision]. Shared between
- * [SchemaInspector.validate] and [EntGenerator.generate], with
- * the two callers using different strictness modes via [strict].
- *
- * `strict = false` (default — used by [SchemaInspector.validate]):
- * per-schema manifest-build failures are swallowed and the schema
- * is skipped. The rationale is that the inspector's upstream
- * per-schema passes (column / edge / index resolution) typically
- * surface the root cause as its own diagnostic, and we don't want
- * derivative manifest-builder failures drowning that signal in
- * the result's errors list.
- *
- * `strict = true` (used by [EntGenerator.generate]): manifest-
- * build failures propagate. The hard validation path must not
- * silently skip collision checks for a schema — a manifest build
- * that throws indicates either a codegen bug or a malformed schema
- * that earlier validation didn't catch, and either should be a
- * loud failure rather than a silent pass.
- *
- * In strict mode, `helperEligibleM2MEdges` is also allowed to
- * propagate. A thrown call there would leave the `helperEligible`
- * list empty, which would silently omit the per-edge M2M mutator
- * properties from the update-draft manifest — hiding collisions
- * between user-declared fields and the mutator properties (e.g.
- * `val tags = string("tags")` on a schema with a
- * `manyToMany<Tag>()` through-link edge). Lenient mode keeps
- * the fail-soft so the inspector doesn't drown out the upstream
- * error that almost certainly caused the M2M-resolution throw.
- */
-internal fun runMemberCollisionCheck(
-    schemas: List<EntSchema>,
-    strict: Boolean = false,
-): List<MemberCollision> {
-    val collisions = mutableListOf<MemberCollision>()
-    for (schema in schemas) {
-        val helperEligible = if (strict) {
-            // No try/catch: an M2M-resolution failure means we'd
-            // build an incomplete manifest and silently miss
-            // mutator-property collisions on the update draft.
-            helperEligibleM2MEdges(schema)
-        } else {
-            try {
-                helperEligibleM2MEdges(schema)
-            } catch (e: Exception) {
-                emptyList()
-            }
-        }
-        val manifest = if (strict) {
-            // No try/catch: a manifest-build failure here is a real
-            // bug that the generator path must surface, not skip.
-            buildMemberManifest(schema.entityName, schema, helperEligible)
-        } else {
-            try {
-                buildMemberManifest(schema.entityName, schema, helperEligible)
-            } catch (e: Exception) {
-                continue
-            }
-        }
-        collisions.addAll(manifest.findCollisions())
-    }
-    return collisions
+/** Every generated member name that [schema] would declare twice on one generated type. */
+internal fun findMemberCollisions(schema: EntSchema): List<MemberCollision> {
+    val helperEligibleEdges = helperEligibleM2MEdges(schema)
+    val manifest = buildMemberManifest(schema.entityName, schema, helperEligibleEdges)
+    return manifest.findCollisions()
 }
 
 /**
