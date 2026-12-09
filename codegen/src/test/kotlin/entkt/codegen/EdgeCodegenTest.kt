@@ -493,7 +493,7 @@ private class SameOrientUser : EntSchema("same_orient_users", clientName = "same
 }
 
 // Pair-swapped throughLink whose junction is missing the OTHER side's
-// leading-column index → rejected by Rule 6b. Only the unique pair index
+// leading-column index → rejected by ThroughLinkJunctionSourceLeadingIndexRule. Only the unique pair index
 // (leading with user_id) is present, so the group side has no group_id
 // leading index.
 private class NoLeadUser : EntSchema("no_lead_users", clientName = "noLeadUsers") {
@@ -588,7 +588,7 @@ private class LinkPostTag : EntSchema("link_post_tags", clientName = "linkPostTa
     val pair = index("idx_link_post_tags_post_tag", post.fk, tag.fk).unique()
 }
 
-// Junction with a payload column (violates rule 1).
+// Junction with a payload column (violates ThroughLinkJunctionNoPayloadRule).
 private class PayloadLinkPost : EntSchema("payload_link_posts", clientName = "payloadLinkPosts") {
     override val id = EntId.long()
     val tags by manyToMany<PayloadLinkTag>()
@@ -605,7 +605,7 @@ private class PayloadLinkPostTag : EntSchema("payload_link_post_tags", clientNam
     val pair = index("idx_payload_link_post_tags_post_tag", post.fk, tag.fk).unique()
 }
 
-// Junction with a nullable belongsTo (violates rule 2).
+// Junction with a nullable belongsTo (violates ThroughLinkJunctionRequiredEdgesRule).
 private class NullableLinkPost : EntSchema("nullable_link_posts", clientName = "nullableLinkPosts") {
     override val id = EntId.long()
     val tags by manyToMany<NullableLinkTag>()
@@ -621,7 +621,7 @@ private class NullableLinkPostTag : EntSchema("nullable_link_post_tags", clientN
     val pair = index("idx_nullable_link_post_tags_post_tag", post.fk, tag.fk).unique()
 }
 
-// Junction missing OnDelete.CASCADE (violates rule 4).
+// Junction missing OnDelete.CASCADE (violates ThroughLinkJunctionCascadeDeleteRule).
 private class NoCascadeLinkPost : EntSchema("no_cascade_link_posts", clientName = "noCascadeLinkPosts") {
     override val id = EntId.long()
     val tags by manyToMany<NoCascadeLinkTag>()
@@ -637,7 +637,7 @@ private class NoCascadeLinkPostTag : EntSchema("no_cascade_link_post_tags", clie
     val pair = index("idx_no_cascade_link_post_tags_post_tag", post.fk, tag.fk).unique()
 }
 
-// Junction without the required unique composite index (violates rule 6).
+// Junction without the required unique composite index (violates ThroughLinkJunctionUniquePairIndexRule).
 private class NoIndexLinkPost : EntSchema("no_index_link_posts", clientName = "noIndexLinkPosts") {
     override val id = EntId.long()
     val tags by manyToMany<NoIndexLinkTag>()
@@ -652,7 +652,7 @@ private class NoIndexLinkPostTag : EntSchema("no_index_link_post_tags", clientNa
     val tag by belongsTo<NoIndexLinkTag>("tag_id").onDelete(OnDelete.CASCADE)
 }
 
-// Junction with a partial unique index (violates rule 6).
+// Junction with a partial unique index (violates ThroughLinkJunctionUniquePairIndexRule).
 private class PartialIdxLinkPost : EntSchema("partial_idx_link_posts", clientName = "partialIdxLinkPosts") {
     override val id = EntId.long()
     val tags by manyToMany<PartialIdxLinkTag>()
@@ -668,7 +668,7 @@ private class PartialIdxLinkPostTag : EntSchema("partial_idx_link_post_tags", cl
     val pair = index("idx_partial_link_post_tags_post_tag", post.fk, tag.fk).unique().where("post_id > 0")
 }
 
-// Junction with the unique index in the wrong order (violates rule 6).
+// Junction with the unique index in the wrong order (violates ThroughLinkJunctionUniquePairIndexRule).
 private class ReverseOrderIdxLinkPost : EntSchema("rev_idx_link_posts", clientName = "reverseOrderIdxLinkPosts") {
     override val id = EntId.long()
     val tags by manyToMany<ReverseOrderIdxLinkTag>()
@@ -686,7 +686,7 @@ private class ReverseOrderIdxLinkPostTag : EntSchema("rev_idx_link_post_tags", c
 }
 
 // Junction with a third belongsTo beyond sourceEdge/targetEdge
-// (violates rule 1a — adds an FK column the helpers would not populate).
+// (violates ThroughLinkJunctionTwoEdgesRule — adds an FK column the helpers would not populate).
 // Mirrors a multi-tenant link table where the schema author tried to
 // attach a `tenant` edge to the junction.
 private class TenantLink : EntSchema("tenant_link_orgs", clientName = "tenantLinks") {
@@ -735,7 +735,7 @@ private class FieldBackedTenantedLinkPostTag : EntSchema("fb_tenanted_link_post_
     val pair = index("idx_fb_tenanted_link_post_tags_post_tag", post.fk, tag.fk).unique()
 }
 
-// Junction whose source belongsTo declares `.uniqueIndex()` (violates rule 4a).
+// Junction whose source belongsTo declares `.uniqueIndex()` (violates ThroughLinkJunctionNoUniqueEdgeRule).
 private class UniqueEdgeLinkPost : EntSchema("uniq_edge_link_posts", clientName = "uniqueEdgeLinkPosts") {
     override val id = EntId.long()
     val tags by manyToMany<UniqueEdgeLinkTag>()
@@ -752,8 +752,8 @@ private class UniqueEdgeLinkPostTag : EntSchema("uniq_edge_link_post_tags", clie
 }
 
 // Junction with an extra unique single-column index on a junction FK
-// (violates rule 6a). The required composite is also present so we
-// exercise the new rule, not Rule 6's missing-composite path.
+// (violates ThroughLinkJunctionNoSingleColumnUniqueIndexRule). The required composite is also
+// present, so ThroughLinkJunctionUniquePairIndexRule passes.
 private class UniqueSingleIdxLinkPost : EntSchema("uniq_single_idx_link_posts", clientName = "uniqueSingleIdxLinkPosts") {
     override val id = EntId.long()
     val tags by manyToMany<UniqueSingleIdxLinkTag>()
@@ -770,7 +770,7 @@ private class UniqueSingleIdxLinkPostTag : EntSchema("uniq_single_idx_link_post_
     val byPost = index("idx_uniq_single_idx_link_post_tags_post", post.fk).unique()
 }
 
-// Junction with EXPLICIT id strategy (violates rule 5).
+// Junction with EXPLICIT id strategy (violates ThroughLinkJunctionGeneratedIdRule).
 private class ExplicitIdLinkPost : EntSchema("explicit_id_link_posts", clientName = "explicitIdLinkPosts") {
     override val id = EntId.long()
     val tags by manyToMany<ExplicitIdLinkTag>()
@@ -2019,7 +2019,7 @@ class EdgeCodegenTest {
                 ExplicitIdLinkPostTag(),
             ))
         }
-        assertContains(err.message!!, "EXPLICIT")
+        assertContains(err.message!!, "junction id strategy is EXPLICIT")
     }
 
     // ---------- Ambiguous junction disambiguation ----------

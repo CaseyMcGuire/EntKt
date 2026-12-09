@@ -38,7 +38,7 @@ import kotlin.test.assertTrue
  * Specifically, this suite pins:
  *  - PostgresDriver rejects junction inserts that reference
  *    non-existent target rows via the FK constraint declared by
- *    M2M schema modeling's junction-shape rule 4 (`ON DELETE CASCADE` implies
+ *    `ThroughLinkJunctionCascadeDeleteRule` (`ON DELETE CASCADE` implies
  *    `REFERENCES`). Under the canonical result algebra the raw
  *    PSQLException no longer propagates: the driver classifies the
  *    23503 into `EntConstraintViolationException`, the save returns
@@ -118,7 +118,7 @@ class LinkTableM2MPostgresIntegrationTest {
 
     @Test
     fun `Postgres rejects M2M add of a nonexistent target id via the junction FK constraint`() {
-        // M2M schema modeling junction-shape rule 4 requires explicit
+        // `ThroughLinkJunctionCascadeDeleteRule` requires explicit
         // `OnDelete.CASCADE` on both junction belongsTo edges, which
         // PostgresDriver lowers to `REFERENCES posts(id) ON DELETE
         // CASCADE` and `REFERENCES tags(id) ON DELETE CASCADE`

@@ -15,9 +15,9 @@ import entkt.schema.ManyToManyThrough
  * generators can splice junction reads and writes into the save
  * pipeline without re-walking the schema.
  *
- * A writable `throughLink(...)` declaration that survives
- * [validateThroughLinkJunctions] is helper-eligible by definition —
- * that validation enforces the junction shape constraints from M2M schema modeling
+ * A writable `throughLink(...)` declaration that passes the
+ * `ThroughLinkJunction...` validation rules is helper-eligible by definition —
+ * those rules enforce the junction shape constraints from M2M schema modeling
  * (id + 2 FK columns only, OnDelete.CASCADE, no payload, no write-time
  * modifiers, an unordered unique pair index, and a non-partial index
  * leading with this side's source FK, etc.).
@@ -46,8 +46,8 @@ internal data class HelperEligibleM2M(
     val targetIdTypeName: TypeName,
     /**
      * Id-minting strategy for the junction table — one of `"AUTO_INT"`,
-     * `"AUTO_LONG"`, or `"CLIENT_UUID"`. Junction-shape rule 5
-     * (`validateThroughLinkJunctions`) rejects `EXPLICIT`, so the
+     * `"AUTO_LONG"`, or `"CLIENT_UUID"`.
+     * `ThroughLinkJunctionGeneratedIdRule` rejects `EXPLICIT`, so the
      * helpers never have to deal with caller-supplied junction ids.
      * junction-insert codegen branches on this: AUTO_* lets
      * the driver mint the id, CLIENT_UUID mints client-side via
