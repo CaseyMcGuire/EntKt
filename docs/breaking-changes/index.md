@@ -29,6 +29,11 @@ above it.
 
 ## Unreleased
 
+- **Remove `EntGenerator.writeTo`** (`codegen`)
+  It only wrote each file that `generate` returns, and nothing but a test
+  called it.
+  _Migration:_ call `generator.generate(schemas).forEach { it.writeTo(outputDir) }`.
+
 - **Replace `ValidationResult` with `SchemaValidationResult`** (`codegen`)
   `SchemaInspector.validate` now returns `SchemaValidationResult`, a sealed
   type in `entkt.codegen.validation` that is either `Valid` or

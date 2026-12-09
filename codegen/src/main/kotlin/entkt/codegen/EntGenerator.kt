@@ -26,7 +26,6 @@ import entkt.codegen.query.QuerySurface
 import entkt.codegen.validation.SchemaValidator
 import entkt.codegen.validation.ShadowedKotlinNameRule
 import entkt.schema.EntSchema
-import java.nio.file.Path
 
 class EntGenerator(
     private val packageName: String,
@@ -79,40 +78,8 @@ class EntGenerator(
 
     fun generate(schemas: List<EntSchema>): List<FileSpec> {
         SchemaValidator.validateOrThrow(schemas)
-        val perSchema = schemas.flatMap { schema ->
-            val entityName = schema.entityName
-            buildList {
-                add(entityGenerator.generate(entityName, schema))
-                addAll(mutationGenerator.generate(entityName, schema))
-                add(createGenerator.generate(entityName, schema))
-                add(createConverterGenerator.generate(entityName, schema))
-                add(deleteConverterGenerator.generate(entityName, schema))
-                add(updateGenerator.generate(entityName, schema))
-                addAll(entityDescriptorGenerator.generate(entityName, schema))
-                add(queryGenerator.generate(entityName, schema))
-                add(readQueryGenerator.generate(entityName, schema))
-                add(queryScopeGenerator.generate(entityName, schema))
-                add(repoGenerator.generate(entityName, schema))
-                // Index helpers: only emitted when the schema has at least
-                // one eligible index, so schemas without helpers don't get
-                // an empty `${entityName}Indexes` file.
-                indexHelperGenerator.generate(entityName, schema)?.let { add(it) }
-                readIndexHelperGenerator.generate(entityName, schema)?.let { add(it) }
-                add(privacyGenerator.generate(entityName, schema))
-                add(validationGenerator.generate(entityName, schema))
-                addAll(lifecycleRuleInputGenerator.generate(entityName))
-            }
-        }
-        val entExplorerFiles = if (generateEntExplorer) {
-            entExplorerGenerator.generate(schemas)
-        } else {
-            emptyList()
-        }
-        val files = perSchema +
-            readRuntimeGenerator.generate(schemas) +
-            readClientGenerator.generate(schemas) +
-            clientGenerator.generate(schemas) +
-            entExplorerFiles
+        val entityFiles = schemas.flatMap { schema -> generateEntityFiles(schema) }
+        val files = entityFiles + generateClientFiles(schemas) + generateExplorerFiles(schemas)
 
         // A schema name can collide with a name generated for another schema, which only the
         // generated files show.
@@ -121,10 +88,39 @@ class EntGenerator(
         return files
     }
 
-    fun writeTo(outputDir: Path, schemas: List<EntSchema>) {
-        generate(schemas).forEach { fileSpec ->
-            fileSpec.writeTo(outputDir)
+    private fun generateEntityFiles(schema: EntSchema): List<FileSpec> {
+        val entityName = schema.entityName
+        return buildList {
+            add(entityGenerator.generate(entityName, schema))
+            addAll(mutationGenerator.generate(entityName, schema))
+            add(createGenerator.generate(entityName, schema))
+            add(createConverterGenerator.generate(entityName, schema))
+            add(deleteConverterGenerator.generate(entityName, schema))
+            add(updateGenerator.generate(entityName, schema))
+            addAll(entityDescriptorGenerator.generate(entityName, schema))
+            add(queryGenerator.generate(entityName, schema))
+            add(readQueryGenerator.generate(entityName, schema))
+            add(queryScopeGenerator.generate(entityName, schema))
+            add(repoGenerator.generate(entityName, schema))
+            // A schema with no eligible index gets no index-helper files.
+            indexHelperGenerator.generate(entityName, schema)?.let { add(it) }
+            readIndexHelperGenerator.generate(entityName, schema)?.let { add(it) }
+            add(privacyGenerator.generate(entityName, schema))
+            add(validationGenerator.generate(entityName, schema))
+            addAll(lifecycleRuleInputGenerator.generate(entityName))
         }
+    }
+
+    private fun generateClientFiles(schemas: List<EntSchema>): List<FileSpec> {
+        val readFiles = listOf(readRuntimeGenerator.generate(schemas), readClientGenerator.generate(schemas))
+        return readFiles + clientGenerator.generate(schemas)
+    }
+
+    private fun generateExplorerFiles(schemas: List<EntSchema>): List<FileSpec> {
+        if (!generateEntExplorer) {
+            return emptyList()
+        }
+        return entExplorerGenerator.generate(schemas)
     }
 
     /**

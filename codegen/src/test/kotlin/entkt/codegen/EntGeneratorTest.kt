@@ -6,7 +6,6 @@ import entkt.codegen.validation.SchemaValidationResult
 import entkt.codegen.validation.SchemaValidator
 import entkt.schema.EntId
 import entkt.schema.EntSchema
-import java.nio.file.Files
 import kotlin.reflect.KClass
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -457,63 +456,6 @@ class EntGeneratorTest {
 
         files.forEach { file ->
             assertEquals("com.example.ent", file.packageName)
-        }
-    }
-
-    @Test
-    fun `writeTo writes files to output directory`() {
-        val car = Car()
-        val user = User()
-        finalize(car, user)
-        val schemas = listOf(
-            car,
-            user,
-        )
-        val outputDir = Files.createTempDirectory("entkt-test")
-        try {
-            generator.writeTo(outputDir, schemas)
-
-            val packageDir = outputDir.resolve("com/example/ent")
-            assertTrue(Files.exists(packageDir.resolve("Car.kt")))
-            assertTrue(Files.exists(packageDir.resolve("CarBeforeSaveState.kt")))
-            assertTrue(Files.exists(packageDir.resolve("CarBeforeCreateState.kt")))
-            assertTrue(Files.exists(packageDir.resolve("CarBeforeUpdateState.kt")))
-            assertTrue(Files.exists(packageDir.resolve("CarCreateDraft.kt")))
-            assertTrue(Files.exists(packageDir.resolve("CarUpdateDraft.kt")))
-            assertTrue(Files.exists(packageDir.resolve("CarQuery.kt")))
-            assertTrue(Files.exists(packageDir.resolve("CarRepo.kt")))
-            assertTrue(Files.exists(packageDir.resolve("CarPrivacy.kt")))
-            assertTrue(Files.exists(packageDir.resolve("CarValidation.kt")))
-            assertFalse(Files.exists(packageDir.resolve("CarCreateRuleInput.kt")))
-            assertTrue(Files.exists(packageDir.resolve("CarUpdateRuleInput.kt")))
-            assertTrue(Files.exists(packageDir.resolve("CarDeleteRuleInput.kt")))
-            assertTrue(Files.exists(packageDir.resolve("User.kt")))
-            assertTrue(Files.exists(packageDir.resolve("UserBeforeSaveState.kt")))
-            assertTrue(Files.exists(packageDir.resolve("UserBeforeCreateState.kt")))
-            assertTrue(Files.exists(packageDir.resolve("UserBeforeUpdateState.kt")))
-            assertTrue(Files.exists(packageDir.resolve("UserCreateDraft.kt")))
-            assertTrue(Files.exists(packageDir.resolve("UserUpdateDraft.kt")))
-            assertTrue(Files.exists(packageDir.resolve("UserQuery.kt")))
-            assertTrue(Files.exists(packageDir.resolve("UserRepo.kt")))
-            assertTrue(Files.exists(packageDir.resolve("UserPrivacy.kt")))
-            assertTrue(Files.exists(packageDir.resolve("UserValidation.kt")))
-            assertFalse(Files.exists(packageDir.resolve("UserCreateRuleInput.kt")))
-            assertTrue(Files.exists(packageDir.resolve("UserUpdateRuleInput.kt")))
-            assertTrue(Files.exists(packageDir.resolve("UserDeleteRuleInput.kt")))
-            for (clientFile in listOf(
-                "EntClientHooks.kt",
-                "EntClientPolicies.kt",
-                "EntClientInterceptors.kt",
-                "EntClientConfig.kt",
-                "EntClientScope.kt",
-                "_EntHookClientScope.kt",
-                "EntTransactionClient.kt",
-                "EntClient.kt",
-            )) {
-                assertTrue(Files.exists(packageDir.resolve(clientFile)))
-            }
-        } finally {
-            outputDir.toFile().deleteRecursively()
         }
     }
 
