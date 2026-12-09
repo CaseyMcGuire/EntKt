@@ -69,7 +69,6 @@ internal class RepoGenerator(
     fun generate(
         entityName: String,
         schema: EntSchema,
-        schemaToEntityName: Map<EntSchema, String> = emptyMap(),
     ): FileSpec {
         val className = "${entityName}Repo"
         val entityClass = ClassName(packageName, entityName)
@@ -139,7 +138,7 @@ internal class RepoGenerator(
             // Index-helper namespace. Emitted only when the schema has at
             // least one eligible index (matching the conditional
             // `${entityName}Indexes` file).
-            if (indexHelperTree(schema, schemaToEntityName) != null) {
+            if (indexHelperTree(schema) != null) {
                 addProperty(buildIndexesProperty(indexesClass, clientRef = "client"))
             }
             function("newQuery", queryClass) {
@@ -160,7 +159,7 @@ internal class RepoGenerator(
                     statement("return %T(id = id)", createDraftClass)
                 }
             }
-            addFunction(buildRequiredCreateEntry(entityName, schema, schemaToEntityName))
+            addFunction(buildRequiredCreateEntry(entityName, schema))
             addFunction(buildWithTransaction(repositoryBase, entityName, schema.clientName))
         }
 
@@ -181,7 +180,6 @@ internal class RepoGenerator(
     private fun buildRequiredCreateEntry(
         entityName: String,
         schema: EntSchema,
-        schemaToEntityName: Map<EntSchema, String>,
     ): FunSpec {
         val entityClass = ClassName(packageName, entityName)
         val draftClass = ClassName(packageName, "${entityName}CreateDraft")
@@ -189,7 +187,7 @@ internal class RepoGenerator(
         val requiredFields = scalarFields(schema)
             .filter { !it.nullable && it.default == null }
             .map { parameter(it.apiName, it.resolvedTypeName()) } +
-            computeEdgeFks(schema, schemaToEntityName)
+            computeEdgeFks(schema)
                 .filter { it.required && it.default == null }
                 .map { parameter(it.propertyName, it.idType.toTypeName()) }
 

@@ -153,14 +153,12 @@ class CreateGeneratorTest {
         generator.buildResolveFunction(
             entityName = entityName,
             schema = schema,
-            schemaToEntityName = mapOf(schema to entityName),
         ).toString()
 
     private fun requiredInputViolations(entityName: String, schema: EntSchema): String =
         generator.buildRequiredInputViolationsFunction(
             entityName = entityName,
             schema = schema,
-            schemaToEntityName = mapOf(schema to entityName),
         ).toString()
 
     private fun fieldViolations(entityName: String, schema: EntSchema): String =

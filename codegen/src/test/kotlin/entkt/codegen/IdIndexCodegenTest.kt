@@ -76,7 +76,7 @@ class IdIndexCodegenTest {
         finalize(chat, message)
 
         val output = EntityGenerator("com.example.ent")
-            .generate("Message", message, mapOf(chat to "Chat", message to "Message"))
+            .generate("Message", message)
             .toString()
 
         assertContains(output, "IndexMetadata(columnNames = listOf(\"chat_id\", \"id\")")
@@ -89,7 +89,7 @@ class IdIndexCodegenTest {
         finalize(chat, message)
 
         val output = IndexHelperGenerator("com.example.ent", TEST_VIEWER)
-            .generate("Message", message, mapOf(chat to "Chat", message to "Message"))!!
+            .generate("Message", message)!!
             .toString()
             .replace("\\s+".toRegex(), " ")
 

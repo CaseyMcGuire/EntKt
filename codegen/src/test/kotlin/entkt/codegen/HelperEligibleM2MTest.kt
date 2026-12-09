@@ -91,9 +91,8 @@ class HelperEligibleM2MTest {
         val tag = HeTag()
         val pt = HePostTag()
         finalize(post, tag, pt)
-        val names = mapOf(post to "HePost", tag to "HeTag", pt to "HePostTag")
 
-        val eligible = helperEligibleM2MEdges(post, names)
+        val eligible = helperEligibleM2MEdges(post)
         assertEquals(1, eligible.size, "expected one helper-eligible edge")
 
         val tagsEdge = eligible.single()
@@ -116,9 +115,8 @@ class HelperEligibleM2MTest {
         val member = HeMember()
         val membership = HeMembership()
         finalize(team, member, membership)
-        val names = mapOf(team to "HeTeam", member to "HeMember", membership to "HeMembership")
 
-        val eligible = helperEligibleM2MEdges(team, names)
+        val eligible = helperEligibleM2MEdges(team)
         assertEquals(emptyList(), eligible, "throughEntity M2M edges must not appear in helper-eligible set")
     }
 
@@ -129,14 +127,8 @@ class HelperEligibleM2MTest {
         val docTag = HeDocTag()
         val docLabel = HeDocLabel()
         finalize(doc, label, docTag, docLabel)
-        val names = mapOf(
-            doc to "HeDoc",
-            label to "HeLabel",
-            docTag to "HeDocTag",
-            docLabel to "HeDocLabel",
-        )
 
-        val eligible = helperEligibleM2MEdges(doc, names)
+        val eligible = helperEligibleM2MEdges(doc)
         assertEquals(2, eligible.size, "expected two helper-eligible edges on HeDoc")
 
         val byName = eligible.associateBy { it.edgeName }
@@ -159,8 +151,7 @@ class HelperEligibleM2MTest {
     fun `schema with no M2M edges returns empty list`() {
         val target = HeTag()
         finalize(target)
-        val names = mapOf<EntSchema, String>(target to "HeTag")
-        assertEquals(emptyList(), helperEligibleM2MEdges(target, names))
+        assertEquals(emptyList(), helperEligibleM2MEdges(target))
     }
 
     @Test
@@ -169,9 +160,8 @@ class HelperEligibleM2MTest {
         val label = SnakeLabel()
         val pl = SnakePostLabel()
         finalize(post, label, pl)
-        val names = mapOf<EntSchema, String>(post to "SnakePost", label to "SnakeLabel", pl to "SnakePostLabel")
 
-        val eligible = helperEligibleM2MEdges(post, names).single()
+        val eligible = helperEligibleM2MEdges(post).single()
         assertEquals("tags", eligible.edgeName, "edgeName is the declaration name used for metadata lookup")
         assertEquals(
             "tags", eligible.mutatorPropertyName,

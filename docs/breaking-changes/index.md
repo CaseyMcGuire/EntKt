@@ -29,13 +29,18 @@ above it.
 
 ## Unreleased
 
+- **Remove the `schemaNames` parameter of `computeEdgeFks`** (`codegen`)
+  `computeEdgeFks(schema, schemaNames)` is now `computeEdgeFks(schema)`. The
+  map from schema to entity name is gone: an edge's target is always named
+  by its schema class.
+  _Migration:_ drop the second argument.
+
 - **Rename `ExplainedSchema.schemaName` to `entityName`** (`codegen`)
   Codegen now calls the name of a generated entity `entityName` everywhere,
   as the runtime's `EntityMapping.entityName` already did. The JSON output of
   `explainEntSchemas` writes the key `"entityName"` where it wrote
   `"schemaName"`. The text output is unchanged and still starts each block
-  with `Schema: <name>`. The `schemaNames` parameter of `computeEdgeFks` is
-  now `schemaToEntityName`.
+  with `Schema: <name>`.
   _Migration:_ read `entityName` from `ExplainedSchema`, and the
   `"entityName"` key from `explainEntSchemas -Pformat=json` output.
 

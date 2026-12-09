@@ -149,14 +149,13 @@ internal class CreateGenerator(
     fun generate(
         entityName: String,
         schema: EntSchema,
-        schemaToEntityName: Map<EntSchema, String> = emptyMap(),
     ): FileSpec {
         val className = "${entityName}CreateDraft"
         // Backing FK columns are emitted via `edgeFks` so their generated
         // API name and assignment token come from the relationship. Don't
         // double-emit them as scalar fields.
         val allFields = scalarFields(schema)
-        val edgeFks = computeEdgeFks(schema, schemaToEntityName)
+        val edgeFks = computeEdgeFks(schema)
 
         val entityClass = ClassName(packageName, entityName)
         val idStrategy = idStrategyName(schema)
@@ -269,11 +268,10 @@ internal class CreateGenerator(
     fun buildRequiredInputViolationsFunction(
         entityName: String,
         schema: EntSchema,
-        schemaToEntityName: Map<EntSchema, String>,
     ): FunSpec {
         val stateClass = ClassName(packageName, "${entityName}BeforeCreateState")
         val allFields = scalarFields(schema)
-        val edgeFks = computeEdgeFks(schema, schemaToEntityName)
+        val edgeFks = computeEdgeFks(schema)
         return function(
             "requiredInputViolations",
             returnType = List::class.asClassName().parameterizedBy(MUTATION_VALIDATION_VIOLATION),
@@ -316,13 +314,12 @@ internal class CreateGenerator(
     fun buildResolveFunction(
         entityName: String,
         schema: EntSchema,
-        schemaToEntityName: Map<EntSchema, String>,
     ): FunSpec {
         val draftClass = ClassName(packageName, "${entityName}CreateDraft")
         val stateClass = ClassName(packageName, "${entityName}BeforeCreateState")
         val candidateClass = ClassName(packageName, "${entityName}WriteCandidate")
         val allFields = scalarFields(schema)
-        val edgeFks = computeEdgeFks(schema, schemaToEntityName)
+        val edgeFks = computeEdgeFks(schema)
         return function(
             "resolve",
             returnType = PREPARED_CREATE.parameterizedBy(candidateClass),

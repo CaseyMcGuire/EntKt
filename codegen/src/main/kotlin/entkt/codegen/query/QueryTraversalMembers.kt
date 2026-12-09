@@ -16,8 +16,7 @@ internal fun buildM2MTraversal(
     edge: ResolvedQueryEdge,
     resolved: ResolvedQuerySchema,
     packageName: String,
-): FunSpec? {
-    if (resolved.sourceName == null) return null
+): FunSpec {
     return buildTraversalMethod(edge, resolved)
 }
 
@@ -30,7 +29,7 @@ internal fun buildTraversal(
     resolved: ResolvedQuerySchema,
     packageName: String,
 ): FunSpec? {
-    if (resolved.sourceName == null || edge.inverse == null || edge.join == null) return null
+    if (edge.inverse == null || edge.join == null) return null
     return buildTraversalMethod(edge, resolved)
 }
 

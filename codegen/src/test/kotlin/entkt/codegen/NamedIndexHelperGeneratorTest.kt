@@ -46,10 +46,9 @@ class NamedIndexHelperGeneratorTest {
         val problem = Problem()
         val testCase = TestCase()
         finalized(problem, testCase)
-        val names = mapOf(problem to "Problem", testCase to "TestCase")
         for (surface in QuerySurface.entries) {
             val out = IndexHelperGenerator("com.example.ent", TEST_VIEWER, surface)
-                .generate("TestCase", testCase, names)!!.toString().replace("\\s+".toRegex(), " ")
+                .generate("TestCase", testCase)!!.toString().replace("\\s+".toRegex(), " ")
             assertContains(out, "fun byProblemAndPosition(problemId: Long, position: Int): ProblemIdPosition")
             assertContains(out, "= this.problemId(problemId).position(position)")
             assertContains(out, "fun byProblemAndLabel(problemId: Long, label: String): ProblemIdLabel")
@@ -62,7 +61,7 @@ class NamedIndexHelperGeneratorTest {
             assertEquals(1, out.split("class ProblemId internal").size - 1, out)
         }
         assertContains(
-            indexHelperPathsByName(testCase, names).getValue("uq_problem_position"),
+            indexHelperPathsByName(testCase).getValue("uq_problem_position"),
             "indexes.byProblemAndPosition(problemId = problemId, position = position).query()",
         )
     }
@@ -95,7 +94,7 @@ class NamedIndexHelperGeneratorTest {
         val problem = Problem()
         finalized(record, problem)
         val out = IndexHelperGenerator("com.example.ent", TEST_VIEWER)
-            .generate("Record", record, mapOf(record to "Record", problem to "Problem"))!!.toString()
+            .generate("Record", record)!!.toString()
         assertContains(out, "fun byWriter(writer: Long): Writer")
         assertContains(out, "= this.writer(writer)")
     }
@@ -126,7 +125,7 @@ class NamedIndexHelperGeneratorTest {
         finalized(record, problem)
         val error = assertFailsWith<IllegalStateException> {
             IndexHelperGenerator("com.example.ent", TEST_VIEWER)
-                .generate("Record", record, mapOf(record to "Record", problem to "Problem"))
+                .generate("Record", record)
         }
         assertContains(error.message!!, "collides with column helper 'problemId'")
     }

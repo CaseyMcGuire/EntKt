@@ -35,7 +35,6 @@ internal class CreateConverterGenerator(
     fun generate(
         entityName: String,
         schema: EntSchema,
-        schemaToEntityName: Map<EntSchema, String> = emptyMap(),
     ): FileSpec {
         val className = "${entityName}CreateConverter"
         val createDraftClass = ClassName(packageName, "${entityName}CreateDraft")
@@ -44,7 +43,7 @@ internal class CreateConverterGenerator(
         val beforeSaveStateClass = ClassName(packageName, "${entityName}BeforeSaveState")
         val beforeCreateStateClass = ClassName(packageName, "${entityName}BeforeCreateState")
         val fields = scalarFields(schema)
-        val edgeFks = computeEdgeFks(schema, schemaToEntityName)
+        val edgeFks = computeEdgeFks(schema)
         val mutableFields = fields.filterNot { it.immutable }
         val mutableEdgeFks = edgeFks.filterNot { it.immutable }
         val converterType = CREATE_MUTATION_HOOK_STATE_CONVERTER.parameterizedBy(
@@ -153,8 +152,8 @@ internal class CreateConverterGenerator(
                 })
             }
             val createGenerator = CreateGenerator(packageName)
-            addFunction(createGenerator.buildRequiredInputViolationsFunction(entityName, schema, schemaToEntityName))
-            addFunction(createGenerator.buildResolveFunction(entityName, schema, schemaToEntityName))
+            addFunction(createGenerator.buildRequiredInputViolationsFunction(entityName, schema))
+            addFunction(createGenerator.buildResolveFunction(entityName, schema))
             addFunction(createGenerator.buildCreateFieldViolationsFunction(entityName, schema))
         }
         return kotlinFile(packageName, className) {

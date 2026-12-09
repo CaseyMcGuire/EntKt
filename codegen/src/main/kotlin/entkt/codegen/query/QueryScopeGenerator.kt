@@ -20,9 +20,8 @@ internal class QueryScopeGenerator(private val packageName: String) {
     fun generate(
         entityName: String,
         schema: EntSchema,
-        schemaToEntityName: Map<EntSchema, String> = emptyMap(),
     ): FileSpec {
-        val resolved = resolveQuerySchema(packageName, entityName, schema, schemaToEntityName)
+        val resolved = resolveQuerySchema(packageName, entityName, schema)
         val scopeClass = ClassName(packageName, "${entityName}QueryScope")
         val driverClass = ClassName("entkt.runtime.driver", "DatabaseDriver")
         val clientClass = ClassName(packageName, "EntReadRuntime").copy(nullable = true)

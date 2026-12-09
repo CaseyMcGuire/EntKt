@@ -30,7 +30,7 @@ class HookStateCopyCompileTest {
         val registry = schemas.associateBy { it::class }
         schemas.forEach { it.finalize(registry) }
         val generated = MutationGenerator("com.example.ent", TEST_VIEWER)
-            .generate("Record", record, schemas.associateWith { it::class.simpleName!! })
+            .generate("Record", record)
             .toCompileTestSources()
         val probe = SourceFile.kotlin(
             "HookStateCopyProbe.kt",

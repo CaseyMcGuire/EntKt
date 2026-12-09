@@ -45,8 +45,7 @@ class ImmutableBelongsToCompileTest {
     fun `edge or backing field immutability restricts every generated update surface`() {
         val schemas = schemas()
         val record = schemas.filterIsInstance<Record>().single()
-        val names = schemas.associateWith { it::class.simpleName!! }
-        val fks = computeEdgeFks(record, names).associateBy { it.propertyName }
+        val fks = computeEdgeFks(record).associateBy { it.propertyName }
         for (name in immutableProperties) {
             assertTrue(fks.getValue(name).immutable, name)
         }

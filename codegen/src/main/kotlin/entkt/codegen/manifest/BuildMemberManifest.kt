@@ -53,14 +53,13 @@ import entkt.schema.EntSchema
 internal fun buildMemberManifest(
     entityName: String,
     schema: EntSchema,
-    schemaToEntityName: Map<EntSchema, String>,
     helperEligibleM2M: List<HelperEligibleM2M> = emptyList(),
 ): GeneratedMemberManifest {
     val manifest = GeneratedMemberManifest(entityName)
 
     val scalars = scalarFields(schema)
     val mutableScalars = scalars.filter { !it.immutable }
-    val fks = computeEdgeFks(schema, schemaToEntityName)
+    val fks = computeEdgeFks(schema)
     val mutableFks = fks.filter { !it.immutable }
     // Non-belongsTo edges (hasMany / hasOne / M2M) — collected to
     // detect collisions with FK property names on the entity class.

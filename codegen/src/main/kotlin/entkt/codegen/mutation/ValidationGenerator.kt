@@ -32,7 +32,6 @@ internal class ValidationGenerator(
     fun generate(
         entityName: String,
         schema: EntSchema,
-        schemaToEntityName: Map<EntSchema, String> = emptyMap(),
     ): FileSpec {
         // The shared ValidationRuleContext exposes the stable read-only client,
         // not the full EntClient — validator writes are compile errors,

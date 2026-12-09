@@ -76,10 +76,7 @@ internal class ReadClientGenerator(
 ) {
     private val viewerContext = viewerContextType(viewer)
 
-    fun generate(
-        schemas: List<EntSchema>,
-        schemaToEntityName: Map<EntSchema, String>,
-    ): FileSpec {
+    fun generate(schemas: List<EntSchema>): FileSpec {
         // Same accessor/parameter order as EntClient's repo properties and
         // ReadOnlyEntClientImpl's positional host arguments.
         val sorted = topologicalSort(schemas)
@@ -98,17 +95,14 @@ internal class ReadClientGenerator(
             )
 
             for (schema in schemas) {
-                addType(buildReadRepo(schema, schemaToEntityName))
+                addType(buildReadRepo(schema))
             }
             addType(buildClientInterface(sorted))
             addType(buildClientImpl(sorted))
         }
     }
 
-    private fun buildReadRepo(
-        schema: EntSchema,
-        schemaToEntityName: Map<EntSchema, String>,
-    ): TypeSpec {
+    private fun buildReadRepo(schema: EntSchema): TypeSpec {
         val entityName = schema.entityName
         val entityClass = ClassName(packageName, entityName)
         val queryClass = QuerySurface.ReadOnly.queryClass(packageName, entityName)
@@ -162,7 +156,7 @@ internal class ReadClientGenerator(
             addFunction(buildQueryEntry(entityClass, queryClass, clientRef = "runtime"))
             // Read-only index stages must return read-only queries too, not
             // recover the full-client query surface through an index helper.
-            if (indexHelperTree(schema, schemaToEntityName) != null) {
+            if (indexHelperTree(schema) != null) {
                 addProperty(buildIndexesProperty(indexesClass, clientRef = "runtime"))
             }
             addFunction(buildFindById(entityClass, queryClass, idType, viewerContext, clientRef = "runtime"))

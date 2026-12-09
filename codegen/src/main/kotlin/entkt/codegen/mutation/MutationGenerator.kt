@@ -37,10 +37,9 @@ internal class MutationGenerator(
     fun generate(
         entityName: String,
         schema: EntSchema,
-        schemaToEntityName: Map<EntSchema, String> = emptyMap(),
     ): List<FileSpec> {
         val fields = scalarFields(schema)
-        val edgeFks = computeEdgeFks(schema, schemaToEntityName)
+        val edgeFks = computeEdgeFks(schema)
         val mutableAssignments = buildList {
             fields.filterNot { it.immutable }.forEach { field ->
                 add(

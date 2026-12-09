@@ -164,21 +164,19 @@ private fun tryLoadSchema(
  */
 fun buildEntitySchemas(schemas: List<EntSchema>): List<EntitySchema> {
     ensureFinalized(schemas)
-    val schemaToEntityName = schemas.associate { it to it.entityName }
     return schemas.map { schema ->
-        buildEntitySchema(schema.entityName, schema, schemaToEntityName)
+        buildEntitySchema(schema.entityName, schema)
     }
 }
 
 internal fun buildEntitySchema(
     entityName: String,
     schema: EntSchema,
-    schemaToEntityName: Map<EntSchema, String>,
 ): EntitySchema {
     val table = schema.tableName
-    val columns = columnMetadataFor(schema, schemaToEntityName)
+    val columns = columnMetadataFor(schema)
     val schemaIndexes = schema.indexes()
-    val idxColMap = indexableColumnMap(schema, schemaToEntityName)
+    val idxColMap = indexableColumnMap(schema)
 
     return EntitySchema(
         tableName = table,
@@ -198,7 +196,7 @@ internal fun buildEntitySchema(
                 storage = col.storage,
             )
         },
-        edgeNameToEdgeMetadata = buildEdgeMap(schema, schemaToEntityName),
+        edgeNameToEdgeMetadata = buildEdgeMap(schema),
         requiredOneConstraints = requiredOneConstraintsFor(schema),
         indexes = schemaIndexes.map { idx ->
             IndexMetadata(
@@ -215,14 +213,11 @@ internal fun buildEntitySchema(
     )
 }
 
-private fun buildEdgeMap(
-    schema: EntSchema,
-    schemaToEntityName: Map<EntSchema, String>,
-): Map<String, EdgeMetadata> {
+private fun buildEdgeMap(schema: EntSchema): Map<String, EdgeMetadata> {
     val map = mutableMapOf<String, EdgeMetadata>()
     for (edge in schema.edges()) {
         val join = if (edge.kind is entkt.schema.EdgeKind.ManyToMany) {
-            resolveM2MEdgeJoin(edge, schema, schemaToEntityName)
+            resolveM2MEdgeJoin(edge, schema)
         } else {
             resolveEdgeJoin(edge, schema)
         } ?: continue

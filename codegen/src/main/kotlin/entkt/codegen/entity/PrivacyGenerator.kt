@@ -58,7 +58,6 @@ internal class PrivacyGenerator(
     fun generate(
         entityName: String,
         schema: EntSchema,
-        schemaToEntityName: Map<EntSchema, String> = emptyMap(),
     ): FileSpec {
         val entityClass = ClassName(packageName, entityName)
         // Privacy rule contexts get the stable read-only client plus the caller's explicit
@@ -78,13 +77,13 @@ internal class PrivacyGenerator(
         // and update patches so their type/nullability come from the
         // relationship, not the scalar field declaration.
         val fields = scalarFields(schema)
-        val edgeFks = computeEdgeFks(schema, schemaToEntityName)
+        val edgeFks = computeEdgeFks(schema)
 
         // Helper-eligible link-table M2M edges. Each
         // contributes a typed `PendingEdgeOps<ID>` field on the per-entity
         // aggregator surfaced through the before-update hook state. Empty
         // list → empty aggregator (uniform hook-state shape across entities).
-        val helperEligibleEdges = helperEligibleM2MEdges(schema, schemaToEntityName)
+        val helperEligibleEdges = helperEligibleM2MEdges(schema)
 
         // Operation input class names. The runtime PrivacyRuleContext holds
         // privacy/client state once for the whole evaluation phase.

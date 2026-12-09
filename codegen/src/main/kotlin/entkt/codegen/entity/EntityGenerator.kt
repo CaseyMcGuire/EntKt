@@ -14,6 +14,7 @@ import com.squareup.kotlinpoet.TypeSpec
 import com.squareup.kotlinpoet.asClassName
 import com.squareup.kotlinpoet.asTypeName
 import entkt.codegen.columnName
+import entkt.codegen.entityName
 import entkt.codegen.kotlinpoet.annotation
 import entkt.codegen.kotlinpoet.classType
 import entkt.codegen.kotlinpoet.codeBlock
@@ -57,7 +58,6 @@ internal class EntityGenerator(
     fun generate(
         entityName: String,
         schema: EntSchema,
-        schemaToEntityName: Map<EntSchema, String> = emptyMap(),
     ): FileSpec {
         val className = entityName
         val idField = buildIdProperty(schema)
@@ -65,7 +65,7 @@ internal class EntityGenerator(
         // nullability and unique flags drive the generated property, not
         // the scalar field declaration.
         val allFields = scalarFields(schema)
-        val edgeFks = computeEdgeFks(schema, schemaToEntityName)
+        val edgeFks = computeEdgeFks(schema)
 
         val entityClass = ClassName(packageName, className)
         val columnRefs = buildList {
@@ -77,18 +77,17 @@ internal class EntityGenerator(
         // non-unique to-many edges that don't get a synthetic FK column.
         // The runtime uses these to lower has/exists predicates.
         val edgeRefs = schema.edges()
-            .mapNotNull { edge -> buildEdgeRef(edge, entityClass, schemaToEntityName) }
+            .map { edge -> buildEdgeRef(edge, entityClass) }
         val tableName = schema.tableName
         val tableProperty = property("TABLE", STRING) { initializer("%S", tableName) }
         val schemaProperty = property("SCHEMA", ENTITY_SCHEMA) {
-            initializer(entitySchemaCodeBlock(entityName, schema, schemaToEntityName, jsonMapper))
+            initializer(entitySchemaCodeBlock(entityName, schema, jsonMapper))
         }
-        val fromRowFn = buildFromRowFunction(entityClass, schema, schemaToEntityName)
+        val fromRowFn = buildFromRowFunction(entityClass, schema)
 
         // Build Edges inner data class for schemas with edges
-        val edgeDescriptors = schema.edges().mapNotNull { edge ->
-            val targetName = schemaToEntityName[edge.target] ?: return@mapNotNull null
-            val targetClass = ClassName(packageName, targetName)
+        val edgeDescriptors = schema.edges().map { edge ->
+            val targetClass = ClassName(packageName, edge.target.entityName)
             EdgeDescriptor(edge.apiName, targetClass, edge.kind is EdgeKind.BelongsTo || edge.kind is EdgeKind.HasOne, edge.comment)
         }
         val edgesClass = if (edgeDescriptors.isNotEmpty()) buildEdgesClass(edgeDescriptors) else null
@@ -152,10 +151,9 @@ internal class EntityGenerator(
     private fun buildFromRowFunction(
         entityClass: ClassName,
         schema: EntSchema,
-        schemaToEntityName: Map<EntSchema, String>,
     ): FunSpec {
         val allFields = scalarFields(schema)
-        val edgeFks = computeEdgeFks(schema, schemaToEntityName)
+        val edgeFks = computeEdgeFks(schema)
         val idType = schema.id.type.toTypeName()
 
         val body = codeBlock {
@@ -360,9 +358,8 @@ internal class EntityGenerator(
     private fun buildEdgeRef(
         edge: Edge,
         sourceEntity: ClassName,
-        schemaToEntityName: Map<EntSchema, String>,
-    ): PropertySpec? {
-        val targetName = schemaToEntityName[edge.target] ?: return null
+    ): PropertySpec {
+        val targetName = edge.target.entityName
         val targetEntity = ClassName(packageName, targetName)
         val targetScope = ClassName(packageName, "${targetName}QueryScope")
         // EdgeRef now carries three type args: Source, Target, Q.

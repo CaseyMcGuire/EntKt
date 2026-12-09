@@ -37,9 +37,8 @@ object SchemaInspector {
                     validation.errors.joinToString("\n") { "  - $it" },
             )
         }
-        val schemaToEntityName = schemas.associate { it to it.entityName }
         val explainedSchemas = schemas.map { schema ->
-            explainSchema(schema.entityName, schema, schemaToEntityName)
+            explainSchema(schema.entityName, schema)
         }
         return ExplainedSchemaGraph(explainedSchemas)
     }
@@ -87,7 +86,6 @@ object SchemaInspector {
     private fun explainSchema(
         entityName: String,
         schema: EntSchema,
-        schemaToEntityName: Map<EntSchema, String>,
     ): ExplainedSchema {
         val id = ExplainedId(
             type = schema.id.type,
@@ -97,7 +95,7 @@ object SchemaInspector {
         // Use the resolved column metadata so that edge-driven modifiers
         // (e.g. belongsTo().field(handle).uniqueIndex()) are reflected on the
         // backing field rather than only on the raw field declaration.
-        val columns = columnMetadataFor(schema, schemaToEntityName)
+        val columns = columnMetadataFor(schema)
         val columnByName = columns.associateBy { it.name }
 
         val fields = schema.fields().map { field ->
@@ -115,9 +113,9 @@ object SchemaInspector {
             )
         }
 
-        val foreignKeys = buildForeignKeys(schema, schemaToEntityName)
-        val edges = buildEdges(schema, schemaToEntityName)
-        val indexes = buildIndexes(schema, schemaToEntityName)
+        val foreignKeys = buildForeignKeys(schema)
+        val edges = buildEdges(schema)
+        val indexes = buildIndexes(schema)
 
         return ExplainedSchema(
             entityName = entityName,
@@ -135,10 +133,7 @@ object SchemaInspector {
      * Build FK entries from belongsTo edges. Each belongsTo edge owns
      * exactly one explicitly named FK column, optionally backed by `.field(handle)`.
      */
-    private fun buildForeignKeys(
-        schema: EntSchema,
-        schemaToEntityName: Map<EntSchema, String>,
-    ): List<ExplainedForeignKey> {
+    private fun buildForeignKeys(schema: EntSchema): List<ExplainedForeignKey> {
         return schema.edges().mapNotNull { edge ->
             val bt = edge.kind as? EdgeKind.BelongsTo ?: return@mapNotNull null
             val explicitField = bt.field
@@ -153,7 +148,7 @@ object SchemaInspector {
             val effectiveOnUpdate = bt.onUpdate ?: OnUpdate.NO_ACTION
             ExplainedForeignKey(
                 column = fkColumn,
-                propertyName = computeEdgeFks(schema, schemaToEntityName)
+                propertyName = computeEdgeFks(schema)
                     .first { it.edgeName == edge.name }.propertyName,
                 targetTable = edge.target.tableName,
                 targetColumn = "id",
@@ -167,12 +162,9 @@ object SchemaInspector {
         }
     }
 
-    private fun buildEdges(
-        schema: EntSchema,
-        schemaToEntityName: Map<EntSchema, String>,
-    ): List<ExplainedEdge> {
+    private fun buildEdges(schema: EntSchema): List<ExplainedEdge> {
         return schema.edges().map { edge ->
-            val targetName = schemaToEntityName.getValue(edge.target)
+            val targetName = edge.target.entityName
             when (val kind = edge.kind) {
                 is EdgeKind.BelongsTo -> {
                     val fkColumn = kind.column
@@ -257,15 +249,12 @@ object SchemaInspector {
     private fun junctionEdgeApiName(junction: EntSchema, storageName: String): String =
         junction.edges().first { it.name == storageName }.apiName
 
-    private fun buildIndexes(
-        schema: EntSchema,
-        schemaToEntityName: Map<EntSchema, String>,
-    ): List<ExplainedIndex> {
-        val idxColMap = indexableColumnMap(schema, schemaToEntityName)
+    private fun buildIndexes(schema: EntSchema): List<ExplainedIndex> {
+        val idxColMap = indexableColumnMap(schema)
         // Generated helper access paths keyed by raw (pre-normalization)
         // index name, so explain output can advertise the index-helper
         // surface. Empty for ineligible indexes.
-        val helperPaths = indexHelperPathsByName(schema, schemaToEntityName)
+        val helperPaths = indexHelperPathsByName(schema)
         val explicit = schema.indexes().map { idx ->
             ExplainedIndex(
                 name = normalizeIdentifier(idx.name),
@@ -280,7 +269,7 @@ object SchemaInspector {
         // for every non-PK unique column. Include these so the explain output
         // shows all indexes that will actually be emitted.
         val table = schema.tableName
-        val columns = columnMetadataFor(schema, schemaToEntityName)
+        val columns = columnMetadataFor(schema)
         val synthesized = columns
             .filter { it.unique && !it.primaryKey }
             .map { col ->

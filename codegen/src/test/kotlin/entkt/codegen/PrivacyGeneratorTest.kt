@@ -307,9 +307,8 @@ private fun makeLinkM2MOutput(): String {
     val tag = PrivM2MTag()
     val postTag = PrivM2MPostTagJunction()
     finalize(post, tag, postTag)
-    val names = mapOf<EntSchema, String>(post to "PrivM2MPost", tag to "PrivM2MTag", postTag to "PrivM2MPostTagJunction")
     return PrivacyGenerator("com.example.ent", TEST_VIEWER)
-        .generate("PrivM2MPost", post, names)
+        .generate("PrivM2MPost", post)
         .toString()
         .replace("\\s+".toRegex(), " ")
 }
@@ -319,13 +318,8 @@ private fun makeLinkM2MHookStateOutput(): String {
     val tag = PrivM2MTag()
     val postTag = PrivM2MPostTagJunction()
     finalize(post, tag, postTag)
-    val names = mapOf<EntSchema, String>(
-        post to "PrivM2MPost",
-        tag to "PrivM2MTag",
-        postTag to "PrivM2MPostTagJunction",
-    )
     return MutationGenerator("com.example.ent", TEST_VIEWER)
-        .generate("PrivM2MPost", post, names)
+        .generate("PrivM2MPost", post)
         .single { it.name == "PrivM2MPostBeforeUpdateState" }
         .toString()
         .replace("\\s+".toRegex(), " ")

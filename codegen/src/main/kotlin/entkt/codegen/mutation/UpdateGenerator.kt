@@ -66,7 +66,6 @@ internal class UpdateGenerator(
     fun generate(
         entityName: String,
         schema: EntSchema,
-        schemaToEntityName: Map<EntSchema, String> = emptyMap(),
     ): FileSpec {
         val className = "${entityName}UpdateDraft"
         // Backing FK columns are emitted via `edgeFks` so they pick up
@@ -78,7 +77,7 @@ internal class UpdateGenerator(
         // hook-facing view, and the patch must not expose a write path
         // for them. `allEdgeFks` is used only for candidate construction
         // (which carries the unchanged value from the loaded entity).
-        val allEdgeFks = computeEdgeFks(schema, schemaToEntityName)
+        val allEdgeFks = computeEdgeFks(schema)
         val edgeFks = allEdgeFks.filter { !it.immutable }
 
         val entityClass = ClassName(packageName, entityName)
@@ -92,7 +91,7 @@ internal class UpdateGenerator(
         // Helper-eligible link-table M2M edges. Each gets a nested mutator
         // class on the update draft. Before-update hook states expose the
         // captured operations through their read-only pendingEdges property.
-        val helperEligibleEdges = helperEligibleM2MEdges(schema, schemaToEntityName)
+        val helperEligibleEdges = helperEligibleM2MEdges(schema)
         val saveFunctions = UpdateSaveEmitter(
             packageName = packageName,
             entityName = entityName,

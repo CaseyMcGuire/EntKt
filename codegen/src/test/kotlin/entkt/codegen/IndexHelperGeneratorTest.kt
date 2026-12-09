@@ -61,7 +61,7 @@ private fun postOutput(): String {
     val author = IdxAuthor()
     finalize(post, author)
     return IndexHelperGenerator("com.example.ent", TEST_VIEWER)
-        .generate("Post", post, mapOf(post to "Post", author to "Author"))!!
+        .generate("Post", post)!!
         .toString().flat()
 }
 
@@ -227,7 +227,7 @@ class IndexHelperGeneratorTest {
     fun `repo with eligible indexes exposes an indexes namespace`() {
         val post = IdxPost(); val author = IdxAuthor()
         finalize(post, author)
-        val repoOut = repo.generate("Post", post, mapOf(post to "Post", author to "Author")).toString().flat()
+        val repoOut = repo.generate("Post", post).toString().flat()
         assertTrue("val indexes: PostIndexes" in repoOut, repoOut)
         assertTrue("PostIndexes(driver, client)" in repoOut, repoOut)
     }
@@ -255,21 +255,21 @@ class IndexHelperGeneratorTest {
     @Test
     fun `native non-btree (pgvector hnsw) indexes generate no helpers`() {
         val s = IdxVec(); finalize(s)
-        assertTrue(eligibleResolvedIndexes(s, emptyMap()).isEmpty())
+        assertTrue(eligibleResolvedIndexes(s).isEmpty())
         assertNull(gen.generate("Vec", s))
     }
 
     @Test
     fun `plain index over a native pgvector column generates no helpers`() {
         val s = IdxPlainVec(); finalize(s)
-        assertTrue(eligibleResolvedIndexes(s, emptyMap()).isEmpty())
+        assertTrue(eligibleResolvedIndexes(s).isEmpty())
         assertNull(gen.generate("Pvec", s))
     }
 
     @Test
     fun `bytes column generates no equality helper stage`() {
         val s = IdxBytes(); finalize(s)
-        assertTrue(eligibleResolvedIndexes(s, emptyMap()).isEmpty())
+        assertTrue(eligibleResolvedIndexes(s).isEmpty())
         assertNull(gen.generate("Blob", s))
     }
 
@@ -285,7 +285,7 @@ class IndexHelperGeneratorTest {
     @Test
     fun `partial raw-SQL indexes are skipped`() {
         val s = IdxPartial(); finalize(s)
-        assertTrue(eligibleResolvedIndexes(s, emptyMap()).isEmpty())
+        assertTrue(eligibleResolvedIndexes(s).isEmpty())
         assertNull(gen.generate("Part", s))
     }
 
@@ -417,7 +417,7 @@ class IndexHelperGeneratorTest {
     fun `field-backed FK uses the captured declaration name`() {
         val post = IdxFbPost(); val author = IdxFbAuthor()
         finalize(post, author)
-        val out = gen.generate("FbPost", post, mapOf(post to "FbPost", author to "FbAuthor"))!!.toString().flat()
+        val out = gen.generate("FbPost", post)!!.toString().flat()
         assertTrue("fun writer(writer: Long)" in out, out)
         assertTrue("authorId" !in out, out)
     }
@@ -454,7 +454,7 @@ class IndexHelperGeneratorTest {
     fun `stage method name collisions are detected with a clear error`() {
         val s = IdxCollision(); val target = IdxCollisionTarget(); finalize(s, target)
         val ex = assertFailsWith<IllegalStateException> {
-            gen.generate("Collide", s, mapOf(s to "Collide", target to "CollisionTarget"))
+            gen.generate("Collide", s)
         }
         assertTrue(ex.message?.contains("collision") == true, ex.message ?: "")
     }
@@ -490,7 +490,7 @@ class IndexHelperGeneratorTest {
         // Schema-printer path matches the actual generated parameter name.
         assertEquals(
             listOf("indexes.value(valueValue).query()"),
-            indexHelperPathsByName(s, emptyMap()).getValue("idx_vc"),
+            indexHelperPathsByName(s).getValue("idx_vc"),
         )
     }
 
@@ -520,7 +520,7 @@ class IndexHelperGeneratorTest {
     fun `schema printer advertises generated helper paths`() {
         val post = IdxPost(); val author = IdxAuthor()
         finalize(post, author)
-        val paths = indexHelperPathsByName(post, mapOf(post to "Post", author to "Author"))
+        val paths = indexHelperPathsByName(post)
         val created = paths.getValue("idx_posts_author_created")
         assertEquals(
             listOf(

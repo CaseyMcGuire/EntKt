@@ -56,7 +56,6 @@ class BelongsToColumnTest {
     @Test
     fun `columns indexes and all relationship joins use literal FK storage names`() {
         val schemas = schemas()
-        val names = schemas.associateWith { it::class.simpleName!! }
         val owner = schemas.filterIsInstance<Owner>().single()
         val record = schemas.filterIsInstance<Record>().single()
         val expected = mapOf(
@@ -64,8 +63,8 @@ class BelongsToColumnTest {
             "problemLanguageId" to "problem_language_id", "rawId" to "plain",
             "unusualId" to "legacy_id_id", "writer" to "writer_key",
         )
-        assertEquals(expected, computeEdgeFks(record, names).associate { it.propertyName to it.columnName })
-        assertEquals(setOf("id") + expected.values, columnMetadataFor(record, names).map { it.name }.toSet())
+        assertEquals(expected, computeEdgeFks(record).associate { it.propertyName to it.columnName })
+        assertEquals(setOf("id") + expected.values, columnMetadataFor(record).map { it.name }.toSet())
         assertEquals(listOf("owner_ref", "problem_language_id"), record.indexes().single().fields)
 
         val owningEdge = record.edges().single { it.declarationName == "owner" }
@@ -75,7 +74,7 @@ class BelongsToColumnTest {
         val uniqueInverseEdge = owner.edges().single { it.declarationName == "featuredRecord" }
         assertEquals("featured_key", resolveEdgeJoin(uniqueInverseEdge, owner)!!.targetColumn)
 
-        val m2m = resolveM2MEdgeJoin(record.edges().single { it.declarationName == "tags" }, record, names)!!
+        val m2m = resolveM2MEdgeJoin(record.edges().single { it.declarationName == "tags" }, record)!!
         assertEquals("record_ref", m2m.junctionSourceColumn)
         assertEquals("tag_key", m2m.junctionTargetColumn)
 
@@ -86,12 +85,11 @@ class BelongsToColumnTest {
     @Test
     fun `relationship names do not collide with physical FK columns`() {
         val schemas = schemas()
-        val names = schemas.associateWith { it::class.simpleName!! }
         val owner = schemas.filterIsInstance<Owner>().single()
         val edges = owner.edges().associateBy { it.name }
 
         assertEquals(setOf("records", "featuredRecord", "parent"), edges.keys)
-        assertEquals(listOf("id", "records"), columnMetadataFor(owner, names).map { it.name })
+        assertEquals(listOf("id", "records"), columnMetadataFor(owner).map { it.name })
         assertEquals("records", resolveEdgeJoin(edges.getValue("parent"), owner)!!.sourceColumn)
         assertEquals("owner_ref", resolveEdgeJoin(edges.getValue("records"), owner)!!.targetColumn)
         assertEquals("featured_key", resolveEdgeJoin(edges.getValue("featuredRecord"), owner)!!.targetColumn)

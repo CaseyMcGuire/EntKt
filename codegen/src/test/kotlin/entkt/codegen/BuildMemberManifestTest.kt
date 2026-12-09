@@ -37,18 +37,17 @@ class BuildMemberManifestTest {
         val name by string("name")
     }
 
-    private fun finalized(vararg schemas: EntSchema): Map<EntSchema, String> {
+    private fun finalized(vararg schemas: EntSchema) {
         val byClass = schemas.associate { it::class to it }
         schemas.forEach { it.finalize(byClass) }
-        return schemas.associateWith { it::class.simpleName!! }
     }
 
     @Test
     fun `minimal schema populates every V1 artifact with the expected fixed members`() {
         val schema = Notebook()
-        val schemaToEntityName = finalized(schema)
+        finalized(schema)
 
-        val manifest = buildMemberManifest("Notebook", schema, schemaToEntityName)
+        val manifest = buildMemberManifest("Notebook", schema)
         val entries = manifest.snapshot()
         val byArtifact = entries.groupBy { it.artifact }.mapValues { (_, ms) -> ms.map { it.name }.toSet() }
 
@@ -143,9 +142,9 @@ class BuildMemberManifestTest {
     fun `schema with immutable field and FK exposes them correctly across artifacts`() {
         val author = Author()
         val article = Article()
-        val schemaToEntityName = finalized(author, article)
+        finalized(author, article)
 
-        val manifest = buildMemberManifest("Article", article, schemaToEntityName)
+        val manifest = buildMemberManifest("Article", article)
         val byArtifact = manifest.snapshot().groupBy { it.artifact }
             .mapValues { (_, ms) -> ms.map { it.name }.toSet() }
 

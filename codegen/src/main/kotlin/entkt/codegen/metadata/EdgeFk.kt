@@ -1,6 +1,7 @@
 package entkt.codegen.metadata
 
 import entkt.codegen.apiName
+import entkt.codegen.entityName
 import entkt.schema.EdgeKind
 import entkt.schema.EntSchema
 import entkt.schema.Field
@@ -95,19 +96,16 @@ internal fun assignedFieldName(propertyName: String): String = "_${propertyName}
  * and field-backed alike. Other edge kinds keep their FK on the
  * opposite side or in a junction table.
  */
-fun computeEdgeFks(
-    schema: EntSchema,
-    schemaToEntityName: Map<EntSchema, String>,
-): List<EdgeFk> {
+fun computeEdgeFks(schema: EntSchema): List<EdgeFk> {
     // Look up backing fields by name so field-backed FKs can carry the
     // backing field's `.default(...)` value into the EdgeFk metadata.
     // Implicit edges have no DSL surface for defaults.
     val fieldsByName: Map<String, Field> by lazy { schema.fields().associateBy { it.name } }
     return schema.edges()
         .filter { it.kind is EdgeKind.BelongsTo }
-        .mapNotNull { edge ->
+        .map { edge ->
             val belongsTo = edge.kind as EdgeKind.BelongsTo
-            val targetName = schemaToEntityName[edge.target] ?: return@mapNotNull null
+            val targetName = edge.target.entityName
             val backingColumn = belongsTo.field
             if (backingColumn != null) {
                 val backingField = fieldsByName[backingColumn]

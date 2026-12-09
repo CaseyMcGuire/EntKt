@@ -367,13 +367,13 @@ class UpdateGeneratorTest {
     fun `update adapters leave execution owner access and failure handling to runtime`() {
         val user = User()
         finalize(user, Car())
-        val (post, _, _, names) = makeLinkM2MSchemas()
+        val (post, _, _) = makeLinkM2MSchemas()
 
         // Cover both scalar-only and relationship-capable adapters. Junction
         // reads and writes are schema-specific; owner access and policy are not.
         for (file in listOf(
             generator.generate("User", user),
-            generator.generate("M2MPost", post, names),
+            generator.generate("M2MPost", post),
         )) {
             val output = file.toString()
             for (runtimeOwned in listOf(
@@ -569,8 +569,8 @@ class UpdateGeneratorTest {
 
     @Test
     fun `update draft for schema with throughLink M2M edge gets a nested mutator class`() {
-        val (post, tag, postTag, names) = makeLinkM2MSchemas()
-        val output = generator.generate("M2MPost", post, names).toString()
+        val (post, tag, postTag) = makeLinkM2MSchemas()
+        val output = generator.generate("M2MPost", post).toString()
             .replace("\\s+".toRegex(), " ")
 
         // Nested mutator class is emitted on the update draft.
@@ -586,8 +586,8 @@ class UpdateGeneratorTest {
 
     @Test
     fun `mutator exposes id-only add remove set with the target id type`() {
-        val (post, tag, postTag, names) = makeLinkM2MSchemas()
-        val output = generator.generate("M2MPost", post, names).toString()
+        val (post, tag, postTag) = makeLinkM2MSchemas()
+        val output = generator.generate("M2MPost", post).toString()
             .replace("\\s+".toRegex(), " ")
 
         // Target id is UUID (from EntId.uuid() on M2MTag). The mutator
@@ -612,8 +612,8 @@ class UpdateGeneratorTest {
 
     @Test
     fun `mutator fail-fast rejects mixed replacement and delta at the call site`() {
-        val (post, tag, postTag, names) = makeLinkM2MSchemas()
-        val output = generator.generate("M2MPost", post, names).toString()
+        val (post, tag, postTag) = makeLinkM2MSchemas()
+        val output = generator.generate("M2MPost", post).toString()
             .replace("\\s+".toRegex(), " ")
 
         // add() / remove() reject if requestedSet was already populated.
@@ -635,8 +635,8 @@ class UpdateGeneratorTest {
 
     @Test
     fun `mutator fail-fast rejects same-id mixed-direction delta at the call site`() {
-        val (post, _, _, names) = makeLinkM2MSchemas()
-        val output = generator.generate("M2MPost", post, names).toString()
+        val (post, _, _) = makeLinkM2MSchemas()
+        val output = generator.generate("M2MPost", post).toString()
             .replace("\\s+".toRegex(), " ")
 
         // link-table M2M helpers same-id mixed-direction rule: add(x) after remove(x)
@@ -664,8 +664,8 @@ class UpdateGeneratorTest {
         // mutating `ids` before save() — which would otherwise
         // silently change the persisted relationship since the
         // mutator aliased the caller's list.
-        val (post, _, _, names) = makeLinkM2MSchemas()
-        val output = generator.generate("M2MPost", post, names).toString()
+        val (post, _, _) = makeLinkM2MSchemas()
+        val output = generator.generate("M2MPost", post).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("_requestedSet = ids.toList()")) {
@@ -684,8 +684,8 @@ class UpdateGeneratorTest {
         // same-module application code can't bypass per-call invariants
         // by writing tags._adds.add(...) directly. Downstream codegen
         // uses the internal snapshot and pending-operation accessors.
-        val (post, tag, postTag, names) = makeLinkM2MSchemas()
-        val output = generator.generate("M2MPost", post, names).toString()
+        val (post, tag, postTag) = makeLinkM2MSchemas()
+        val output = generator.generate("M2MPost", post).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("private var _requestedSet: List<UUID>?")) {
@@ -724,9 +724,9 @@ class UpdateGeneratorTest {
 
     @Test
     fun `update rule items share prepared values including edge changes`() {
-        val (post, _, _, names) = makeLinkM2MSchemas()
+        val (post, _, _) = makeLinkM2MSchemas()
         val output = generator
-            .generate("M2MPost", post, names)
+            .generate("M2MPost", post)
             .toString()
             .replace("\\s+".toRegex(), " ")
 
@@ -744,8 +744,8 @@ class UpdateGeneratorTest {
 
     @Test
     fun `throughEntity M2M edge does NOT get a mutator`() {
-        val (team, member, membership, names) = makeEntityM2MSchemas()
-        val output = generator.generate("M2MTeam", team, names).toString()
+        val (team, member, membership) = makeEntityM2MSchemas()
+        val output = generator.generate("M2MTeam", team).toString()
             .replace("\\s+".toRegex(), " ")
 
         // throughEntity edges are mutated through the junction repo, not
@@ -772,8 +772,8 @@ class UpdateGeneratorTest {
 
     @Test
     fun `beforeUpdate hook state exposes pending edge snapshots but not edge mutators`() {
-        val (post, tag, postTag, names) = makeLinkM2MSchemas()
-        val output = generator.generate("M2MPost", post, names).toString()
+        val (post, tag, postTag) = makeLinkM2MSchemas()
+        val output = generator.generate("M2MPost", post).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("M2MPostBeforeUpdateState("))
@@ -786,8 +786,8 @@ class UpdateGeneratorTest {
 
     @Test
     fun `two helper-eligible M2M edges on one schema each get their own mutator class`() {
-        val (doc, label, docTag, docLabel, names) = makeMultiEdgeSchemas()
-        val output = generator.generate("M2MDoc", doc, names).toString()
+        val (doc, label, docTag, docLabel) = makeMultiEdgeSchemas()
+        val output = generator.generate("M2MDoc", doc).toString()
             .replace("\\s+".toRegex(), " ")
 
         // Both mutator classes are generated as separate nested classes.
@@ -815,8 +815,8 @@ class UpdateGeneratorTest {
         // _removes directly. Each per-edge entry calls the mutator's
         // internal `snapshotOps()` accessor, which performs the dedup
         // internally and returns the immutable PendingEdgeOps<ID>.
-        val (post, _, _, names) = makeLinkM2MSchemas()
-        val output = generator.generate("M2MPost", post, names).toString()
+        val (post, _, _) = makeLinkM2MSchemas()
+        val output = generator.generate("M2MPost", post).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("internal fun _buildPendingEdgeOps(): M2MPostPendingEdgeOps")) {
@@ -858,8 +858,8 @@ class UpdateGeneratorTest {
 
     @Test
     fun `update adapter implements the typed runtime adapter contract`() {
-        val (post, _, _, names) = makeLinkM2MSchemas()
-        val output = generator.generate("M2MPost", post, names).toString()
+        val (post, _, _) = makeLinkM2MSchemas()
+        val output = generator.generate("M2MPost", post).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("UpdateMutationAdapter<M2MPostUpdateDraft, M2MPost, M2MPostPendingEdgeOps, M2MPostWriteCandidate, M2MPostBeforeUpdateState, M2MPostUpdateRuleInput>") &&
@@ -870,7 +870,7 @@ class UpdateGeneratorTest {
         assert(output.contains("UpdatePreparation<M2MPostUpdateRuleInput, M2MPostWriteCandidate>")) {
             "Preparation should expose the typed candidate alongside the rule input\n$output"
         }
-        val repo = RepoGenerator("com.example.ent", TEST_VIEWER).generate("M2MPost", post, names).toString()
+        val repo = RepoGenerator("com.example.ent", TEST_VIEWER).generate("M2MPost", post).toString()
             .replace("\\s+".toRegex(), " ")
         assert(output.contains("UpdateMutationHookStateConverter<AppViewer, M2MPostUpdateDraft, M2MPost, M2MPostPendingEdgeOps, M2MPostBeforeSaveState, M2MPostBeforeUpdateState>") &&
             repo.contains("adapter = M2MPostUpdateAdapter(driver, client.hookClientScopeForInternalUse)")) {
@@ -889,8 +889,8 @@ class UpdateGeneratorTest {
 
     @Test
     fun `beforeSave on M2M-capable update receives field state without edge mutators`() {
-        val (post, _, _, names) = makeLinkM2MSchemas()
-        val output = generator.generate("M2MPost", post, names).toString()
+        val (post, _, _) = makeLinkM2MSchemas()
+        val output = generator.generate("M2MPost", post).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("override fun toBeforeSaveState(draft: M2MPostUpdateDraft): M2MPostBeforeSaveState = draft._buildBeforeSaveState()"))
@@ -916,8 +916,8 @@ class UpdateGeneratorTest {
 
     @Test
     fun `_buildBeforeSaveState contains only shared field assignments`() {
-        val (post, _, _, names) = makeLinkM2MSchemas()
-        val output = generator.generate("M2MPost", post, names).toString()
+        val (post, _, _) = makeLinkM2MSchemas()
+        val output = generator.generate("M2MPost", post).toString()
             .replace("\\s+".toRegex(), " ")
 
         val start = output.indexOf("internal fun _buildBeforeSaveState")
@@ -930,8 +930,8 @@ class UpdateGeneratorTest {
 
     @Test
     fun `beforeUpdate state constructor receives pendingEdges`() {
-        val (post, _, _, names) = makeLinkM2MSchemas()
-        val output = generator.generate("M2MPost", post, names).toString()
+        val (post, _, _) = makeLinkM2MSchemas()
+        val output = generator.generate("M2MPost", post).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("M2MPostBeforeUpdateState("))
@@ -940,8 +940,8 @@ class UpdateGeneratorTest {
 
     @Test
     fun `beforeUpdate state receives the runtime-owned pending-edge snapshot`() {
-        val (post, _, _, names) = makeLinkM2MSchemas()
-        val output = generator.generate("M2MPost", post, names).toString()
+        val (post, _, _) = makeLinkM2MSchemas()
+        val output = generator.generate("M2MPost", post).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("pendingEdges = pendingEdges"))
@@ -958,8 +958,8 @@ class UpdateGeneratorTest {
             "Non-M2M schemas should not store pending-edge lifecycle state\n$userOutput"
         }
 
-        val (post, _, _, names) = makeLinkM2MSchemas()
-        val postOutput = generator.generate("M2MPost", post, names).toString()
+        val (post, _, _) = makeLinkM2MSchemas()
+        val postOutput = generator.generate("M2MPost", post).toString()
             .replace("\\s+".toRegex(), " ")
         assert(!postOutput.contains("_capturedPendingEdges")) {
             "M2M-capable schemas should not store pending-edge lifecycle state\n$postOutput"
@@ -968,14 +968,14 @@ class UpdateGeneratorTest {
 
     @Test
     fun `capture adapter returns pending edges to the runtime`() {
-        val (post, _, _, names) = makeLinkM2MSchemas()
-        val output = generator.generate("M2MPost", post, names).toString()
+        val (post, _, _) = makeLinkM2MSchemas()
+        val output = generator.generate("M2MPost", post).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("override fun capturePendingEdges(draft: M2MPostUpdateDraft): M2MPostPendingEdgeOps = draft._buildPendingEdgeOps()")) {
             "the capture adapter should return the snapshot to runtime\n$output"
         }
-        val repo = RepoGenerator("com.example.ent", TEST_VIEWER).generate("M2MPost", post, names).toString()
+        val repo = RepoGenerator("com.example.ent", TEST_VIEWER).generate("M2MPost", post).toString()
             .replace("\\s+".toRegex(), " ")
         assert(repo.contains("adapter = M2MPostUpdateAdapter(driver, client.hookClientScopeForInternalUse)")) {
             "The repository should inject the typed adapter into the operation\n$repo"
@@ -984,8 +984,8 @@ class UpdateGeneratorTest {
 
     @Test
     fun `generated update has no pending-edge cleanup callback`() {
-        val (post, _, _, names) = makeLinkM2MSchemas()
-        val output = generator.generate("M2MPost", post, names).toString()
+        val (post, _, _) = makeLinkM2MSchemas()
+        val output = generator.generate("M2MPost", post).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(!output.contains("_endUpdate") && !output.contains("end = ::")) {
@@ -1004,8 +1004,8 @@ class UpdateGeneratorTest {
 
     @Test
     fun `update draft emits _hasPendingLinkTableM2MOps that ORs mutator hasOps flags`() {
-        val (doc, _, _, _, names) = makeMultiEdgeSchemas()
-        val output = generator.generate("M2MDoc", doc, names).toString()
+        val (doc, _, _, _) = makeMultiEdgeSchemas()
+        val output = generator.generate("M2MDoc", doc).toString()
             .replace("\\s+".toRegex(), " ")
 
         // Two helper-eligible edges → ORed across both mutators.
@@ -1022,8 +1022,8 @@ class UpdateGeneratorTest {
 
     @Test
     fun `update draft emits _hasPendingLinkTableM2MInserts that ORs mutator hasInserts flags`() {
-        val (doc, _, _, _, names) = makeMultiEdgeSchemas()
-        val output = generator.generate("M2MDoc", doc, names).toString()
+        val (doc, _, _, _) = makeMultiEdgeSchemas()
+        val output = generator.generate("M2MDoc", doc).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("internal fun _hasPendingLinkTableM2MInserts(): Boolean")) {
@@ -1037,8 +1037,8 @@ class UpdateGeneratorTest {
 
     @Test
     fun `edge mutator exposes hasInserts that is true only for a pending add or set`() {
-        val (post, _, _, names) = makeLinkM2MSchemas()
-        val output = generator.generate("M2MPost", post, names).toString()
+        val (post, _, _) = makeLinkM2MSchemas()
+        val output = generator.generate("M2MPost", post).toString()
             .replace("\\s+".toRegex(), " ")
 
         // Anchor on the function name so this can't accidentally match the
@@ -1052,8 +1052,8 @@ class UpdateGeneratorTest {
 
     @Test
     fun `relationship requirements report whether pending writes need insertIgnore`() {
-        val (post, _, _, names) = makeLinkM2MSchemas()
-        val output = generator.generate("M2MPost", post, names).toString()
+        val (post, _, _) = makeLinkM2MSchemas()
+        val output = generator.generate("M2MPost", post).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("requiresInsertIgnore = draft._hasPendingLinkTableM2MInserts()")) {
@@ -1068,8 +1068,8 @@ class UpdateGeneratorTest {
 
     @Test
     fun `typed adapter exposes relationship requirements to the executor`() {
-        val (post, _, _, names) = makeLinkM2MSchemas()
-        val output = generator.generate("M2MPost", post, names).toString()
+        val (post, _, _) = makeLinkM2MSchemas()
+        val output = generator.generate("M2MPost", post).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("override fun relationshipRequirements(draft: M2MPostUpdateDraft): UpdateRelationshipRequirements")) {
@@ -1082,8 +1082,8 @@ class UpdateGeneratorTest {
 
     @Test
     fun `generated requirements contain canonical relationship keys`() {
-        val (post, _, _, names) = makeLinkM2MSchemas()
-        val output = generator.generate("M2MPost", post, names).toString()
+        val (post, _, _) = makeLinkM2MSchemas()
+        val output = generator.generate("M2MPost", post).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(output.contains(
@@ -1098,8 +1098,8 @@ class UpdateGeneratorTest {
 
     @Test
     fun `relationship requirements guard canonical keys by pending edge operations`() {
-        val (post, _, _, names) = makeLinkM2MSchemas()
-        val output = generator.generate("M2MPost", post, names).toString()
+        val (post, _, _) = makeLinkM2MSchemas()
+        val output = generator.generate("M2MPost", post).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(output.contains(
@@ -1115,8 +1115,8 @@ class UpdateGeneratorTest {
 
     @Test
     fun `multi-relationship canonical locks are emitted in ascending key order`() {
-        val (doc, _, _, _, names) = makeMultiEdgeSchemas()
-        val output = generator.generate("M2MDoc", doc, names).toString()
+        val (doc, _, _, _) = makeMultiEdgeSchemas()
+        val output = generator.generate("M2MDoc", doc).toString()
             .replace("\\s+".toRegex(), " ")
 
         // Junction tables sort m2m_doc_labels < m2m_doc_tags, so the labels
@@ -1133,8 +1133,8 @@ class UpdateGeneratorTest {
 
     @Test
     fun `two edges to the same junction collapse to one relationship lock`() {
-        val (doc, names) = makeDupJunctionSchemas()
-        val output = generator.generate("DupJunctionDoc", doc, names).toString()
+        val doc = makeDupJunctionSchemas()
+        val output = generator.generate("DupJunctionDoc", doc).toString()
             .replace("\\s+".toRegex(), " ")
 
         // the de-dup must produce ONE lock for the shared junction,
@@ -1153,8 +1153,8 @@ class UpdateGeneratorTest {
 
     @Test
     fun `mixed-mode invariants stay at the mutator call sites without a save callback`() {
-        val (post, _, _, names) = makeLinkM2MSchemas()
-        val output = generator.generate("M2MPost", post, names).toString()
+        val (post, _, _) = makeLinkM2MSchemas()
+        val output = generator.generate("M2MPost", post).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("edge 'tags': cannot mix replacement (set) and delta (add/remove)")) {
@@ -1171,8 +1171,8 @@ class UpdateGeneratorTest {
 
     @Test
     fun `relationship requirements contain only schema-specific facts`() {
-        val (post, _, _, names) = makeLinkM2MSchemas()
-        val output = generator.generate("M2MPost", post, names).toString()
+        val (post, _, _) = makeLinkM2MSchemas()
+        val output = generator.generate("M2MPost", post).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("hasPendingWrites = draft._hasPendingLinkTableM2MOps()") &&
@@ -1206,8 +1206,8 @@ class UpdateGeneratorTest {
 
     @Test
     fun `multi-edge schemas retain per-edge mutator call-site checks`() {
-        val (doc, _, _, _, names) = makeMultiEdgeSchemas()
-        val output = generator.generate("M2MDoc", doc, names).toString()
+        val (doc, _, _, _) = makeMultiEdgeSchemas()
+        val output = generator.generate("M2MDoc", doc).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("edge 'tags': cannot mix")) {
@@ -1222,8 +1222,8 @@ class UpdateGeneratorTest {
 
     @Test
     fun `_buildEdgeChanges reads junction state per edge and delegates to runtime computeEdgeChanges`() {
-        val (post, _, _, names) = makeLinkM2MSchemas()
-        val output = generator.generate("M2MPost", post, names).toString()
+        val (post, _, _) = makeLinkM2MSchemas()
+        val output = generator.generate("M2MPost", post).toString()
             .replace("\\s+".toRegex(), " ")
 
         // Helper signature: takes the captured pendingEdges snapshot,
@@ -1281,8 +1281,8 @@ class UpdateGeneratorTest {
 
     @Test
     fun `prepare adapter computes edgeChanges between requestedPatch and the empty-branch check`() {
-        val (post, _, _, names) = makeLinkM2MSchemas()
-        val output = generator.generate("M2MPost", post, names).toString()
+        val (post, _, _) = makeLinkM2MSchemas()
+        val output = generator.generate("M2MPost", post).toString()
             .replace("\\s+".toRegex(), " ")
 
         val patchIdx = output.indexOf("val requestedPatch = buildRequestedPatch(hookState)")
@@ -1308,8 +1308,8 @@ class UpdateGeneratorTest {
 
     @Test
     fun `relationship writes use the edge changes that rules received`() {
-        val (post, _, _, names) = makeLinkM2MSchemas()
-        val output = generator.generate("M2MPost", post, names).toString()
+        val (post, _, _) = makeLinkM2MSchemas()
+        val output = generator.generate("M2MPost", post).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("state: M2MPostUpdateRuleInput, writes: UpdateWriteTracker")) {
@@ -1324,8 +1324,8 @@ class UpdateGeneratorTest {
 
     @Test
     fun `M2M-only update proceeds to the junction writes — the sole empty branch gates on M2M pending`() {
-        val (post, _, _, names) = makeLinkM2MSchemas()
-        val output = generator.generate("M2MPost", post, names).toString()
+        val (post, _, _) = makeLinkM2MSchemas()
+        val output = generator.generate("M2MPost", post).toString()
             .replace("\\s+".toRegex(), " ")
 
         // Pending relationship operations must prevent preparation from
@@ -1360,8 +1360,8 @@ class UpdateGeneratorTest {
 
     @Test
     fun `M2M-capable preparation delegates owner and relationship writes to runtime`() {
-        val (post, _, _, names) = makeLinkM2MSchemas()
-        val output = generator.generate("M2MPost", post, names).toString()
+        val (post, _, _) = makeLinkM2MSchemas()
+        val output = generator.generate("M2MPost", post).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("values = values, isNoOp = false") &&
@@ -1385,8 +1385,8 @@ class UpdateGeneratorTest {
 
     @Test
     fun `junction inserts iterate added per-edge and use sourceCol+targetCol shape — AUTO_LONG junction omits id key`() {
-        val (post, _, _, names) = makeLinkM2MSchemas()
-        val output = generator.generate("M2MPost", post, names).toString()
+        val (post, _, _) = makeLinkM2MSchemas()
+        val output = generator.generate("M2MPost", post).toString()
             .replace("\\s+".toRegex(), " ")
 
         // The test junction (M2MPostTag) uses EntId.long() = AUTO_LONG,
@@ -1401,8 +1401,8 @@ class UpdateGeneratorTest {
 
     @Test
     fun `junction deletes use one deleteMany per edge with AND-paired source EQ and target IN predicates`() {
-        val (post, _, _, names) = makeLinkM2MSchemas()
-        val output = generator.generate("M2MPost", post, names).toString()
+        val (post, _, _) = makeLinkM2MSchemas()
+        val output = generator.generate("M2MPost", post).toString()
             .replace("\\s+".toRegex(), " ")
 
         // One round-trip per edge: deleteMany(table, [sourceCol=ownerId, targetCol IN removed]).
@@ -1416,8 +1416,8 @@ class UpdateGeneratorTest {
 
     @Test
     fun `CLIENT_UUID junction insert mints id client-side via UUID randomUUID`() {
-        val (post, _, _, names) = makeClientUuidJunctionSchemas()
-        val output = generator.generate("UuidJunctionPost", post, names).toString()
+        val (post, _, _) = makeClientUuidJunctionSchemas()
+        val output = generator.generate("UuidJunctionPost", post).toString()
             .replace("\\s+".toRegex(), " ")
 
         // CLIENT_UUID junction → values map carries an "id" key with
@@ -1431,8 +1431,8 @@ class UpdateGeneratorTest {
 
     @Test
     fun `multi-edge schema emits independent junction writes per edge`() {
-        val (doc, _, _, _, names) = makeMultiEdgeSchemas()
-        val output = generator.generate("M2MDoc", doc, names).toString()
+        val (doc, _, _, _) = makeMultiEdgeSchemas()
+        val output = generator.generate("M2MDoc", doc).toString()
             .replace("\\s+".toRegex(), " ")
 
         // Each helper-eligible edge gets its own insert + deleteMany
@@ -1488,21 +1488,13 @@ private data class ClientUuidJunctionSchemas(
     val post: UuidJunctionPost,
     val tag: UuidJunctionTag,
     val postTag: UuidJunctionPostTag,
-    val names: Map<EntSchema, String>,
 )
 private fun makeClientUuidJunctionSchemas(): ClientUuidJunctionSchemas {
     val post = UuidJunctionPost()
     val tag = UuidJunctionTag()
     val postTag = UuidJunctionPostTag()
     finalize(post, tag, postTag)
-    return ClientUuidJunctionSchemas(
-        post, tag, postTag,
-        mapOf(
-            post to "UuidJunctionPost",
-            tag to "UuidJunctionTag",
-            postTag to "UuidJunctionPostTag",
-        ),
-    )
+    return ClientUuidJunctionSchemas(post, tag, postTag)
 }
 
 // ---------- link-table M2M helpers test schemas ----------
@@ -1529,17 +1521,13 @@ private data class LinkSchemas(
     val post: M2MPost,
     val tag: M2MTag,
     val postTag: M2MPostTag,
-    val names: Map<EntSchema, String>,
 )
 private fun makeLinkM2MSchemas(): LinkSchemas {
     val post = M2MPost()
     val tag = M2MTag()
     val postTag = M2MPostTag()
     finalize(post, tag, postTag)
-    return LinkSchemas(
-        post, tag, postTag,
-        mapOf(post to "M2MPost", tag to "M2MTag", postTag to "M2MPostTag"),
-    )
+    return LinkSchemas(post, tag, postTag)
 }
 
 // throughEntity (must NOT get mutator codegen)
@@ -1561,17 +1549,13 @@ private data class EntitySchemas(
     val team: M2MTeam,
     val member: M2MMember,
     val membership: M2MTeamMembership,
-    val names: Map<EntSchema, String>,
 )
 private fun makeEntityM2MSchemas(): EntitySchemas {
     val team = M2MTeam()
     val member = M2MMember()
     val membership = M2MTeamMembership()
     finalize(team, member, membership)
-    return EntitySchemas(
-        team, member, membership,
-        mapOf(team to "M2MTeam", member to "M2MMember", membership to "M2MTeamMembership"),
-    )
+    return EntitySchemas(team, member, membership)
 }
 
 // Two helper-eligible throughLink edges on one source — same target type,
@@ -1604,7 +1588,6 @@ private data class MultiEdgeSchemas(
     val label: M2MLabel,
     val docTag: M2MDocTag,
     val docLabel: M2MDocLabel,
-    val names: Map<EntSchema, String>,
 )
 private fun makeMultiEdgeSchemas(): MultiEdgeSchemas {
     val doc = M2MDoc()
@@ -1612,15 +1595,7 @@ private fun makeMultiEdgeSchemas(): MultiEdgeSchemas {
     val docTag = M2MDocTag()
     val docLabel = M2MDocLabel()
     finalize(doc, label, docTag, docLabel)
-    return MultiEdgeSchemas(
-        doc, label, docTag, docLabel,
-        mapOf(
-            doc to "M2MDoc",
-            label to "M2MLabel",
-            docTag to "M2MDocTag",
-            docLabel to "M2MDocLabel",
-        ),
-    )
+    return MultiEdgeSchemas(doc, label, docTag, docLabel)
 }
 
 // Two helper-eligible edges to the *same* junction with the same FK pair.
@@ -1644,17 +1619,10 @@ private class DupJunctionDocTag : EntSchema("dup_junction_doc_tags", clientName 
     val tag by belongsTo<DupJunctionTag>("tag_id").onDelete(entkt.schema.OnDelete.CASCADE)
     val pair = index("idx_dup_junction_doc_tags_pair", doc.fk, tag.fk).unique()
 }
-private data class DupJunctionSchemas(
-    val doc: DupJunctionDoc,
-    val names: Map<EntSchema, String>,
-)
-private fun makeDupJunctionSchemas(): DupJunctionSchemas {
+private fun makeDupJunctionSchemas(): DupJunctionDoc {
     val doc = DupJunctionDoc()
     val tag = DupJunctionTag()
     val docTag = DupJunctionDocTag()
     finalize(doc, tag, docTag)
-    return DupJunctionSchemas(
-        doc,
-        mapOf(doc to "DupJunctionDoc", tag to "DupJunctionTag", docTag to "DupJunctionDocTag"),
-    )
+    return doc
 }

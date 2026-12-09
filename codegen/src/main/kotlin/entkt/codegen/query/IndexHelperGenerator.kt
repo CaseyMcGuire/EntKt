@@ -142,10 +142,7 @@ private fun isEqualityEligible(type: FieldType, storage: ColumnStorage?): Boolea
  * with the entity companion column refs (and so field-backed FK columns
  * use their declaration name, never the column).
  */
-internal fun resolveIndexColumns(
-    schema: EntSchema,
-    schemaToEntityName: Map<EntSchema, String>,
-): Map<String, ResolvedIndexColumn> {
+internal fun resolveIndexColumns(schema: EntSchema): Map<String, ResolvedIndexColumn> {
     val map = LinkedHashMap<String, ResolvedIndexColumn>()
 
     val idType = schema.id.type
@@ -169,7 +166,7 @@ internal fun resolveIndexColumns(
         )
     }
 
-    for (fk in computeEdgeFks(schema, schemaToEntityName)) {
+    for (fk in computeEdgeFks(schema)) {
         map[fk.columnName] = ResolvedIndexColumn(
             columnName = fk.columnName,
             propertyName = fk.propertyName,
@@ -191,11 +188,8 @@ internal fun resolveIndexColumns(
  * dropped whole if any column is not [isEqualityEligible]; duplicate
  * (columns, unique) shapes are de-duplicated.
  */
-internal fun eligibleResolvedIndexes(
-    schema: EntSchema,
-    schemaToEntityName: Map<EntSchema, String>,
-): List<ResolvedIndex> {
-    val cols = resolveIndexColumns(schema, schemaToEntityName)
+internal fun eligibleResolvedIndexes(schema: EntSchema): List<ResolvedIndex> {
+    val cols = resolveIndexColumns(schema)
     val result = mutableListOf<ResolvedIndex>()
     val seen = mutableSetOf<Pair<List<String>, Boolean>>()
 
@@ -223,7 +217,7 @@ internal fun eligibleResolvedIndexes(
     }
 
     val table = schema.tableName
-    for (col in columnMetadataFor(schema, schemaToEntityName)) {
+    for (col in columnMetadataFor(schema)) {
         if (!col.unique || col.primaryKey) continue
         val rc = cols[col.name] ?: continue
         if (!rc.equalityEligible) continue
@@ -243,11 +237,8 @@ internal fun eligibleResolvedIndexes(
  * columns would resolve to the same generated helper name at the same
  * stage.
  */
-internal fun indexHelperTree(
-    schema: EntSchema,
-    schemaToEntityName: Map<EntSchema, String>,
-): IndexPrefixNode? {
-    val indexes = eligibleResolvedIndexes(schema, schemaToEntityName)
+internal fun indexHelperTree(schema: EntSchema): IndexPrefixNode? {
+    val indexes = eligibleResolvedIndexes(schema)
     if (indexes.isEmpty()) return null
     val root = buildIndexNode(emptyList(), indexes)
     checkStageNameCollisions(root)
@@ -416,11 +407,8 @@ private fun helperPathsForIndex(index: ResolvedIndex): List<String> = buildList 
  * [schema]. Consumed by [SchemaInspector] so the explain/printer output
  * can advertise the generated access paths.
  */
-internal fun indexHelperPathsByName(
-    schema: EntSchema,
-    schemaToEntityName: Map<EntSchema, String>,
-): Map<String, List<String>> =
-    eligibleResolvedIndexes(schema, schemaToEntityName).associate { it.name to helperPathsForIndex(it) }
+internal fun indexHelperPathsByName(schema: EntSchema): Map<String, List<String>> =
+    eligibleResolvedIndexes(schema).associate { it.name to helperPathsForIndex(it) }
 
 /**
  * Emits the full or read-only indexes namespace: the staged, left-prefix
@@ -449,10 +437,9 @@ internal class IndexHelperGenerator(
     fun generate(
         entityName: String,
         schema: EntSchema,
-        schemaToEntityName: Map<EntSchema, String> = emptyMap(),
     ): FileSpec? {
-        val root = indexHelperTree(schema, schemaToEntityName) ?: return null
-        val namedIndexes = eligibleResolvedIndexes(schema, schemaToEntityName).filter { it.declarationName != null }
+        val root = indexHelperTree(schema) ?: return null
+        val namedIndexes = eligibleResolvedIndexes(schema).filter { it.declarationName != null }
 
         val entityClass = ClassName(packageName, entityName)
         val queryClass = surface.queryClass(packageName, entityName)

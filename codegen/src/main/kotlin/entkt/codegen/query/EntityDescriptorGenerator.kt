@@ -15,9 +15,8 @@ internal class EntityDescriptorGenerator(
     fun generate(
         entityName: String,
         schema: EntSchema,
-        schemaToEntityName: Map<EntSchema, String> = emptyMap(),
     ): List<FileSpec> {
-        val resolved = resolveQuerySchema(packageName, entityName, schema, schemaToEntityName)
+        val resolved = resolveQuerySchema(packageName, entityName, schema)
         return buildList {
             add(descriptorFile(resolved.entityDescriptorClass, buildEntityDescriptor(resolved)))
             buildEdgeDescriptors(resolved).forEach { edgeDescriptor ->

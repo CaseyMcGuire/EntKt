@@ -773,24 +773,18 @@ class EdgeCodegenTest {
     private fun createResolution(
         entityName: String,
         schema: EntSchema,
-        schemaToEntityName: Map<EntSchema, String>,
     ): String = CreateGenerator("com.example.ent")
-        .buildResolveFunction(entityName, schema, schemaToEntityName)
+        .buildResolveFunction(entityName, schema)
         .toString()
 
     private fun createRequiredInputViolations(
         entityName: String,
         schema: EntSchema,
-        schemaToEntityName: Map<EntSchema, String>,
     ): String = CreateGenerator("com.example.ent")
-        .buildRequiredInputViolationsFunction(entityName, schema, schemaToEntityName)
+        .buildRequiredInputViolationsFunction(entityName, schema)
         .toString()
 
-    private fun createAllSchemas(): Triple<
-        List<EntSchema>,
-        Map<EntSchema, String>,
-        Map<String, EntSchema>
-    > {
+    private fun createAllSchemas(): Map<String, EntSchema> {
         val owner = Owner()
         val pet = Pet()
         val requiredPet = RequiredPet()
@@ -804,35 +798,23 @@ class EdgeCodegenTest {
         val all: List<EntSchema> = listOf(owner, pet, requiredPet, team, teamMember, person, friendship, project, projectAssignment)
         finalize(*all.toTypedArray())
 
-        val names: Map<EntSchema, String> = mapOf(
-            owner to "Owner",
-            pet to "Pet",
-            requiredPet to "RequiredPet",
-            team to "Team",
-            teamMember to "TeamMember",
-            person to "Person",
-            friendship to "Friendship",
-            project to "Project",
-            projectAssignment to "ProjectAssignment",
-        )
-        val byName: Map<String, EntSchema> = names.entries.associate { (k, v) -> v to k }
-        return Triple(all, names, byName)
+        return all.associateBy { it.entityName }
     }
 
     @Test
     fun `entity gets nullable FK property for optional unique edge`() {
-        val (_, names, byName) = createAllSchemas()
+        val byName = createAllSchemas()
         val output = EntityGenerator("com.example.ent")
-            .generate("Pet", byName["Pet"]!!, names).toString()
+            .generate("Pet", byName["Pet"]!!).toString()
 
         assert(output.contains("val ownerId: Long?")) { "Should add nullable ownerId FK\n$output" }
     }
 
     @Test
     fun `entity gets non-null FK property for required unique edge`() {
-        val (_, names, byName) = createAllSchemas()
+        val byName = createAllSchemas()
         val output = EntityGenerator("com.example.ent")
-            .generate("RequiredPet", byName["RequiredPet"]!!, names).toString()
+            .generate("RequiredPet", byName["RequiredPet"]!!).toString()
 
         assert(output.contains("val ownerId: Long,") || output.contains("val ownerId: Long\n")) {
             "Should add non-null ownerId FK\n$output"
@@ -841,9 +823,9 @@ class EdgeCodegenTest {
 
     @Test
     fun `create draft gets FK property without entity setter for unique edge`() {
-        val (_, names, byName) = createAllSchemas()
+        val byName = createAllSchemas()
         val output = CreateGenerator("com.example.ent")
-            .generate("Pet", byName["Pet"]!!, names).toString()
+            .generate("Pet", byName["Pet"]!!).toString()
 
         assert(output.contains("var ownerId: Long?")) {
             "Should have ownerId: Long? property\n$output"
@@ -858,8 +840,8 @@ class EdgeCodegenTest {
 
     @Test
     fun `create validates required edge before resolution`() {
-        val (_, names, byName) = createAllSchemas()
-        val output = createRequiredInputViolations("RequiredPet", byName["RequiredPet"]!!, names)
+        val byName = createAllSchemas()
+        val output = createRequiredInputViolations("RequiredPet", byName["RequiredPet"]!!)
 
         assert(output.contains("\"ownerId is required\"")) {
             "Should validate the required edge before resolving the draft\n$output"
@@ -868,9 +850,9 @@ class EdgeCodegenTest {
 
     @Test
     fun `update builder gets FK property without entity setter for unique edge`() {
-        val (_, names, byName) = createAllSchemas()
+        val byName = createAllSchemas()
         val output = UpdateGenerator("com.example.ent", TEST_VIEWER)
-            .generate("Pet", byName["Pet"]!!, names).toString()
+            .generate("Pet", byName["Pet"]!!).toString()
 
         assert(output.contains("var ownerId: Long?")) {
             "Should have ownerId: Long? property\n$output"
@@ -882,9 +864,9 @@ class EdgeCodegenTest {
 
     @Test
     fun `update builder save lowers edge FK dirty tracking to FieldPatch`() {
-        val (_, names, byName) = createAllSchemas()
+        val byName = createAllSchemas()
         val output = UpdateGenerator("com.example.ent", TEST_VIEWER)
-            .generate("Pet", byName["Pet"]!!, names).toString()
+            .generate("Pet", byName["Pet"]!!).toString()
 
         // Optional edge FK: Set(this.ownerId) — Set(null) is an explicit clear.
         assert(
@@ -902,9 +884,9 @@ class EdgeCodegenTest {
 
     @Test
     fun `update builder edge FK setter tracks dirty state`() {
-        val (_, names, byName) = createAllSchemas()
+        val byName = createAllSchemas()
         val output = UpdateGenerator("com.example.ent", TEST_VIEWER)
-            .generate("Pet", byName["Pet"]!!, names).toString()
+            .generate("Pet", byName["Pet"]!!).toString()
 
         assert(output.contains("dirtyFields.add(\"ownerId\")")) {
             "Setting ownerId should add to dirtyFields\n$output"
@@ -913,9 +895,9 @@ class EdgeCodegenTest {
 
     @Test
     fun `create draft required FK getter throws until assigned`() {
-        val (_, names, byName) = createAllSchemas()
+        val byName = createAllSchemas()
         val output = CreateGenerator("com.example.ent")
-            .generate("RequiredPet", byName["RequiredPet"]!!, names).toString()
+            .generate("RequiredPet", byName["RequiredPet"]!!).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("var ownerId: Long ")) {
@@ -926,9 +908,9 @@ class EdgeCodegenTest {
 
     @Test
     fun `create draft nullable FK getter returns null on unassigned read`() {
-        val (_, names, byName) = createAllSchemas()
+        val byName = createAllSchemas()
         val output = CreateGenerator("com.example.ent")
-            .generate("Pet", byName["Pet"]!!, names).toString()
+            .generate("Pet", byName["Pet"]!!).toString()
             .replace("\\s+".toRegex(), " ")
 
         // On create drafts for nullable relationships, reading
@@ -941,28 +923,28 @@ class EdgeCodegenTest {
 
     @Test
     fun `uncommented generated FK properties omit framework KDoc`() {
-        val (_, names, byName) = createAllSchemas()
+        val byName = createAllSchemas()
 
         val entityOutput = EntityGenerator("com.example.ent")
-            .generate("RequiredPet", byName["RequiredPet"]!!, names).toString()
+            .generate("RequiredPet", byName["RequiredPet"]!!).toString()
         assert(!entityOutput.contains("/**")) {
             "Entity FK property should not carry framework KDoc\n$entityOutput"
         }
 
         val createOutput = CreateGenerator("com.example.ent")
-            .generate("RequiredPet", byName["RequiredPet"]!!, names).toString()
+            .generate("RequiredPet", byName["RequiredPet"]!!).toString()
         assert(!createOutput.contains("/**")) {
             "Create builder FK property should not carry framework KDoc\n$createOutput"
         }
 
         val updateOutput = UpdateGenerator("com.example.ent", TEST_VIEWER)
-            .generate("RequiredPet", byName["RequiredPet"]!!, names).toString()
+            .generate("RequiredPet", byName["RequiredPet"]!!).toString()
         assert(!updateOutput.contains("/**")) {
             "Update builder FK property should not carry framework KDoc\n$updateOutput"
         }
 
         val mutationOutput = MutationGenerator("com.example.ent", TEST_VIEWER)
-            .generate("RequiredPet", byName["RequiredPet"]!!, names).toString()
+            .generate("RequiredPet", byName["RequiredPet"]!!).toString()
         assert(!mutationOutput.contains("FK to")) {
             "Hook-state FK property should not invent framework KDoc\n$mutationOutput"
         }
@@ -973,24 +955,23 @@ class EdgeCodegenTest {
         val parent = CommentedFkParent()
         val child = CommentedFkChild()
         finalize(parent, child)
-        val names = mapOf<EntSchema, String>(parent to "CommentedFkParent", child to "CommentedFkChild")
 
-        val entityOutput = EntityGenerator("com.example.ent").generate("CommentedFkChild", child, names).toString()
+        val entityOutput = EntityGenerator("com.example.ent").generate("CommentedFkChild", child).toString()
         assert(entityOutput.contains("FK to the owning user")) {
             "Entity FK property should pick up the backing field's comment as KDoc\n$entityOutput"
         }
 
-        val createOutput = CreateGenerator("com.example.ent").generate("CommentedFkChild", child, names).toString()
+        val createOutput = CreateGenerator("com.example.ent").generate("CommentedFkChild", child).toString()
         assert(createOutput.contains("FK to the owning user")) {
             "Create builder FK property should pick up the backing field's comment as KDoc\n$createOutput"
         }
 
-        val updateOutput = UpdateGenerator("com.example.ent", TEST_VIEWER).generate("CommentedFkChild", child, names).toString()
+        val updateOutput = UpdateGenerator("com.example.ent", TEST_VIEWER).generate("CommentedFkChild", child).toString()
         assert(updateOutput.contains("FK to the owning user")) {
             "Update builder FK property should pick up the backing field's comment as KDoc\n$updateOutput"
         }
 
-        val mutationOutput = MutationGenerator("com.example.ent", TEST_VIEWER).generate("CommentedFkChild", child, names).toString()
+        val mutationOutput = MutationGenerator("com.example.ent", TEST_VIEWER).generate("CommentedFkChild", child).toString()
         assert(mutationOutput.contains("FK to the owning user")) {
             "Mutation interface FK property should pick up the backing field's comment as KDoc\n$mutationOutput"
         }
@@ -1001,10 +982,9 @@ class EdgeCodegenTest {
         val parent = CommentedFkParent()
         val child = ImplicitCommentedFkChild()
         finalize(parent, child)
-        val names = mapOf<EntSchema, String>(parent to "CommentedFkParent", child to "ImplicitCommentedFkChild")
 
         val entityOutput = EntityGenerator("com.example.ent")
-            .generate("ImplicitCommentedFkChild", child, names).toString()
+            .generate("ImplicitCommentedFkChild", child).toString()
         assert(entityOutput.contains("Owner of this row")) {
             "Implicit FK should pick up the edge's .comment(...) as KDoc\n$entityOutput"
         }
@@ -1015,9 +995,8 @@ class EdgeCodegenTest {
         val parent = SensitiveFkParent()
         val child = SensitiveFkChild()
         finalize(parent, child)
-        val names = mapOf<EntSchema, String>(parent to "SensitiveFkParent", child to "SensitiveFkChild")
         val output = EntityGenerator("com.example.ent")
-            .generate("SensitiveFkChild", child, names).toString()
+            .generate("SensitiveFkChild", child).toString()
 
         // A custom toString must be emitted (since at least one field
         // or FK is sensitive). The FK value must be `***`, not the
@@ -1038,17 +1017,16 @@ class EdgeCodegenTest {
         val parent = ImmutableFkParent()
         val child = ImmutableFkChild()
         finalize(parent, child)
-        val names = mapOf<EntSchema, String>(parent to "ImmutableFkParent", child to "ImmutableFkChild")
 
         val createOutput = CreateGenerator("com.example.ent")
-            .generate("ImmutableFkChild", child, names).toString()
+            .generate("ImmutableFkChild", child).toString()
         // Create still exposes the FK so callers can set it on insert.
         assert(createOutput.contains("var ownerId: Long\n")) {
             "Create should still expose the immutable FK on its draft\n$createOutput"
         }
 
         val updateOutput = UpdateGenerator("com.example.ent", TEST_VIEWER)
-            .generate("ImmutableFkChild", child, names).toString()
+            .generate("ImmutableFkChild", child).toString()
         // Update must not expose the FK at all — no setter, no staging,
         // no patch entry, no values-map line.
         assert(!updateOutput.contains("override var ownerId")) {
@@ -1075,17 +1053,16 @@ class EdgeCodegenTest {
         val parent = ImmutableFkParent()
         val child = ImmutableFkChild()
         finalize(parent, child)
-        val names = mapOf<EntSchema, String>(parent to "ImmutableFkParent", child to "ImmutableFkChild")
 
         val privacyOutput = PrivacyGenerator("com.example.ent", TEST_VIEWER)
-            .generate("ImmutableFkChild", child, names).toString()
+            .generate("ImmutableFkChild", child).toString()
         // UpdatePatch must not carry a slot for the immutable FK.
         assert(!privacyOutput.contains("ownerId: FieldPatch")) {
             "UpdatePatch must not include an FK slot for immutable FKs\n$privacyOutput"
         }
 
         val stateFiles = MutationGenerator("com.example.ent", TEST_VIEWER)
-            .generate("ImmutableFkChild", child, names).associateBy { it.name }
+            .generate("ImmutableFkChild", child).associateBy { it.name }
         assert(stateFiles.getValue("ImmutableFkChildBeforeCreateState").toString().contains("ownerId: FieldPatch"))
         assert(!stateFiles.getValue("ImmutableFkChildBeforeSaveState").toString().contains("ownerId: FieldPatch"))
         assert(!stateFiles.getValue("ImmutableFkChildBeforeUpdateState").toString().contains("ownerId: FieldPatch"))
@@ -1096,9 +1073,8 @@ class EdgeCodegenTest {
         val parent = NullabilityMismatchParent()
         val child = RequiredEdgeNullableFieldChild()
         finalize(parent, child)
-        val names = mapOf<EntSchema, String>(parent to "Parent", child to "Child")
         val err = assertFailsWith<IllegalStateException> {
-            columnMetadataFor(child, names)
+            columnMetadataFor(child)
         }
         assertContains(err.message!!, "is required but")
         assertContains(err.message!!, "is nullable")
@@ -1109,9 +1085,8 @@ class EdgeCodegenTest {
         val parent = NullabilityMismatchParent()
         val child = NullableEdgeNonNullFieldChild()
         finalize(parent, child)
-        val names = mapOf<EntSchema, String>(parent to "Parent", child to "Child")
         val err = assertFailsWith<IllegalStateException> {
-            columnMetadataFor(child, names)
+            columnMetadataFor(child)
         }
         // Symmetric to the required+nullable case: a nullable edge
         // must have a nullable backing column (by contract).
@@ -1121,13 +1096,13 @@ class EdgeCodegenTest {
 
     @Test
     fun `create operation receives generated immutable hook state converter`() {
-        val (_, names, byName) = createAllSchemas()
+        val byName = createAllSchemas()
         val output = entkt.codegen.client.RepoGenerator("com.example.ent", TEST_VIEWER)
-            .generate("Pet", byName["Pet"]!!, names).toString()
+            .generate("Pet", byName["Pet"]!!).toString()
             .replace("\\s+".toRegex(), " ")
 
         val converter = entkt.codegen.mutation.CreateConverterGenerator("com.example.ent", TEST_VIEWER)
-            .generate("Pet", byName["Pet"]!!, names).toString()
+            .generate("Pet", byName["Pet"]!!).toString()
             .replace("\\s+".toRegex(), " ")
         assert(converter.contains("internal class PetCreateConverter"))
         assert(converter.contains("CreateMutationHookStateConverter<AppViewer, PetCreateDraft, Pet, PetBeforeSaveState, PetBeforeCreateState>"))
@@ -1158,9 +1133,9 @@ class EdgeCodegenTest {
 
     @Test
     fun `MutationGenerator emits separate immutable lifecycle state files`() {
-        val (_, names, byName) = createAllSchemas()
+        val byName = createAllSchemas()
         val files = MutationGenerator("com.example.ent", TEST_VIEWER)
-            .generate("Pet", byName["Pet"]!!, names)
+            .generate("Pet", byName["Pet"]!!)
         val output = files.joinToString("\n").replace("\\s+".toRegex(), " ")
 
         assertEquals(
@@ -1178,8 +1153,7 @@ class EdgeCodegenTest {
         val parent = DefaultedFkParent()
         val child = RequiredFkWithDefaultChild()
         finalize(parent, child)
-        val names = mapOf(parent to "DefaultedFkParent", child to "RequiredFkWithDefaultChild")
-        val output = createResolution("RequiredFkWithDefaultChild", child, names)
+        val output = createResolution("RequiredFkWithDefaultChild", child)
             .replace("\\s+".toRegex(), " ")
 
         // Save body reads staging directly so unset falls back to the
@@ -1195,11 +1169,10 @@ class EdgeCodegenTest {
         val parent = DefaultedFkParent()
         val child = NullableFkWithDefaultChild()
         finalize(parent, child)
-        val names = mapOf(parent to "DefaultedFkParent", child to "NullableFkWithDefaultChild")
         val draftOutput = CreateGenerator("com.example.ent")
-            .generate("NullableFkWithDefaultChild", child, names).toString()
+            .generate("NullableFkWithDefaultChild", child).toString()
             .replace("\\s+".toRegex(), " ")
-        val output = createResolution("NullableFkWithDefaultChild", child, names)
+        val output = createResolution("NullableFkWithDefaultChild", child)
             .replace("\\s+".toRegex(), " ")
 
         // The draft records assignment through the canonical column token.
@@ -1215,9 +1188,9 @@ class EdgeCodegenTest {
 
     @Test
     fun `create draft applies required-FK semantics to field-backed FKs`() {
-        val (_, names, byName) = createAllSchemas()
+        val byName = createAllSchemas()
         val output = CreateGenerator("com.example.ent")
-            .generate("TeamMember", byName["TeamMember"]!!, names).toString()
+            .generate("TeamMember", byName["TeamMember"]!!).toString()
 
         // TeamMember has `val teamId = int("team_id"); val team =
         // belongsTo<Team>("team_id").field(teamId)`. A
@@ -1229,9 +1202,9 @@ class EdgeCodegenTest {
 
     @Test
     fun `update builder applies required-FK semantics to field-backed FKs`() {
-        val (_, names, byName) = createAllSchemas()
+        val byName = createAllSchemas()
         val output = UpdateGenerator("com.example.ent", TEST_VIEWER)
-            .generate("TeamMember", byName["TeamMember"]!!, names).toString()
+            .generate("TeamMember", byName["TeamMember"]!!).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("var teamId: Int ")) {
@@ -1247,8 +1220,8 @@ class EdgeCodegenTest {
 
     @Test
     fun `create save returns validation Failed for missing required FK`() {
-        val (_, names, byName) = createAllSchemas()
-        val output = createRequiredInputViolations("RequiredPet", byName["RequiredPet"]!!, names)
+        val byName = createAllSchemas()
+        val output = createRequiredInputViolations("RequiredPet", byName["RequiredPet"]!!)
             .replace("\\s+".toRegex(), " ")
 
         // RequiredPet has `val owner = belongsTo<Owner>("owner_id")` (no
@@ -1266,9 +1239,9 @@ class EdgeCodegenTest {
 
     @Test
     fun `create draft required FK property is non-null typed`() {
-        val (_, names, byName) = createAllSchemas()
+        val byName = createAllSchemas()
         val output = CreateGenerator("com.example.ent")
-            .generate("RequiredPet", byName["RequiredPet"]!!, names).toString()
+            .generate("RequiredPet", byName["RequiredPet"]!!).toString()
 
         assert(output.contains("var ownerId: Long\n")) {
             "Required create-draft FK should reject null assignments\n$output"
@@ -1277,9 +1250,9 @@ class EdgeCodegenTest {
 
     @Test
     fun `update builder required FK property is non-null typed`() {
-        val (_, names, byName) = createAllSchemas()
+        val byName = createAllSchemas()
         val output = UpdateGenerator("com.example.ent", TEST_VIEWER)
-            .generate("RequiredPet", byName["RequiredPet"]!!, names).toString()
+            .generate("RequiredPet", byName["RequiredPet"]!!).toString()
 
         assert(output.contains("var ownerId: Long\n")) {
             "Required Update FK property should be non-null typed (Long, not Long?)\n$output"
@@ -1291,9 +1264,9 @@ class EdgeCodegenTest {
 
     @Test
     fun `create draft required FK setter records assignment`() {
-        val (_, names, byName) = createAllSchemas()
+        val byName = createAllSchemas()
         val output = CreateGenerator("com.example.ent")
-            .generate("RequiredPet", byName["RequiredPet"]!!, names).toString()
+            .generate("RequiredPet", byName["RequiredPet"]!!).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("assignedFields.mark(RequiredPet.ownerId)")) {
@@ -1304,9 +1277,9 @@ class EdgeCodegenTest {
 
     @Test
     fun `update builder required FK setter rejects null at entry`() {
-        val (_, names, byName) = createAllSchemas()
+        val byName = createAllSchemas()
         val output = UpdateGenerator("com.example.ent", TEST_VIEWER)
-            .generate("RequiredPet", byName["RequiredPet"]!!, names).toString()
+            .generate("RequiredPet", byName["RequiredPet"]!!).toString()
             .replace("\\s+".toRegex(), " ")
 
         // Same defensive entry-time check on the update builder so
@@ -1318,9 +1291,9 @@ class EdgeCodegenTest {
 
     @Test
     fun `update builder edge FK getter throws on untouched read`() {
-        val (_, names, byName) = createAllSchemas()
+        val byName = createAllSchemas()
         val output = UpdateGenerator("com.example.ent", TEST_VIEWER)
-            .generate("Pet", byName["Pet"]!!, names).toString()
+            .generate("Pet", byName["Pet"]!!).toString()
             .replace("\\s+".toRegex(), " ")
 
         // Reading an untouched edge FK on the update builder must throw
@@ -1338,9 +1311,9 @@ class EdgeCodegenTest {
 
     @Test
     fun `entity emits nullable column ref for optional unique edge FK`() {
-        val (_, names, byName) = createAllSchemas()
+        val byName = createAllSchemas()
         val output = EntityGenerator("com.example.ent")
-            .generate("Pet", byName["Pet"]!!, names).toString()
+            .generate("Pet", byName["Pet"]!!).toString()
 
         assert(output.contains("val ownerId: NullableIntegralColumn<Pet, Long>")) {
             "Should declare ownerId as NullableIntegralColumn<Pet, Long>\n$output"
@@ -1352,9 +1325,9 @@ class EdgeCodegenTest {
 
     @Test
     fun `entity emits non-null column ref for required unique edge FK`() {
-        val (_, names, byName) = createAllSchemas()
+        val byName = createAllSchemas()
         val output = EntityGenerator("com.example.ent")
-            .generate("RequiredPet", byName["RequiredPet"]!!, names).toString()
+            .generate("RequiredPet", byName["RequiredPet"]!!).toString()
 
         assert(output.contains("val ownerId: IntegralColumn<RequiredPet, Long>")) {
             "Should declare ownerId as IntegralColumn<RequiredPet, Long>\n$output"
@@ -1368,9 +1341,9 @@ class EdgeCodegenTest {
 
     @Test
     fun `generated SCHEMA includes ForeignKeyRef for edge FK columns`() {
-        val (_, names, byName) = createAllSchemas()
+        val byName = createAllSchemas()
         val output = EntityGenerator("com.example.ent")
-            .generate("Pet", byName["Pet"]!!, names).toString()
+            .generate("Pet", byName["Pet"]!!).toString()
 
         assert(output.contains("ForeignKeyRef")) {
             "Should emit ForeignKeyRef for the owner_id FK column\n$output"
@@ -1385,9 +1358,9 @@ class EdgeCodegenTest {
 
     @Test
     fun `non-FK columns do not get ForeignKeyRef`() {
-        val (_, names, byName) = createAllSchemas()
+        val byName = createAllSchemas()
         val output = EntityGenerator("com.example.ent")
-            .generate("Owner", byName["Owner"]!!, names).toString()
+            .generate("Owner", byName["Owner"]!!).toString()
 
         assert(!output.contains("ForeignKeyRef")) {
             "Owner has no FK columns -- should not emit ForeignKeyRef\n$output"
@@ -1398,9 +1371,9 @@ class EdgeCodegenTest {
 
     @Test
     fun `entity emits EdgeRef on the companion for to-many edges`() {
-        val (_, names, byName) = createAllSchemas()
+        val byName = createAllSchemas()
         val output = EntityGenerator("com.example.ent")
-            .generate("Owner", byName["Owner"]!!, names).toString().replace("\\s+".toRegex(), " ")
+            .generate("Owner", byName["Owner"]!!).toString().replace("\\s+".toRegex(), " ")
 
         assert(output.contains("import entkt.query.EdgeRef")) {
             "Should import EdgeRef\n$output"
@@ -1412,9 +1385,9 @@ class EdgeCodegenTest {
 
     @Test
     fun `entity emits EdgeRef on the companion for from-side unique edges`() {
-        val (_, names, byName) = createAllSchemas()
+        val byName = createAllSchemas()
         val output = EntityGenerator("com.example.ent")
-            .generate("Pet", byName["Pet"]!!, names).toString().replace("\\s+".toRegex(), " ")
+            .generate("Pet", byName["Pet"]!!).toString().replace("\\s+".toRegex(), " ")
 
         assert(output.contains("val owner: EdgeRef<Pet, Owner, OwnerQueryScope> = EdgeRef(\"owner\") { OwnerQueryScope(NoopDriver) }")) {
             "Should emit EdgeRef<Pet, Owner, OwnerQueryScope> for the owner edge\n$output"
@@ -1429,9 +1402,9 @@ class EdgeCodegenTest {
 
     @Test
     fun `query gets traversal method for paired to-many edge`() {
-        val (_, names, byName) = createAllSchemas()
+        val byName = createAllSchemas()
         val output = QueryGenerator("com.example.ent", TEST_VIEWER)
-            .generate("Owner", byName["Owner"]!!, names).toString()
+            .generate("Owner", byName["Owner"]!!).toString()
 
         // Traversal methods take the same defaulted receiver block as
         // repository / index `query { ... }` helpers.
@@ -1455,9 +1428,9 @@ class EdgeCodegenTest {
 
     @Test
     fun `query gets traversal method on the from-side too`() {
-        val (_, names, byName) = createAllSchemas()
+        val byName = createAllSchemas()
         val output = QueryGenerator("com.example.ent", TEST_VIEWER)
-            .generate("Pet", byName["Pet"]!!, names).toString()
+            .generate("Pet", byName["Pet"]!!).toString()
 
         assert(output.contains("fun queryOwner(block: OwnerQueryScope.() -> Unit = {}): OwnerQuery")) {
             "Should generate traversal queryOwner(block: OwnerQueryScope.() -> Unit = {})\n$output"
@@ -1473,9 +1446,9 @@ class EdgeCodegenTest {
 
     @Test
     fun `does not emit traversal when the inverse edge cannot be resolved`() {
-        val (_, names, byName) = createAllSchemas()
+        val byName = createAllSchemas()
         val output = QueryGenerator("com.example.ent", TEST_VIEWER)
-            .generate("Owner", byName["Owner"]!!, names).toString()
+            .generate("Owner", byName["Owner"]!!).toString()
 
         assert(!output.contains("queryRequiredPets")) {
             "Should not emit traversal when there's no matching back-edge\n$output"
@@ -1492,9 +1465,8 @@ class EdgeCodegenTest {
         val user = AmbigUserSchema()
         val post = AmbigPostSchema()
         finalize(user, post)
-        val names = mapOf<EntSchema, String>(user to "User", post to "Post")
         val error = assertFailsWith<IllegalStateException> {
-            QueryGenerator("com.example.ent", TEST_VIEWER).generate("User", user, names)
+            QueryGenerator("com.example.ent", TEST_VIEWER).generate("User", user)
         }
         assert(error.message!!.contains("ambiguous")) {
             "Error should mention ambiguity\n${error.message}"
@@ -1505,9 +1477,9 @@ class EdgeCodegenTest {
 
     @Test
     fun `entity emits EdgeRef for M2M edge`() {
-        val (_, names, byName) = createAllSchemas()
+        val byName = createAllSchemas()
         val output = EntityGenerator("com.example.ent")
-            .generate("Team", byName["Team"]!!, names).toString().replace("\\s+".toRegex(), " ")
+            .generate("Team", byName["Team"]!!).toString().replace("\\s+".toRegex(), " ")
 
         assert(output.contains("val members: EdgeRef<Team, Pet, PetQueryScope> = EdgeRef(\"members\") { PetQueryScope(NoopDriver) }")) {
             "Should emit EdgeRef<Team, Pet, PetQueryScope> for M2M members edge\n$output"
@@ -1516,9 +1488,9 @@ class EdgeCodegenTest {
 
     @Test
     fun `M2M edge does not produce FK on source entity`() {
-        val (_, names, byName) = createAllSchemas()
+        val byName = createAllSchemas()
         val output = EntityGenerator("com.example.ent")
-            .generate("Team", byName["Team"]!!, names).toString()
+            .generate("Team", byName["Team"]!!).toString()
 
         assert(!output.contains("membersId")) {
             "M2M edge should not produce an FK property on the source\n$output"
@@ -1527,9 +1499,9 @@ class EdgeCodegenTest {
 
     @Test
     fun `generated SCHEMA includes junction metadata for M2M edge`() {
-        val (_, names, byName) = createAllSchemas()
+        val byName = createAllSchemas()
         val output = EntityGenerator("com.example.ent")
-            .generate("Team", byName["Team"]!!, names).toString()
+            .generate("Team", byName["Team"]!!).toString()
 
         assert(output.contains("junctionTable")) {
             "Should include junction metadata in SCHEMA\n$output"
@@ -1544,9 +1516,9 @@ class EdgeCodegenTest {
         // M2M schema modeling (post-revert): no auto-synthesized reverse-edge entries
         // on the target's SCHEMA.edgeNameToEdgeMetadata. Bidirectional traversal needs an
         // explicit declaration on the opposite schema.
-        val (_, names, byName) = createAllSchemas()
+        val byName = createAllSchemas()
         val output = EntityGenerator("com.example.ent")
-            .generate("Pet", byName["Pet"]!!, names).toString()
+            .generate("Pet", byName["Pet"]!!).toString()
 
         assert(!output.contains("\"teams_members\"")) {
             "Pet SCHEMA should not contain a synthesized reverse 'teams_members' entry\n$output"
@@ -1560,9 +1532,9 @@ class EdgeCodegenTest {
         // HasM2MEdgeFromShape predicate embedding the source shape
         // and naming the forward edge ("members"). No reverse-edge
         // name on Pet's SCHEMA is referenced.
-        val (_, names, byName) = createAllSchemas()
+        val byName = createAllSchemas()
         val output = QueryGenerator("com.example.ent", TEST_VIEWER)
-            .generate("Team", byName["Team"]!!, names).toString()
+            .generate("Team", byName["Team"]!!).toString()
 
         assert(output.contains("fun queryMembers(block: PetQueryScope.() -> Unit = {}): PetQuery")) {
             "Should generate M2M traversal queryMembers(block: PetQueryScope.() -> Unit = {})\n$output"
@@ -1583,9 +1555,9 @@ class EdgeCodegenTest {
 
     @Test
     fun `entity Edges class has EdgeState nullable entity for to-one edge`() {
-        val (_, names, byName) = createAllSchemas()
+        val byName = createAllSchemas()
         val output = EntityGenerator("com.example.ent")
-            .generate("Pet", byName["Pet"]!!, names).toString()
+            .generate("Pet", byName["Pet"]!!).toString()
 
         assert(output.contains("data class Edges")) {
             "Should generate inner Edges class\n$output"
@@ -1597,9 +1569,9 @@ class EdgeCodegenTest {
 
     @Test
     fun `entity Edges class has EdgeState list for to-many edge`() {
-        val (_, names, byName) = createAllSchemas()
+        val byName = createAllSchemas()
         val output = EntityGenerator("com.example.ent")
-            .generate("Owner", byName["Owner"]!!, names).toString()
+            .generate("Owner", byName["Owner"]!!).toString()
 
         assert(output.contains("val pets: EdgeState<List<Pet>> = EdgeState.Unloaded")) {
             "To-many edge should produce an EdgeState list property\n$output"
@@ -1608,9 +1580,9 @@ class EdgeCodegenTest {
 
     @Test
     fun `entity Edges class has EdgeState list for M2M edge`() {
-        val (_, names, byName) = createAllSchemas()
+        val byName = createAllSchemas()
         val output = EntityGenerator("com.example.ent")
-            .generate("Team", byName["Team"]!!, names).toString()
+            .generate("Team", byName["Team"]!!).toString()
 
         assert(output.contains("val members: EdgeState<List<Pet>> = EdgeState.Unloaded")) {
             "M2M edge should produce an EdgeState list property\n$output"
@@ -1619,9 +1591,9 @@ class EdgeCodegenTest {
 
     @Test
     fun `entity Edges class is EdgeState of nullable target even for a required FK belongsTo`() {
-        val (_, names, byName) = createAllSchemas()
+        val byName = createAllSchemas()
         val output = EntityGenerator("com.example.ent")
-            .generate("RequiredPet", byName["RequiredPet"]!!, names).toString()
+            .generate("RequiredPet", byName["RequiredPet"]!!).toString()
 
         // A required FK guarantees the row names a target, not that the
         // eager subquery returns it — the Loaded value stays nullable.
@@ -1635,14 +1607,14 @@ class EdgeCodegenTest {
 
     @Test
     fun `scopes generate typed edge handles for every relationship cardinality`() {
-        val (_, names, byName) = createAllSchemas()
+        val byName = createAllSchemas()
         for ((schema, target, edge) in listOf(
             Triple("Owner", "Pet", "Pets"),
             Triple("Pet", "Owner", "Owner"),
             Triple("Team", "Pet", "Members"),
         )) {
             val output = QueryScopeGenerator("com.example.ent")
-                .generate(schema, byName[schema]!!, names).toString().replace("\\s+".toRegex(), " ")
+                .generate(schema, byName[schema]!!).toString().replace("\\s+".toRegex(), " ")
             assert(output.contains(
                 "load$edge(block: ${target}QueryScope.() -> Unit = {}): EdgeLoad<${schema}QueryScope>",
             )) { output }
@@ -1658,10 +1630,10 @@ class EdgeCodegenTest {
 
     @Test
     fun `completed queries have no mutable selected-edge fields or load methods`() {
-        val (_, names, byName) = createAllSchemas()
+        val byName = createAllSchemas()
         for (entityName in listOf("Owner", "Pet", "Team")) {
             val output = QueryGenerator("com.example.ent", TEST_VIEWER)
-                .generate(entityName, byName[entityName]!!, names).toString()
+                .generate(entityName, byName[entityName]!!).toString()
             assert(!Regex("fun (with|load)[A-Z]").containsMatchIn(output)) { output }
             assert(!output.contains("eager")) { output }
             assert(!output.contains("private var")) { output }
@@ -1672,9 +1644,9 @@ class EdgeCodegenTest {
 
     @Test
     fun `self-referential M2M resolves distinct source and target FKs`() {
-        val (_, names, byName) = createAllSchemas()
+        val byName = createAllSchemas()
         val output = EntityGenerator("com.example.ent")
-            .generate("Person", byName["Person"]!!, names).toString().replace("\\s+".toRegex(), " ")
+            .generate("Person", byName["Person"]!!).toString().replace("\\s+".toRegex(), " ")
 
         assert(output.contains("junctionSourceColumnName = \"person_id\"")) {
             "Source FK should be person_id\n$output"
@@ -1686,11 +1658,11 @@ class EdgeCodegenTest {
 
     @Test
     fun `generated SCHEMA writes a foreign-key edge as Direct and a many-to-many edge as Junction`() {
-        val (_, names, byName) = createAllSchemas()
+        val byName = createAllSchemas()
         val pet = EntityGenerator("com.example.ent")
-            .generate("Pet", byName["Pet"]!!, names).toString().replace("\\s+".toRegex(), " ")
+            .generate("Pet", byName["Pet"]!!).toString().replace("\\s+".toRegex(), " ")
         val person = EntityGenerator("com.example.ent")
-            .generate("Person", byName["Person"]!!, names).toString().replace("\\s+".toRegex(), " ")
+            .generate("Person", byName["Person"]!!).toString().replace("\\s+".toRegex(), " ")
 
         assertContains(
             pet,
@@ -1827,15 +1799,12 @@ class EdgeCodegenTest {
         val biUser = BiUser()
         val biGroup = BiGroup()
         val biMembership = BiMembership()
-        val names = mapOf<EntSchema, String>(
-            biUser to "BiUser", biGroup to "BiGroup", biMembership to "BiMembership",
-        )
         finalize(biUser, biGroup, biMembership)
 
         val userOutput = EntityGenerator("com.example.ent")
-            .generate("BiUser", biUser, names).toString()
+            .generate("BiUser", biUser).toString()
         val groupOutput = EntityGenerator("com.example.ent")
-            .generate("BiGroup", biGroup, names).toString()
+            .generate("BiGroup", biGroup).toString()
 
         assert(!userOutput.contains("\"bi_groups_users\"")) {
             "BiUser SCHEMA should not contain a reverse 'bi_groups_users' entry\n$userOutput"
@@ -1852,11 +1821,10 @@ class EdgeCodegenTest {
         // SCHEMA.edgeNameToEdgeMetadata; no `follow_users_*` reverse name shows up.
         val user = FollowUser()
         val follow = Follow()
-        val names = mapOf<EntSchema, String>(user to "FollowUser", follow to "Follow")
         finalize(user, follow)
 
         val output = EntityGenerator("com.example.ent")
-            .generate("FollowUser", user, names).toString()
+            .generate("FollowUser", user).toString()
 
         assert(!output.contains("\"follow_users_following\"")) {
             "FollowUser SCHEMA should not contain a 'follow_users_following' reverse entry\n$output"
@@ -2033,9 +2001,9 @@ class EdgeCodegenTest {
 
     @Test
     fun `through with sourceEdge and targetEdge picks the correct junction FKs`() {
-        val (_, names, byName) = createAllSchemas()
+        val byName = createAllSchemas()
         val output = EntityGenerator("com.example.ent")
-            .generate("Project", byName["Project"]!!, names).toString()
+            .generate("Project", byName["Project"]!!).toString()
 
         assert(output.contains("junctionSourceColumnName = \"project_id\"")) {
             "Source FK should be project_id\n$output"
@@ -2047,7 +2015,7 @@ class EdgeCodegenTest {
 
     @Test
     fun `wrong sourceEdge ref fails fast with clear error`() {
-        val (_, names, byName) = createAllSchemas()
+        val byName = createAllSchemas()
         val pet = byName["Pet"]!!
         val projectAssignment = byName["ProjectAssignment"]!!
         val project = byName["Project"]!!
@@ -2062,7 +2030,7 @@ class EdgeCodegenTest {
         )
 
         val error = assertFailsWith<IllegalStateException> {
-            resolveM2MEdgeJoin(edge, project, names)
+            resolveM2MEdgeJoin(edge, project)
         }
         assert(error.message!!.contains("M2M sourceEdge")) {
             "Should mention M2M sourceEdge: ${error.message}"
@@ -2071,7 +2039,7 @@ class EdgeCodegenTest {
 
     @Test
     fun `wrong targetEdge ref fails fast with clear error`() {
-        val (_, names, byName) = createAllSchemas()
+        val byName = createAllSchemas()
         val pet = byName["Pet"]!!
         val projectAssignment = byName["ProjectAssignment"]!!
         val project = byName["Project"]!!
@@ -2086,7 +2054,7 @@ class EdgeCodegenTest {
         )
 
         val error = assertFailsWith<IllegalStateException> {
-            resolveM2MEdgeJoin(edge, project, names)
+            resolveM2MEdgeJoin(edge, project)
         }
         assert(error.message!!.contains("M2M targetEdge")) {
             "Should mention M2M targetEdge: ${error.message}"
@@ -2100,8 +2068,7 @@ class EdgeCodegenTest {
         val parent = FkParentSchema()
         val child = FkChildCascadeSchema()
         finalize(parent, child)
-        val names = mapOf<EntSchema, String>(parent to "Parent", child to "Child")
-        val columns = columnMetadataFor(child, names)
+        val columns = columnMetadataFor(child)
         val fkCol = columns.firstOrNull { it.name == "owner_id" }
 
         assertNotNull(fkCol, "Should find owner_id column")
@@ -2115,8 +2082,7 @@ class EdgeCodegenTest {
         val parent = FkParentSchema()
         val child = FkChildUniqueSchema()
         finalize(parent, child)
-        val names = mapOf<EntSchema, String>(parent to "Parent", child to "Child")
-        val columns = columnMetadataFor(child, names)
+        val columns = columnMetadataFor(child)
         val fkCol = columns.firstOrNull { it.name == "owner_id" }
 
         assertNotNull(fkCol, "Should find owner_id column")
@@ -2128,9 +2094,8 @@ class EdgeCodegenTest {
         val parent = FkParentSchema()
         val child = FkChildSetNullSchema()
         finalize(parent, child)
-        val names = mapOf<EntSchema, String>(parent to "Parent", child to "Child")
         assertFailsWith<IllegalStateException> {
-            columnMetadataFor(child, names)
+            columnMetadataFor(child)
         }
     }
 
@@ -2141,8 +2106,7 @@ class EdgeCodegenTest {
         val parent = FkParentSchema()
         val child = FkChildOnUpdateSchema()
         finalize(parent, child)
-        val names = mapOf<EntSchema, String>(parent to "Parent", child to "Child")
-        val fkCol = columnMetadataFor(child, names).single { it.name == "owner_id" }
+        val fkCol = columnMetadataFor(child).single { it.name == "owner_id" }
 
         assertEquals(OnUpdate.CASCADE, fkCol.onUpdate)
     }
@@ -2152,8 +2116,7 @@ class EdgeCodegenTest {
         val parent = FkParentSchema()
         val child = FkChildFieldBackedOnUpdateSchema()
         finalize(parent, child)
-        val names = mapOf<EntSchema, String>(parent to "Parent", child to "Child")
-        val fkCol = columnMetadataFor(child, names).single { it.name == "owner_id" }
+        val fkCol = columnMetadataFor(child).single { it.name == "owner_id" }
 
         assertEquals(OnUpdate.CASCADE, fkCol.onUpdate)
     }
@@ -2163,8 +2126,7 @@ class EdgeCodegenTest {
         val parent = FkParentSchema()
         val child = FkChildCascadeSchema()
         finalize(parent, child)
-        val names = mapOf<EntSchema, String>(parent to "Parent", child to "Child")
-        val fkCol = columnMetadataFor(child, names).single { it.name == "owner_id" }
+        val fkCol = columnMetadataFor(child).single { it.name == "owner_id" }
 
         assertEquals(null, fkCol.onUpdate)
     }
@@ -2174,17 +2136,15 @@ class EdgeCodegenTest {
         val parent = FkParentSchema()
         val child = FkChildOnUpdateSetNullSchema()
         finalize(parent, child)
-        val names = mapOf<EntSchema, String>(parent to "Parent", child to "Child")
         assertFailsWith<IllegalStateException> {
-            columnMetadataFor(child, names)
+            columnMetadataFor(child)
         }
     }
 
     /** The generated entity source for [child], with runs of whitespace collapsed so line wrapping cannot matter. */
     private fun generatedEntitySource(parent: EntSchema, child: EntSchema): String {
         finalize(parent, child)
-        val names = mapOf(parent to "Parent", child to "Child")
-        val source = EntityGenerator("com.example.ent").generate("Child", child, names).toString()
+        val source = EntityGenerator("com.example.ent").generate("Child", child).toString()
         return source.replace(Regex("\\s+"), " ")
     }
 
@@ -2216,8 +2176,7 @@ class EdgeCodegenTest {
         val parent = FkParentSchema()
         val child = FkChildConstraintNameSchema()
         finalize(parent, child)
-        val names = mapOf<EntSchema, String>(parent to "Parent", child to "Child")
-        val fkCol = columnMetadataFor(child, names).single { it.name == "owner_id" }
+        val fkCol = columnMetadataFor(child).single { it.name == "owner_id" }
 
         assertEquals("fk_child_owner", fkCol.constraintName)
     }
@@ -2227,8 +2186,7 @@ class EdgeCodegenTest {
         val parent = FkParentSchema()
         val child = FkChildFieldBackedConstraintNameSchema()
         finalize(parent, child)
-        val names = mapOf<EntSchema, String>(parent to "Parent", child to "Child")
-        val fkCol = columnMetadataFor(child, names).single { it.name == "owner_id" }
+        val fkCol = columnMetadataFor(child).single { it.name == "owner_id" }
 
         assertEquals("fk_child_owner", fkCol.constraintName)
     }
@@ -2238,8 +2196,7 @@ class EdgeCodegenTest {
         val parent = FkParentSchema()
         val child = FkChildCascadeSchema()
         finalize(parent, child)
-        val names = mapOf<EntSchema, String>(parent to "Parent", child to "Child")
-        val fkCol = columnMetadataFor(child, names).single { it.name == "owner_id" }
+        val fkCol = columnMetadataFor(child).single { it.name == "owner_id" }
 
         assertEquals(null, fkCol.constraintName)
     }
@@ -2267,9 +2224,8 @@ class EdgeCodegenTest {
         val parent = FkChildTypeMismatchParent()
         val child = FkChildTypeMismatchSchema()
         finalize(parent, child)
-        val names = mapOf<EntSchema, String>(parent to "Parent", child to "Child")
         val ex = assertFailsWith<IllegalStateException> {
-            columnMetadataFor(child, names)
+            columnMetadataFor(child)
         }
         assert(ex.message!!.contains("type")) {
             "Error should mention type mismatch\n${ex.message}"
@@ -2320,11 +2276,10 @@ class EdgeCodegenTest {
         val parent = HasOneEdgesParentSchema()
         val profile = ProfileSchema2()
         finalize(parent, profile)
-        val names = mapOf<EntSchema, String>(parent to "Parent", profile to "Profile")
         val output = EntityGenerator("com.example.ent")
-            .generate("Parent", parent, names).toString()
+            .generate("Parent", parent).toString()
 
-        assert(output.contains("val profile: EdgeState<Profile?> = EdgeState.Unloaded")) {
+        assert(output.contains("val profile: EdgeState<ProfileSchema2?> = EdgeState.Unloaded")) {
             "HasOne edge should produce an EdgeState property over a nullable entity, not a list\n$output"
         }
     }

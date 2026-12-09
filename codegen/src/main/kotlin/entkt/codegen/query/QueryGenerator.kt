@@ -33,9 +33,8 @@ internal class QueryGenerator(
     fun generate(
         entityName: String,
         schema: EntSchema,
-        schemaToEntityName: Map<EntSchema, String> = emptyMap(),
     ): FileSpec {
-        val resolved = resolveQuerySchema(packageName, entityName, schema, schemaToEntityName, surface)
+        val resolved = resolveQuerySchema(packageName, entityName, schema, surface)
         val queryClass = resolved.queryClass
         val scopeClass = ClassName(packageName, "${entityName}QueryScope")
         val clientClass = ClassName(packageName, "EntReadRuntime").copy(nullable = true)

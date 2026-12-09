@@ -60,19 +60,12 @@ internal data class HelperEligibleM2M(
  * Return all M2M edges on [schema] that are eligible for direct
  * link-table mutator codegen (link-table M2M helpers). Empty list if the schema has
  * no `throughLink(...)` M2M edges.
- *
- * Pass the same [schemaToEntityName] map that other codegen passes use —
- * [resolveM2MEdgeJoin] needs it to find the junction schema's
- * canonical name.
  */
-internal fun helperEligibleM2MEdges(
-    schema: EntSchema,
-    schemaToEntityName: Map<EntSchema, String>,
-): List<HelperEligibleM2M> {
+internal fun helperEligibleM2MEdges(schema: EntSchema): List<HelperEligibleM2M> {
     return schema.edges().mapNotNull { edge ->
         val m2m = edge.kind as? EdgeKind.ManyToMany ?: return@mapNotNull null
         val through = m2m.through as? ManyToManyThrough.LinkTable ?: return@mapNotNull null
-        val join = resolveM2MEdgeJoin(edge, schema, schemaToEntityName) ?: return@mapNotNull null
+        val join = resolveM2MEdgeJoin(edge, schema) ?: return@mapNotNull null
         val targetId = edge.target.id
         val junction = through.junction
         HelperEligibleM2M(

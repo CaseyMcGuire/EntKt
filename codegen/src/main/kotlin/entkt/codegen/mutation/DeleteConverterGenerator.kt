@@ -22,7 +22,6 @@ internal class DeleteConverterGenerator(private val packageName: String) {
     fun generate(
         entityName: String,
         schema: EntSchema,
-        schemaToEntityName: Map<EntSchema, String> = emptyMap(),
     ): FileSpec {
         val className = "${entityName}DeleteConverter"
         val entityClass = ClassName(packageName, entityName)
@@ -40,7 +39,7 @@ internal class DeleteConverterGenerator(private val packageName: String) {
                     for (field in scalarFields(schema)) {
                         add("%L = entity.%L,\n", field.apiName, field.apiName)
                     }
-                    for (fk in computeEdgeFks(schema, schemaToEntityName)) {
+                    for (fk in computeEdgeFks(schema)) {
                         add("%L = entity.%L,\n", fk.propertyName, fk.propertyName)
                     }
                     unindent()

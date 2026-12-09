@@ -115,7 +115,6 @@ class EntGenerator(
 
     fun generate(schemas: List<EntSchema>): List<FileSpec> {
         ensureFinalized(schemas)
-        val schemaToEntityName: Map<EntSchema, String> = schemas.associate { it to it.entityName }
 
         // These client capability types are declared inside EntClient.kt
         // rather than in same-named FileSpecs, so the file-collision check
@@ -141,7 +140,7 @@ class EntGenerator(
         // Throws with every detected collision joined, so callers
         // see all problems in one error message rather than
         // resolving them one at a time.
-        val collisions = runMemberCollisionCheck(schemas, schemaToEntityName, strict = true)
+        val collisions = runMemberCollisionCheck(schemas, strict = true)
         if (collisions.isNotEmpty()) {
             error(
                 "Generated member-name collisions detected:\n" +
@@ -172,35 +171,35 @@ class EntGenerator(
         val perSchema = schemas.flatMap { schema ->
             val entityName = schema.entityName
             buildList {
-                add(entityGenerator.generate(entityName, schema, schemaToEntityName))
-                addAll(mutationGenerator.generate(entityName, schema, schemaToEntityName))
-                add(createGenerator.generate(entityName, schema, schemaToEntityName))
-                add(createConverterGenerator.generate(entityName, schema, schemaToEntityName))
-                add(deleteConverterGenerator.generate(entityName, schema, schemaToEntityName))
-                add(updateGenerator.generate(entityName, schema, schemaToEntityName))
-                addAll(entityDescriptorGenerator.generate(entityName, schema, schemaToEntityName))
-                add(queryGenerator.generate(entityName, schema, schemaToEntityName))
-                add(readQueryGenerator.generate(entityName, schema, schemaToEntityName))
-                add(queryScopeGenerator.generate(entityName, schema, schemaToEntityName))
-                add(repoGenerator.generate(entityName, schema, schemaToEntityName))
+                add(entityGenerator.generate(entityName, schema))
+                addAll(mutationGenerator.generate(entityName, schema))
+                add(createGenerator.generate(entityName, schema))
+                add(createConverterGenerator.generate(entityName, schema))
+                add(deleteConverterGenerator.generate(entityName, schema))
+                add(updateGenerator.generate(entityName, schema))
+                addAll(entityDescriptorGenerator.generate(entityName, schema))
+                add(queryGenerator.generate(entityName, schema))
+                add(readQueryGenerator.generate(entityName, schema))
+                add(queryScopeGenerator.generate(entityName, schema))
+                add(repoGenerator.generate(entityName, schema))
                 // Index helpers: only emitted when the schema has at least
                 // one eligible index, so schemas without helpers don't get
                 // an empty `${entityName}Indexes` file.
-                indexHelperGenerator.generate(entityName, schema, schemaToEntityName)?.let { add(it) }
-                readIndexHelperGenerator.generate(entityName, schema, schemaToEntityName)?.let { add(it) }
-                add(privacyGenerator.generate(entityName, schema, schemaToEntityName))
-                add(validationGenerator.generate(entityName, schema, schemaToEntityName))
+                indexHelperGenerator.generate(entityName, schema)?.let { add(it) }
+                readIndexHelperGenerator.generate(entityName, schema)?.let { add(it) }
+                add(privacyGenerator.generate(entityName, schema))
+                add(validationGenerator.generate(entityName, schema))
                 addAll(lifecycleRuleInputGenerator.generate(entityName))
             }
         }
         val entExplorerFiles = if (generateEntExplorer) {
-            entExplorerGenerator.generate(schemas, schemaToEntityName)
+            entExplorerGenerator.generate(schemas)
         } else {
             emptyList()
         }
         val files = perSchema +
             readRuntimeGenerator.generate(schemas) +
-            readClientGenerator.generate(schemas, schemaToEntityName) +
+            readClientGenerator.generate(schemas) +
             clientGenerator.generate(schemas) +
             entExplorerFiles
 

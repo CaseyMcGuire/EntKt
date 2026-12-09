@@ -8,6 +8,7 @@ import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
 import com.squareup.kotlinpoet.asClassName
 import com.squareup.kotlinpoet.asTypeName
 import entkt.codegen.columnName
+import entkt.codegen.entityName
 import entkt.codegen.kotlinpoet.codeBlock
 import entkt.runtime.driver.JsonMapperIds
 import entkt.runtime.driver.RequiredOneConstraint
@@ -96,12 +97,12 @@ internal fun fieldColumnMap(schema: EntSchema): Map<String, String> {
  * edge FK columns. Used for index resolution, where indexes may target
  * the id or an edge FK column.
  */
-internal fun indexableColumnMap(schema: EntSchema, schemaToEntityName: Map<EntSchema, String>): Map<String, String> {
+internal fun indexableColumnMap(schema: EntSchema): Map<String, String> {
     val base = fieldColumnMap(schema).toMutableMap()
     // Add the primary key column so an index can include it.
     val idColumn = schema.id.fieldName
     base[idColumn] = idColumn
-    for (fk in computeEdgeFks(schema, schemaToEntityName)) {
+    for (fk in computeEdgeFks(schema)) {
         base[fk.columnName] = fk.columnName
     }
     return base
@@ -151,17 +152,14 @@ internal data class ColumnDescriptor(
  * constant so SQL drivers can enumerate them — type and all — without
  * reflection.
  */
-internal fun columnMetadataFor(
-    schema: EntSchema,
-    schemaToEntityName: Map<EntSchema, String>,
-): List<ColumnDescriptor> {
+internal fun columnMetadataFor(schema: EntSchema): List<ColumnDescriptor> {
     val fields = schema.fields()
     // Column metadata is storage-oriented: backing FK columns come from
     // the declared field (which carries the comment and default)
     // with edge metadata layered on via `explicitFieldEdges`. Drop
     // field-backed entries from the FK list here so the same column
     // isn't emitted twice.
-    val edgeFks = computeEdgeFks(schema, schemaToEntityName).filterNot { it.isFieldBacked }
+    val edgeFks = computeEdgeFks(schema).filterNot { it.isFieldBacked }
 
     // Edges with .field(handle) re-use a declared field as their FK
     // column. Build a lookup so the declared field picks up the FK
@@ -432,12 +430,11 @@ internal fun requiredOneConstraintsFor(schema: EntSchema): List<RequiredOneConst
 internal fun resolveM2MEdgeJoin(
     edge: Edge,
     source: EntSchema,
-    schemaToEntityName: Map<EntSchema, String>,
 ): EdgeJoin.Junction? {
     val m2m = edge.kind as? EdgeKind.ManyToMany ?: return null
     val through = m2m.through
     val junctionSchema = through.junction
-    val junctionName = schemaToEntityName[junctionSchema] ?: return null
+    val junctionName = junctionSchema.entityName
     val junctionTable = junctionSchema.tableName
 
     val junctionEdges = junctionSchema.edges()
@@ -445,7 +442,7 @@ internal fun resolveM2MEdgeJoin(
     val sourceEdge = junctionEdges.firstOrNull { it.name == through.sourceEdge && it.kind is EdgeKind.BelongsTo && it.target === source }
         ?: error(
             "M2M sourceEdge \"${through.sourceEdge}\" does not match any belongsTo edge " +
-                "on junction $junctionName targeting ${schemaToEntityName[source] ?: "source"}. " +
+                "on junction $junctionName targeting ${source.entityName}. " +
                 "Available belongsTo edges: " +
                 "${junctionEdges.filter { it.kind is EdgeKind.BelongsTo }.map { "${it.apiName} (storage ${it.name})" }}.",
         )
@@ -460,7 +457,7 @@ internal fun resolveM2MEdgeJoin(
     val targetEdge = junctionEdges.firstOrNull { it.name == through.targetEdge && it.kind is EdgeKind.BelongsTo && it.target === edge.target }
         ?: error(
             "M2M targetEdge \"${through.targetEdge}\" does not match any belongsTo edge " +
-                "on junction $junctionName targeting ${schemaToEntityName[edge.target] ?: "target"}. " +
+                "on junction $junctionName targeting ${edge.target.entityName}. " +
                 "Available belongsTo edges: " +
                 "${junctionEdges.filter { it.kind is EdgeKind.BelongsTo }.map { "${it.apiName} (storage ${it.name})" }}.",
         )
@@ -491,13 +488,11 @@ internal fun resolveM2MEdgeJoin(
 /**
  * Build the `CodeBlock` for an `EntitySchema(...)` literal — the value
  * that gets baked into the entity companion as `SCHEMA`. Driven entirely
- * by the static [schema] and the resolved [schemaToEntityName] map so that no
- * runtime introspection is needed.
+ * by the static [schema], so that no runtime introspection is needed.
  */
 internal fun entitySchemaCodeBlock(
     entityName: String,
     schema: EntSchema,
-    schemaToEntityName: Map<EntSchema, String>,
     /**
      * Which JSON mapper the generated metadata targets. Stamped into every
      * JSON column's `JsonColumnMetadata.mapperId`; kotlinx additionally emits
@@ -506,7 +501,7 @@ internal fun entitySchemaCodeBlock(
     jsonMapper: String = JsonMapperIds.KOTLINX,
 ): CodeBlock {
     val table = schema.tableName
-    val columns = columnMetadataFor(schema, schemaToEntityName)
+    val columns = columnMetadataFor(schema)
     // Note: ColumnMetadata.defaultValue is intentionally omitted from this
     // runtime literal — it is consumed only on the migration path (which
     // builds ColumnMetadata via buildEntitySchemas, not this literal), and
@@ -592,7 +587,7 @@ internal fun entitySchemaCodeBlock(
     val edgeEntries = schema.edges()
         .mapNotNull { edge ->
             val join = if (edge.kind is EdgeKind.ManyToMany) {
-                resolveM2MEdgeJoin(edge, schema, schemaToEntityName)
+                resolveM2MEdgeJoin(edge, schema)
             } else {
                 resolveEdgeJoin(edge, schema)
             } ?: return@mapNotNull null
@@ -634,7 +629,7 @@ internal fun entitySchemaCodeBlock(
     }
 
     val schemaIndexes = schema.indexes()
-    val idxColMap = indexableColumnMap(schema, schemaToEntityName)
+    val idxColMap = indexableColumnMap(schema)
     val indexesLiteral = codeBlock {
         if (schemaIndexes.isEmpty()) {
             add("emptyList()")

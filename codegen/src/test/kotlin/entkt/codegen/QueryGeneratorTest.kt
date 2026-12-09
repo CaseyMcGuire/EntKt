@@ -1,6 +1,7 @@
 package entkt.codegen
 
 import entkt.codegen.fixtures.Car
+import entkt.codegen.fixtures.Ticket
 import entkt.codegen.fixtures.User
 import entkt.codegen.query.EntityDescriptorGenerator
 import entkt.codegen.query.QueryGenerator
@@ -148,8 +149,7 @@ class QueryGeneratorTest {
         val car = Car()
         val user = User()
         finalize(car, user)
-        val names = mapOf<EntSchema, String>(car to "Car", user to "User")
-        val output = scopeGenerator.generate("User", user, names).toString().replace("\\s+".toRegex(), " ")
+        val output = scopeGenerator.generate("User", user).toString().replace("\\s+".toRegex(), " ")
 
         assert(output.contains("EntityQueryScope<User, UserQueryScope>")) { output }
         assert(output.contains("initialQuery = query, edgeOrder = UserDescriptor.edgesByStorageName.values")) { output }
@@ -164,8 +164,7 @@ class QueryGeneratorTest {
         val car = Car()
         val user = User()
         finalize(car, user)
-        val names = mapOf<EntSchema, String>(car to "Car", user to "User")
-        val output = descriptorGenerator.generate("User", user, names).joinToString("\n")
+        val output = descriptorGenerator.generate("User", user).joinToString("\n")
             .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("internal object UserDescriptor : EntityDescriptor<User, UUID>")) {
@@ -206,8 +205,7 @@ class QueryGeneratorTest {
         val car = Car()
         val user = User()
         finalize(car, user)
-        val names = mapOf<EntSchema, String>(car to "Car", user to "User")
-        val output = generator.generate("User", user, names).toString().replace("\\s+".toRegex(), " ")
+        val output = generator.generate("User", user).toString().replace("\\s+".toRegex(), " ")
 
         assert(output.contains("queryCars(block: CarQueryScope.() -> Unit")) { output }
         assert(output.contains("traversalQuery(UserCarsEdgeDescriptor, \"queryCars()\")")) { output }
@@ -237,13 +235,7 @@ class QueryGeneratorTest {
         val pet = Pet()
         val owner = Owner()
         finalize(team, member, pet, owner)
-        val names = mapOf<EntSchema, String>(
-            team to "Team",
-            member to "TeamMember",
-            pet to "Pet",
-            owner to "Owner",
-        )
-        val output = descriptorGenerator.generate("Team", team, names).joinToString("\n")
+        val output = descriptorGenerator.generate("Team", team).joinToString("\n")
             .replace("\\s+".toRegex(), " ")
 
         assert(
@@ -268,41 +260,11 @@ class QueryGeneratorTest {
 
     @Test
     fun `does not emit traversal methods for schemas with no edges`() {
-        val car = Car()
-        finalize(car, User())
-        val output = generator.generate("Car", car).toString()
+        val ticket = Ticket()
+        finalize(ticket)
+        val output = generator.generate("Ticket", ticket).toString()
 
-        // Car has no edges in EntityGeneratorTest fixtures, so the
-        // generated query should have no `queryX()` methods at all.
-        assert(!output.contains("queryCars")) { "Car has no edges -> no traversal\n$output" }
-        assert(!output.contains("queryUsers")) { "Car has no edges -> no traversal\n$output" }
-    }
-
-    @Test
-    fun `does not emit traversal when schemaToEntityName is empty`() {
-        // User declares `hasMany<Car>()`, but without a schemaToEntityName map
-        // we can't resolve the target's class name -> no traversal method.
-        val user = User()
-        finalize(user, Car())
-        val output = generator.generate("User", user).toString()
-
-        assert(!output.contains("queryCars")) {
-            "Without schemaToEntityName, traversal should be skipped\n$output"
-        }
-    }
-
-    @Test
-    fun `does not emit edge loading machinery when schemaToEntityName is empty`() {
-        val user = User()
-        finalize(user, Car())
-        val output = generator.generate("User", user).toString()
-
-        assert(!output.contains("loadCars")) {
-            "Without schemaToEntityName, load{Edge} should be skipped\n$output"
-        }
-        assert(!output.contains("internal fun loadEdges(")) {
-            "selected graph execution belongs to the runtime loader\n$output"
-        }
+        assert(!output.contains("traversalQuery(")) { "Ticket has no edges -> no traversal\n$output" }
     }
 
 
@@ -311,7 +273,7 @@ class QueryGeneratorTest {
         val car = Car()
         val user = User()
         finalize(car, user)
-        val output = generator.generate("Car", car, mapOf(car to "Car", user to "User"))
+        val output = generator.generate("Car", car)
             .toString().replace("\\s+".toRegex(), " ")
 
         assert(output.contains("traversalQuery(CarUserEdgeDescriptor, \"queryUser()\")")) { output }
@@ -323,8 +285,7 @@ class QueryGeneratorTest {
         val car = Car()
         val user = User()
         finalize(car, user)
-        val names = mapOf<EntSchema, String>(car to "Car", user to "User")
-        val output = generator.generate("Car", car, names).toString().replace("\\s+".toRegex(), " ")
+        val output = generator.generate("Car", car).toString().replace("\\s+".toRegex(), " ")
 
         assert(!output.contains("activeTerminals")) {
             "captured immutable graphs should not need a generated in-flight counter\n$output"
@@ -342,11 +303,9 @@ class QueryGeneratorTest {
 
     @Test
     fun `no selected-edge guard is emitted for queries without load-capable edges`() {
-        val car = Car()
-        finalize(car, User())
-        // Empty schemaToEntityName: no edge is codegen-visible, so no edge
-        // can be selected and the guards would be dead weight.
-        val output = generator.generate("Car", car).toString()
+        val ticket = Ticket()
+        finalize(ticket)
+        val output = generator.generate("Ticket", ticket).toString()
 
         assert(!output.contains("requireNoSelectedEdges")) {
             "Guard should not exist when nothing can be selected\n$output"
@@ -432,9 +391,8 @@ class QueryGeneratorTest {
         val car = Car()
         val user = User()
         finalize(car, user)
-        val names = mapOf<EntSchema, String>(car to "Car", user to "User")
-        val query = generator.generate("User", user, names).toString()
-        val scope = scopeGenerator.generate("User", user, names).toString().replace("\\s+".toRegex(), " ")
+        val query = generator.generate("User", user).toString()
+        val scope = scopeGenerator.generate("User", user).toString().replace("\\s+".toRegex(), " ")
 
         assert(!query.contains("fun loadCars")) { query }
         assert(query.contains("configure(block: UserQueryScope.() -> Unit)")) { query }
