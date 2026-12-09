@@ -111,8 +111,3 @@ data class ExplainedIndex(
      */
     val helpers: List<String> = emptyList(),
 )
-
-data class ValidationResult(
-    val valid: Boolean,
-    val errors: List<String>,
-)

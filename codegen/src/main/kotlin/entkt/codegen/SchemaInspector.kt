@@ -6,6 +6,8 @@ import entkt.codegen.metadata.findInverseEdge
 import entkt.codegen.metadata.idStrategyName
 import entkt.codegen.metadata.indexableColumnMap
 import entkt.codegen.query.indexHelperPathsByName
+import entkt.codegen.validation.SchemaValidationResult
+import entkt.codegen.validation.SchemaValidator
 import entkt.runtime.driver.ForeignKeyRef
 import entkt.schema.EdgeKind
 import entkt.schema.EntSchema
@@ -21,7 +23,7 @@ import entkt.schema.OnUpdate
 object SchemaInspector {
 
     /** Validate the schema graph. See [SchemaValidator.validate]. */
-    fun validate(schemas: List<EntSchema>): ValidationResult = SchemaValidator.validate(schemas)
+    fun validate(schemas: List<EntSchema>): SchemaValidationResult = SchemaValidator.validate(schemas)
 
     /**
      * Build a normalized, inspectable view of the schema graph.

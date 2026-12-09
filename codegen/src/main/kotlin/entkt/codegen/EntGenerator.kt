@@ -23,6 +23,8 @@ import entkt.codegen.query.IndexHelperGenerator
 import entkt.codegen.query.QueryGenerator
 import entkt.codegen.query.QueryScopeGenerator
 import entkt.codegen.query.QuerySurface
+import entkt.codegen.validation.SchemaValidator
+import entkt.codegen.validation.ShadowedKotlinNameRule
 import entkt.schema.EntSchema
 import java.nio.file.Path
 
@@ -30,7 +32,7 @@ import java.nio.file.Path
  * Resolve the configured `viewerType`. Code generation needs only the name: the
  * type is compiled with the generated sources, not loaded from the schema classpath.
  *
- * The simple name must not be one of [SchemaValidator.SHADOWABLE_KOTLIN_NAMES]. Generated files
+ * The simple name must not be one of [ShadowedKotlinNameRule.SHADOWABLE_KOTLIN_NAMES]. Generated files
  * import the viewer type, and that import would shadow the Kotlin declaration
  * wherever an emitter writes it as raw text.
  */
@@ -44,7 +46,7 @@ internal fun parseViewerType(viewerType: String): ClassName {
     }
     val packageName = segments.dropLast(1).joinToString(".")
     val simpleName = segments.last()
-    require(simpleName !in SchemaValidator.SHADOWABLE_KOTLIN_NAMES) {
+    require(simpleName !in ShadowedKotlinNameRule.SHADOWABLE_KOTLIN_NAMES) {
         "viewerType \"$viewerType\" is named after the Kotlin declaration '$simpleName'. Generated " +
             "sources import the viewer type, and that import would shadow the Kotlin declaration " +
             "and make the generated code uncompilable. Rename the viewer type."

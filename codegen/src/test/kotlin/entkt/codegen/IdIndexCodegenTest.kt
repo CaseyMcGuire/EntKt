@@ -2,12 +2,12 @@ package entkt.codegen
 
 import entkt.codegen.entity.EntityGenerator
 import entkt.codegen.query.IndexHelperGenerator
+import entkt.codegen.validation.SchemaValidationResult
 import entkt.schema.EntId
 import entkt.schema.EntSchema
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
 private class IdIndexChat : EntSchema("chats", clientName = "idIndexChats") {
     override val id = EntId.long()
@@ -43,7 +43,7 @@ class IdIndexCodegenTest {
     fun `schema validation accepts an index that includes the id`() {
         val result = SchemaInspector.validate(inputs())
 
-        assertTrue(result.valid, result.errors.toString())
+        assertEquals(SchemaValidationResult.Valid, result)
     }
 
     @Test

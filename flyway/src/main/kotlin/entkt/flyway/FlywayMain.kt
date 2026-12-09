@@ -4,6 +4,7 @@ import entkt.codegen.SchemaCollectionException
 import entkt.codegen.SchemaInspector
 import entkt.codegen.buildEntitySchemas
 import entkt.codegen.collectSchemas
+import entkt.codegen.validation.SchemaValidationResult
 import entkt.migrations.ManualMigrationRequiredException
 import entkt.migrations.ManualMode
 import entkt.runtime.driver.EntitySchema
@@ -96,10 +97,10 @@ private fun runFlywayCommand(args: Array<String>) {
     }
 
     val validation = SchemaInspector.validate(schemas)
-    if (!validation.valid) {
+    if (validation is SchemaValidationResult.Invalid) {
         val messageLines = mutableListOf("Schema validation failed:")
-        for (error in validation.errors) {
-            messageLines.add("  - $error")
+        for (reason in validation.reasons) {
+            messageLines.add("  - $reason")
         }
         throw FlywayCommandFailure(messageLines.joinToString("\n"))
     }

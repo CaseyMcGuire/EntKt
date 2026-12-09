@@ -3,6 +3,7 @@ package entkt.codegen
 import entkt.codegen.query.IndexHelperGenerator
 import entkt.codegen.query.QuerySurface
 import entkt.codegen.query.indexHelperPathsByName
+import entkt.codegen.validation.SchemaValidationResult
 import entkt.postgres.vector.VectorMetric
 import entkt.postgres.vector.hnsw
 import entkt.postgres.vector.postgresVector
@@ -14,6 +15,7 @@ import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 
 class NamedIndexHelperGeneratorTest {
     private class Problem : EntSchema("problems", clientName = "problems") {
@@ -165,8 +167,8 @@ class NamedIndexHelperGeneratorTest {
         assertContains(error.message!!, "Use `=` instead of `by`")
 
         val validation = SchemaInspector.validate(listOf(Record()))
-        assertFalse(validation.valid)
-        assertContains(validation.errors.joinToString(), "cannot generate a named accessor")
+        assertIs<SchemaValidationResult.Invalid>(validation)
+        assertContains(validation.reasons.joinToString(), "cannot generate a named accessor")
     }
 
     @Test

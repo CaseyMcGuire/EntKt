@@ -2,6 +2,8 @@ package entkt.codegen
 
 import entkt.codegen.fixtures.Car
 import entkt.codegen.fixtures.User
+import entkt.codegen.validation.SchemaValidationResult
+import entkt.codegen.validation.SchemaValidator
 import entkt.schema.EntId
 import entkt.schema.EntSchema
 import java.nio.file.Files
@@ -11,6 +13,7 @@ import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 private fun finalize(vararg schemas: EntSchema) {
@@ -251,7 +254,8 @@ class EntGeneratorTest {
             listOf(ReservedClientName()),
         )) {
             inputs.forEach { finalize(it) }
-            val inspectorErrors = SchemaInspector.validate(inputs).errors
+            val inspectorResult = assertIs<SchemaValidationResult.Invalid>(SchemaInspector.validate(inputs))
+            val inspectorErrors = inspectorResult.reasons
             val generatorError = assertFailsWith<IllegalStateException> {
                 EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(inputs)
             }.message!!
@@ -341,8 +345,8 @@ class EntGeneratorTest {
     fun `validate reports a schema named after a reserved client type`() {
         val result = SchemaInspector.validate(listOf(EntClientScope()))
 
-        assertFalse(result.valid)
-        assertContains(result.errors.single(), "reserved generated client capability type")
+        assertIs<SchemaValidationResult.Invalid>(result)
+        assertContains(result.reasons.single(), "reserved generated client capability type")
     }
 
     @Test

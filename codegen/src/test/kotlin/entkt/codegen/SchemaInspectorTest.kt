@@ -1,5 +1,6 @@
 package entkt.codegen
 
+import entkt.codegen.validation.SchemaValidationResult
 import entkt.schema.EntId
 import entkt.schema.EntMixin
 import entkt.schema.EntSchema
@@ -11,6 +12,7 @@ import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -137,8 +139,7 @@ class SchemaInspectorTest {
     @Test
     fun `validate passes for a valid schema graph`() {
         val result = SchemaInspector.validate(listOf(InspAuthor(), InspPost()))
-        assertTrue(result.valid)
-        assertTrue(result.errors.isEmpty())
+        assertEquals(SchemaValidationResult.Valid, result)
     }
 
     @Test
@@ -149,8 +150,8 @@ class SchemaInspectorTest {
             DupA(),
             DupB(),
         ))
-        assertFalse(result.valid)
-        assertContains(result.errors.first(), "shared")
+        assertIs<SchemaValidationResult.Invalid>(result)
+        assertContains(result.reasons.first(), "shared")
     }
 
     @Test
@@ -165,8 +166,28 @@ class SchemaInspectorTest {
             Parent(),
             Orphan(),
         ))
-        assertFalse(result.valid)
-        assertContains(result.errors.first(), "inverse")
+        assertIs<SchemaValidationResult.Invalid>(result)
+        assertContains(result.reasons.first(), "inverse")
+    }
+
+    @Test
+    fun `validate rejects two instances of one schema class`() {
+        val result = SchemaInspector.validate(listOf(InspAuthor(), InspAuthor()))
+        assertIs<SchemaValidationResult.Invalid>(result)
+        assertContains(result.reasons.single(), "instances of the same class 'InspAuthor'")
+    }
+
+    @Test
+    fun `validate reports a cause once when more than one rule finds it`() {
+        // The join rule and the constraint-name rule both fail on the missing inverse.
+        class Orphan : EntSchema("orphans", clientName = "orphans") { override val id = EntId.int() }
+        class Parent : EntSchema("parents", clientName = "parents") {
+            override val id = EntId.int()
+            val orphans by hasMany<Orphan>()
+        }
+        val result = SchemaInspector.validate(listOf(Parent(), Orphan()))
+        assertIs<SchemaValidationResult.Invalid>(result)
+        assertContains(result.reasons.single(), "inverse")
     }
 
     @Test
@@ -184,8 +205,8 @@ class SchemaInspectorTest {
             TargetA(),
             TargetB(),
         ))
-        assertFalse(result.valid)
-        assertTrue(result.errors.size >= 2, "expected multiple errors but got: ${result.errors}")
+        assertIs<SchemaValidationResult.Invalid>(result)
+        assertTrue(result.reasons.size >= 2, "expected multiple errors but got: ${result.reasons}")
     }
 
     @Test
@@ -198,9 +219,9 @@ class SchemaInspectorTest {
             clientName = "longTables",
         ) { override val id = EntId.int() }
         val result = SchemaInspector.validate(listOf(LongTable()))
-        assertFalse(result.valid)
-        assertContains(result.errors.first(), "truncates")
-        assertContains(result.errors.first(), "table name")
+        assertIs<SchemaValidationResult.Invalid>(result)
+        assertContains(result.reasons.first(), "truncates")
+        assertContains(result.reasons.first(), "table name")
     }
 
     @Test
@@ -212,9 +233,9 @@ class SchemaInspectorTest {
             )
         }
         val result = SchemaInspector.validate(listOf(LongColumn()))
-        assertFalse(result.valid)
-        assertContains(result.errors.first(), "truncates")
-        assertContains(result.errors.first(), "column name")
+        assertIs<SchemaValidationResult.Invalid>(result)
+        assertContains(result.reasons.first(), "truncates")
+        assertContains(result.reasons.first(), "column name")
     }
 
     @Test
@@ -223,8 +244,8 @@ class SchemaInspectorTest {
             override val id = EntId.int()
         }
         val result = SchemaInspector.validate(listOf(anonymousSchema))
-        assertFalse(result.valid)
-        assertContains(result.errors.single(), "Anonymous schema classes cannot be generated")
+        assertIs<SchemaValidationResult.Invalid>(result)
+        assertContains(result.reasons.single(), "Anonymous schema classes cannot be generated")
     }
 
     @Test
@@ -410,9 +431,9 @@ class SchemaInspectorTest {
             Source(),
         ))
 
-        assertFalse(result.valid)
+        assertIs<SchemaValidationResult.Invalid>(result)
         assertContains(
-            result.errors.single(),
+            result.reasons.single(),
             "Source: Table 'sources' would have 2 constraints named 'fk_sources_second_id': " +
                 "the foreign key on first_id and the foreign key on second_id",
         )
@@ -430,9 +451,9 @@ class SchemaInspectorTest {
             Source(),
         ))
 
-        assertFalse(result.valid)
+        assertIs<SchemaValidationResult.Invalid>(result)
         assertContains(
-            result.errors.single(),
+            result.reasons.single(),
             "Table 'sources' would have 2 constraints named 'sources_pkey': " +
                 "the primary key and the foreign key on target_id",
         )

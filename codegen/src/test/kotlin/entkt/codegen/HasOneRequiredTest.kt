@@ -4,6 +4,7 @@ package entkt.codegen
 
 import com.tschuchort.compiletesting.KotlinCompilation
 import com.tschuchort.compiletesting.SourceFile
+import entkt.codegen.validation.SchemaValidationResult
 import entkt.runtime.driver.RequiredOneConstraint
 import entkt.schema.EntId
 import entkt.schema.EntSchema
@@ -11,6 +12,7 @@ import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 
 class HasOneRequiredTest {
     private class Owner : EntSchema("owners", clientName = "owners") {
@@ -56,9 +58,9 @@ class HasOneRequiredTest {
     fun `validation reports a foreign key named like the reverse key of a required hasOne`() {
         val result = SchemaInspector.validate(listOf(Manager(), Account(), AccountProfile()))
 
-        assertEquals(false, result.valid)
+        assertIs<SchemaValidationResult.Invalid>(result)
         assertContains(
-            result.errors.single(),
+            result.reasons.single(),
             "Table 'accounts' would have 2 constraints named 'required_one_accounts_profile': " +
                 "the foreign key on manager_id and the reverse key of required hasOne 'profile'",
         )

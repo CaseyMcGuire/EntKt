@@ -1,5 +1,6 @@
 package entkt.codegen
 
+import entkt.codegen.validation.SchemaValidationResult
 import java.io.File
 import java.nio.file.Path
 import kotlin.system.exitProcess
@@ -73,10 +74,10 @@ fun main(args: Array<String>) {
     }
 
     val validation = SchemaInspector.validate(schemas)
-    if (!validation.valid) {
+    if (validation is SchemaValidationResult.Invalid) {
         System.err.println("Schema validation failed:")
-        for (error in validation.errors) {
-            System.err.println("  - $error")
+        for (reason in validation.reasons) {
+            System.err.println("  - $reason")
         }
         exitProcess(1)
     }

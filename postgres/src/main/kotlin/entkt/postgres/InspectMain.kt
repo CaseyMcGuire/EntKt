@@ -4,6 +4,7 @@ import entkt.codegen.ExplainedSchemaGraph
 import entkt.codegen.SchemaInspector
 import entkt.codegen.buildEntitySchemas
 import entkt.codegen.collectSchemas
+import entkt.codegen.validation.SchemaValidationResult
 import entkt.migrations.MigrationOp
 import entkt.migrations.NormalizedSchema
 import entkt.schema.EntSchema
@@ -49,22 +50,22 @@ fun main(args: Array<String>) {
     when (mode) {
         "validate" -> {
             val result = SchemaInspector.validate(schemas)
-            if (result.valid) {
-                println("Schema validation passed (${schemas.size} schemas)")
-            } else {
+            if (result is SchemaValidationResult.Invalid) {
                 System.err.println("Schema validation failed:")
-                for (error in result.errors) {
-                    System.err.println("  - $error")
+                for (reason in result.reasons) {
+                    System.err.println("  - $reason")
                 }
                 System.exit(1)
+            } else {
+                println("Schema validation passed (${schemas.size} schemas)")
             }
         }
         "explain" -> {
             val validation = SchemaInspector.validate(schemas)
-            if (!validation.valid) {
+            if (validation is SchemaValidationResult.Invalid) {
                 System.err.println("Schema validation failed:")
-                for (error in validation.errors) {
-                    System.err.println("  - $error")
+                for (reason in validation.reasons) {
+                    System.err.println("  - $reason")
                 }
                 System.exit(1)
                 return

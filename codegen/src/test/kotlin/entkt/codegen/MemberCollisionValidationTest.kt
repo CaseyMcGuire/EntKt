@@ -1,5 +1,6 @@
 package entkt.codegen
 
+import entkt.codegen.validation.SchemaValidationResult
 import entkt.schema.EntId
 import entkt.schema.EntSchema
 import kotlin.test.Test
@@ -22,8 +23,10 @@ class MemberCollisionValidationTest {
 
     private fun validate(vararg schemas: Pair<String, EntSchema>): List<String> {
         val inputs = schemas.map { it.second }
-        val result = SchemaInspector.validate(inputs)
-        return result.errors
+        return when (val result = SchemaInspector.validate(inputs)) {
+            SchemaValidationResult.Valid -> emptyList()
+            is SchemaValidationResult.Invalid -> result.reasons
+        }
     }
 
     /**

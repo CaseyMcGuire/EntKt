@@ -7,6 +7,7 @@ import entkt.codegen.metadata.indexableColumnMap
 import entkt.codegen.metadata.resolveEdgeJoin
 import entkt.codegen.metadata.resolveM2MEdgeJoin
 import entkt.codegen.metadata.requiredOneConstraintsFor
+import entkt.codegen.validation.SchemaValidator
 import entkt.runtime.driver.ColumnMetadata
 import entkt.runtime.driver.EdgeMetadata
 import entkt.runtime.driver.EntitySchema

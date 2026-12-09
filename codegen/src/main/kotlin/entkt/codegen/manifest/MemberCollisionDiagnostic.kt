@@ -2,7 +2,7 @@ package entkt.codegen.manifest
 
 /**
  * Format a [MemberCollision] as a single-line diagnostic suitable
- * for appending to `ValidationResult.errors`: schema, artifact,
+ * for a validation reason: schema, artifact,
  * generated name, kind hint, and every contributing source.
  *
  * Two-source shape (the common case):

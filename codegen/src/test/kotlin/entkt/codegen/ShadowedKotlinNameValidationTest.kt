@@ -1,9 +1,12 @@
 package entkt.codegen
 
+import entkt.codegen.validation.SchemaValidationResult
 import entkt.schema.EntId
 import entkt.schema.EntSchema
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 // Deliberately named after Kotlin declarations that generated sources
@@ -67,10 +70,10 @@ class ShadowedKotlinNameValidationTest {
         val result = SchemaInspector.validate(
             listOf(Int(), MutableSet(), Regex(), Plain()),
         )
-        assertTrue(!result.valid)
-        assertShadowDiagnostic(result.errors, "Int")
-        assertShadowDiagnostic(result.errors, "MutableSet")
-        assertShadowDiagnostic(result.errors, "Regex")
+        assertIs<SchemaValidationResult.Invalid>(result)
+        assertShadowDiagnostic(result.reasons, "Int")
+        assertShadowDiagnostic(result.reasons, "MutableSet")
+        assertShadowDiagnostic(result.reasons, "Regex")
     }
 
     @Test
@@ -90,9 +93,6 @@ class ShadowedKotlinNameValidationTest {
     @Test
     fun `ordinary schema names pass the shadowed-name check`() {
         val result = SchemaInspector.validate(listOf(Plain()))
-        assertTrue(
-            result.errors.none { it.contains("Kotlin declaration") },
-            "no shadowed-name diagnostic expected; got: ${result.errors}",
-        )
+        assertEquals(SchemaValidationResult.Valid, result)
     }
 }

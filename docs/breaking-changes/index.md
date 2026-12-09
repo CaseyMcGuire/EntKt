@@ -29,6 +29,14 @@ above it.
 
 ## Unreleased
 
+- **Replace `ValidationResult` with `SchemaValidationResult`** (`codegen`)
+  `SchemaInspector.validate` now returns `SchemaValidationResult`, a sealed
+  type in `entkt.codegen.validation` that is either `Valid` or
+  `Invalid(reasons)`. `ValidationResult(valid, errors)` is removed.
+  _Migration:_ replace `if (!result.valid)` with
+  `if (result is SchemaValidationResult.Invalid)`, and read `result.reasons`
+  where the code read `result.errors`.
+
 - **Apply every validation rule in `generate` and `buildEntitySchemas`** (`codegen`)
   `EntGenerator.generate` and `buildEntitySchemas` now reject everything
   `SchemaInspector.validate` rejects, such as a table name longer than 63

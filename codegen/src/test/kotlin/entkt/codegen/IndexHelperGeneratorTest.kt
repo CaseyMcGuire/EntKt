@@ -4,6 +4,7 @@ import entkt.codegen.client.RepoGenerator
 import entkt.codegen.query.IndexHelperGenerator
 import entkt.codegen.query.eligibleResolvedIndexes
 import entkt.codegen.query.indexHelperPathsByName
+import entkt.codegen.validation.SchemaValidationResult
 import entkt.postgres.vector.VectorMetric
 import entkt.postgres.vector.hnsw
 import entkt.postgres.vector.postgresVector
@@ -13,6 +14,7 @@ import entkt.schema.EntSchema
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.serialization.Serializable
@@ -500,8 +502,8 @@ class IndexHelperGeneratorTest {
         // first) must surface the same collision codegen rejects, rather
         // than advertising helper paths for an invalid surface.
         val result = SchemaInspector.validate(listOf(IdxRangeNameCollision()))
-        assertTrue(!result.valid, "expected validation to fail")
-        assertTrue(result.errors.any { it.contains("collision") }, result.errors.toString())
+        assertIs<SchemaValidationResult.Invalid>(result, "expected validation to fail")
+        assertTrue(result.reasons.any { it.contains("collision") }, result.reasons.toString())
 
         assertFailsWith<IllegalStateException> {
             SchemaInspector.explain(listOf(IdxRangeNameCollision()))

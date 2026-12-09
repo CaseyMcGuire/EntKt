@@ -1,6 +1,7 @@
 package entkt.codegen
 
 import entkt.codegen.metadata.computeEdgeFks
+import entkt.codegen.validation.SchemaValidationResult
 import entkt.schema.EntId
 import entkt.schema.EntSchema
 import kotlin.test.Test
@@ -28,7 +29,10 @@ class FieldBackedFkDeclarationNameTest {
     }
 
     private fun validate(vararg pairs: Pair<String, EntSchema>): List<String> =
-        SchemaInspector.validate(pairs.map { it.second }).errors
+        when (val result = SchemaInspector.validate(pairs.map { it.second })) {
+            SchemaValidationResult.Valid -> emptyList()
+            is SchemaValidationResult.Invalid -> result.reasons
+        }
 
     // ──────────────────────────────────────────────────────────────
     // FK property name uses the captured declaration name
