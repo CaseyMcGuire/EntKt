@@ -59,21 +59,25 @@ class IndexBuilder internal constructor(
     }
 
     /**
-     * Reject an [EntId] column that is not [schemaId]. Runs at schema
-     * finalization, the first point where the schema's `id` is safe to read.
+     * Lists each [EntId] column that is not [schemaId]. Runs once the schema
+     * is constructed, the first point where its `id` is safe to read.
      * Ids are compared by value: a schema may declare `id` with a getter, and
      * then every read returns a new, equal instance.
      */
-    internal fun validateIdColumns(schemaId: EntId, schemaName: String) {
+    internal fun findIdColumnProblems(schemaId: EntId, schemaName: String): List<String> {
+        val problems = mutableListOf<String>()
         for (column in columns) {
             if (column !is EntId) {
                 continue
             }
-            check(column == schemaId) {
-                "Schema '$schemaName': index '$name' includes $column, which is not this schema's id " +
-                    "($schemaId). Pass the schema's own `id` to index(...)."
+            if (column != schemaId) {
+                problems.add(
+                    "Schema '$schemaName': index '$name' includes $column, which is not this schema's id " +
+                        "($schemaId). Pass the schema's own `id` to index(...).",
+                )
             }
         }
+        return problems
     }
 
     fun build(): Index {

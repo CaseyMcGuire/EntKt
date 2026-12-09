@@ -456,11 +456,11 @@ abstract class EntSchema(
 
     /**
      * Apply the same binding rules to a mixin's own declarations that
-     * [validateDeclarationBindings] applies to the schema's.
+     * [findDeclarationBindingProblems] applies to the schema's.
      *
-     * This has to run here rather than at finalization: entkt does not
-     * retain mixin instances, and a `by lazy` declaration never
-     * registers a builder at all, so by finalize time there is nothing
+     * This has to run here rather than with the schema's own checks:
+     * entkt does not retain mixin instances, and a `by lazy` declaration
+     * never registers a builder at all, so by then there is nothing
      * left to notice. Checking while the instance is in hand is what
      * makes the RFC's wrapper-delegate rejection real for mixins instead
      * of silently dropping the column.
@@ -523,54 +523,21 @@ abstract class EntSchema(
     /**
      * Resolve symbolic cross-schema references (KClass targets, KProperty1
      * inverse and through refs) against the canonical schema registry.
-     * Must be called after all schemas are collected and before [fields],
-     * [edges], or [indexes] are accessed. Each call resolves against the
-     * registry it is given.
+     * Must be called after all schemas are collected and before [edges]
+     * is accessed. Each call resolves against the registry it is given.
      */
     fun finalize(registry: Map<KClass<out EntSchema>, EntSchema>) {
-        validateDeclarationBindings()
         for (edge in edgeBuilders) {
             edge.resolve(registry, this::class)
         }
-        validateIndexDeclarationBindings()
-        validateIndexIdColumns()
     }
 
-    /**
-     * Reject every declaration shape that cannot produce a stable
-     * generated API name.
-     *
-     * Binding itself happens in each builder's `provideDelegate` during
-     * construction, so by the time this runs each builder either carries
-     * a declaration name or never bound. Two things still need checking:
-     *
-     *  1. **Registered but unbound** — `val x = string("col")` builds and
-     *     registers a real field that names nothing. Walking [fieldBuilders] and
-     *     [edgeBuilders] catches it, including programmatic registration with no
-     *     property at all.
-     *
-     *  2. **Declared but never registered** — `val x by lazy { string("col") }`
-     *     never runs the builder during construction, so the field is
-     *     absent from [fieldBuilders] entirely and (1) cannot see it. Walking the
-     *     class's *declared properties* and looking for builder-typed ones
-     *     that never bound catches it. This reads declared return types
-     *     only; it never invokes a getter, so a computed getter cannot
-     *     register a field as a side effect of being inspected.
-     *
-     * The same property walk detects a declaration inherited from a
-     * superclass: it bound (so (1) passes) but has no property on the
-     * concrete class. Mixin-contributed fields look identical from the
-     * host's perspective, which is why binding records
-     * [FieldBuilder.declarationMixinClass] to tell them apart.
-     *
-     * This pass only sees the schema class. A mixin's own declarations
-     * are checked by [validateMixinBindings] while the mixin instance is
-     * still in hand — entkt does not retain mixin instances after
-     * `include(...)` returns, so by finalize time a `by lazy` inside a
-     * mixin would have left nothing to notice.
-     *
-     * See `docs/02-schema.md#names`.
-     */
+    // ── Declaration checks ─────────────────────────────────────────
+
+    /** Lists every field, edge and index declared in a form entkt cannot generate from. */
+    fun findDeclarationProblems(): List<String> =
+        findDeclarationBindingProblems() + findIndexDeclarationBindingProblems() + findIndexIdColumnProblems()
+
     /**
      * True when a property's declared type can only have come from a
      * schema builder, so a property of that type which never bound is a
@@ -624,7 +591,42 @@ abstract class EntSchema(
         }
     }
 
-    private fun validateDeclarationBindings() {
+    /**
+     * Lists every declaration shape that cannot produce a stable
+     * generated API name.
+     *
+     * Binding itself happens in each builder's `provideDelegate` during
+     * construction, so by the time this runs each builder either carries
+     * a declaration name or never bound. Two things still need checking:
+     *
+     *  1. **Registered but unbound** — `val x = string("col")` builds and
+     *     registers a real field that names nothing. Walking [fieldBuilders] and
+     *     [edgeBuilders] catches it, including programmatic registration with no
+     *     property at all.
+     *
+     *  2. **Declared but never registered** — `val x by lazy { string("col") }`
+     *     never runs the builder during construction, so the field is
+     *     absent from [fieldBuilders] entirely and (1) cannot see it. Walking the
+     *     class's *declared properties* and looking for builder-typed ones
+     *     that never bound catches it. This reads declared return types
+     *     only; it never invokes a getter, so a computed getter cannot
+     *     register a field as a side effect of being inspected.
+     *
+     * The same property walk detects a declaration inherited from a
+     * superclass: it bound (so (1) passes) but has no property on the
+     * concrete class. Mixin-contributed fields look identical from the
+     * host's perspective, which is why binding records
+     * [FieldBuilder.declarationMixinClass] to tell them apart.
+     *
+     * This pass only sees the schema class. A mixin's own declarations
+     * are checked by [validateMixinBindings] while the mixin instance is
+     * still in hand — entkt does not retain mixin instances after
+     * `include(...)` returns, so by the time this runs a `by lazy` inside
+     * a mixin would have left nothing to notice.
+     *
+     * See `docs/02-schema.md#names`.
+     */
+    private fun findDeclarationBindingProblems(): List<String> {
         val schemaName = this::class.simpleName ?: "<anonymous>"
 
         // (1) Registered builders that never bound to a property.
@@ -633,7 +635,8 @@ abstract class EntSchema(
             for (e in edgeBuilders) if (e.declarationName == null) add("edge '${e.diagnosticName}'")
         }
         if (unbound.isNotEmpty()) {
-            error(
+            // The rest reads each builder's declaration name, and would report a `=` declaration twice.
+            return listOf(
                 "Schema '$schemaName': ${unbound.joinToString(", ")} " +
                     (if (unbound.size == 1) "is" else "are") +
                     " registered but not bound to a Kotlin property, so no generated API name " +
@@ -641,6 +644,8 @@ abstract class EntSchema(
                     "`val myField by string(\"my_field\")`.",
             )
         }
+
+        val problems = mutableListOf<String>()
 
         // Declaration names must be unique per schema. Kotlin already
         // guarantees this within one class, but a mixin contributes into
@@ -650,7 +655,7 @@ abstract class EntSchema(
         fun claim(name: String, what: String) {
             val existing = byDeclaration.put(name, what)
             if (existing != null) {
-                error(
+                problems.add(
                     "Schema '$schemaName': declaration name '$name' is claimed by both " +
                         "$existing and $what. Generated members would collide — rename one " +
                         "declaration (a mixin contributes its fields into the including " +
@@ -689,7 +694,7 @@ abstract class EntSchema(
             if (prop.name in boundOnSchema) continue
             @Suppress("UNCHECKED_CAST")
             if (holdsColumnReference(prop as kotlin.reflect.KProperty1<Any, *>)) continue
-            error(
+            problems.add(
                 "Schema '$schemaName': property '${prop.name}' holds a schema builder but never " +
                     "bound a declaration name. Declare it directly with `by` — for example " +
                     "`val ${prop.name} by string(\"...\")`. A wrapper delegate such as " +
@@ -702,42 +707,47 @@ abstract class EntSchema(
             val fromMixin = fieldBuilders.any { it.declarationName == name && it.declarationFromMixin } ||
                 edgeBuilders.any { it.declarationName == name && it.declarationFromMixin }
             if (fromMixin || name in declaredHere) continue
-            error(
+            problems.add(
                 "Schema '$schemaName': $what is bound to declaration '$name', which is not " +
                     "declared on '$schemaName' itself. V1 binds only declarations on the " +
                     "concrete schema class or an included mixin — move the declaration onto " +
                     "'$schemaName', or contribute it through a mixin.",
             )
         }
+        return problems
     }
 
     /** Named indexes have their own namespace; ordinary `=` indexes need no declaration binding. */
-    private fun validateIndexDeclarationBindings() {
+    private fun findIndexDeclarationBindingProblems(): List<String> {
         val schemaName = this::class.simpleName ?: "<anonymous>"
         val declaredHere = this::class.declaredMemberProperties
             .filter { it.visibility == KVisibility.PUBLIC }
             .map { it.name }
             .toSet()
+        val problems = mutableListOf<String>()
         val seen = mutableSetOf<String>()
         for (index in indexBuilders) {
             val name = index.declarationName ?: continue
-            check(seen.add(name)) {
-                "Schema '$schemaName': index declaration name '$name' is claimed by multiple indexes. " +
-                    "Generated indexes accessors would collide — rename one declaration."
+            if (!seen.add(name)) {
+                problems.add(
+                    "Schema '$schemaName': index declaration name '$name' is claimed by multiple indexes. " +
+                        "Generated indexes accessors would collide — rename one declaration.",
+                )
             }
-            check(index.declarationMixinClass != null || name in declaredHere) {
-                "Schema '$schemaName': index declaration '$name' is not declared on '$schemaName' itself. " +
-                    "Declare it on the concrete schema class or contribute it through an included mixin."
+            if (index.declarationMixinClass == null && name !in declaredHere) {
+                problems.add(
+                    "Schema '$schemaName': index declaration '$name' is not declared on '$schemaName' itself. " +
+                        "Declare it on the concrete schema class or contribute it through an included mixin.",
+                )
             }
         }
+        return problems
     }
 
     /** An id passed to `index(...)` must be this schema's own. */
-    private fun validateIndexIdColumns() {
+    private fun findIndexIdColumnProblems(): List<String> {
         val schemaName = this::class.simpleName ?: "<anonymous>"
-        for (index in indexBuilders) {
-            index.validateIdColumns(id, schemaName)
-        }
+        return indexBuilders.flatMap { index -> index.findIdColumnProblems(id, schemaName) }
     }
 
     // ── Accessors (post-finalization) ──────────────────────────────

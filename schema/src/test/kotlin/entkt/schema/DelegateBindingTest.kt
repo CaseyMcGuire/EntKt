@@ -272,20 +272,16 @@ class DelegateBindingTest {
         // must not make the host's own unbound `val title` look
         // accounted for — otherwise the host's column vanishes and the
         // generated `title` silently resolves to the mixin's column.
-        val err = assertFailsWith<IllegalStateException> {
-            VouchHost().finalize(mapOf(VouchHost::class to VouchHost() as EntSchema))
-        }
-        assertContains(err.message!!, "'title'")
-        assertContains(err.message!!, "never bound")
+        val problem = VouchHost().findDeclarationProblems().single()
+        assertContains(problem, "'title'")
+        assertContains(problem, "never bound")
     }
 
     @Test
     fun `an unbound declaration on a schema superclass is rejected`() {
-        val err = assertFailsWith<IllegalStateException> {
-            LazyBaseHost().finalize(mapOf(LazyBaseHost::class to LazyBaseHost() as EntSchema))
-        }
-        assertContains(err.message!!, "'ghost'")
-        assertContains(err.message!!, "never bound")
+        val problem = LazyBaseHost().findDeclarationProblems().single()
+        assertContains(problem, "'ghost'")
+        assertContains(problem, "never bound")
     }
 
     @Test
@@ -294,15 +290,14 @@ class DelegateBindingTest {
         // FieldHandle. Excluding it wholesale would let this drop the
         // column silently — and a dropped column means a missing
         // migration, not just a missing API.
-        val err = assertFailsWith<IllegalStateException> {
-            object : EntSchema("idxcol_host", clientName = "idxcolHosts") {
-                override val id = EntId.long()
-                @Suppress("unused")
-                val hidden: IndexableColumn by lazy { string("hidden_col") }
-            }.finalize(emptyMap())
+        val schema = object : EntSchema("idxcol_host", clientName = "idxcolHosts") {
+            override val id = EntId.long()
+            @Suppress("unused")
+            val hidden: IndexableColumn by lazy { string("hidden_col") }
         }
-        assertContains(err.message!!, "'hidden'")
-        assertContains(err.message!!, "never bound")
+        val problem = schema.findDeclarationProblems().single()
+        assertContains(problem, "'hidden'")
+        assertContains(problem, "never bound")
     }
 
     @Test
@@ -321,6 +316,7 @@ class DelegateBindingTest {
         }
         val target = Target()
         val post = Post()
+        assertEquals(emptyList(), post.findDeclarationProblems())
         val registry = mapOf<kotlin.reflect.KClass<out EntSchema>, EntSchema>(
             Target::class to target,
             Post::class to post,
@@ -339,7 +335,7 @@ class DelegateBindingTest {
             val pk: IndexableColumn = id
             val byTenant = index("idx_pk_aliases_tenant_id", tenantId, pk)
         }
-        finalized(schema)
+        assertEquals(emptyList(), schema.findDeclarationProblems())
         assertEquals(listOf("tenant_id", "id"), schema.indexes().single().fields)
     }
 
@@ -371,8 +367,8 @@ class DelegateBindingTest {
     @Test
     fun `an unbound registered builder has no declaration name`() {
         // `=` still constructs and registers a builder; it just doesn't
-        // name a generated API. Schema finalization rejects this in a
-        // later step of the RFC — here we only pin the binding state.
+        // name a generated API. The declaration checks report it — here
+        // we only pin the binding state.
         class Post : EntSchema("posts", clientName = "posts") {
             override val id = EntId.long()
             val bound by string("bound_col")
@@ -384,18 +380,42 @@ class DelegateBindingTest {
     }
 
     @Test
+    fun `a field declared with = is reported once`() {
+        // The unbound builder and its property are one mistake, so the property is not reported too.
+        class Post : EntSchema("posts", clientName = "posts") {
+            override val id = EntId.long()
+            @Suppress("unused")
+            val unbound = string("unbound_col")
+        }
+        assertContains(Post().findDeclarationProblems().single(), "field 'unbound_col' is registered but not bound")
+    }
+
+    @Test
+    fun `every declaration problem on a schema is reported`() {
+        val schema = object : EntSchema("two_problems", clientName = "twoProblems") {
+            override val id = EntId.long()
+            val tenantId by long("tenant_id")
+            @Suppress("unused")
+            val hidden: FieldHandle<String> by lazy { string("hidden_col") }
+            val byTenant = index("idx_two_problems_tenant", tenantId, EntId.uuid())
+        }
+        val problems = schema.findDeclarationProblems()
+        assertEquals(2, problems.size)
+        assertContains(problems[0], "'hidden'")
+        assertContains(problems[1], "not this schema's id")
+    }
+
+    @Test
     fun `a handle-typed wrapper delegate on the schema is rejected`() {
         // The declared type is the public *handle* interface, not a
         // builder class, so a check that only looked for builder types
         // would skip this property and let the column vanish.
-        val err = assertFailsWith<IllegalStateException> {
-            object : EntSchema("handle_host", clientName = "handleHosts") {
-                override val id = EntId.long()
-                @Suppress("unused")
-                val hidden: FieldHandle<String> by lazy { string("hidden_col") }
-            }.finalize(emptyMap())
+        val schema = object : EntSchema("handle_host", clientName = "handleHosts") {
+            override val id = EntId.long()
+            @Suppress("unused")
+            val hidden: FieldHandle<String> by lazy { string("hidden_col") }
         }
-        assertContains(err.message!!, "'hidden'")
+        assertContains(schema.findDeclarationProblems().single(), "'hidden'")
     }
 
     @Test

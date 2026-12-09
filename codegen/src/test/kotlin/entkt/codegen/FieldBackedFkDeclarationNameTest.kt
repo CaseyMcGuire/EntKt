@@ -2,6 +2,7 @@ package entkt.codegen
 
 import entkt.codegen.metadata.computeEdgeFks
 import entkt.codegen.validation.SchemaValidationResult
+import entkt.codegen.validation.SchemaValidator
 import entkt.schema.EntId
 import entkt.schema.EntSchema
 import kotlin.test.Test
@@ -130,7 +131,7 @@ class FieldBackedFkDeclarationNameTest {
                 val author by belongsTo<Target>("author_id").field(hidden)
                 init { @Suppress("UNUSED_EXPRESSION") hidden }
             }
-            finalize(Target(), Post())
+            SchemaValidator.validateOrThrow(listOf(Target(), Post()))
         }
         assertTrue(
             "not bound to a Kotlin property" in unbound.message!! && "author_id" in unbound.message!!,
@@ -192,7 +193,7 @@ class FieldBackedFkDeclarationNameTest {
                 val alsoWriter = writer
                 init { @Suppress("UNUSED_EXPRESSION") alsoWriter }
             }
-            finalize(Target(), Post())
+            SchemaValidator.validateOrThrow(listOf(Target(), Post()))
         }
         assertTrue(
             "'alsoWriter'" in ex.message!! && "never bound" in ex.message!!,
@@ -227,7 +228,7 @@ class FieldBackedFkDeclarationNameTest {
                 var mutableBacking: entkt.schema.LongFieldBuilder = long("author_id")
                 val author by belongsTo<Target>("author_id").field(mutableBacking)
             }
-            finalize(Target(), Post())
+            SchemaValidator.validateOrThrow(listOf(Target(), Post()))
         }
         assertTrue(
             "not bound to a Kotlin property" in ex.message!!,
@@ -249,7 +250,7 @@ class FieldBackedFkDeclarationNameTest {
             val author by belongsTo<Target>("author_id").field(inheritedBacking)
         }
         val ex = kotlin.test.assertFailsWith<IllegalStateException> {
-            finalize(Target(), Post())
+            SchemaValidator.validateOrThrow(listOf(Target(), Post()))
         }
         assertTrue(
             "'inheritedBacking'" in ex.message!! && "is not declared on" in ex.message!!,
@@ -285,8 +286,8 @@ class FieldBackedFkDeclarationNameTest {
     }
 
     @Test
-    fun `every field carries a declaration name once the schema is finalized`() {
-        // The contract codegen relies on: after finalize, no registered
+    fun `every field carries a declaration name once the schema is validated`() {
+        // The contract codegen relies on: after validation, no registered
         // field or edge has a null declaration name.
         class Post : EntSchema("posts", clientName = "posts") {
             override val id = EntId.long()
@@ -295,7 +296,7 @@ class FieldBackedFkDeclarationNameTest {
             val author by belongsTo<Target>("author_id").field(writer)
         }
         val post = Post()
-        finalize(Target(), post)
+        SchemaValidator.validateOrThrow(listOf(Target(), post))
         assertTrue(post.fields().all { it.declarationName != null })
         assertTrue(post.edges().all { it.declarationName != null })
         assertEquals(

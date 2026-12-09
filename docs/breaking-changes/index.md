@@ -29,6 +29,17 @@ above it.
 
 ## Unreleased
 
+- **Move the declaration checks out of `EntSchema.finalize`** (`schema`, `codegen`)
+  `finalize` now only resolves edges. The checks it ran on a schema's own
+  declarations, such as a field declared with `=` instead of `by`, are in the
+  new `EntSchema.findDeclarationProblems()`, which returns the problems
+  instead of throwing at the first. Validation and generation call it, so
+  the Gradle tasks reject the same schemas, and now report the declaration
+  problems of every schema in one run.
+  _Migration:_ code that called `finalize` to check a schema's declarations
+  calls `findDeclarationProblems()` and treats a non-empty list as a failure,
+  or goes through `SchemaInspector.validate`.
+
 - **Remove `EntSchema.isFinalized` and the freeze after `finalize`** (`schema`, `codegen`)
   `EntSchema.finalize` can be called more than once, and each call resolves
   the schema's edges against the registry it is given. Nothing is frozen

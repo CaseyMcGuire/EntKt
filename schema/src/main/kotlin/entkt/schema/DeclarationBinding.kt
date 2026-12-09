@@ -31,7 +31,7 @@ internal fun bindDeclarationName(
 ): String {
     // A mixin contributes its fields to the *host* schema, so the host
     // class has no property of that name. Recording the concrete mixin
-    // class here is what lets finalization tell a legitimate mixin
+    // class here is what lets the declaration checks tell a legitimate mixin
     // contribution apart from a declaration inherited from a superclass,
     // which the V1 scope rejects — and it scopes the mixin's own
     // binding check to the class that actually declared each builder,
@@ -43,7 +43,7 @@ internal fun bindDeclarationName(
         // `EntMixin` can create an edge builder, but a host can create
         // one and hand it to a mixin, which could then delegate a
         // property to it — laundering an edge into the mixin exemption
-        // that finalization grants. Reject at the binding itself, where
+        // that the declaration checks grant. Reject at the binding itself, where
         // the receiver is known.
         if (!mixinAllowed) {
             error(
@@ -69,7 +69,7 @@ internal fun bindDeclarationName(
     } else if (owner != null && thisRef !== owner) {
         // A delegate receiver that is neither the owning schema nor one
         // of its mixins cannot name a generated API. Without this, an
-        // unrelated object could bind a name — and finalization would
+        // unrelated object could bind a name — and the declaration checks would
         // then mistake any same-named property on the schema for the
         // declaration:
         //

@@ -44,14 +44,14 @@ internal val Field.columnName: String get() = name
  * The generated API name for this field: the Kotlin `val` it was
  * declared as, never its column.
  *
- * Non-null by construction — `EntSchema.finalize()` rejects any
+ * Non-null once the schema is validated: validation rejects any
  * registered builder that never bound a declaration name, so a null
- * here means codegen is reading an unfinalized schema.
+ * here means codegen is reading a schema that was not validated.
  */
 internal val Field.apiName: String
     get() = declarationName ?: error(
-        "Field '$name' has no declaration name. Schemas must be finalized before codegen " +
-            "reads them, and finalization rejects unbound declarations.",
+        "Field '$name' has no declaration name. Schemas must be validated before codegen " +
+            "reads them, and validation rejects unbound declarations.",
     )
 
 /**
@@ -60,8 +60,8 @@ internal val Field.apiName: String
  */
 internal val Edge.apiName: String
     get() = declarationName ?: error(
-        "Edge '$name' has no declaration name. Schemas must be finalized before codegen " +
-            "reads them, and finalization rejects unbound declarations.",
+        "Edge '$name' has no declaration name. Schemas must be validated before codegen " +
+            "reads them, and validation rejects unbound declarations.",
     )
 
 /**

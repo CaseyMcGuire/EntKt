@@ -185,6 +185,25 @@ class SchemaInspectorTest {
     }
 
     @Test
+    fun `validate reports the declaration problems of every schema`() {
+        class First : EntSchema("firsts", clientName = "firsts") {
+            override val id = EntId.int()
+            @Suppress("unused")
+            val label = string("label")
+        }
+        class Second : EntSchema("seconds", clientName = "seconds") {
+            override val id = EntId.int()
+            @Suppress("unused")
+            val title = string("title")
+        }
+        val result = SchemaInspector.validate(listOf(First(), Second()))
+        assertIs<SchemaValidationResult.Invalid>(result)
+        assertEquals(2, result.reasons.size)
+        assertContains(result.reasons[0], "Schema 'First': field 'label'")
+        assertContains(result.reasons[1], "Schema 'Second': field 'title'")
+    }
+
+    @Test
     fun `validate reports a cause once when more than one rule finds it`() {
         // The join rule and the constraint-name rule both fail on the missing inverse.
         class Orphan : EntSchema("orphans", clientName = "orphans") { override val id = EntId.int() }

@@ -18,8 +18,8 @@ abstract class FieldBuilder<Self : FieldBuilder<Self, V>, V> internal constructo
      * Set by [provideDelegate] while the property is constructed, so a
      * builder declared with `by` carries its declaration name from that
      * moment on. Null for a builder that was registered but never bound
-     * to a qualifying property (`val x = string(...)`), which schema
-     * finalization rejects.
+     * to a qualifying property (`val x = string(...)`), which
+     * [EntSchema.findDeclarationProblems] reports.
      *
      * Propagated into [Field.declarationName] by [build].
      *

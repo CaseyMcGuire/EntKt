@@ -111,7 +111,7 @@ fun computeEdgeFks(schema: EntSchema): List<EdgeFk> {
                 val backingField = fieldsByName[backingColumn]
                 // A field-backed FK takes its generated API name from the
                 // backing field's Kotlin declaration, never from the
-                // column. There is no fallback: finalization guarantees
+                // column. There is no fallback: validation guarantees
                 // every registered field carries a declaration name, so a
                 // missing backing field here means the edge references a
                 // column no field declares.

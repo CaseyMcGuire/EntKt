@@ -84,7 +84,7 @@ val displayName = string("display_name")    // ❌ rejected: names nothing
 ```
 
 An ordinary `=` still constructs a builder, so the column would exist
-while no generated API pointed at it. Schema finalization rejects that
+while no generated API pointed at it. Schema validation rejects that
 with a message naming the field. Also rejected: non-public declarations
 (a `private val` must not create a public generated member), binding one
 builder to two properties, wrapper delegates such as `by lazy { … }`,

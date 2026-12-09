@@ -44,7 +44,8 @@ abstract class EdgeBuilderBase(private val storageName: String? = null) {
      *
      * Set by each subclass's `provideDelegate` while the property is
      * constructed. Null for a builder registered but never bound
-     * (`val x = belongsTo<T>(...)`), which schema finalization rejects.
+     * (`val x = belongsTo<T>(...)`), which
+     * [EntSchema.findDeclarationProblems] reports.
      *
      * See `docs/02-schema.md#names`.
      */
@@ -52,8 +53,8 @@ abstract class EdgeBuilderBase(private val storageName: String? = null) {
 
     /**
      * Always null in V1 — mixins contribute fields and indexes but not
-     * edges. Present so finalization can apply one rule to both builder
-     * kinds.
+     * edges. Present so the declaration checks can apply one rule to both
+     * builder kinds.
      */
     internal var declarationMixinClass: kotlin.reflect.KClass<*>? = null
 

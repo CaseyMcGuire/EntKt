@@ -34,6 +34,7 @@ class IdIndexTest {
     fun `an index can include the id at any position`() {
         val message = IdIndexMessage()
         finalize(message, IdIndexChat())
+        assertEquals(emptyList(), message.findDeclarationProblems())
 
         val columnsByName = message.indexes().associate { it.name to it.fields }
 
@@ -49,7 +50,7 @@ class IdIndexTest {
             val tenantId by long("tenant_id")
             val byTenant = index("idx_id_index_unique_tenant_id", tenantId, id).unique()
         }
-        finalize(schema)
+        assertEquals(emptyList(), schema.findDeclarationProblems())
 
         val index = schema.indexes().single()
 
@@ -58,17 +59,17 @@ class IdIndexTest {
     }
 
     @Test
-    fun `an id that is not the schema's own is rejected at finalization`() {
+    fun `an id that is not the schema's own is reported as a declaration problem`() {
         val schema = object : EntSchema("id_index_foreign", clientName = "idIndexForeigns") {
             override val id = EntId.long()
             val tenantId by long("tenant_id")
             val byTenant = index("idx_id_index_foreign_tenant", tenantId, EntId.uuid())
         }
 
-        val error = assertFailsWith<IllegalStateException> { finalize(schema) }
+        val problem = schema.findDeclarationProblems().single()
 
-        assertContains(error.message!!, "idx_id_index_foreign_tenant")
-        assertContains(error.message!!, "not this schema's id")
+        assertContains(problem, "idx_id_index_foreign_tenant")
+        assertContains(problem, "not this schema's id")
     }
 
     @Test
@@ -80,7 +81,7 @@ class IdIndexTest {
             val tenantId by long("tenant_id")
             val byTenant = index("idx_id_index_getter_tenant", tenantId, id)
         }
-        finalize(schema)
+        assertEquals(emptyList(), schema.findDeclarationProblems())
 
         assertEquals(listOf("tenant_id", "id"), schema.indexes().single().fields)
     }

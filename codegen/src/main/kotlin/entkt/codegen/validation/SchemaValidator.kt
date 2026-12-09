@@ -6,10 +6,11 @@ import kotlin.reflect.KClass
 /** Decides whether a set of schemas is valid for code generation and migrations. */
 object SchemaValidator {
 
-    /** Finalization looks schemas up by class, so these must hold before it runs. */
+    /** Finalization looks schemas up by class and reads their declarations, so these must hold before it runs. */
     private val rulesBeforeFinalization: List<SchemaValidationRule> = listOf(
         NamedSchemaClassRule,
         UniqueSchemaClassRule,
+        FieldEdgeAndIndexDeclarationRule,
     )
 
     private val rules: List<SchemaValidationRule> = listOf(

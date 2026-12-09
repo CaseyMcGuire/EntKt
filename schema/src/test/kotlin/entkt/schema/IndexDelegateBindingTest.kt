@@ -29,6 +29,7 @@ class IndexDelegateBindingTest {
         assertEquals(listOf("tenant_ref", "sort_order"), index.fields)
         assertTrue(index.unique)
         assertSame(schema.byTenantAndPosition, schema.byTenantAndPosition)
+        assertEquals(emptyList(), schema.findDeclarationProblems())
         finalized(schema)
         assertEquals(index, schema.indexes().single())
     }
@@ -133,7 +134,7 @@ class IndexDelegateBindingTest {
         }
 
         val schema = Record()
-        finalized(schema)
+        assertEquals(emptyList(), schema.findDeclarationProblems())
         assertEquals("byCode", schema.indexes().single().declarationName)
     }
 
@@ -146,8 +147,8 @@ class IndexDelegateBindingTest {
             val byCode by index("idx_title", title)
         }
 
-        val error = assertFailsWith<IllegalStateException> { finalized(Record()) }
-        assertContains(error.message!!, "index declaration name 'byCode' is claimed by multiple indexes")
+        val problem = Record().findDeclarationProblems().single()
+        assertContains(problem, "index declaration name 'byCode' is claimed by multiple indexes")
     }
 
     private open class IndexBase : EntSchema("records", clientName = "records") {
@@ -160,8 +161,8 @@ class IndexDelegateBindingTest {
 
     @Test
     fun `a named index inherited from a base schema is rejected`() {
-        val error = assertFailsWith<IllegalStateException> { finalized(InheritedIndex()) }
-        assertContains(error.message!!, "index declaration 'byUniqueCode' is not declared on 'InheritedIndex'")
+        val problem = InheritedIndex().findDeclarationProblems().single()
+        assertContains(problem, "index declaration 'byUniqueCode' is not declared on 'InheritedIndex'")
     }
 
     private open class IndexMixinBase(scope: EntMixin.Scope) : EntMixin(scope) {

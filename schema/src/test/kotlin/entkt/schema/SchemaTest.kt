@@ -346,7 +346,7 @@ class SchemaTest {
     @Test
     fun `included mixins register declarations on the host schema`() {
         val post = PostWithMixins()
-        buildRegistry(post)
+        assertEquals(emptyList(), post.findDeclarationProblems())
 
         val fields = post.fields()
         assertEquals(listOf("created_at", "updated_at", "deleted_at", "title"), fields.map { it.name })
@@ -789,11 +789,10 @@ class SchemaTest {
     }
 
     @Test
-    fun `computed getter inverse is rejected when the schema that refers to it is finalized first`() {
-        val err = assertFailsWith<IllegalStateException> {
-            buildRegistry(ComputedGetterSource(), ComputedGetterTarget())
-        }
-        assertContains(err.message!!, "created new declarations")
+    fun `computed getter declaration is reported as a declaration problem`() {
+        val problem = ComputedGetterTarget().findDeclarationProblems().single()
+        assertContains(problem, "'items'")
+        assertContains(problem, "never bound")
     }
 
     @Test

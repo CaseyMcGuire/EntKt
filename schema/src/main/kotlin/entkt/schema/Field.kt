@@ -17,9 +17,9 @@ data class Field(
      * the storage column; the two are independent.
      *
      * Bound by the field builder's `provideDelegate` during schema
-     * construction. Nullable only before finalization: `finalize()`
-     * rejects any registered builder that never bound, so codegen never
-     * sees a null here.
+     * construction. Null only for a builder that never bound, which
+     * [EntSchema.findDeclarationProblems] reports, so codegen never sees
+     * a null here.
      *
      * See `docs/02-schema.md#names`.
      */

@@ -15,7 +15,7 @@ data class Edge(
      *
      * Bound by the edge builder's `provideDelegate` during schema
      * construction. Nullable only for a builder that was registered but
-     * never bound, which schema finalization rejects.
+     * never bound, which [EntSchema.findDeclarationProblems] reports.
      *
      * See `docs/02-schema.md#names`.
      */
