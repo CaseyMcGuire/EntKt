@@ -201,7 +201,7 @@ internal class GeneratedMemberManifest(val schema: String) {
  */
 internal fun runMemberCollisionCheck(
     schemas: List<EntSchema>,
-    schemaNames: Map<EntSchema, String>,
+    schemaToEntityName: Map<EntSchema, String>,
     strict: Boolean = false,
 ): List<MemberCollision> {
     val collisions = mutableListOf<MemberCollision>()
@@ -210,10 +210,10 @@ internal fun runMemberCollisionCheck(
             // No try/catch: an M2M-resolution failure means we'd
             // build an incomplete manifest and silently miss
             // mutator-property collisions on the update draft.
-            helperEligibleM2MEdges(schema, schemaNames)
+            helperEligibleM2MEdges(schema, schemaToEntityName)
         } else {
             try {
-                helperEligibleM2MEdges(schema, schemaNames)
+                helperEligibleM2MEdges(schema, schemaToEntityName)
             } catch (e: Exception) {
                 emptyList()
             }
@@ -221,10 +221,10 @@ internal fun runMemberCollisionCheck(
         val manifest = if (strict) {
             // No try/catch: a manifest-build failure here is a real
             // bug that the generator path must surface, not skip.
-            buildMemberManifest(schema.entityName, schema, schemaNames, helperEligible)
+            buildMemberManifest(schema.entityName, schema, schemaToEntityName, helperEligible)
         } else {
             try {
-                buildMemberManifest(schema.entityName, schema, schemaNames, helperEligible)
+                buildMemberManifest(schema.entityName, schema, schemaToEntityName, helperEligible)
             } catch (e: Exception) {
                 continue
             }

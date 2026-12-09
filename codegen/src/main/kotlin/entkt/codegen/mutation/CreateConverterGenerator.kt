@@ -33,18 +33,18 @@ internal class CreateConverterGenerator(
     private val clientScopeClass = ClassName(packageName, "EntClientScope")
 
     fun generate(
-        schemaName: String,
+        entityName: String,
         schema: EntSchema,
-        schemaNames: Map<EntSchema, String> = emptyMap(),
+        schemaToEntityName: Map<EntSchema, String> = emptyMap(),
     ): FileSpec {
-        val className = "${schemaName}CreateConverter"
-        val createDraftClass = ClassName(packageName, "${schemaName}CreateDraft")
-        val entityClass = ClassName(packageName, schemaName)
-        val candidateClass = ClassName(packageName, "${schemaName}WriteCandidate")
-        val beforeSaveStateClass = ClassName(packageName, "${schemaName}BeforeSaveState")
-        val beforeCreateStateClass = ClassName(packageName, "${schemaName}BeforeCreateState")
+        val className = "${entityName}CreateConverter"
+        val createDraftClass = ClassName(packageName, "${entityName}CreateDraft")
+        val entityClass = ClassName(packageName, entityName)
+        val candidateClass = ClassName(packageName, "${entityName}WriteCandidate")
+        val beforeSaveStateClass = ClassName(packageName, "${entityName}BeforeSaveState")
+        val beforeCreateStateClass = ClassName(packageName, "${entityName}BeforeCreateState")
         val fields = scalarFields(schema)
-        val edgeFks = computeEdgeFks(schema, schemaNames)
+        val edgeFks = computeEdgeFks(schema, schemaToEntityName)
         val mutableFields = fields.filterNot { it.immutable }
         val mutableEdgeFks = edgeFks.filterNot { it.immutable }
         val converterType = CREATE_MUTATION_HOOK_STATE_CONVERTER.parameterizedBy(
@@ -153,9 +153,9 @@ internal class CreateConverterGenerator(
                 })
             }
             val createGenerator = CreateGenerator(packageName)
-            addFunction(createGenerator.buildRequiredInputViolationsFunction(schemaName, schema, schemaNames))
-            addFunction(createGenerator.buildResolveFunction(schemaName, schema, schemaNames))
-            addFunction(createGenerator.buildCreateFieldViolationsFunction(schemaName, schema))
+            addFunction(createGenerator.buildRequiredInputViolationsFunction(entityName, schema, schemaToEntityName))
+            addFunction(createGenerator.buildResolveFunction(entityName, schema, schemaToEntityName))
+            addFunction(createGenerator.buildCreateFieldViolationsFunction(entityName, schema))
         }
         return kotlinFile(packageName, className) {
             addAnnotation(entktInternalFileOptIn())

@@ -51,14 +51,14 @@ private class Plain : EntSchema("plain_rows", clientName = "plainRows") {
  */
 class ShadowedKotlinNameValidationTest {
 
-    private fun assertShadowDiagnostic(errors: List<String>, schemaName: String) {
+    private fun assertShadowDiagnostic(errors: List<String>, entityName: String) {
         assertTrue(
             errors.any {
-                it.contains("'$schemaName'") &&
+                it.contains("'$entityName'") &&
                     it.contains("Kotlin declaration") &&
                     it.contains("Rename the schema class")
             },
-            "expected a shadowed-name diagnostic for '$schemaName'; got: $errors",
+            "expected a shadowed-name diagnostic for '$entityName'; got: $errors",
         )
     }
 

@@ -111,7 +111,7 @@ private fun renderSql(graph: ExplainedSchemaGraph, schemas: List<EntSchema>, fil
     val tables = entitySchemas.mapNotNull { es ->
         if (es.tableName !in matchingTables) return@mapNotNull null
         val table = normalized.tables[es.tableName] ?: return@mapNotNull null
-        val name = graph.schemas.firstOrNull { it.tableName == es.tableName }?.schemaName ?: es.tableName
+        val name = graph.schemas.firstOrNull { it.tableName == es.tableName }?.entityName ?: es.tableName
         name to table
     }
 

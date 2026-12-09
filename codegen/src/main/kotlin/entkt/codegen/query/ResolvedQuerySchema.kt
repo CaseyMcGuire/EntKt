@@ -28,9 +28,9 @@ import entkt.schema.EntSchema
  *
  * Edge capability is expressed through nullability:
  *  - an edge appears in [edges] at all only when its target schema is
- *    visible to codegen (present in `schemaNames`) — edges whose
+ *    visible to codegen (present in `schemaToEntityName`) — edges whose
  *    targets aren't being generated are skipped everywhere, exactly
- *    as the per-site `schemaNames[edge.target] ?: continue` guards
+ *    as the per-site `schemaToEntityName[edge.target] ?: continue` guards
  *    used to do;
  *  - [ResolvedQueryEdge.join] non-null ⇔ the edge supports eager
  *    loading;
@@ -39,12 +39,12 @@ import entkt.schema.EntSchema
  */
 internal class ResolvedQuerySchema(
     /** The generated-name argument passed to [QueryGenerator.generate]. */
-    val schemaName: String,
+    val entityName: String,
     val schema: EntSchema,
     /**
-     * This schema's own entry in the `schemaNames` map, which is what
+     * This schema's own entry in the `schemaToEntityName` map, which is what
      * traversal codegen and the load-method's return-type name
-     * have always been derived from — not the [schemaName] argument.
+     * have always been derived from — not the [entityName] argument.
      * The two agree for every real caller ([EntGenerator] builds the
      * map from the same names it passes as arguments); carrying the
      * map lookup keeps the historical behavior for callers that pass
@@ -63,7 +63,7 @@ internal class ResolvedQuerySchema(
 
 internal class ResolvedQueryEdge(
     val edge: Edge,
-    /** The target schema's generated name from `schemaNames`. */
+    /** The target schema's generated name from `schemaToEntityName`. */
     val targetName: String,
     /**
      * The target schema's declared client property. Eager loading
@@ -132,14 +132,14 @@ internal class ResolvedQueryEdge(
 
 internal fun resolveQuerySchema(
     packageName: String,
-    schemaName: String,
+    entityName: String,
     schema: EntSchema,
-    schemaNames: Map<EntSchema, String>,
+    schemaToEntityName: Map<EntSchema, String>,
     surface: QuerySurface = QuerySurface.Full,
 ): ResolvedQuerySchema {
-    val sourceName = schemaNames[schema]
+    val sourceName = schemaToEntityName[schema]
     val edges = schema.edges().mapNotNull { edge ->
-        val targetName = schemaNames[edge.target] ?: return@mapNotNull null
+        val targetName = schemaToEntityName[edge.target] ?: return@mapNotNull null
         // Inverse before join, and only when the source schema is
         // itself visible: findInverseEdge throws on a bad or
         // ambiguous `.inverse(...)` ref, and the traversal builder —
@@ -156,12 +156,12 @@ internal fun resolveQuerySchema(
             findInverseEdge(edge, schema)
         }
         val join = if (edge.kind is EdgeKind.ManyToMany) {
-            resolveM2MEdgeJoin(edge, schema, schemaNames)
+            resolveM2MEdgeJoin(edge, schema, schemaToEntityName)
         } else {
             resolveEdgeJoin(edge, schema)
         }
         val junctionName = if (edge.kind is EdgeKind.ManyToMany && join != null) {
-            schemaNames[(edge.kind as EdgeKind.ManyToMany).through.junction]
+            schemaToEntityName[(edge.kind as EdgeKind.ManyToMany).through.junction]
         } else {
             null
         }
@@ -174,7 +174,7 @@ internal fun resolveQuerySchema(
             targetQueryClass = surface.queryClass(packageName, targetName),
             edgeDescriptorClass = ClassName(
                 packageName,
-                "${schemaName}${edge.apiName.generatedStem()}EdgeDescriptor",
+                "${entityName}${edge.apiName.generatedStem()}EdgeDescriptor",
             ),
             loadMethodName = "load${edge.apiName.generatedStem()}",
             queryMethodName = "query${edge.apiName.generatedStem()}",
@@ -185,17 +185,17 @@ internal fun resolveQuerySchema(
             junctionDescriptorClass = junctionName?.let {
                 ClassName(packageName, "${it}Descriptor")
             },
-            targetEdgeFks = computeEdgeFks(edge.target, schemaNames),
+            targetEdgeFks = computeEdgeFks(edge.target, schemaToEntityName),
         )
     }
     return ResolvedQuerySchema(
-        schemaName = schemaName,
+        entityName = entityName,
         schema = schema,
         sourceName = sourceName,
-        entityClass = ClassName(packageName, schemaName),
-        entityDescriptorClass = ClassName(packageName, "${schemaName}Descriptor"),
-        queryClass = surface.queryClass(packageName, schemaName),
+        entityClass = ClassName(packageName, entityName),
+        entityDescriptorClass = ClassName(packageName, "${entityName}Descriptor"),
+        queryClass = surface.queryClass(packageName, entityName),
         edges = edges,
-        edgeFks = computeEdgeFks(schema, schemaNames),
+        edgeFks = computeEdgeFks(schema, schemaToEntityName),
     )
 }

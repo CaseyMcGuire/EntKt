@@ -79,7 +79,7 @@ class BelongsToColumnTest {
         assertEquals("record_ref", m2m.junctionSourceColumn)
         assertEquals("tag_key", m2m.junctionTargetColumn)
 
-        val explained = SchemaInspector.explain(schemas).schemas.single { it.schemaName == "Record" }
+        val explained = SchemaInspector.explain(schemas).schemas.single { it.entityName == "Record" }
         assertEquals(expected, explained.foreignKeys.associate { it.propertyName to it.column })
     }
 

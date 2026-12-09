@@ -8,21 +8,21 @@ internal val ENTITY_PRIVACY_CONFIG = ClassName("entkt.runtime.privacy", "EntityP
 internal val ENTITY_VALIDATION_CONFIG = ClassName("entkt.runtime.validation", "EntityValidationConfig")
 
 /** The runtime privacy configuration with one entity's viewer, client and item types bound. */
-internal fun entityPrivacyConfigType(packageName: String, schemaName: String, viewer: ClassName): TypeName =
+internal fun entityPrivacyConfigType(packageName: String, entityName: String, viewer: ClassName): TypeName =
     ENTITY_PRIVACY_CONFIG.parameterizedBy(
         viewer,
         ClassName(packageName, "ReadOnlyEntClient"),
-        ClassName(packageName, schemaName),
-        ClassName(packageName, "${schemaName}WriteCandidate"),
-        ClassName(packageName, "${schemaName}UpdateRuleInput"),
-        ClassName(packageName, "${schemaName}DeleteRuleInput"),
+        ClassName(packageName, entityName),
+        ClassName(packageName, "${entityName}WriteCandidate"),
+        ClassName(packageName, "${entityName}UpdateRuleInput"),
+        ClassName(packageName, "${entityName}DeleteRuleInput"),
     )
 
 /** The runtime validation configuration with one entity's client and item types bound. */
-internal fun entityValidationConfigType(packageName: String, schemaName: String): TypeName =
+internal fun entityValidationConfigType(packageName: String, entityName: String): TypeName =
     ENTITY_VALIDATION_CONFIG.parameterizedBy(
         ClassName(packageName, "ReadOnlyEntClient"),
-        ClassName(packageName, "${schemaName}WriteCandidate"),
-        ClassName(packageName, "${schemaName}UpdateRuleInput"),
-        ClassName(packageName, "${schemaName}DeleteRuleInput"),
+        ClassName(packageName, "${entityName}WriteCandidate"),
+        ClassName(packageName, "${entityName}UpdateRuleInput"),
+        ClassName(packageName, "${entityName}DeleteRuleInput"),
     )

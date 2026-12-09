@@ -56,42 +56,42 @@ internal class PrivacyGenerator(
 ) {
 
     fun generate(
-        schemaName: String,
+        entityName: String,
         schema: EntSchema,
-        schemaNames: Map<EntSchema, String> = emptyMap(),
+        schemaToEntityName: Map<EntSchema, String> = emptyMap(),
     ): FileSpec {
-        val entityClass = ClassName(packageName, schemaName)
+        val entityClass = ClassName(packageName, entityName)
         // Privacy rule contexts get the stable read-only client plus the caller's explicit
         // viewerContext — rule writes are compile errors, and nested rule reads
         // pass that context to their terminals. The concrete type makes the
         // viewer-scoped read posture visible in helper signatures.
         val readClientClass = ClassName(packageName, "ReadOnlyEntClient")
-        val configType = entityPrivacyConfigType(packageName, schemaName, viewer)
-        val privacyScopeClass = ClassName(packageName, "${schemaName}PrivacyScope")
-        val policyScopeClass = ClassName(packageName, "${schemaName}PolicyScope")
-        val candidateClass = ClassName(packageName, "${schemaName}WriteCandidate")
-        val patchClass = ClassName(packageName, "${schemaName}UpdatePatch")
-        val pendingEdgeOpsClass = ClassName(packageName, "${schemaName}PendingEdgeOps")
-        val edgeChangesViewClass = ClassName(packageName, "${schemaName}EdgeChangesView")
+        val configType = entityPrivacyConfigType(packageName, entityName, viewer)
+        val privacyScopeClass = ClassName(packageName, "${entityName}PrivacyScope")
+        val policyScopeClass = ClassName(packageName, "${entityName}PolicyScope")
+        val candidateClass = ClassName(packageName, "${entityName}WriteCandidate")
+        val patchClass = ClassName(packageName, "${entityName}UpdatePatch")
+        val pendingEdgeOpsClass = ClassName(packageName, "${entityName}PendingEdgeOps")
+        val edgeChangesViewClass = ClassName(packageName, "${entityName}EdgeChangesView")
 
         // Backing FK columns flow through `edgeFks` for write candidates
         // and update patches so their type/nullability come from the
         // relationship, not the scalar field declaration.
         val fields = scalarFields(schema)
-        val edgeFks = computeEdgeFks(schema, schemaNames)
+        val edgeFks = computeEdgeFks(schema, schemaToEntityName)
 
         // Helper-eligible link-table M2M edges. Each
         // contributes a typed `PendingEdgeOps<ID>` field on the per-entity
         // aggregator surfaced through the before-update hook state. Empty
         // list → empty aggregator (uniform hook-state shape across entities).
-        val helperEligibleEdges = helperEligibleM2MEdges(schema, schemaNames)
+        val helperEligibleEdges = helperEligibleM2MEdges(schema, schemaToEntityName)
 
         // Operation input class names. The runtime PrivacyRuleContext holds
         // privacy/client state once for the whole evaluation phase.
-        val updateInput = ClassName(packageName, "${schemaName}UpdateRuleInput")
-        val deleteInput = ClassName(packageName, "${schemaName}DeleteRuleInput")
+        val updateInput = ClassName(packageName, "${entityName}UpdateRuleInput")
+        val deleteInput = ClassName(packageName, "${entityName}DeleteRuleInput")
 
-        return kotlinFile(packageName, "${schemaName}Privacy") {
+        return kotlinFile(packageName, "${entityName}Privacy") {
         // WriteCandidate
             addType(buildWriteCandidate(candidateClass, entityClass, fields, edgeFks))
 
@@ -134,7 +134,7 @@ internal class PrivacyGenerator(
             )
 
         // PolicyScope
-            addType(buildPolicyScope(schemaName, policyScopeClass, privacyScopeClass, configType))
+            addType(buildPolicyScope(entityName, policyScopeClass, privacyScopeClass, configType))
         }
     }
 
@@ -325,13 +325,13 @@ internal class PrivacyGenerator(
     }
 
     private fun buildPolicyScope(
-        schemaName: String,
+        entityName: String,
         policyScopeClass: ClassName,
         privacyScopeClass: ClassName,
         configType: TypeName,
     ): TypeSpec {
-        val validationConfigType = entityValidationConfigType(packageName, schemaName)
-        val validationScopeClass = ClassName(packageName, "${schemaName}ValidationScope")
+        val validationConfigType = entityValidationConfigType(packageName, entityName)
+        val validationScopeClass = ClassName(packageName, "${entityName}ValidationScope")
         val privacyBlockLambda = com.squareup.kotlinpoet.LambdaTypeName.get(
             receiver = privacyScopeClass,
             returnType = UNIT,

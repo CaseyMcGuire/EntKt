@@ -29,6 +29,16 @@ above it.
 
 ## Unreleased
 
+- **Rename `ExplainedSchema.schemaName` to `entityName`** (`codegen`)
+  Codegen now calls the name of a generated entity `entityName` everywhere,
+  as the runtime's `EntityMapping.entityName` already did. The JSON output of
+  `explainEntSchemas` writes the key `"entityName"` where it wrote
+  `"schemaName"`. The text output is unchanged and still starts each block
+  with `Schema: <name>`. The `schemaNames` parameter of `computeEdgeFks` is
+  now `schemaToEntityName`.
+  _Migration:_ read `entityName` from `ExplainedSchema`, and the
+  `"entityName"` key from `explainEntSchemas -Pformat=json` output.
+
 - **Remove `SchemaInput`** (`codegen`)
   `SchemaInput` held only the schema, so the functions that took or returned
   it now use `EntSchema` directly: `collectSchemas` returns `List<EntSchema>`,

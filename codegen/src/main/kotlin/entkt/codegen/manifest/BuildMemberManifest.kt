@@ -51,30 +51,30 @@ import entkt.schema.EntSchema
  * generated source members, and they're validated separately.
  */
 internal fun buildMemberManifest(
-    schemaName: String,
+    entityName: String,
     schema: EntSchema,
-    schemaNames: Map<EntSchema, String>,
+    schemaToEntityName: Map<EntSchema, String>,
     helperEligibleM2M: List<HelperEligibleM2M> = emptyList(),
 ): GeneratedMemberManifest {
-    val manifest = GeneratedMemberManifest(schemaName)
+    val manifest = GeneratedMemberManifest(entityName)
 
     val scalars = scalarFields(schema)
     val mutableScalars = scalars.filter { !it.immutable }
-    val fks = computeEdgeFks(schema, schemaNames)
+    val fks = computeEdgeFks(schema, schemaToEntityName)
     val mutableFks = fks.filter { !it.immutable }
     // Non-belongsTo edges (hasMany / hasOne / M2M) — collected to
     // detect collisions with FK property names on the entity class.
     val nonFkEdges = schema.edges().filter { it.kind !is EdgeKind.BelongsTo }
 
-    addEntityClassMembers(manifest, schemaName, scalars, fks, nonFkEdges)
-    addEdgesClassMembers(manifest, schemaName, schema.edges())
-    addQueryClassMembers(manifest, schemaName, schema.edges())
-    addEntityCompanionMembers(manifest, schemaName, scalars, fks, schema.edges())
-    addCreateDraftMembers(manifest, schemaName, scalars, fks)
-    addUpdateDraftMembers(manifest, schemaName, mutableScalars, mutableFks, helperEligibleM2M)
-    addBeforeSaveStateMembers(manifest, schemaName, mutableScalars, mutableFks)
-    addBeforeCreateStateMembers(manifest, schemaName, scalars, fks)
-    addBeforeUpdateStateMembers(manifest, schemaName, mutableScalars, mutableFks)
+    addEntityClassMembers(manifest, entityName, scalars, fks, nonFkEdges)
+    addEdgesClassMembers(manifest, entityName, schema.edges())
+    addQueryClassMembers(manifest, entityName, schema.edges())
+    addEntityCompanionMembers(manifest, entityName, scalars, fks, schema.edges())
+    addCreateDraftMembers(manifest, entityName, scalars, fks)
+    addUpdateDraftMembers(manifest, entityName, mutableScalars, mutableFks, helperEligibleM2M)
+    addBeforeSaveStateMembers(manifest, entityName, mutableScalars, mutableFks)
+    addBeforeCreateStateMembers(manifest, entityName, scalars, fks)
+    addBeforeUpdateStateMembers(manifest, entityName, mutableScalars, mutableFks)
 
     return manifest
 }
@@ -103,12 +103,12 @@ private fun setMethodName(propertyName: String): String =
 
 private fun addEntityClassMembers(
     manifest: GeneratedMemberManifest,
-    schemaName: String,
+    entityName: String,
     scalars: List<entkt.schema.Field>,
     fks: List<EdgeFk>,
     nonFkEdges: List<entkt.schema.Edge>,
 ) {
-    val artifact = entityArtifact(schemaName)
+    val artifact = entityArtifact(entityName)
 
     // Fixed members on the entity data class.
     manifest.add(artifact, "id", GeneratedMemberKind.PROPERTY, "fixed entity primary-key property")
@@ -187,11 +187,11 @@ private fun addEntityClassMembers(
  */
 private fun addEdgesClassMembers(
     manifest: GeneratedMemberManifest,
-    schemaName: String,
+    entityName: String,
     allEdges: List<entkt.schema.Edge>,
 ) {
     if (allEdges.isEmpty()) return
-    val artifact = edgesArtifact(schemaName)
+    val artifact = edgesArtifact(entityName)
 
     manifest.add(artifact, "copy", GeneratedMemberKind.FUNCTION, "data-class synthesized copy")
     manifest.add(artifact, "equals", GeneratedMemberKind.FUNCTION, "data-class synthesized equals")
@@ -254,12 +254,12 @@ private val FIXED_QUERY_FUNCTIONS: List<String> = listOf(
 /** Reserve names on both immutable query families and their shared mutable configuration scope. */
 private fun addQueryClassMembers(
     manifest: GeneratedMemberManifest,
-    schemaName: String,
+    entityName: String,
     allEdges: List<entkt.schema.Edge>,
 ) {
-    val queries = listOf(queryArtifact(schemaName), "${schemaName}ReadQuery")
-    val scope = "${schemaName}QueryScope"
-    manifest.add(queryArtifact(schemaName), "forUpdate", GeneratedMemberKind.FUNCTION, "full-client locking read")
+    val queries = listOf(queryArtifact(entityName), "${entityName}ReadQuery")
+    val scope = "${entityName}QueryScope"
+    manifest.add(queryArtifact(entityName), "forUpdate", GeneratedMemberKind.FUNCTION, "full-client locking read")
     for (query in queries) {
         for (fixed in FIXED_QUERY_PROPERTIES) {
             manifest.add(query, fixed, GeneratedMemberKind.PROPERTY, "fixed query member")
@@ -288,12 +288,12 @@ private fun addQueryClassMembers(
 
 private fun addEntityCompanionMembers(
     manifest: GeneratedMemberManifest,
-    schemaName: String,
+    entityName: String,
     scalars: List<entkt.schema.Field>,
     fks: List<EdgeFk>,
     allEdges: List<entkt.schema.Edge>,
 ) {
-    val artifact = companionArtifact(schemaName)
+    val artifact = companionArtifact(entityName)
 
     // Fixed companion members.
     manifest.add(artifact, "fromRow", GeneratedMemberKind.FUNCTION, "fixed entity companion decoder")
@@ -347,11 +347,11 @@ private fun addEntityCompanionMembers(
 
 private fun addCreateDraftMembers(
     manifest: GeneratedMemberManifest,
-    schemaName: String,
+    entityName: String,
     allScalars: List<entkt.schema.Field>,
     allFks: List<EdgeFk>,
 ) {
-    val artifact = createDraftArtifact(schemaName)
+    val artifact = createDraftArtifact(entityName)
     manifest.add(
         artifact,
         "assignedFields",
@@ -390,12 +390,12 @@ private fun addCreateDraftMembers(
 
 private fun addUpdateDraftMembers(
     manifest: GeneratedMemberManifest,
-    schemaName: String,
+    entityName: String,
     mutableScalars: List<entkt.schema.Field>,
     mutableFks: List<EdgeFk>,
     helperEligibleM2M: List<HelperEligibleM2M>,
 ) {
-    val artifact = updateDraftArtifact(schemaName)
+    val artifact = updateDraftArtifact(entityName)
 
     manifest.add(
         artifact,
@@ -438,13 +438,13 @@ private fun addUpdateDraftMembers(
 
 private fun addBeforeSaveStateMembers(
     manifest: GeneratedMemberManifest,
-    schemaName: String,
+    entityName: String,
     mutableScalars: List<entkt.schema.Field>,
     mutableFks: List<EdgeFk>,
 ) {
     addStateAssignmentMembers(
         manifest,
-        beforeSaveStateArtifact(schemaName),
+        beforeSaveStateArtifact(entityName),
         mutableScalars,
         mutableFks,
     )
@@ -454,11 +454,11 @@ private fun addBeforeSaveStateMembers(
 
 private fun addBeforeCreateStateMembers(
     manifest: GeneratedMemberManifest,
-    schemaName: String,
+    entityName: String,
     scalars: List<entkt.schema.Field>,
     fks: List<EdgeFk>,
 ) {
-    val artifact = beforeCreateStateArtifact(schemaName)
+    val artifact = beforeCreateStateArtifact(entityName)
     addStateContextMember(manifest, artifact, "client", "fixed hook-scoped client")
     addStateContextMember(manifest, artifact, "viewerContext", "fixed hook viewer context")
     addStateAssignmentMembers(manifest, artifact, scalars, fks)
@@ -466,11 +466,11 @@ private fun addBeforeCreateStateMembers(
 
 private fun addBeforeUpdateStateMembers(
     manifest: GeneratedMemberManifest,
-    schemaName: String,
+    entityName: String,
     mutableScalars: List<entkt.schema.Field>,
     mutableFks: List<EdgeFk>,
 ) {
-    val artifact = beforeUpdateStateArtifact(schemaName)
+    val artifact = beforeUpdateStateArtifact(entityName)
     addStateContextMember(manifest, artifact, "client", "fixed hook-scoped client")
     addStateContextMember(manifest, artifact, "viewerContext", "fixed hook viewer context")
     addStateContextMember(manifest, artifact, "before", "fixed pre-update entity")

@@ -11,9 +11,9 @@ internal enum class QuerySurface(
     ReadOnly("ReadQuery", "ReadIndexes"),
     ;
 
-    fun queryClass(packageName: String, schemaName: String): ClassName =
-        ClassName(packageName, schemaName + querySuffix)
+    fun queryClass(packageName: String, entityName: String): ClassName =
+        ClassName(packageName, entityName + querySuffix)
 
-    fun indexesClass(packageName: String, schemaName: String): ClassName =
-        ClassName(packageName, schemaName + indexesSuffix)
+    fun indexesClass(packageName: String, entityName: String): ClassName =
+        ClassName(packageName, entityName + indexesSuffix)
 }

@@ -164,21 +164,21 @@ private fun tryLoadSchema(
  */
 fun buildEntitySchemas(schemas: List<EntSchema>): List<EntitySchema> {
     ensureFinalized(schemas)
-    val schemaNames = schemas.associate { it to it.entityName }
+    val schemaToEntityName = schemas.associate { it to it.entityName }
     return schemas.map { schema ->
-        buildEntitySchema(schema.entityName, schema, schemaNames)
+        buildEntitySchema(schema.entityName, schema, schemaToEntityName)
     }
 }
 
 internal fun buildEntitySchema(
-    name: String,
+    entityName: String,
     schema: EntSchema,
-    schemaNames: Map<EntSchema, String>,
+    schemaToEntityName: Map<EntSchema, String>,
 ): EntitySchema {
     val table = schema.tableName
-    val columns = columnMetadataFor(schema, schemaNames)
+    val columns = columnMetadataFor(schema, schemaToEntityName)
     val schemaIndexes = schema.indexes()
-    val idxColMap = indexableColumnMap(schema, schemaNames)
+    val idxColMap = indexableColumnMap(schema, schemaToEntityName)
 
     return EntitySchema(
         tableName = table,
@@ -198,7 +198,7 @@ internal fun buildEntitySchema(
                 storage = col.storage,
             )
         },
-        edgeNameToEdgeMetadata = buildEdgeMap(schema, schemaNames),
+        edgeNameToEdgeMetadata = buildEdgeMap(schema, schemaToEntityName),
         requiredOneConstraints = requiredOneConstraintsFor(schema),
         indexes = schemaIndexes.map { idx ->
             IndexMetadata(
@@ -217,12 +217,12 @@ internal fun buildEntitySchema(
 
 private fun buildEdgeMap(
     schema: EntSchema,
-    schemaNames: Map<EntSchema, String>,
+    schemaToEntityName: Map<EntSchema, String>,
 ): Map<String, EdgeMetadata> {
     val map = mutableMapOf<String, EdgeMetadata>()
     for (edge in schema.edges()) {
         val join = if (edge.kind is entkt.schema.EdgeKind.ManyToMany) {
-            resolveM2MEdgeJoin(edge, schema, schemaNames)
+            resolveM2MEdgeJoin(edge, schema, schemaToEntityName)
         } else {
             resolveEdgeJoin(edge, schema)
         } ?: continue

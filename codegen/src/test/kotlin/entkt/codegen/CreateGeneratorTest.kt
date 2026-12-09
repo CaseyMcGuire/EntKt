@@ -149,23 +149,23 @@ class CreateGeneratorTest {
         assertTrue(resolver.contains("\"id\" to originalDraft.id"), resolver)
     }
 
-    private fun resolve(schemaName: String, schema: EntSchema): String =
+    private fun resolve(entityName: String, schema: EntSchema): String =
         generator.buildResolveFunction(
-            schemaName = schemaName,
+            entityName = entityName,
             schema = schema,
-            schemaNames = mapOf(schema to schemaName),
+            schemaToEntityName = mapOf(schema to entityName),
         ).toString()
 
-    private fun requiredInputViolations(schemaName: String, schema: EntSchema): String =
+    private fun requiredInputViolations(entityName: String, schema: EntSchema): String =
         generator.buildRequiredInputViolationsFunction(
-            schemaName = schemaName,
+            entityName = entityName,
             schema = schema,
-            schemaNames = mapOf(schema to schemaName),
+            schemaToEntityName = mapOf(schema to entityName),
         ).toString()
 
-    private fun fieldViolations(schemaName: String, schema: EntSchema): String =
+    private fun fieldViolations(entityName: String, schema: EntSchema): String =
         generator.buildCreateFieldViolationsFunction(
-            schemaName = schemaName,
+            entityName = entityName,
             schema = schema,
         ).toString()
 }

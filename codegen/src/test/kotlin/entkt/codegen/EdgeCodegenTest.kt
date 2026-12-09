@@ -771,19 +771,19 @@ private class ExplicitIdLinkPostTag : EntSchema("explicit_id_link_post_tags", cl
 class EdgeCodegenTest {
 
     private fun createResolution(
-        schemaName: String,
+        entityName: String,
         schema: EntSchema,
-        schemaNames: Map<EntSchema, String>,
+        schemaToEntityName: Map<EntSchema, String>,
     ): String = CreateGenerator("com.example.ent")
-        .buildResolveFunction(schemaName, schema, schemaNames)
+        .buildResolveFunction(entityName, schema, schemaToEntityName)
         .toString()
 
     private fun createRequiredInputViolations(
-        schemaName: String,
+        entityName: String,
         schema: EntSchema,
-        schemaNames: Map<EntSchema, String>,
+        schemaToEntityName: Map<EntSchema, String>,
     ): String = CreateGenerator("com.example.ent")
-        .buildRequiredInputViolationsFunction(schemaName, schema, schemaNames)
+        .buildRequiredInputViolationsFunction(entityName, schema, schemaToEntityName)
         .toString()
 
     private fun createAllSchemas(): Triple<
@@ -1659,9 +1659,9 @@ class EdgeCodegenTest {
     @Test
     fun `completed queries have no mutable selected-edge fields or load methods`() {
         val (_, names, byName) = createAllSchemas()
-        for (schemaName in listOf("Owner", "Pet", "Team")) {
+        for (entityName in listOf("Owner", "Pet", "Team")) {
             val output = QueryGenerator("com.example.ent", TEST_VIEWER)
-                .generate(schemaName, byName[schemaName]!!, names).toString()
+                .generate(entityName, byName[entityName]!!, names).toString()
             assert(!Regex("fun (with|load)[A-Z]").containsMatchIn(output)) { output }
             assert(!output.contains("eager")) { output }
             assert(!output.contains("private var")) { output }

@@ -13,11 +13,11 @@ internal class EntityDescriptorGenerator(
     private val packageName: String,
 ) {
     fun generate(
-        schemaName: String,
+        entityName: String,
         schema: EntSchema,
-        schemaNames: Map<EntSchema, String> = emptyMap(),
+        schemaToEntityName: Map<EntSchema, String> = emptyMap(),
     ): List<FileSpec> {
-        val resolved = resolveQuerySchema(packageName, schemaName, schema, schemaNames)
+        val resolved = resolveQuerySchema(packageName, entityName, schema, schemaToEntityName)
         return buildList {
             add(descriptorFile(resolved.entityDescriptorClass, buildEntityDescriptor(resolved)))
             buildEdgeDescriptors(resolved).forEach { edgeDescriptor ->

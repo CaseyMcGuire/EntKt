@@ -44,20 +44,20 @@ private val UPDATE_RELATIONSHIP_REQUIREMENTS =
 /** Emits only schema-specific UPDATE adapters; runtime owns lifecycle sequencing. */
 internal class UpdateSaveEmitter(
     private val packageName: String,
-    private val schemaName: String,
+    private val entityName: String,
     private val allFields: List<Field>,
     private val edgeFks: List<EdgeFk>,
     private val allEdgeFks: List<EdgeFk>,
     private val helperEligibleEdges: List<HelperEligibleM2M>,
 ) {
-    private val entityClass = ClassName(packageName, schemaName)
-    private val queryClass = ClassName(packageName, "${schemaName}Query")
-    private val patchClass = ClassName(packageName, "${schemaName}UpdatePatch")
-    private val draftClass = ClassName(packageName, "${schemaName}UpdateDraft")
-    private val pendingEdgesClass = ClassName(packageName, "${schemaName}PendingEdgeOps")
-    private val beforeUpdateStateClass = ClassName(packageName, "${schemaName}BeforeUpdateState")
-    private val candidateClass = ClassName(packageName, "${schemaName}WriteCandidate")
-    private val ruleInputClass = ClassName(packageName, "${schemaName}UpdateRuleInput")
+    private val entityClass = ClassName(packageName, entityName)
+    private val queryClass = ClassName(packageName, "${entityName}Query")
+    private val patchClass = ClassName(packageName, "${entityName}UpdatePatch")
+    private val draftClass = ClassName(packageName, "${entityName}UpdateDraft")
+    private val pendingEdgesClass = ClassName(packageName, "${entityName}PendingEdgeOps")
+    private val beforeUpdateStateClass = ClassName(packageName, "${entityName}BeforeUpdateState")
+    private val candidateClass = ClassName(packageName, "${entityName}WriteCandidate")
+    private val ruleInputClass = ClassName(packageName, "${entityName}UpdateRuleInput")
     private val mutableFields = allFields.filterNot { it.immutable }
 
     fun build(): List<FunSpec> = buildList {

@@ -35,9 +35,9 @@ object SchemaValidator {
 
         // Run column/edge/index resolution per schema, collecting all
         // errors rather than stopping at the first one.
-        val schemaNames = schemas.associate { it to it.entityName }
+        val schemaToEntityName = schemas.associate { it to it.entityName }
         for (schema in schemas) {
-            validateSchema(schema, schemaNames, errors)
+            validateSchema(schema, schemaToEntityName, errors)
         }
 
         // generated-member collision checks: generated-member-name collision detection. Runs
@@ -46,7 +46,7 @@ object SchemaValidator {
         // Shared with [EntGenerator.generate] via
         // [runMemberCollisionCheck] so direct codegen callers
         // that bypass this validator still get the check.
-        for (collision in runMemberCollisionCheck(schemas, schemaNames)) {
+        for (collision in runMemberCollisionCheck(schemas, schemaToEntityName)) {
             errors.add(formatMemberCollisionDiagnostic(collision))
         }
 
@@ -72,14 +72,14 @@ object SchemaValidator {
 
     private fun checkIdentifierLength(
         kind: String,
-        schemaName: String,
+        entityName: String,
         identifier: String,
         errors: MutableList<String>,
     ) {
         val bytes = identifier.toByteArray(Charsets.UTF_8).size
         if (bytes > MAX_IDENTIFIER_BYTES) {
             errors.add(
-                "$schemaName: $kind name '$identifier' is $bytes bytes, but PostgreSQL silently " +
+                "$entityName: $kind name '$identifier' is $bytes bytes, but PostgreSQL silently " +
                     "truncates identifiers longer than $MAX_IDENTIFIER_BYTES bytes (quoted or not). " +
                     "The truncated name would permanently desynchronize the migration differ from " +
                     "the database — shorten the name.",
@@ -89,11 +89,11 @@ object SchemaValidator {
 
     private fun validateSchema(
         schema: EntSchema,
-        schemaNames: Map<EntSchema, String>,
+        schemaToEntityName: Map<EntSchema, String>,
         errors: MutableList<String>,
     ) {
         val errorCountBeforeThisSchema = errors.size
-        val columns = columnMetadataFor(schema, schemaNames)
+        val columns = columnMetadataFor(schema, schemaToEntityName)
 
         // PostgreSQL silently truncates identifiers longer than 63
         // bytes (NAMEDATALEN - 1) — quoting does not exempt them. A
@@ -114,7 +114,7 @@ object SchemaValidator {
         for (edge in schema.edges()) {
             try {
                 if (edge.kind is EdgeKind.ManyToMany) {
-                    resolveM2MEdgeJoin(edge, schema, schemaNames)
+                    resolveM2MEdgeJoin(edge, schema, schemaToEntityName)
                 } else {
                     resolveEdgeJoin(edge, schema)
                 }
@@ -131,7 +131,7 @@ object SchemaValidator {
         // surface codegen would reject. Shared with codegen through
         // [indexHelperTree].
         try {
-            indexHelperTree(schema, schemaNames)
+            indexHelperTree(schema, schemaToEntityName)
         } catch (e: Exception) {
             errors.add(e.message ?: e.toString())
         }
@@ -140,7 +140,7 @@ object SchemaValidator {
         // for a schema that is otherwise valid, so an earlier error is not reported twice.
         if (errors.size == errorCountBeforeThisSchema) {
             try {
-                val entitySchema = buildEntitySchema(schema.entityName, schema, schemaNames)
+                val entitySchema = buildEntitySchema(schema.entityName, schema, schemaToEntityName)
                 for (clash in entitySchema.findConstraintNameClashes(::normalizeIdentifier)) {
                     errors.add("${schema.entityName}: $clash")
                 }
@@ -154,7 +154,7 @@ object SchemaValidator {
     internal fun validateSchemaGraphOrThrow(schemas: List<EntSchema>) {
         validateEdgeTargetIdentity(schemas)
         validateUniqueNamesAndTables(schemas)
-        val schemaNames = schemas.associate { it to it.entityName }
+        val schemaToEntityName = schemas.associate { it to it.entityName }
         // Generated-member-name collision detection (generated-member collision checks) is run by
         // [EntGenerator.generate] after this finalization step via
         // [runMemberCollisionCheck], producing per-artifact diagnostics.
@@ -163,9 +163,9 @@ object SchemaValidator {
         // cases it covered and reports the schema, artifact, and source
         // for each collision rather than a single "both generate
         // property" message.
-        validateRelationNames(schemas, schemaNames)
-        validateM2MOrientation(schemas, schemaNames)
-        validateThroughLinkJunctions(schemas, schemaNames)
+        validateRelationNames(schemas, schemaToEntityName)
+        validateM2MOrientation(schemas, schemaToEntityName)
+        validateThroughLinkJunctions(schemas, schemaToEntityName)
     }
 
     /**
@@ -330,7 +330,7 @@ object SchemaValidator {
      */
     private fun validateRelationNames(
         schemas: List<EntSchema>,
-        schemaNames: Map<EntSchema, String>,
+        schemaToEntityName: Map<EntSchema, String>,
     ) {
         val relationOwners = mutableMapOf<String, String>()
         for (schema in schemas) {
@@ -352,7 +352,7 @@ object SchemaValidator {
             // emits CREATE UNIQUE INDEX idx_<table>_<col>_unique for every
             // non-PK unique column — including fields that gain uniqueness
             // from a .uniqueIndex() edge via .field(handle).
-            val columns = columnMetadataFor(schema, schemaNames)
+            val columns = columnMetadataFor(schema, schemaToEntityName)
             for (col in columns) {
                 if (!col.unique || col.primaryKey) continue
                 val synth = "idx_${table}_${col.name}_unique"
@@ -405,7 +405,7 @@ object SchemaValidator {
      */
     private fun validateM2MOrientation(
         schemas: List<EntSchema>,
-        schemaNames: Map<EntSchema, String>,
+        schemaToEntityName: Map<EntSchema, String>,
     ) {
         data class M2MDecl(
             val declaringSchema: String,
@@ -427,7 +427,7 @@ object SchemaValidator {
             for (edge in schema.edges()) {
                 val m2m = edge.kind as? EdgeKind.ManyToMany ?: continue
                 val through = m2m.through
-                val junctionName = schemaNames[through.junction]
+                val junctionName = schemaToEntityName[through.junction]
                     ?: error(
                         "M2M edge '${edge.apiName}' (storage '${edge.name}') on schema '${schema.entityName}' references junction " +
                             "${through.junction.tableName} which is not in the current schema set",
@@ -516,7 +516,7 @@ object SchemaValidator {
      */
     private fun validateThroughLinkJunctions(
         schemas: List<EntSchema>,
-        schemaNames: Map<EntSchema, String>,
+        schemaToEntityName: Map<EntSchema, String>,
     ) {
         // Canonical relationship identities (junction + unordered edge pair)
         // declared from BOTH endpoints. Each side
@@ -528,7 +528,7 @@ object SchemaValidator {
                 for (edge in schema.edges()) {
                     val m2m = edge.kind as? EdgeKind.ManyToMany ?: continue
                     val through = m2m.through as? ManyToManyThrough.LinkTable ?: continue
-                    val jn = schemaNames[through.junction] ?: continue
+                    val jn = schemaToEntityName[through.junction] ?: continue
                     val k = m2mCanonicalKey(jn, through.sourceEdge, through.targetEdge)
                     counts[k] = (counts[k] ?: 0) + 1
                 }
@@ -542,7 +542,7 @@ object SchemaValidator {
                 val through = m2m.through as? ManyToManyThrough.LinkTable ?: continue
 
                 val junction = through.junction
-                val junctionName = schemaNames[junction]
+                val junctionName = schemaToEntityName[junction]
                     ?: error(
                         "throughLink edge '${schema.entityName}.${edge.apiName}' (storage '${edge.name}') references junction " +
                             "${junction.tableName} which is not in the current schema set",
@@ -599,7 +599,7 @@ object SchemaValidator {
                 if (sourceBt.unique) {
                     error(
                         "$ctx: source junction edge '${sourceJunctionEdge.apiName}' (storage '${sourceJunctionEdge.name}') declares `.uniqueIndex()`; this " +
-                            "constrains each ${schemaNames[sourceJunctionEdge.target] ?: sourceJunctionEdge.target.tableName} " +
+                            "constrains each ${schemaToEntityName[sourceJunctionEdge.target] ?: sourceJunctionEdge.target.tableName} " +
                             "to at most one junction row, turning the relationship into 1:1 and breaking " +
                             "M2M helper semantics. Drop `.uniqueIndex()` (the composite unique pair " +
                             "index from Rule 6 already enforces pair uniqueness) or model this " +
@@ -609,7 +609,7 @@ object SchemaValidator {
                 if (targetBt.unique) {
                     error(
                         "$ctx: target junction edge '${targetJunctionEdge.apiName}' (storage '${targetJunctionEdge.name}') declares `.uniqueIndex()`; this " +
-                            "constrains each ${schemaNames[targetJunctionEdge.target] ?: targetJunctionEdge.target.tableName} " +
+                            "constrains each ${schemaToEntityName[targetJunctionEdge.target] ?: targetJunctionEdge.target.tableName} " +
                             "to at most one junction row, turning the relationship into 1:1 and breaking " +
                             "M2M helper semantics. Drop `.uniqueIndex()` (the composite unique pair " +
                             "index from Rule 6 already enforces pair uniqueness) or model this " +
@@ -636,7 +636,7 @@ object SchemaValidator {
                     val names = extraBelongsTo.joinToString(", ") {
                         val bt = it.kind as EdgeKind.BelongsTo
                         val col = bt.column
-                        "'${it.apiName}' (storage '${it.name}', FK column '$col' → ${schemaNames[it.target] ?: it.target.tableName})"
+                        "'${it.apiName}' (storage '${it.name}', FK column '$col' → ${schemaToEntityName[it.target] ?: it.target.tableName})"
                     }
                     error(
                         "$ctx: junction declares extra belongsTo edge(s) beyond the named " +

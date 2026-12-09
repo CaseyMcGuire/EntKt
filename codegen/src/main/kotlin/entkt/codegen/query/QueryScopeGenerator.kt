@@ -18,12 +18,12 @@ import entkt.schema.EntSchema
 /** Generates only the schema-specific configuration surface, never query execution. */
 internal class QueryScopeGenerator(private val packageName: String) {
     fun generate(
-        schemaName: String,
+        entityName: String,
         schema: EntSchema,
-        schemaNames: Map<EntSchema, String> = emptyMap(),
+        schemaToEntityName: Map<EntSchema, String> = emptyMap(),
     ): FileSpec {
-        val resolved = resolveQuerySchema(packageName, schemaName, schema, schemaNames)
-        val scopeClass = ClassName(packageName, "${schemaName}QueryScope")
+        val resolved = resolveQuerySchema(packageName, entityName, schema, schemaToEntityName)
+        val scopeClass = ClassName(packageName, "${entityName}QueryScope")
         val driverClass = ClassName("entkt.runtime.driver", "DatabaseDriver")
         val clientClass = ClassName(packageName, "EntReadRuntime").copy(nullable = true)
         val descriptionClass = ClassName("entkt.runtime.query", "EntityQuery")

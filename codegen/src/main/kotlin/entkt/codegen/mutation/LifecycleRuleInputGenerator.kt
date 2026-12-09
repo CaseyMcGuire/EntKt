@@ -29,15 +29,15 @@ internal const val RULE_INPUT_KDOC =
 internal class LifecycleRuleInputGenerator(
     private val packageName: String,
 ) {
-    fun generate(schemaName: String): List<FileSpec> {
-        val entity = ClassName(packageName, schemaName)
-        val candidate = ClassName(packageName, "${schemaName}WriteCandidate")
-        val patch = ClassName(packageName, "${schemaName}UpdatePatch")
-        val edgeChanges = ClassName(packageName, "${schemaName}EdgeChangesView")
+    fun generate(entityName: String): List<FileSpec> {
+        val entity = ClassName(packageName, entityName)
+        val candidate = ClassName(packageName, "${entityName}WriteCandidate")
+        val patch = ClassName(packageName, "${entityName}UpdatePatch")
+        val edgeChanges = ClassName(packageName, "${entityName}EdgeChangesView")
 
         return listOf(
             ruleInputFile(
-                ClassName(packageName, "${schemaName}UpdateRuleInput"),
+                ClassName(packageName, "${entityName}UpdateRuleInput"),
                 UPDATE_RULE_INPUT.parameterizedBy(entity),
                 "before" to entity,
                 "requestedPatch" to patch,
@@ -45,8 +45,8 @@ internal class LifecycleRuleInputGenerator(
                 "candidate" to candidate,
                 "edgeChanges" to edgeChanges,
             ),
-            kotlinFile(packageName, "${schemaName}DeleteRuleInput") {
-                typeAlias("${schemaName}DeleteRuleInput", DELETE_RULE_INPUT.parameterizedBy(entity, candidate)) {
+            kotlinFile(packageName, "${entityName}DeleteRuleInput") {
+                typeAlias("${entityName}DeleteRuleInput", DELETE_RULE_INPUT.parameterizedBy(entity, candidate)) {
                     addKdoc(RULE_INPUT_KDOC)
                 }
             },

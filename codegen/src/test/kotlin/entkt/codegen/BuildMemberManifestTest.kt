@@ -46,9 +46,9 @@ class BuildMemberManifestTest {
     @Test
     fun `minimal schema populates every V1 artifact with the expected fixed members`() {
         val schema = Notebook()
-        val schemaNames = finalized(schema)
+        val schemaToEntityName = finalized(schema)
 
-        val manifest = buildMemberManifest("Notebook", schema, schemaNames)
+        val manifest = buildMemberManifest("Notebook", schema, schemaToEntityName)
         val entries = manifest.snapshot()
         val byArtifact = entries.groupBy { it.artifact }.mapValues { (_, ms) -> ms.map { it.name }.toSet() }
 
@@ -143,9 +143,9 @@ class BuildMemberManifestTest {
     fun `schema with immutable field and FK exposes them correctly across artifacts`() {
         val author = Author()
         val article = Article()
-        val schemaNames = finalized(author, article)
+        val schemaToEntityName = finalized(author, article)
 
-        val manifest = buildMemberManifest("Article", article, schemaNames)
+        val manifest = buildMemberManifest("Article", article, schemaToEntityName)
         val byArtifact = manifest.snapshot().groupBy { it.artifact }
             .mapValues { (_, ms) -> ms.map { it.name }.toSet() }
 

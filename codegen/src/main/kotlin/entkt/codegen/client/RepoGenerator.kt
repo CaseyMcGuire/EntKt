@@ -67,20 +67,20 @@ internal class RepoGenerator(
 ) {
 
     fun generate(
-        schemaName: String,
+        entityName: String,
         schema: EntSchema,
-        schemaNames: Map<EntSchema, String> = emptyMap(),
+        schemaToEntityName: Map<EntSchema, String> = emptyMap(),
     ): FileSpec {
-        val className = "${schemaName}Repo"
-        val entityClass = ClassName(packageName, schemaName)
-        val createDraftClass = ClassName(packageName, "${schemaName}CreateDraft")
-        val updateDraftClass = ClassName(packageName, "${schemaName}UpdateDraft")
-        val entityDescriptorClass = ClassName(packageName, "${schemaName}Descriptor")
-        val queryClass = ClassName(packageName, "${schemaName}Query")
-        val indexesClass = ClassName(packageName, "${schemaName}Indexes")
-        val hooksType = entityHooksType(packageName, schemaName)
-        val privacyConfigType = entityPrivacyConfigType(packageName, schemaName, viewer)
-        val validationConfigType = entityValidationConfigType(packageName, schemaName)
+        val className = "${entityName}Repo"
+        val entityClass = ClassName(packageName, entityName)
+        val createDraftClass = ClassName(packageName, "${entityName}CreateDraft")
+        val updateDraftClass = ClassName(packageName, "${entityName}UpdateDraft")
+        val entityDescriptorClass = ClassName(packageName, "${entityName}Descriptor")
+        val queryClass = ClassName(packageName, "${entityName}Query")
+        val indexesClass = ClassName(packageName, "${entityName}Indexes")
+        val hooksType = entityHooksType(packageName, entityName)
+        val privacyConfigType = entityPrivacyConfigType(packageName, entityName, viewer)
+        val validationConfigType = entityValidationConfigType(packageName, entityName)
         val clientClass = ClassName(packageName, ENT_CLIENT_NAME)
         val ruleClientClass = ClassName(packageName, "ReadOnlyEntClient")
         val idType = schema.id.type.toTypeName()
@@ -99,10 +99,10 @@ internal class RepoGenerator(
                 add("driver = driver,\n")
                 add("mutationRuntime = client,\n")
                 add("loadPrivacyRules = configuredPrivacy.loadRules,\n")
-                add("createOperations = %L,\n", createOperationsExpression(schemaName))
-                add("updateOperation = %L,\n", updateOperationExpression(schemaName))
-                add("deleteOperation = %L,\n", deleteOperationExpression(schemaName, many = false))
-                add("deleteManyOperation = %L,\n", deleteOperationExpression(schemaName, many = true))
+                add("createOperations = %L,\n", createOperationsExpression(entityName))
+                add("updateOperation = %L,\n", updateOperationExpression(entityName))
+                add("deleteOperation = %L,\n", deleteOperationExpression(entityName, many = false))
+                add("deleteManyOperation = %L,\n", deleteOperationExpression(entityName, many = true))
                 add("defaultUpdateConsistency = client.defaultUpdateConsistency,\n")
                 add("defaultRelationshipLocking = client.defaultRelationshipLocking,\n")
                 repeat(3) { unindent() }
@@ -112,7 +112,7 @@ internal class RepoGenerator(
             // `evaluateLoadPrivacy(...)` through the
             // EntReadRuntime contract's `${prop}: ${Entity}ReadSurface`
             // accessor, which EntClient overrides with this repo.
-            addSuperinterface(ClassName(packageName, "${schemaName}ReadSurface"))
+            addSuperinterface(ClassName(packageName, "${entityName}ReadSurface"))
             primaryConstructor {
                 addModifiers(KModifier.INTERNAL)
                 parameter("driver", DRIVER)
@@ -138,8 +138,8 @@ internal class RepoGenerator(
             }
             // Index-helper namespace. Emitted only when the schema has at
             // least one eligible index (matching the conditional
-            // `${schemaName}Indexes` file).
-            if (indexHelperTree(schema, schemaNames) != null) {
+            // `${entityName}Indexes` file).
+            if (indexHelperTree(schema, schemaToEntityName) != null) {
                 addProperty(buildIndexesProperty(indexesClass, clientRef = "client"))
             }
             function("newQuery", queryClass) {
@@ -160,12 +160,12 @@ internal class RepoGenerator(
                     statement("return %T(id = id)", createDraftClass)
                 }
             }
-            addFunction(buildRequiredCreateEntry(schemaName, schema, schemaNames))
-            addFunction(buildWithTransaction(repositoryBase, schemaName, schema.clientName))
+            addFunction(buildRequiredCreateEntry(entityName, schema, schemaToEntityName))
+            addFunction(buildWithTransaction(repositoryBase, entityName, schema.clientName))
         }
 
         // The repo class implements the `@EntktInternal`-guarded
-        // `${schemaName}ReadSurface`; the file-level OptIn consumes the
+        // `${entityName}ReadSurface`; the file-level OptIn consumes the
         // requirement at the declaration site without propagating it to
         // application code using the repo.
         return kotlinFile(packageName, className) {
@@ -179,17 +179,17 @@ internal class RepoGenerator(
 
     /** Supply schema-required values, then delegate draft construction and execution binding. */
     private fun buildRequiredCreateEntry(
-        schemaName: String,
+        entityName: String,
         schema: EntSchema,
-        schemaNames: Map<EntSchema, String>,
+        schemaToEntityName: Map<EntSchema, String>,
     ): FunSpec {
-        val entityClass = ClassName(packageName, schemaName)
-        val draftClass = ClassName(packageName, "${schemaName}CreateDraft")
+        val entityClass = ClassName(packageName, entityName)
+        val draftClass = ClassName(packageName, "${entityName}CreateDraft")
         val explicitId = idStrategyName(schema) == "EXPLICIT"
         val requiredFields = scalarFields(schema)
             .filter { !it.nullable && it.default == null }
             .map { parameter(it.apiName, it.resolvedTypeName()) } +
-            computeEdgeFks(schema, schemaNames)
+            computeEdgeFks(schema, schemaToEntityName)
                 .filter { it.required && it.default == null }
                 .map { parameter(it.propertyName, it.idType.toTypeName()) }
 
@@ -234,12 +234,12 @@ internal class RepoGenerator(
         }
     }
 
-    private fun updateOperationExpression(schemaName: String): CodeBlock {
-        val adapterClass = ClassName(packageName, "${schemaName}UpdateAdapter")
+    private fun updateOperationExpression(entityName: String): CodeBlock {
+        val adapterClass = ClassName(packageName, "${entityName}UpdateAdapter")
         return codeBlock {
             add("%M(\n", BUILD_UPDATE_OPERATION)
             indent()
-            add("entity = %T,\n", ClassName(packageName, "${schemaName}Descriptor"))
+            add("entity = %T,\n", ClassName(packageName, "${entityName}Descriptor"))
             add("mutationRuntime = client,\n")
             add("privacy = configuredPrivacy,\n")
             add("validation = configuredValidation,\n")
@@ -252,11 +252,11 @@ internal class RepoGenerator(
         }
     }
 
-    private fun deleteOperationExpression(schemaName: String, many: Boolean): CodeBlock = codeBlock {
+    private fun deleteOperationExpression(entityName: String, many: Boolean): CodeBlock = codeBlock {
         add("%M(\n", if (many) BUILD_DELETE_MANY_MUTATION_OPERATION else BUILD_DELETE_MUTATION_OPERATION)
         indent()
-        add("entity = %T,\n", ClassName(packageName, "${schemaName}Descriptor"))
-        add("converter = %T,\n", ClassName(packageName, "${schemaName}DeleteConverter"))
+        add("entity = %T,\n", ClassName(packageName, "${entityName}Descriptor"))
+        add("converter = %T,\n", ClassName(packageName, "${entityName}DeleteConverter"))
         add("privacy = configuredPrivacy,\n")
         add("validation = configuredValidation,\n")
         if (many) {
@@ -270,10 +270,10 @@ internal class RepoGenerator(
     }
 
     /** One schema-specific transaction lookup shared by all inherited bulk terminals. */
-    private fun buildWithTransaction(repositoryBase: TypeName, schemaName: String, clientName: String): FunSpec {
+    private fun buildWithTransaction(repositoryBase: TypeName, entityName: String, clientName: String): FunSpec {
         // The type parameter must not shadow a type named in [repositoryBase].
         val names = NameAllocator()
-        names.newName(schemaName)
+        names.newName(entityName)
         names.newName(viewer.simpleName)
         val result = TypeVariableName(names.newName("Result"))
         return function("withTransaction", TRANSACTION_RESULT.parameterizedBy(result)) {
@@ -291,12 +291,12 @@ internal class RepoGenerator(
         }
     }
 
-    private fun createOperationsExpression(schemaName: String): CodeBlock = codeBlock {
+    private fun createOperationsExpression(entityName: String): CodeBlock = codeBlock {
         add("%M(\n", BUILD_CREATE_OPERATIONS)
         indent()
-        add("entity = %T,\n", ClassName(packageName, "${schemaName}Descriptor"))
+        add("entity = %T,\n", ClassName(packageName, "${entityName}Descriptor"))
         add("mutationRuntime = client,\n")
-        add("converter = %T(driver, client.hookClientScopeForInternalUse),\n", ClassName(packageName, "${schemaName}CreateConverter"))
+        add("converter = %T(driver, client.hookClientScopeForInternalUse),\n", ClassName(packageName, "${entityName}CreateConverter"))
         add("privacy = configuredPrivacy,\n")
         add("validation = configuredValidation,\n")
         add("beforeSave = configuredHooks.beforeSave.hooks,\n")

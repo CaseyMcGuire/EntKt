@@ -144,7 +144,7 @@ private fun isEqualityEligible(type: FieldType, storage: ColumnStorage?): Boolea
  */
 internal fun resolveIndexColumns(
     schema: EntSchema,
-    schemaNames: Map<EntSchema, String>,
+    schemaToEntityName: Map<EntSchema, String>,
 ): Map<String, ResolvedIndexColumn> {
     val map = LinkedHashMap<String, ResolvedIndexColumn>()
 
@@ -169,7 +169,7 @@ internal fun resolveIndexColumns(
         )
     }
 
-    for (fk in computeEdgeFks(schema, schemaNames)) {
+    for (fk in computeEdgeFks(schema, schemaToEntityName)) {
         map[fk.columnName] = ResolvedIndexColumn(
             columnName = fk.columnName,
             propertyName = fk.propertyName,
@@ -193,9 +193,9 @@ internal fun resolveIndexColumns(
  */
 internal fun eligibleResolvedIndexes(
     schema: EntSchema,
-    schemaNames: Map<EntSchema, String>,
+    schemaToEntityName: Map<EntSchema, String>,
 ): List<ResolvedIndex> {
-    val cols = resolveIndexColumns(schema, schemaNames)
+    val cols = resolveIndexColumns(schema, schemaToEntityName)
     val result = mutableListOf<ResolvedIndex>()
     val seen = mutableSetOf<Pair<List<String>, Boolean>>()
 
@@ -223,7 +223,7 @@ internal fun eligibleResolvedIndexes(
     }
 
     val table = schema.tableName
-    for (col in columnMetadataFor(schema, schemaNames)) {
+    for (col in columnMetadataFor(schema, schemaToEntityName)) {
         if (!col.unique || col.primaryKey) continue
         val rc = cols[col.name] ?: continue
         if (!rc.equalityEligible) continue
@@ -245,9 +245,9 @@ internal fun eligibleResolvedIndexes(
  */
 internal fun indexHelperTree(
     schema: EntSchema,
-    schemaNames: Map<EntSchema, String>,
+    schemaToEntityName: Map<EntSchema, String>,
 ): IndexPrefixNode? {
-    val indexes = eligibleResolvedIndexes(schema, schemaNames)
+    val indexes = eligibleResolvedIndexes(schema, schemaToEntityName)
     if (indexes.isEmpty()) return null
     val root = buildIndexNode(emptyList(), indexes)
     checkStageNameCollisions(root)
@@ -418,9 +418,9 @@ private fun helperPathsForIndex(index: ResolvedIndex): List<String> = buildList 
  */
 internal fun indexHelperPathsByName(
     schema: EntSchema,
-    schemaNames: Map<EntSchema, String>,
+    schemaToEntityName: Map<EntSchema, String>,
 ): Map<String, List<String>> =
-    eligibleResolvedIndexes(schema, schemaNames).associate { it.name to helperPathsForIndex(it) }
+    eligibleResolvedIndexes(schema, schemaToEntityName).associate { it.name to helperPathsForIndex(it) }
 
 /**
  * Emits the full or read-only indexes namespace: the staged, left-prefix
@@ -428,7 +428,7 @@ internal fun indexHelperPathsByName(
  *
  * The root class is the empty-prefix node and exposes one method per
  * valid first indexed column. Every deeper stage and every range-block
- * terminal is a class nested inside `${schemaName}Indexes` (so two
+ * terminal is a class nested inside `${entityName}Indexes` (so two
  * entities can't collide on a stage symbol in the flat generated
  * package — the same nesting precedent as the link-table edge mutators).
  *
@@ -447,16 +447,16 @@ internal class IndexHelperGenerator(
 ) {
     private val viewerContext = viewerContextType(viewer)
     fun generate(
-        schemaName: String,
+        entityName: String,
         schema: EntSchema,
-        schemaNames: Map<EntSchema, String> = emptyMap(),
+        schemaToEntityName: Map<EntSchema, String> = emptyMap(),
     ): FileSpec? {
-        val root = indexHelperTree(schema, schemaNames) ?: return null
-        val namedIndexes = eligibleResolvedIndexes(schema, schemaNames).filter { it.declarationName != null }
+        val root = indexHelperTree(schema, schemaToEntityName) ?: return null
+        val namedIndexes = eligibleResolvedIndexes(schema, schemaToEntityName).filter { it.declarationName != null }
 
-        val entityClass = ClassName(packageName, schemaName)
-        val queryClass = surface.queryClass(packageName, schemaName)
-        val indexesClass = surface.indexesClass(packageName, schemaName)
+        val entityClass = ClassName(packageName, entityName)
+        val queryClass = surface.queryClass(packageName, entityName)
+        val indexesClass = surface.indexesClass(packageName, entityName)
         val clientClass = ClassName(packageName, ENT_READ_RUNTIME_NAME)
         val emitter = Emitter(entityClass, queryClass, indexesClass, clientClass)
 

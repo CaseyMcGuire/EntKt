@@ -37,9 +37,9 @@ object SchemaInspector {
                     validation.errors.joinToString("\n") { "  - $it" },
             )
         }
-        val schemaNames = schemas.associate { it to it.entityName }
+        val schemaToEntityName = schemas.associate { it to it.entityName }
         val explainedSchemas = schemas.map { schema ->
-            explainSchema(schema.entityName, schema, schemaNames)
+            explainSchema(schema.entityName, schema, schemaToEntityName)
         }
         return ExplainedSchemaGraph(explainedSchemas)
     }
@@ -53,7 +53,7 @@ object SchemaInspector {
         if (filter.isNullOrBlank()) return graph
         val lower = filter.lowercase()
         val filtered = graph.schemas.filter {
-            it.schemaName.lowercase().contains(lower) ||
+            it.entityName.lowercase().contains(lower) ||
                 it.tableName.lowercase().contains(lower)
         }
         return ExplainedSchemaGraph(filtered)
@@ -85,9 +85,9 @@ object SchemaInspector {
     }
 
     private fun explainSchema(
-        name: String,
+        entityName: String,
         schema: EntSchema,
-        schemaNames: Map<EntSchema, String>,
+        schemaToEntityName: Map<EntSchema, String>,
     ): ExplainedSchema {
         val id = ExplainedId(
             type = schema.id.type,
@@ -97,7 +97,7 @@ object SchemaInspector {
         // Use the resolved column metadata so that edge-driven modifiers
         // (e.g. belongsTo().field(handle).uniqueIndex()) are reflected on the
         // backing field rather than only on the raw field declaration.
-        val columns = columnMetadataFor(schema, schemaNames)
+        val columns = columnMetadataFor(schema, schemaToEntityName)
         val columnByName = columns.associateBy { it.name }
 
         val fields = schema.fields().map { field ->
@@ -115,12 +115,12 @@ object SchemaInspector {
             )
         }
 
-        val foreignKeys = buildForeignKeys(schema, schemaNames)
-        val edges = buildEdges(schema, schemaNames)
-        val indexes = buildIndexes(schema, schemaNames)
+        val foreignKeys = buildForeignKeys(schema, schemaToEntityName)
+        val edges = buildEdges(schema, schemaToEntityName)
+        val indexes = buildIndexes(schema, schemaToEntityName)
 
         return ExplainedSchema(
-            schemaName = name,
+            entityName = entityName,
             clientName = schema.clientName,
             tableName = schema.tableName,
             id = id,
@@ -137,7 +137,7 @@ object SchemaInspector {
      */
     private fun buildForeignKeys(
         schema: EntSchema,
-        schemaNames: Map<EntSchema, String>,
+        schemaToEntityName: Map<EntSchema, String>,
     ): List<ExplainedForeignKey> {
         return schema.edges().mapNotNull { edge ->
             val bt = edge.kind as? EdgeKind.BelongsTo ?: return@mapNotNull null
@@ -153,7 +153,7 @@ object SchemaInspector {
             val effectiveOnUpdate = bt.onUpdate ?: OnUpdate.NO_ACTION
             ExplainedForeignKey(
                 column = fkColumn,
-                propertyName = computeEdgeFks(schema, schemaNames)
+                propertyName = computeEdgeFks(schema, schemaToEntityName)
                     .first { it.edgeName == edge.name }.propertyName,
                 targetTable = edge.target.tableName,
                 targetColumn = "id",
@@ -169,10 +169,10 @@ object SchemaInspector {
 
     private fun buildEdges(
         schema: EntSchema,
-        schemaNames: Map<EntSchema, String>,
+        schemaToEntityName: Map<EntSchema, String>,
     ): List<ExplainedEdge> {
         return schema.edges().map { edge ->
-            val targetName = schemaNames.getValue(edge.target)
+            val targetName = schemaToEntityName.getValue(edge.target)
             when (val kind = edge.kind) {
                 is EdgeKind.BelongsTo -> {
                     val fkColumn = kind.column
@@ -259,13 +259,13 @@ object SchemaInspector {
 
     private fun buildIndexes(
         schema: EntSchema,
-        schemaNames: Map<EntSchema, String>,
+        schemaToEntityName: Map<EntSchema, String>,
     ): List<ExplainedIndex> {
-        val idxColMap = indexableColumnMap(schema, schemaNames)
+        val idxColMap = indexableColumnMap(schema, schemaToEntityName)
         // Generated helper access paths keyed by raw (pre-normalization)
         // index name, so explain output can advertise the index-helper
         // surface. Empty for ineligible indexes.
-        val helperPaths = indexHelperPathsByName(schema, schemaNames)
+        val helperPaths = indexHelperPathsByName(schema, schemaToEntityName)
         val explicit = schema.indexes().map { idx ->
             ExplainedIndex(
                 name = normalizeIdentifier(idx.name),
@@ -280,7 +280,7 @@ object SchemaInspector {
         // for every non-PK unique column. Include these so the explain output
         // shows all indexes that will actually be emitted.
         val table = schema.tableName
-        val columns = columnMetadataFor(schema, schemaNames)
+        val columns = columnMetadataFor(schema, schemaToEntityName)
         val synthesized = columns
             .filter { it.unique && !it.primaryKey }
             .map { col ->
@@ -300,7 +300,7 @@ object SchemaInspector {
 
     private fun renderSchemaText(schema: ExplainedSchema): String {
         val sb = StringBuilder()
-        sb.appendLine("Schema: ${schema.schemaName}")
+        sb.appendLine("Schema: ${schema.entityName}")
         sb.appendLine("Client: ${schema.clientName}")
         sb.appendLine("Table: ${schema.tableName}")
         sb.appendLine("Id: ${schema.id.type} (${schema.id.strategy})")
@@ -443,7 +443,7 @@ object SchemaInspector {
 
     private fun renderSchemaJson(sb: StringBuilder, schema: ExplainedSchema, indent: String) {
         sb.appendLine("$indent{")
-        sb.appendLine("$indent  \"schemaName\": ${jsonString(schema.schemaName)},")
+        sb.appendLine("$indent  \"entityName\": ${jsonString(schema.entityName)},")
         sb.appendLine("$indent  \"clientName\": ${jsonString(schema.clientName)},")
         sb.appendLine("$indent  \"tableName\": ${jsonString(schema.tableName)},")
         sb.appendLine("$indent  \"id\": { \"type\": ${jsonString(schema.id.type.name)}, \"strategy\": ${jsonString(schema.id.strategy)} },")

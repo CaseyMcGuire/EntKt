@@ -64,20 +64,20 @@ internal class EntExplorerGenerator(
 ) {
     private val viewerContext = viewerContextType(viewer)
 
-    fun generate(schemas: List<EntSchema>, schemaNames: Map<EntSchema, String>): List<FileSpec> {
-        val files = schemas.map { generateAdapter(it, schemaNames) }
+    fun generate(schemas: List<EntSchema>, schemaToEntityName: Map<EntSchema, String>): List<FileSpec> {
+        val files = schemas.map { generateAdapter(it, schemaToEntityName) }
         return files + generateRegistry(schemas)
     }
 
 
-    private fun generateAdapter(schema: EntSchema, schemaNames: Map<EntSchema, String>): FileSpec {
-        val name = schema.entityName
-        val entityClass = ClassName(packageName, name)
+    private fun generateAdapter(schema: EntSchema, schemaToEntityName: Map<EntSchema, String>): FileSpec {
+        val entityName = schema.entityName
+        val entityClass = ClassName(packageName, entityName)
         val clientClass = ClassName(packageName, "EntClient")
-        val objectName = "${name}ExplorerEntity"
+        val objectName = "${entityName}ExplorerEntity"
         val repoProp = schema.clientName
 
-        val columns = columnMetadataFor(schema, schemaNames)
+        val columns = columnMetadataFor(schema, schemaToEntityName)
 
         val type = objectType(objectName) {
             addSuperinterface(EXPLORER_ENTITY.parameterizedBy(viewer, clientClass))
@@ -87,7 +87,7 @@ internal class EntExplorerGenerator(
             }
             property("displayName", String::class.asTypeName()) {
                 addModifiers(KModifier.OVERRIDE)
-                initializer("%S", name)
+                initializer("%S", entityName)
             }
             // The explorer route is the schema's declared client name.
             property("routeName", String::class.asTypeName()) {
@@ -95,7 +95,7 @@ internal class EntExplorerGenerator(
                 initializer("%S", schema.clientName)
             }
             addProperty(buildColumnsProperty(columns, schema))
-            addProperty(buildEdgesProperty(schema, schemaNames))
+            addProperty(buildEdgesProperty(schema, schemaToEntityName))
                 property(
                 "columnsByName",
                 ClassName("kotlin.collections", "Map").parameterizedBy(
@@ -108,7 +108,7 @@ internal class EntExplorerGenerator(
             addProperty(buildEnumNamesProperty(schema))
             addFunction(buildListFunction(schema, clientClass, entityClass, repoProp))
             addFunction(buildGetFunction(schema, clientClass, entityClass, repoProp))
-            addFunction(buildToRowFunction(schema, entityClass, schemaNames))
+            addFunction(buildToRowFunction(schema, entityClass, schemaToEntityName))
             addFunction(buildPredicateFunction(entityClass))
         }
 
@@ -168,9 +168,9 @@ internal class EntExplorerGenerator(
         else -> true
     }
 
-    private fun buildEdgesProperty(schema: EntSchema, schemaNames: Map<EntSchema, String>): PropertySpec {
+    private fun buildEdgesProperty(schema: EntSchema, schemaToEntityName: Map<EntSchema, String>): PropertySpec {
         val entries = schema.edges().map { edge ->
-            val targetName = schemaNames[edge.target]
+            val targetName = schemaToEntityName[edge.target]
             // Route to the target's declared client name, so explorer links
             // agree with the routes those entities register under.
             val targetRoute = targetName?.let { edge.target.clientName }
@@ -324,11 +324,11 @@ internal class EntExplorerGenerator(
     private fun buildToRowFunction(
         schema: EntSchema,
         entityClass: ClassName,
-        schemaNames: Map<EntSchema, String>,
+        schemaToEntityName: Map<EntSchema, String>,
     ): FunSpec {
-        val columns = columnMetadataFor(schema, schemaNames)
+        val columns = columnMetadataFor(schema, schemaToEntityName)
         val fieldsByColumn = schema.fields().associateBy { it.columnName }
-        val fkByColumn = computeEdgeFks(schema, schemaNames).associateBy { it.columnName }
+        val fkByColumn = computeEdgeFks(schema, schemaToEntityName).associateBy { it.columnName }
 
         val values = columns.map { col ->
             if (col.sensitive) {

@@ -279,26 +279,26 @@ class QueryGeneratorTest {
     }
 
     @Test
-    fun `does not emit traversal when schemaNames is empty`() {
-        // User declares `hasMany<Car>()`, but without a schemaNames map
+    fun `does not emit traversal when schemaToEntityName is empty`() {
+        // User declares `hasMany<Car>()`, but without a schemaToEntityName map
         // we can't resolve the target's class name -> no traversal method.
         val user = User()
         finalize(user, Car())
         val output = generator.generate("User", user).toString()
 
         assert(!output.contains("queryCars")) {
-            "Without schemaNames, traversal should be skipped\n$output"
+            "Without schemaToEntityName, traversal should be skipped\n$output"
         }
     }
 
     @Test
-    fun `does not emit edge loading machinery when schemaNames is empty`() {
+    fun `does not emit edge loading machinery when schemaToEntityName is empty`() {
         val user = User()
         finalize(user, Car())
         val output = generator.generate("User", user).toString()
 
         assert(!output.contains("loadCars")) {
-            "Without schemaNames, load{Edge} should be skipped\n$output"
+            "Without schemaToEntityName, load{Edge} should be skipped\n$output"
         }
         assert(!output.contains("internal fun loadEdges(")) {
             "selected graph execution belongs to the runtime loader\n$output"
@@ -344,7 +344,7 @@ class QueryGeneratorTest {
     fun `no selected-edge guard is emitted for queries without load-capable edges`() {
         val car = Car()
         finalize(car, User())
-        // Empty schemaNames: no edge is codegen-visible, so no edge
+        // Empty schemaToEntityName: no edge is codegen-visible, so no edge
         // can be selected and the guards would be dead weight.
         val output = generator.generate("Car", car).toString()
 

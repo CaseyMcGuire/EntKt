@@ -30,9 +30,9 @@ internal class ValidationGenerator(
 ) {
 
     fun generate(
-        schemaName: String,
+        entityName: String,
         schema: EntSchema,
-        schemaNames: Map<EntSchema, String> = emptyMap(),
+        schemaToEntityName: Map<EntSchema, String> = emptyMap(),
     ): FileSpec {
         // The shared ValidationRuleContext exposes the stable read-only client,
         // not the full EntClient — validator writes are compile errors,
@@ -42,14 +42,14 @@ internal class ValidationGenerator(
         // type makes the privacy-bypass read posture visible in helper
         // signatures.
         val clientClass = ClassName(packageName, "ReadOnlyEntClient")
-        val configType = entityValidationConfigType(packageName, schemaName)
-        val scopeClass = ClassName(packageName, "${schemaName}ValidationScope")
+        val configType = entityValidationConfigType(packageName, entityName)
+        val scopeClass = ClassName(packageName, "${entityName}ValidationScope")
 
-        val candidateClass = ClassName(packageName, "${schemaName}WriteCandidate")
-        val updateInput = ClassName(packageName, "${schemaName}UpdateRuleInput")
-        val deleteInput = ClassName(packageName, "${schemaName}DeleteRuleInput")
+        val candidateClass = ClassName(packageName, "${entityName}WriteCandidate")
+        val updateInput = ClassName(packageName, "${entityName}UpdateRuleInput")
+        val deleteInput = ClassName(packageName, "${entityName}DeleteRuleInput")
 
-        return kotlinFile(packageName, "${schemaName}Validation") {
+        return kotlinFile(packageName, "${entityName}Validation") {
             addType(
                 buildValidationScope(
                     scopeClass,

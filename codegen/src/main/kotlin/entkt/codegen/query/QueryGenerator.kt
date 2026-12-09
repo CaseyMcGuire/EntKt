@@ -31,13 +31,13 @@ internal class QueryGenerator(
     private val surface: QuerySurface = QuerySurface.Full,
 ) {
     fun generate(
-        schemaName: String,
+        entityName: String,
         schema: EntSchema,
-        schemaNames: Map<EntSchema, String> = emptyMap(),
+        schemaToEntityName: Map<EntSchema, String> = emptyMap(),
     ): FileSpec {
-        val resolved = resolveQuerySchema(packageName, schemaName, schema, schemaNames, surface)
+        val resolved = resolveQuerySchema(packageName, entityName, schema, schemaToEntityName, surface)
         val queryClass = resolved.queryClass
-        val scopeClass = ClassName(packageName, "${schemaName}QueryScope")
+        val scopeClass = ClassName(packageName, "${entityName}QueryScope")
         val clientClass = ClassName(packageName, "EntReadRuntime").copy(nullable = true)
         val descriptionType = ENTITY_QUERY.parameterizedBy(resolved.entityClass)
         val type = classType(queryClass) {

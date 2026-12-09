@@ -35,12 +35,12 @@ internal class MutationGenerator(
 ) {
     private val viewerContext = viewerContextType(viewer)
     fun generate(
-        schemaName: String,
+        entityName: String,
         schema: EntSchema,
-        schemaNames: Map<EntSchema, String> = emptyMap(),
+        schemaToEntityName: Map<EntSchema, String> = emptyMap(),
     ): List<FileSpec> {
         val fields = scalarFields(schema)
-        val edgeFks = computeEdgeFks(schema, schemaNames)
+        val edgeFks = computeEdgeFks(schema, schemaToEntityName)
         val mutableAssignments = buildList {
             fields.filterNot { it.immutable }.forEach { field ->
                 add(
@@ -82,10 +82,10 @@ internal class MutationGenerator(
             }
         }
 
-        val beforeSaveClass = ClassName(packageName, "${schemaName}BeforeSaveState")
-        val beforeCreateClass = ClassName(packageName, "${schemaName}BeforeCreateState")
-        val beforeUpdateClass = ClassName(packageName, "${schemaName}BeforeUpdateState")
-        val entityClass = ClassName(packageName, schemaName)
+        val beforeSaveClass = ClassName(packageName, "${entityName}BeforeSaveState")
+        val beforeCreateClass = ClassName(packageName, "${entityName}BeforeCreateState")
+        val beforeUpdateClass = ClassName(packageName, "${entityName}BeforeUpdateState")
+        val entityClass = ClassName(packageName, entityName)
 
         return listOf(
             stateFile(
@@ -112,7 +112,7 @@ internal class MutationGenerator(
                     StateProperty("before", entityClass),
                     StateProperty(
                         "pendingEdges",
-                        ClassName(packageName, "${schemaName}PendingEdgeOps"),
+                        ClassName(packageName, "${entityName}PendingEdgeOps"),
                     ),
                 ),
                 assignments = mutableAssignments,

@@ -323,13 +323,13 @@ class EntityGeneratorTest {
 
     @Test
     fun `emits an EdgeRef on the companion for each declared edge`() {
-        // User has `hasMany<Car>()` — needs the schemaNames map so the
+        // User has `hasMany<Car>()` — needs the schemaToEntityName map so the
         // generator can resolve the target's class names.
         val user = User()
         val car = Car()
         finalize(user, car)
-        val schemaNames = mapOf<EntSchema, String>(user to "User", car to "Car")
-        val output = generator.generate("User", user, schemaNames).toString().replace("\\s+".toRegex(), " ")
+        val schemaToEntityName = mapOf<EntSchema, String>(user to "User", car to "Car")
+        val output = generator.generate("User", user, schemaToEntityName).toString().replace("\\s+".toRegex(), " ")
 
         assert(output.contains("import entkt.query.EdgeRef")) {
             "Should import EdgeRef\n$output"
@@ -387,7 +387,7 @@ class EntityGeneratorTest {
         val output = generator.generate("User", user).toString()
 
         assert(!output.contains("EdgeRef")) {
-            "Should not emit EdgeRef without schemaNames\n$output"
+            "Should not emit EdgeRef without schemaToEntityName\n$output"
         }
     }
 
@@ -396,8 +396,8 @@ class EntityGeneratorTest {
         val user = User()
         val car = Car()
         finalize(user, car)
-        val schemaNames = mapOf<EntSchema, String>(user to "User", car to "Car")
-        val output = generator.generate("User", user, schemaNames).toString()
+        val schemaToEntityName = mapOf<EntSchema, String>(user to "User", car to "Car")
+        val output = generator.generate("User", user, schemaToEntityName).toString()
 
         assert(output.contains("data class Edges")) {
             "Should generate inner Edges data class\n$output"
@@ -412,8 +412,8 @@ class EntityGeneratorTest {
         val user = User()
         val car = Car()
         finalize(user, car)
-        val schemaNames = mapOf<EntSchema, String>(user to "User", car to "Car")
-        val output = generator.generate("User", user, schemaNames).toString()
+        val schemaToEntityName = mapOf<EntSchema, String>(user to "User", car to "Car")
+        val output = generator.generate("User", user, schemaToEntityName).toString()
 
         assert(output.contains("val cars: EdgeState<List<Car>> = EdgeState.Unloaded")) {
             "To-many edge should produce an EdgeState list property defaulting to Unloaded\n$output"
@@ -494,8 +494,8 @@ class EntityGeneratorTest {
         val user = User()
         val car = Car()
         finalize(user, car)
-        val schemaNames = mapOf<EntSchema, String>(user to "User", car to "Car")
-        val output = generator.generate("User", user, schemaNames).toString()
+        val schemaToEntityName = mapOf<EntSchema, String>(user to "User", car to "Car")
+        val output = generator.generate("User", user, schemaToEntityName).toString()
 
         val fromRowBlock = output.substringAfter("fun fromRow").substringBefore("}")
         assert(!fromRowBlock.contains("edges")) {
@@ -508,9 +508,9 @@ class EntityGeneratorTest {
         val parent = IdxParentSchema()
         val child = IdxChildSchema()
         finalize(parent, child)
-        val schemaNames = mapOf<EntSchema, String>(parent to "Parent", child to "Child")
+        val schemaToEntityName = mapOf<EntSchema, String>(parent to "Parent", child to "Child")
         // Should not throw — author_id is a synthesized edge FK column
-        val output = generator.generate("Child", child, schemaNames).toString()
+        val output = generator.generate("Child", child, schemaToEntityName).toString()
         assert(output.contains("IndexMetadata(columnNames = listOf(\"author_id\")")) {
             "Should emit IndexMetadata for the .fk index on synthesized FK column\n$output"
         }
@@ -526,9 +526,9 @@ class EntityGeneratorTest {
         val parent = CollisionParentSchema()
         val child = CollisionChildSchema()
         finalize(parent, child)
-        val schemaNames = mapOf<EntSchema, String>(parent to "Parent", child to "Child")
+        val schemaToEntityName = mapOf<EntSchema, String>(parent to "Parent", child to "Child")
         val error = kotlin.test.assertFailsWith<IllegalStateException> {
-            generator.generate("Child", child, schemaNames)
+            generator.generate("Child", child, schemaToEntityName)
         }
         assert(error.message!!.contains("owner_id")) {
             "Error should mention the colliding column\n${error.message}"
@@ -589,8 +589,8 @@ class EntityGeneratorTest {
         val author = CommentAuthorSchema()
         val post = CommentPostSchema()
         finalize(author, post)
-        val schemaNames = mapOf<EntSchema, String>(author to "Author", post to "Post")
-        val output = generator.generate("Author", author, schemaNames).toString()
+        val schemaToEntityName = mapOf<EntSchema, String>(author to "Author", post to "Post")
+        val output = generator.generate("Author", author, schemaToEntityName).toString()
 
         assert(output.contains("All posts authored by this user")) {
             "Should emit edge comment as KDoc\n$output"
@@ -630,8 +630,8 @@ class EntityGeneratorTest {
         val target = EdgeCommentTargetSchema()
         val source = EdgeCommentSourceSchema()
         finalize(source, target)
-        val schemaNames = mapOf<EntSchema, String>(source to "Post", target to "Author")
-        val output = generator.generate("Post", source, schemaNames).toString()
+        val schemaToEntityName = mapOf<EntSchema, String>(source to "Post", target to "Author")
+        val output = generator.generate("Post", source, schemaToEntityName).toString()
 
         assert(output.contains("""comment = "The author of this post"""")) {
             "EdgeMetadata should carry edge comment\n$output"

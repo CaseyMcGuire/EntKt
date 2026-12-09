@@ -97,7 +97,7 @@ internal fun assignedFieldName(propertyName: String): String = "_${propertyName}
  */
 fun computeEdgeFks(
     schema: EntSchema,
-    schemaNames: Map<EntSchema, String>,
+    schemaToEntityName: Map<EntSchema, String>,
 ): List<EdgeFk> {
     // Look up backing fields by name so field-backed FKs can carry the
     // backing field's `.default(...)` value into the EdgeFk metadata.
@@ -107,7 +107,7 @@ fun computeEdgeFks(
         .filter { it.kind is EdgeKind.BelongsTo }
         .mapNotNull { edge ->
             val belongsTo = edge.kind as EdgeKind.BelongsTo
-            val targetName = schemaNames[edge.target] ?: return@mapNotNull null
+            val targetName = schemaToEntityName[edge.target] ?: return@mapNotNull null
             val backingColumn = belongsTo.field
             if (backingColumn != null) {
                 val backingField = fieldsByName[backingColumn]

@@ -123,7 +123,7 @@ internal fun recordAndReturnFailure(exceptionExpr: CodeBlock): CodeBlock =
  */
 internal fun privacyDeniedFailure(
     writeStateExpr: CodeBlock,
-    schemaName: String,
+    entityName: String,
     operationName: String,
     entityKeyExpr: CodeBlock,
     reasonExpr: String,
@@ -134,7 +134,7 @@ internal fun privacyDeniedFailure(
                 codeBlock {
                     add("%T(", ENT_MUTATION_PRIVACY_DENIED_EXCEPTION)
                     add(writeStateExpr)
-                    add(", %S, %T.%L, ", schemaName, MUTATION_ENT_OPERATION, operationName)
+                    add(", %S, %T.%L, ", entityName, MUTATION_ENT_OPERATION, operationName)
                     add(entityKeyExpr)
                     add(", %L)", reasonExpr)
                 },
@@ -147,18 +147,18 @@ internal class CreateGenerator(
 ) {
 
     fun generate(
-        schemaName: String,
+        entityName: String,
         schema: EntSchema,
-        schemaNames: Map<EntSchema, String> = emptyMap(),
+        schemaToEntityName: Map<EntSchema, String> = emptyMap(),
     ): FileSpec {
-        val className = "${schemaName}CreateDraft"
+        val className = "${entityName}CreateDraft"
         // Backing FK columns are emitted via `edgeFks` so their generated
         // API name and assignment token come from the relationship. Don't
         // double-emit them as scalar fields.
         val allFields = scalarFields(schema)
-        val edgeFks = computeEdgeFks(schema, schemaNames)
+        val edgeFks = computeEdgeFks(schema, schemaToEntityName)
 
-        val entityClass = ClassName(packageName, schemaName)
+        val entityClass = ClassName(packageName, entityName)
         val idStrategy = idStrategyName(schema)
         val idType = schema.id.type.toTypeName()
 
@@ -267,13 +267,13 @@ internal class CreateGenerator(
 
     /** Describe required inputs in the final before-create hook state. */
     fun buildRequiredInputViolationsFunction(
-        schemaName: String,
+        entityName: String,
         schema: EntSchema,
-        schemaNames: Map<EntSchema, String>,
+        schemaToEntityName: Map<EntSchema, String>,
     ): FunSpec {
-        val stateClass = ClassName(packageName, "${schemaName}BeforeCreateState")
+        val stateClass = ClassName(packageName, "${entityName}BeforeCreateState")
         val allFields = scalarFields(schema)
-        val edgeFks = computeEdgeFks(schema, schemaNames)
+        val edgeFks = computeEdgeFks(schema, schemaToEntityName)
         return function(
             "requiredInputViolations",
             returnType = List::class.asClassName().parameterizedBy(MUTATION_VALIDATION_VIOLATION),
@@ -314,15 +314,15 @@ internal class CreateGenerator(
 
     /** Resolve final hook fields directly; the original draft supplies only an explicit ID. */
     fun buildResolveFunction(
-        schemaName: String,
+        entityName: String,
         schema: EntSchema,
-        schemaNames: Map<EntSchema, String>,
+        schemaToEntityName: Map<EntSchema, String>,
     ): FunSpec {
-        val draftClass = ClassName(packageName, "${schemaName}CreateDraft")
-        val stateClass = ClassName(packageName, "${schemaName}BeforeCreateState")
-        val candidateClass = ClassName(packageName, "${schemaName}WriteCandidate")
+        val draftClass = ClassName(packageName, "${entityName}CreateDraft")
+        val stateClass = ClassName(packageName, "${entityName}BeforeCreateState")
+        val candidateClass = ClassName(packageName, "${entityName}WriteCandidate")
         val allFields = scalarFields(schema)
-        val edgeFks = computeEdgeFks(schema, schemaNames)
+        val edgeFks = computeEdgeFks(schema, schemaToEntityName)
         return function(
             "resolve",
             returnType = PREPARED_CREATE.parameterizedBy(candidateClass),
@@ -330,7 +330,7 @@ internal class CreateGenerator(
             addModifiers(KModifier.OVERRIDE)
             parameter("originalDraft", draftClass)
             parameter("state", stateClass)
-            emitResolvedCreate(this, schemaName, schema, allFields, edgeFks)
+            emitResolvedCreate(this, entityName, schema, allFields, edgeFks)
             val candidateArgs = buildCandidateArgs(allFields, edgeFks)
             addStatement("val candidate = %T(${candidateArgs.joinToString(", ")})", candidateClass)
             addCode(codeBlock {
@@ -344,10 +344,10 @@ internal class CreateGenerator(
 
     /** Check storage shape on the stable resolved candidate; policy rules own field validation. */
     fun buildCreateFieldViolationsFunction(
-        schemaName: String,
+        entityName: String,
         schema: EntSchema,
     ): FunSpec {
-        val candidateClass = ClassName(packageName, "${schemaName}WriteCandidate")
+        val candidateClass = ClassName(packageName, "${entityName}WriteCandidate")
         val allFields = scalarFields(schema)
         return function(
             "fieldViolations",
@@ -397,7 +397,7 @@ internal class CreateGenerator(
      */
     private fun emitResolvedCreate(
         builder: FunSpec.Builder,
-        schemaName: String,
+        entityName: String,
         schema: EntSchema,
         allFields: List<Field>,
         edgeFks: List<EdgeFk>,
@@ -481,7 +481,7 @@ internal class CreateGenerator(
         // Privacy and validation rules must treat it as read-only.
         // A callback that retained the caller's original JSON graph
         // therefore cannot change a later rule's input or the pending write.
-        val entityClass = ClassName(packageName, schemaName)
+        val entityClass = ClassName(packageName, entityName)
         for (field in allFields) {
             if (field.type != FieldType.JSON) {
                 continue

@@ -20,13 +20,13 @@ private val DELETE_MUTATION_CONVERTER =
 /** Map loaded entities to DELETE rule candidates without repository callbacks. */
 internal class DeleteConverterGenerator(private val packageName: String) {
     fun generate(
-        schemaName: String,
+        entityName: String,
         schema: EntSchema,
-        schemaNames: Map<EntSchema, String> = emptyMap(),
+        schemaToEntityName: Map<EntSchema, String> = emptyMap(),
     ): FileSpec {
-        val className = "${schemaName}DeleteConverter"
-        val entityClass = ClassName(packageName, schemaName)
-        val candidateClass = ClassName(packageName, "${schemaName}WriteCandidate")
+        val className = "${entityName}DeleteConverter"
+        val entityClass = ClassName(packageName, entityName)
+        val candidateClass = ClassName(packageName, "${entityName}WriteCandidate")
         val typeSpec = objectType(className) {
             addModifiers(KModifier.INTERNAL)
             addAnnotation(ENTKT_INTERNAL)
@@ -40,7 +40,7 @@ internal class DeleteConverterGenerator(private val packageName: String) {
                     for (field in scalarFields(schema)) {
                         add("%L = entity.%L,\n", field.apiName, field.apiName)
                     }
-                    for (fk in computeEdgeFks(schema, schemaNames)) {
+                    for (fk in computeEdgeFks(schema, schemaToEntityName)) {
                         add("%L = entity.%L,\n", fk.propertyName, fk.propertyName)
                     }
                     unindent()

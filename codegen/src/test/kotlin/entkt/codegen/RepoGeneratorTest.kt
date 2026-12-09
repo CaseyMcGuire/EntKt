@@ -488,8 +488,8 @@ class RepoGeneratorTest {
         val session = Session()
         finalize(car, User(), session)
 
-        for ((schemaName, schema) in listOf("Car" to car, "Session" to session)) {
-            val output = generator.generate(schemaName, schema).toString()
+        for ((entityName, schema) in listOf("Car" to car, "Session" to session)) {
+            val output = generator.generate(entityName, schema).toString()
             for (runtimeOwned in listOf(
                 "driver.byId(",
                 "driver.query(",
@@ -515,7 +515,7 @@ class RepoGeneratorTest {
                 "catch (",
             )) {
                 assert(!output.contains(runtimeOwned)) {
-                    "Runtime-owned operation '$runtimeOwned' must not be generated in $schemaName repository\n$output"
+                    "Runtime-owned operation '$runtimeOwned' must not be generated in $entityName repository\n$output"
                 }
             }
             for (factory in listOf(

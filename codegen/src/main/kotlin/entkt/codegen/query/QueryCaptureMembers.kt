@@ -48,7 +48,7 @@ internal fun buildEntityDescriptor(resolved: ResolvedQuerySchema): TypeSpec {
         )
         property("entityName", String::class.asClassName()) {
             addModifiers(KModifier.OVERRIDE)
-            initializer("%S", resolved.schemaName)
+            initializer("%S", resolved.entityName)
         }
         property("clientName", String::class.asClassName()) {
             addModifiers(KModifier.OVERRIDE)
@@ -190,7 +190,7 @@ private fun edgeStorageInitializer(
             val foreignKey = resolved.edgeFks.singleOrNull { it.columnName == join.sourceColumn }
                 ?: error(
                     "Edge '${edge.publicName}' references source column '${join.sourceColumn}', " +
-                        "which has no generated FK property on '${resolved.schemaName}'.",
+                        "which has no generated FK property on '${resolved.entityName}'.",
                 )
             CodeBlock.of(
                 "%T.ForeignKeyOnSource<%T, %T, %T>(sourceColumn = %S, targetColumn = %S, sourceForeignKey = { it.%L }, targetKey = { it.id })",

@@ -78,7 +78,7 @@ internal class ReadClientGenerator(
 
     fun generate(
         schemas: List<EntSchema>,
-        schemaNames: Map<EntSchema, String>,
+        schemaToEntityName: Map<EntSchema, String>,
     ): FileSpec {
         // Same accessor/parameter order as EntClient's repo properties and
         // ReadOnlyEntClientImpl's positional host arguments.
@@ -98,7 +98,7 @@ internal class ReadClientGenerator(
             )
 
             for (schema in schemas) {
-                addType(buildReadRepo(schema, schemaNames))
+                addType(buildReadRepo(schema, schemaToEntityName))
             }
             addType(buildClientInterface(sorted))
             addType(buildClientImpl(sorted))
@@ -107,16 +107,16 @@ internal class ReadClientGenerator(
 
     private fun buildReadRepo(
         schema: EntSchema,
-        schemaNames: Map<EntSchema, String>,
+        schemaToEntityName: Map<EntSchema, String>,
     ): TypeSpec {
-        val schemaName = schema.entityName
-        val entityClass = ClassName(packageName, schemaName)
-        val queryClass = QuerySurface.ReadOnly.queryClass(packageName, schemaName)
-        val indexesClass = QuerySurface.ReadOnly.indexesClass(packageName, schemaName)
-        val readSurfaceClass = ClassName(packageName, "${schemaName}ReadSurface")
+        val entityName = schema.entityName
+        val entityClass = ClassName(packageName, entityName)
+        val queryClass = QuerySurface.ReadOnly.queryClass(packageName, entityName)
+        val indexesClass = QuerySurface.ReadOnly.indexesClass(packageName, entityName)
+        val readSurfaceClass = ClassName(packageName, "${entityName}ReadSurface")
         val idType = schema.id.type.toTypeName()
 
-        return classType("${schemaName}ReadRepo") {
+        return classType("${entityName}ReadRepo") {
             addSuperinterface(readSurfaceClass)
             primaryConstructor {
                 addAnnotation(ENTKT_INTERNAL)
@@ -133,7 +133,7 @@ internal class ReadClientGenerator(
                 // LOAD-privacy delegation target. The narrow type keeps the
                 // no-writes guarantee structural — no member anywhere in the
                 // read client's object graph is typed EntClient or
-                // ${schemaName}Repo.
+                // ${entityName}Repo.
                 "host",
                 readSurfaceClass,
             ) {
@@ -162,7 +162,7 @@ internal class ReadClientGenerator(
             addFunction(buildQueryEntry(entityClass, queryClass, clientRef = "runtime"))
             // Read-only index stages must return read-only queries too, not
             // recover the full-client query surface through an index helper.
-            if (indexHelperTree(schema, schemaNames) != null) {
+            if (indexHelperTree(schema, schemaToEntityName) != null) {
                 addProperty(buildIndexesProperty(indexesClass, clientRef = "runtime"))
             }
             addFunction(buildFindById(entityClass, queryClass, idType, viewerContext, clientRef = "runtime"))

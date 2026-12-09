@@ -50,7 +50,7 @@ class IdIndexCodegenTest {
     fun `explain lists the id column and the helper paths that reach it`() {
         val graph = SchemaInspector.explain(inputs())
 
-        val message = graph.schemas.first { it.schemaName == "IdIndexMessage" }
+        val message = graph.schemas.first { it.entityName == "IdIndexMessage" }
         val index = message.indexes.single { it.name == "idx_messages_chat_id_id" }
         assertEquals(listOf("chat_id", "id"), index.columns)
         assertEquals(

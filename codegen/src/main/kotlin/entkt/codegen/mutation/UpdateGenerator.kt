@@ -64,11 +64,11 @@ internal class UpdateGenerator(
     private val viewerContext = viewerContextType(viewer)
 
     fun generate(
-        schemaName: String,
+        entityName: String,
         schema: EntSchema,
-        schemaNames: Map<EntSchema, String> = emptyMap(),
+        schemaToEntityName: Map<EntSchema, String> = emptyMap(),
     ): FileSpec {
-        val className = "${schemaName}UpdateDraft"
+        val className = "${entityName}UpdateDraft"
         // Backing FK columns are emitted via `edgeFks` so they pick up
         // relationship-FK semantics (non-null type, throw-on-untouched,
         // setter null-reject). Don't double-emit them as scalar fields.
@@ -78,24 +78,24 @@ internal class UpdateGenerator(
         // hook-facing view, and the patch must not expose a write path
         // for them. `allEdgeFks` is used only for candidate construction
         // (which carries the unchanged value from the loaded entity).
-        val allEdgeFks = computeEdgeFks(schema, schemaNames)
+        val allEdgeFks = computeEdgeFks(schema, schemaToEntityName)
         val edgeFks = allEdgeFks.filter { !it.immutable }
 
-        val entityClass = ClassName(packageName, schemaName)
+        val entityClass = ClassName(packageName, entityName)
         val draftClass = ClassName(packageName, className)
-        val adapterClass = ClassName(packageName, "${schemaName}UpdateAdapter")
-        val beforeSaveStateClass = ClassName(packageName, "${schemaName}BeforeSaveState")
-        val beforeUpdateStateClass = ClassName(packageName, "${schemaName}BeforeUpdateState")
-        val ruleInputClass = ClassName(packageName, "${schemaName}UpdateRuleInput")
+        val adapterClass = ClassName(packageName, "${entityName}UpdateAdapter")
+        val beforeSaveStateClass = ClassName(packageName, "${entityName}BeforeSaveState")
+        val beforeUpdateStateClass = ClassName(packageName, "${entityName}BeforeUpdateState")
+        val ruleInputClass = ClassName(packageName, "${entityName}UpdateRuleInput")
         val clientScopeClass = ClassName(packageName, "EntClientScope")
 
         // Helper-eligible link-table M2M edges. Each gets a nested mutator
         // class on the update draft. Before-update hook states expose the
         // captured operations through their read-only pendingEdges property.
-        val helperEligibleEdges = helperEligibleM2MEdges(schema, schemaNames)
+        val helperEligibleEdges = helperEligibleM2MEdges(schema, schemaToEntityName)
         val saveFunctions = UpdateSaveEmitter(
             packageName = packageName,
-            schemaName = schemaName,
+            entityName = entityName,
             allFields = allFields,
             edgeFks = edgeFks,
             allEdgeFks = allEdgeFks,
@@ -136,8 +136,8 @@ internal class UpdateGenerator(
                     addProperty(buildEdgeMutatorProperty(edge, draftClass))
                 }
             }
-            addFunction(buildBeforeSaveStateFunction(schemaName, mutableFields, edgeFks))
-            addFunction(buildBuildPendingEdgeOpsFunction(schemaName, helperEligibleEdges))
+            addFunction(buildBeforeSaveStateFunction(entityName, mutableFields, edgeFks))
+            addFunction(buildBuildPendingEdgeOpsFunction(entityName, helperEligibleEdges))
             addFunction(buildHasFieldAssignmentsFunction())
             run {
                 if (helperEligibleEdges.isNotEmpty()) {
@@ -152,7 +152,7 @@ internal class UpdateGenerator(
             }
         }
 
-        val pendingEdgeOpsClass = ClassName(packageName, "${schemaName}PendingEdgeOps")
+        val pendingEdgeOpsClass = ClassName(packageName, "${entityName}PendingEdgeOps")
         val adapterType = classType(adapterClass.simpleName) {
             addModifiers(KModifier.INTERNAL)
             addSuperinterface(
@@ -160,7 +160,7 @@ internal class UpdateGenerator(
                     draftClass,
                     entityClass,
                     pendingEdgeOpsClass,
-                    ClassName(packageName, "${schemaName}WriteCandidate"),
+                    ClassName(packageName, "${entityName}WriteCandidate"),
                     beforeUpdateStateClass,
                     ruleInputClass,
                 ),
@@ -192,8 +192,8 @@ internal class UpdateGenerator(
                 parameter("draft", draftClass)
                 statement("return draft._buildBeforeSaveState()")
             }
-            addFunction(buildToBeforeUpdateStateFunction(schemaName, mutableFields, edgeFks))
-            addFunction(buildBuildEdgeChangesFunction(schemaName, helperEligibleEdges))
+            addFunction(buildToBeforeUpdateStateFunction(entityName, mutableFields, edgeFks))
+            addFunction(buildBuildEdgeChangesFunction(entityName, helperEligibleEdges))
             saveFunctions.forEach(::addFunction)
         }
 
@@ -205,17 +205,17 @@ internal class UpdateGenerator(
     }
 
     private fun buildToBeforeUpdateStateFunction(
-        schemaName: String,
+        entityName: String,
         mutableFields: List<Field>,
         edgeFks: List<EdgeFk>,
     ): FunSpec {
-        val beforeUpdateStateClass = ClassName(packageName, "${schemaName}BeforeUpdateState")
+        val beforeUpdateStateClass = ClassName(packageName, "${entityName}BeforeUpdateState")
         return function("toBeforeUpdateState", beforeUpdateStateClass) {
             addModifiers(KModifier.OVERRIDE)
             parameter("viewerContext", viewerContext)
-            parameter("before", ClassName(packageName, schemaName))
-            parameter("pendingEdges", ClassName(packageName, "${schemaName}PendingEdgeOps"))
-            parameter("beforeSaveState", ClassName(packageName, "${schemaName}BeforeSaveState"))
+            parameter("before", ClassName(packageName, entityName))
+            parameter("pendingEdges", ClassName(packageName, "${entityName}PendingEdgeOps"))
+            parameter("beforeSaveState", ClassName(packageName, "${entityName}BeforeSaveState"))
             addCode(codeBlock {
                 add("return %T(\n", beforeUpdateStateClass)
                 indent()
@@ -340,11 +340,11 @@ internal class UpdateGenerator(
 
     /** Lower the caller's mutable draft into the first immutable hook state. */
     private fun buildBeforeSaveStateFunction(
-        schemaName: String,
+        entityName: String,
         mutableFields: List<Field>,
         edgeFks: List<EdgeFk>,
     ): FunSpec {
-        val stateClass = ClassName(packageName, "${schemaName}BeforeSaveState")
+        val stateClass = ClassName(packageName, "${entityName}BeforeSaveState")
         return function("_buildBeforeSaveState", stateClass) {
             addModifiers(KModifier.INTERNAL)
             addCode(codeBlock {
@@ -581,10 +581,10 @@ internal class UpdateGenerator(
      * `${Schema}PendingEdgeOps()`.
      */
     private fun buildBuildPendingEdgeOpsFunction(
-        schemaName: String,
+        entityName: String,
         helperEligibleEdges: List<HelperEligibleM2M>,
     ): FunSpec {
-        val pendingEdgeOpsClass = ClassName(packageName, "${schemaName}PendingEdgeOps")
+        val pendingEdgeOpsClass = ClassName(packageName, "${entityName}PendingEdgeOps")
         if (helperEligibleEdges.isEmpty()) {
             return function("_buildPendingEdgeOps", pendingEdgeOpsClass) {
                 addModifiers(KModifier.INTERNAL)
@@ -626,11 +626,11 @@ internal class UpdateGenerator(
      * returns `${Schema}EdgeChangesView()` (no junction work).
      */
     private fun buildBuildEdgeChangesFunction(
-        schemaName: String,
+        entityName: String,
         helperEligibleEdges: List<HelperEligibleM2M>,
     ): FunSpec {
-        val edgeChangesViewClass = ClassName(packageName, "${schemaName}EdgeChangesView")
-        val pendingEdgeOpsClass = ClassName(packageName, "${schemaName}PendingEdgeOps")
+        val edgeChangesViewClass = ClassName(packageName, "${entityName}EdgeChangesView")
+        val pendingEdgeOpsClass = ClassName(packageName, "${entityName}PendingEdgeOps")
         if (helperEligibleEdges.isEmpty()) {
             return function("_buildEdgeChanges", edgeChangesViewClass) {
                 addModifiers(KModifier.PRIVATE)
