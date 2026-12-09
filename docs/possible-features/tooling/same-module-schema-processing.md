@@ -66,8 +66,8 @@ compilation without a separate `schemas(project(...))` configuration.
 
 ## One Resolved Schema Model
 
-Source processing must feed the existing finalization concepts rather than
-invent a second schema language.
+Source processing must feed the existing declaration checks and edge
+resolution rather than invent a second schema language.
 
 The processor builds a serializable declaration graph containing:
 

@@ -12,9 +12,8 @@ import java.io.File
 
 /**
  * Entry point for `validateEntSchemas` and `explainEntSchemas`. Scans
- * the runtime classpath for EntSchema classes without finalizing, then
- * delegates to [SchemaInspector] which handles finalization and
- * validation inside its own error handling.
+ * the runtime classpath for EntSchema classes, then delegates to
+ * [SchemaInspector], which validates them inside its own error handling.
  *
  * Args:
  * - `validate` — run validation, print diagnostics

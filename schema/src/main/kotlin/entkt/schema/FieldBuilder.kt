@@ -32,7 +32,7 @@ abstract class FieldBuilder<Self : FieldBuilder<Self, V>, V> internal constructo
      * null when it bound directly on the schema class.
      *
      * Mixin fields register on the host schema but have no property of
-     * that name on the host, so finalization exempts them from the
+     * that name on the host, so the declaration checks exempt them from the
      * "declared directly on the concrete schema class" check. Recording
      * the class rather than a flag lets `include(...)` verify each
      * mixin's own declarations without seeing a nested mixin's.

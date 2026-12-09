@@ -17,15 +17,15 @@ private class VecSchema : EntSchema("articles", clientName = "vecSchemas") {
 
 class PgVectorDslTest {
 
-    private fun finalize(vararg schemas: EntSchema) {
+    private fun resolveEdges(vararg schemas: EntSchema) {
         val registry = schemas.associateBy { it::class }
-        schemas.forEach { it.finalize(registry) }
+        schemas.forEach { it.resolveEdges(registry) }
     }
 
     @Test
     fun `postgresVector builds a PGVECTOR field carrying native storage`() {
         val s = VecSchema()
-        finalize(s)
+        resolveEdges(s)
         val f = s.fields().first { it.name == "embedding" }
         assertEquals(FieldType.PGVECTOR, f.type)
         assertTrue(f.nullable)
@@ -129,7 +129,7 @@ class PgVectorDslTest {
             val emb by postgresVector("emb", 4)
             val i = postgresVectorIndex("i", emb).hnsw(VectorMetric.Cosine).unique()
         }
-        finalize(s)
+        resolveEdges(s)
         val err = assertFailsWith<IllegalArgumentException> { s.indexes() }
         assertTrue("cannot be UNIQUE" in (err.message ?: ""), err.message ?: "")
     }
@@ -141,7 +141,7 @@ class PgVectorDslTest {
             val emb by postgresVector("emb", 4)
             val i = postgresVectorIndex("i", emb)
         }
-        finalize(s)
+        resolveEdges(s)
         val err = assertFailsWith<IllegalArgumentException> { s.indexes() }
         assertTrue("requires an access method" in (err.message ?: ""), err.message ?: "")
     }
@@ -153,7 +153,7 @@ class PgVectorDslTest {
             val emb by postgresVector("emb", 4)
             val h = postgresVectorIndex("h", emb).hnsw(VectorMetric.Cosine)
         }
-        finalize(s)
+        resolveEdges(s)
         val h = s.indexes().single()
         assertEquals("hnsw", h.using)
         assertEquals(listOf("vector_cosine_ops"), h.opclasses)
@@ -168,7 +168,7 @@ class PgVectorDslTest {
             val emb by postgresVector("emb", 4)
             val v = postgresVectorIndex("v", emb).ivfflat(VectorMetric.L2, lists = 100)
         }
-        finalize(s)
+        resolveEdges(s)
         val v = s.indexes().single()
         assertEquals("ivfflat", v.using)
         assertEquals(listOf("vector_l2_ops"), v.opclasses)
@@ -185,7 +185,7 @@ class PgVectorDslTest {
             val cos = postgresVectorIndex("cos", emb).hnsw(VectorMetric.Cosine)
             val l2 = postgresVectorIndex("l2", emb).hnsw(VectorMetric.L2)
         }
-        finalize(s)
+        resolveEdges(s)
         assertEquals(2, s.indexes().size)
     }
 
@@ -197,7 +197,7 @@ class PgVectorDslTest {
             val a = postgresVectorIndex("a", emb).hnsw(VectorMetric.Cosine)
             val b = postgresVectorIndex("b", emb).hnsw(VectorMetric.Cosine)
         }
-        finalize(s)
+        resolveEdges(s)
         val err = assertFailsWith<IllegalArgumentException> { s.indexes() }
         assertTrue("duplicate semantic indexes" in (err.message ?: ""), err.message ?: "")
     }

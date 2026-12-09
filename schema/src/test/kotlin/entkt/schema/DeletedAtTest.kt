@@ -19,14 +19,14 @@ private class PlainMemo : EntSchema("plain_memos", clientName = "plainMemos") {
 
 class DeletedAtTest {
 
-    private fun finalized(schema: EntSchema): EntSchema {
-        schema.finalize(mapOf(schema::class to schema))
+    private fun withResolvedEdges(schema: EntSchema): EntSchema {
+        schema.resolveEdges(mapOf(schema::class to schema))
         return schema
     }
 
     @Test
     fun `including DeletedAt adds a single nullable deleted_at field of type INSTANT`() {
-        val memo = finalized(DeletableMemo())
+        val memo = withResolvedEdges(DeletableMemo())
         val fields = memo.fields()
 
         // 2 fields total: deleted_at (from mixin) + body
@@ -39,7 +39,7 @@ class DeletedAtTest {
 
     @Test
     fun `DeletedAt is mutable — applications soft-delete and restore by updating it`() {
-        val memo = finalized(DeletableMemo())
+        val memo = withResolvedEdges(DeletableMemo())
         val deletedAt = memo.fields().first { it.name == "deleted_at" }
 
         // The whole convention rests on the field being writable through
@@ -50,13 +50,13 @@ class DeletedAtTest {
 
     @Test
     fun `DeletedAt adds no indexes — applications declare partial-unique or lookup indexes themselves`() {
-        val memo = finalized(DeletableMemo())
+        val memo = withResolvedEdges(DeletableMemo())
         assertEquals(emptyList(), memo.indexes())
     }
 
     @Test
     fun `a schema without the mixin has no deleted_at field`() {
-        val memo = finalized(PlainMemo())
+        val memo = withResolvedEdges(PlainMemo())
         assertEquals(listOf("body"), memo.fields().map { it.name })
     }
 }

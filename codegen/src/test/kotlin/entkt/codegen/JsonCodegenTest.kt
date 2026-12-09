@@ -64,7 +64,7 @@ class JsonCodegenTest {
         jsonMapper: String = entkt.runtime.driver.JsonMapperIds.KOTLINX,
     ): Map<String, String> {
         val registry = mapOf<kotlin.reflect.KClass<out EntSchema>, EntSchema>(schema::class to schema)
-        schema.finalize(registry)
+        schema.resolveEdges(registry)
         return EntGenerator("com.example.ent", TEST_VIEWER_TYPE, jsonMapper)
             .generate(listOf(schema))
             .associate { it.name to it.toString().replace("\\s+".toRegex(), " ") }

@@ -55,7 +55,7 @@ class EntktPlugin : Plugin<Project> {
             task.classpath = codegenConfig.plus(schemasConfig)
             task.mainClass.set("entkt.postgres.InspectMainKt")
             task.args("validate")
-            task.description = "Validate entkt schema graph (finalization, cross-schema constraints)"
+            task.description = "Validate entkt schema graph (declarations, edges, cross-schema constraints)"
             task.group = "entkt"
             task.doFirst { requireCodegenDeps(codegenConfig) }
         }

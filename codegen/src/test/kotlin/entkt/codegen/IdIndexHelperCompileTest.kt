@@ -85,7 +85,7 @@ class IdIndexHelperCompileTest {
     fun `helpers for an index that includes the id compile and filter on the id column`() {
         val schemas = listOf(Chat(), Message(), Token())
         val registry = schemas.associateBy { it::class }
-        schemas.forEach { it.finalize(registry) }
+        schemas.forEach { it.resolveEdges(registry) }
         val generated = EntGenerator("com.example.ent", TEST_VIEWER_TYPE)
             .generate(schemas).toCompileTestSources()
 

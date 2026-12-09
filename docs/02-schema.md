@@ -513,7 +513,7 @@ write to. Pick the write model with one of two markers:
 The two refs always name the junction's `belongsTo` edges in the
 order **source first, target second** — `sourceEdge` points back at
 the schema declaring the `manyToMany`; `targetEdge` points at the
-M2M target (`<Target>` in `manyToMany<Target>`). Schema finalization
+M2M target (`<Target>` in `manyToMany<Target>`). Schema validation
 rejects refs that don't match this orientation.
 
 The throughEntity case (most domain models start here):

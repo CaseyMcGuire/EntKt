@@ -9,9 +9,9 @@ import kotlin.reflect.KClass
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-private fun finalize(vararg schemas: EntSchema) {
+private fun resolveEdges(vararg schemas: EntSchema) {
     val registry = schemas.associateBy { it::class }
-    schemas.forEach { it.finalize(registry) }
+    schemas.forEach { it.resolveEdges(registry) }
 }
 
 class ClientGeneratorTest {
@@ -21,7 +21,7 @@ class ClientGeneratorTest {
     private fun buildSchemas(): List<EntSchema> {
         val car = Car()
         val user = User()
-        finalize(car, user)
+        resolveEdges(car, user)
         return listOf(
             car,
             user,
@@ -514,7 +514,7 @@ class ClientGeneratorTest {
         }
         val schemas = listOf(Person(), NewsItem(), Audit())
         val registry = schemas.associateBy { it::class }
-        schemas.forEach { it.finalize(registry) }
+        schemas.forEach { it.resolveEdges(registry) }
 
         val output = ClientGenerator("com.example.ent", TEST_VIEWER)
             .generate(schemas)

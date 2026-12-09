@@ -9,9 +9,9 @@ import entkt.schema.EntSchema
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
-private fun finalizeVec(vararg schemas: EntSchema) {
+private fun resolveEdges(vararg schemas: EntSchema) {
     val registry = schemas.associateBy { it::class }
-    schemas.forEach { it.finalize(registry) }
+    schemas.forEach { it.resolveEdges(registry) }
 }
 
 private class VecArticle : EntSchema("articles", clientName = "vecArticles") {
@@ -25,7 +25,7 @@ class PgVectorCodegenTest {
 
     private fun gen(): Map<String, String> {
         val s = VecArticle()
-        finalizeVec(s)
+        resolveEdges(s)
         return EntGenerator("com.example.ent", TEST_VIEWER_TYPE)
             .generate(listOf(s))
             .associate { it.name to it.toString().replace("\\s+".toRegex(), " ") }

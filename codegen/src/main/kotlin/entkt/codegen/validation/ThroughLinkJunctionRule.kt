@@ -187,7 +187,7 @@ internal object ThroughLinkJunctionRule : SchemaValidationRule.AcrossSchemas {
                                 "no enforcement on this path. Drop it or use throughEntity.",
                         )
                     }
-                    // No check for a unique backing field: finalization requires its edge to be
+                    // No check for a unique backing field: ColumnMetadataRule requires its edge to be
                     // unique too, and Rule 4a has already rejected that.
                 }
 

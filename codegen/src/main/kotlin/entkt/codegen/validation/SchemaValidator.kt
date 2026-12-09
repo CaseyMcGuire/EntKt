@@ -6,8 +6,8 @@ import kotlin.reflect.KClass
 /** Decides whether a set of schemas is valid for code generation and migrations. */
 object SchemaValidator {
 
-    /** Finalization looks schemas up by class and reads their declarations, so these must hold before it runs. */
-    private val rulesBeforeFinalization: List<SchemaValidationRule> = listOf(
+    /** Resolving edges looks schemas up by class and reads their declarations, so these must hold first. */
+    private val rulesBeforeResolvingEdges: List<SchemaValidationRule> = listOf(
         NamedSchemaClassRule,
         UniqueSchemaClassRule,
         FieldEdgeAndIndexDeclarationRule,
@@ -32,13 +32,13 @@ object SchemaValidator {
     /** Applies every rule to [schemas] and returns every reason they are not valid. */
     fun validate(schemas: List<EntSchema>): SchemaValidationResult {
         // Each step needs the ones before it to pass, so validation stops at the first that fails.
-        val resultBeforeFinalization = applyRules(rulesBeforeFinalization, schemas)
-        if (resultBeforeFinalization is SchemaValidationResult.Invalid) {
-            return resultBeforeFinalization
+        val resultBeforeResolvingEdges = applyRules(rulesBeforeResolvingEdges, schemas)
+        if (resultBeforeResolvingEdges is SchemaValidationResult.Invalid) {
+            return resultBeforeResolvingEdges
         }
-        val finalizationResult = finalizeSchemas(schemas)
-        if (finalizationResult is SchemaValidationResult.Invalid) {
-            return finalizationResult
+        val edgeResolutionResult = resolveEdges(schemas)
+        if (edgeResolutionResult is SchemaValidationResult.Invalid) {
+            return edgeResolutionResult
         }
         return applyRules(rules, schemas)
     }
@@ -79,16 +79,16 @@ object SchemaValidator {
     }
 
     /**
-     * Finalizes each schema, which points its edges at their targets among [schemas].
+     * Points each schema's edges at their targets among [schemas].
      * It changes the schemas, so it is a step of its own and not a rule.
      */
-    private fun finalizeSchemas(schemas: List<EntSchema>): SchemaValidationResult {
+    private fun resolveEdges(schemas: List<EntSchema>): SchemaValidationResult {
         val registry: Map<KClass<out EntSchema>, EntSchema> = schemas.associate { it::class to it }
         for (schema in schemas) {
             try {
-                schema.finalize(registry)
+                schema.resolveEdges(registry)
             } catch (e: Exception) {
-                // A failed finalization leaves edges unresolved, so the rest are not attempted.
+                // A failure leaves edges unresolved, so the rest are not attempted.
                 return SchemaValidationResult.Invalid(listOf(e.message ?: e.toString()))
             }
         }

@@ -16,7 +16,7 @@ import kotlin.test.fail
  * not produce a member-collision diagnostic.
  *
  * Negative-test pattern: schemas that today pass the existing
- * column-collision check (which fires during finalize()) but
+ * column-collision check but
  * trip the new member-collision check.
  */
 class MemberCollisionValidationTest {

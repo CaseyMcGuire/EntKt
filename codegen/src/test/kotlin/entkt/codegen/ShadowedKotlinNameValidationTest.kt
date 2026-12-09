@@ -80,7 +80,7 @@ class ShadowedKotlinNameValidationTest {
     fun `generate throws the same diagnostic`() {
         val schema = Int()
         val registry = mapOf<kotlin.reflect.KClass<out EntSchema>, EntSchema>(schema::class to schema)
-        schema.finalize(registry)
+        schema.resolveEdges(registry)
         val ex = assertFailsWith<IllegalStateException> {
             EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(listOf(schema))
         }

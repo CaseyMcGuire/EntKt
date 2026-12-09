@@ -34,9 +34,9 @@ class IdIndexCodegenTest {
     private fun inputs(): List<EntSchema> =
         listOf(IdIndexChat(), IdIndexMessage())
 
-    private fun finalize(vararg schemas: EntSchema) {
+    private fun resolveEdges(vararg schemas: EntSchema) {
         val registry = schemas.associateBy { it::class }
-        schemas.forEach { it.finalize(registry) }
+        schemas.forEach { it.resolveEdges(registry) }
     }
 
     @Test
@@ -73,7 +73,7 @@ class IdIndexCodegenTest {
     fun `the generated entity schema names the id column in the index`() {
         val chat = IdIndexChat()
         val message = IdIndexMessage()
-        finalize(chat, message)
+        resolveEdges(chat, message)
 
         val output = EntityGenerator("com.example.ent")
             .generate(message)
@@ -86,7 +86,7 @@ class IdIndexCodegenTest {
     fun `index helpers expose equality and range stages for the id`() {
         val chat = IdIndexChat()
         val message = IdIndexMessage()
-        finalize(chat, message)
+        resolveEdges(chat, message)
 
         val output = IndexHelperGenerator("com.example.ent", TEST_VIEWER)
             .generate(message)!!
@@ -102,7 +102,7 @@ class IdIndexCodegenTest {
     @Test
     fun `a uuid id gets an equality stage and a range block`() {
         val token = IdIndexToken()
-        finalize(token)
+        resolveEdges(token)
 
         val output = IndexHelperGenerator("com.example.ent", TEST_VIEWER)
             .generate(token)!!

@@ -178,8 +178,8 @@ class ResultConstructionAuthorityCompileTest {
             car::class to car,
             user::class to user,
         )
-        car.finalize(registry)
-        user.finalize(registry)
+        car.resolveEdges(registry)
+        user.resolveEdges(registry)
         val sources = EntGenerator("com.example.ent", TEST_VIEWER_TYPE)
             .generate(listOf(car, user))
             .toCompileTestSources()

@@ -3,7 +3,7 @@ package entkt.codegen.fixtures
 import entkt.schema.EntId
 import entkt.schema.EntSchema
 
-/** Shared schema fixture. Each test creates its own instance before finalizing it. */
+/** Shared schema fixture. Each test creates its own instance before resolving its edges. */
 class User : EntSchema("users", clientName = "users") {
     override val id = EntId.uuid()
 

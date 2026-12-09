@@ -28,7 +28,7 @@ class HookStateCopyCompileTest {
         val record = Record()
         val schemas = listOf(Owner(), record)
         val registry = schemas.associateBy { it::class }
-        schemas.forEach { it.finalize(registry) }
+        schemas.forEach { it.resolveEdges(registry) }
         val generated = MutationGenerator("com.example.ent", TEST_VIEWER)
             .generate(record)
             .toCompileTestSources()

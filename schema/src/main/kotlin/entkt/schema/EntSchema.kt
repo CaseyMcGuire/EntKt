@@ -518,7 +518,7 @@ abstract class EntSchema(
     internal fun <M : EntMixin> includeForMixin(factory: (EntMixin.Scope) -> M): M =
         include(factory)
 
-    // ── Finalization ───────────────────────────────────────────────
+    // ── Edge resolution ────────────────────────────────────────────
 
     /**
      * Resolve symbolic cross-schema references (KClass targets, KProperty1
@@ -526,7 +526,7 @@ abstract class EntSchema(
      * Must be called after all schemas are collected and before [edges]
      * is accessed. Each call resolves against the registry it is given.
      */
-    fun finalize(registry: Map<KClass<out EntSchema>, EntSchema>) {
+    fun resolveEdges(registry: Map<KClass<out EntSchema>, EntSchema>) {
         for (edge in edgeBuilders) {
             edge.resolve(registry, this::class)
         }
@@ -750,7 +750,7 @@ abstract class EntSchema(
         return indexBuilders.flatMap { index -> index.findIdColumnProblems(id, schemaName) }
     }
 
-    // ── Accessors (post-finalization) ──────────────────────────────
+    // ── Accessors ──────────────────────────────────────────────────
 
     fun fields(): List<Field> {
         val built = fieldBuilders.map { it.build() }

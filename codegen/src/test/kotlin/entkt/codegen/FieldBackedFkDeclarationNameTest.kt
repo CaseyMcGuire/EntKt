@@ -24,9 +24,9 @@ class FieldBackedFkDeclarationNameTest {
         override val id = EntId.long()
     }
 
-    private fun finalize(vararg schemas: EntSchema) {
+    private fun resolveEdges(vararg schemas: EntSchema) {
         val byClass = schemas.associate { it::class to it }
-        schemas.forEach { it.finalize(byClass) }
+        schemas.forEach { it.resolveEdges(byClass) }
     }
 
     private fun validate(vararg pairs: Pair<String, EntSchema>): List<String> =
@@ -51,7 +51,7 @@ class FieldBackedFkDeclarationNameTest {
         }
         val target = Target()
         val post = Post()
-        finalize(target, post)
+        resolveEdges(target, post)
 
         val fks = computeEdgeFks(post)
         val fk = fks.single { it.edgeName == "author" }
@@ -68,7 +68,7 @@ class FieldBackedFkDeclarationNameTest {
         }
         val target = Target()
         val post = Post()
-        finalize(target, post)
+        resolveEdges(target, post)
 
         val fk = computeEdgeFks(post).single { it.edgeName == "author" }
         // No declaration-name capture path applies — implicit FKs
@@ -90,7 +90,7 @@ class FieldBackedFkDeclarationNameTest {
         }
         val target = Target()
         val post = Post()
-        finalize(target, post)
+        resolveEdges(target, post)
 
         val fk = computeEdgeFks(post).single { it.edgeName == "author" }
         assertEquals("authorId", fk.propertyName, "val authorId + column author_id keeps `authorId` as the FK API")
@@ -108,7 +108,7 @@ class FieldBackedFkDeclarationNameTest {
         }
         val target = Target()
         val post = Post()
-        finalize(target, post)
+        resolveEdges(target, post)
 
         val fk = computeEdgeFks(post).single { it.edgeName == "author" }
         assertEquals("maybeWriter", fk.propertyName)
@@ -260,7 +260,7 @@ class FieldBackedFkDeclarationNameTest {
 
     // ──────────────────────────────────────────────────────────────
     // Defense in depth: EntGenerator.generate(...) is a direct codegen
-    // entry point. It finalizes the schemas it is handed, so binding
+    // entry point. It validates the schemas it is handed, so binding
     // validation applies even with no SchemaInspector pass ahead of it.
     // ──────────────────────────────────────────────────────────────
 

@@ -6,9 +6,9 @@ import entkt.codegen.fixtures.User
 import entkt.schema.EntSchema
 import kotlin.test.Test
 
-private fun finalize(vararg schemas: EntSchema) {
+private fun resolveEdges(vararg schemas: EntSchema) {
     val registry = schemas.associateBy { it::class }
-    schemas.forEach { it.finalize(registry) }
+    schemas.forEach { it.resolveEdges(registry) }
 }
 
 private class RepoBytesRecord : EntSchema("repo_bytes_records", clientName = "repoBytesRecords") {
@@ -24,7 +24,7 @@ class RepoGeneratorTest {
     @Test
     fun `repo wires typed create and delete rule values without generated copies`() {
         val schema = RepoBytesRecord()
-        finalize(schema)
+        resolveEdges(schema)
         val output = generator.generate(schema).toString()
             .replace("\\s+".toRegex(), " ")
 
@@ -59,7 +59,7 @@ class RepoGeneratorTest {
     @Test
     fun `generates repo class`() {
         val car = Car()
-        finalize(car, User())
+        resolveEdges(car, User())
         val output = generator.generate(car).toString()
 
         assert(output.contains("class CarRepo")) { "Should generate CarRepo\n$output" }
@@ -68,7 +68,7 @@ class RepoGeneratorTest {
     @Test
     fun `repo takes a DatabaseDriver in its constructor`() {
         val car = Car()
-        finalize(car, User())
+        resolveEdges(car, User())
         val output = generator.generate(car).toString()
 
         assert(output.contains("import entkt.runtime.driver.DatabaseDriver")) { "Should import DatabaseDriver\n$output" }
@@ -78,7 +78,7 @@ class RepoGeneratorTest {
     @Test
     fun `repo holds the driver as a private property`() {
         val car = Car()
-        finalize(car, User())
+        resolveEdges(car, User())
         val output = generator.generate(car).toString()
 
         assert(output.contains("private val driver: DatabaseDriver")) {
@@ -90,7 +90,7 @@ class RepoGeneratorTest {
     fun `repository superclass arguments are consistently indented on separate lines`() {
         val car = Car()
         val session = Session()
-        finalize(car, User(), session)
+        resolveEdges(car, User(), session)
 
         for ((schema, superclass, idType) in listOf(
             Triple(car, "GeneratedIdRepository", "Int"),
@@ -131,7 +131,7 @@ class RepoGeneratorTest {
     @Test
     fun `generated ID repo inherits the typed runtime entry points`() {
         val car = Car()
-        finalize(car, User())
+        resolveEdges(car, User())
         val output = generator.generate(car).toString().replace("\\s+".toRegex(), " ")
 
         assert(output.contains("GeneratedIdRepository<AppViewer, Car, Int, CarCreateDraft, CarUpdateDraft, CarQuery, ReadOnlyEntClient>")) {
@@ -150,7 +150,7 @@ class RepoGeneratorTest {
     @Test
     fun `repo binds the schema ID type for inherited lookup and deletion`() {
         val user = User()
-        finalize(user, Car())
+        resolveEdges(user, Car())
         val output = generator.generate(user).toString().replace("\\s+".toRegex(), " ")
 
         assert(output.contains("GeneratedIdRepository<AppViewer, User, UUID, UserCreateDraft, UserUpdateDraft, UserQuery, ReadOnlyEntClient>")) {
@@ -162,7 +162,7 @@ class RepoGeneratorTest {
     @Test
     fun `repo supplies a query constructor without generating read execution`() {
         val car = Car()
-        finalize(car, User())
+        resolveEdges(car, User())
         val output = generator.generate(car).toString().replace("\\s+".toRegex(), " ")
 
         assert(output.contains("protected override fun newQuery(): CarQuery = CarQuery(driver, client)")) {
@@ -177,7 +177,7 @@ class RepoGeneratorTest {
     @Test
     fun `legacy result-variant surface is removed`() {
         val car = Car()
-        finalize(car, User())
+        resolveEdges(car, User())
         val output = generator.generate(car).toString()
 
         // Compact absence pin for the whole pre-algebra surface. One
@@ -202,7 +202,7 @@ class RepoGeneratorTest {
     @Test
     fun `repo supplies fresh draft constructors without binding pending mutations`() {
         val car = Car()
-        finalize(car, User())
+        resolveEdges(car, User())
         val output = generator.generate(car).toString().replace("\\s+".toRegex(), " ")
 
         assert(output.contains("protected override fun newCreateDraft(): CarCreateDraft = CarCreateDraft()"))
@@ -216,7 +216,7 @@ class RepoGeneratorTest {
     @Test
     fun `repo constructor injects completed operations and runtime dependencies`() {
         val car = Car()
-        finalize(car, User())
+        resolveEdges(car, User())
         val output = generator.generate(car).toString().replace("\\s+".toRegex(), " ")
 
         assert(output.contains("driver = driver, mutationRuntime = client, loadPrivacyRules = configuredPrivacy.loadRules,")) {
@@ -247,7 +247,7 @@ class RepoGeneratorTest {
     @Test
     fun `update delegates rule input construction to its typed adapter`() {
         val user = User()
-        finalize(user, Car())
+        resolveEdges(user, Car())
         val output = generator.generate(user).toString().replace("\\s+".toRegex(), " ")
         val operation = output.substringAfter("updateOperation =")
             .substringBefore("deleteOperation =")
@@ -281,7 +281,7 @@ class RepoGeneratorTest {
     @Test
     fun `repo delegates update hook assembly to the runtime factory`() {
         val user = User()
-        finalize(user, Car())
+        resolveEdges(user, Car())
         val output = generator.generate(user).toString()
             .replace("\\s+".toRegex(), " ")
 
@@ -303,7 +303,7 @@ class RepoGeneratorTest {
     @Test
     fun `repo receives its private client backlink in the constructor`() {
         val car = Car()
-        finalize(car, User())
+        resolveEdges(car, User())
         val output = generator.generate(car).toString()
 
         assert(output.contains("private val client: EntClient")) {
@@ -318,7 +318,7 @@ class RepoGeneratorTest {
     fun `repo delegates schema registration to the runtime base`() {
         val car = Car()
         val session = Session()
-        finalize(car, User(), session)
+        resolveEdges(car, User(), session)
 
         for (schema in listOf(car, session)) {
             val name = schema::class.simpleName!!
@@ -336,7 +336,7 @@ class RepoGeneratorTest {
     @Test
     fun `repo reads the configured hooks directly during construction`() {
         val car = Car()
-        finalize(car, User())
+        resolveEdges(car, User())
         val output = generator.generate(car).toString().replace("\\s+".toRegex(), " ")
 
         assert(output.contains("configuredHooks: EntityHooks<CarBeforeSaveState, CarBeforeCreateState, CarBeforeUpdateState, Car>")) {
@@ -358,7 +358,7 @@ class RepoGeneratorTest {
     @Test
     fun `repo does not expose hook registration methods`() {
         val car = Car()
-        finalize(car, User())
+        resolveEdges(car, User())
         val output = generator.generate(car).toString()
 
         assert(!output.contains("fun onBeforeSave")) {
@@ -372,7 +372,7 @@ class RepoGeneratorTest {
     @Test
     fun `repo binds shared scalar and bulk create lifecycle without generating it`() {
         val car = Car()
-        finalize(car, User())
+        resolveEdges(car, User())
         val output = generator.generate(car).toString().replace("\\s+".toRegex(), " ")
 
         assert(output.contains("createOperations = buildCreateOperations("))
@@ -390,7 +390,7 @@ class RepoGeneratorTest {
     @Test
     fun `all bulk terminals share one protected transaction repository binding`() {
         val car = Car()
-        finalize(car, User())
+        resolveEdges(car, User())
         val output = generator.generate(car).toString().replace("\\s+".toRegex(), " ")
 
         assert(output.contains("protected override fun <Result> withTransaction(block: TransactionScope.(GeneratedIdRepository<AppViewer, Car, Int, CarCreateDraft, CarUpdateDraft, CarQuery, ReadOnlyEntClient>) -> Result): TransactionResult<Result>"))
@@ -403,7 +403,7 @@ class RepoGeneratorTest {
     @Test
     fun `repo binds typed scalar and bulk delete operations directly`() {
         val car = Car()
-        finalize(car, User())
+        resolveEdges(car, User())
         val output = generator.generate(car).toString()
             .replace("\\s+".toRegex(), " ")
 
@@ -439,7 +439,7 @@ class RepoGeneratorTest {
     @Test
     fun `repo uses privacy constructor input without retaining a configuration property`() {
         val car = Car()
-        finalize(car, User())
+        resolveEdges(car, User())
         val output = generator.generate(car).toString().replace("\\s+".toRegex(), " ")
 
         assert(!output.contains("val privacyConfig") && !output.contains("val configuredPrivacy")) {
@@ -455,7 +455,7 @@ class RepoGeneratorTest {
     @Test
     fun `repo receives privacy configuration in its constructor`() {
         val car = Car()
-        finalize(car, User())
+        resolveEdges(car, User())
         val output = generator.generate(car).toString().replace("\\s+".toRegex(), " ")
 
         val type = "EntityPrivacyConfig<AppViewer, ReadOnlyEntClient, Car, CarWriteCandidate, CarUpdateRuleInput, CarDeleteRuleInput>"
@@ -469,7 +469,7 @@ class RepoGeneratorTest {
     @Test
     fun `repo inherits fail-closed LOAD enforcement through its read surface`() {
         val car = Car()
-        finalize(car, User())
+        resolveEdges(car, User())
         val output = generator.generate(car).toString().replace("\\s+".toRegex(), " ")
 
         assert(output.contains("CarReadSurface"))
@@ -486,7 +486,7 @@ class RepoGeneratorTest {
     fun `repositories leave storage rule evaluation and failure handling to runtime`() {
         val car = Car()
         val session = Session()
-        finalize(car, User(), session)
+        resolveEdges(car, User(), session)
 
         for ((entityName, schema) in listOf("Car" to car, "Session" to session)) {
             val output = generator.generate(schema).toString()
@@ -534,7 +534,7 @@ class RepoGeneratorTest {
     @Test
     fun `delete delegates create fallback composition to runtime`() {
         val car = Car()
-        finalize(car, User())
+        resolveEdges(car, User())
         val output = generator.generate(car).toString()
             .replace("\\s+".toRegex(), " ")
 
@@ -552,7 +552,7 @@ class RepoGeneratorTest {
     @Test
     fun `delete factory receives its converter execution dependencies and rules directly`() {
         val car = Car()
-        finalize(car, User())
+        resolveEdges(car, User())
         val output = generator.generate(car).toString()
             .replace("\\s+".toRegex(), " ")
 
@@ -570,7 +570,7 @@ class RepoGeneratorTest {
     @Test
     fun `explicit ID repo selects the ID-required runtime base`() {
         val session = Session()
-        finalize(session)
+        resolveEdges(session)
         val output = generator.generate(session).toString().replace("\\s+".toRegex(), " ")
 
         assert(output.contains("ExplicitIdRepository<AppViewer, Session, String, SessionCreateDraft, SessionUpdateDraft, SessionQuery, ReadOnlyEntClient>"))
@@ -582,7 +582,7 @@ class RepoGeneratorTest {
     @Test
     fun `explicit ID draft constructor requires and preserves the ID`() {
         val session = Session()
-        finalize(session)
+        resolveEdges(session)
         val output = generator.generate(session).toString().replace("\\s+".toRegex(), " ")
 
         assert(output.contains("protected override fun newCreateDraft(id: String): SessionCreateDraft = SessionCreateDraft(id = id)"))
@@ -592,7 +592,7 @@ class RepoGeneratorTest {
     @Test
     fun `explicit ID repo binds the CREATE pair without exposing batch creation`() {
         val session = Session()
-        finalize(session)
+        resolveEdges(session)
         val output = generator.generate(session).toString().replace("\\s+".toRegex(), " ")
 
         assert(output.contains("createOperations = buildCreateOperations("))
@@ -604,7 +604,7 @@ class RepoGeneratorTest {
     @Test
     fun `repo uses validation constructor input without retaining a configuration property`() {
         val car = Car()
-        finalize(car, User())
+        resolveEdges(car, User())
         val output = generator.generate(car).toString().replace("\\s+".toRegex(), " ")
 
         assert(!output.contains("val validationConfig") && !output.contains("val configuredValidation")) {
@@ -618,7 +618,7 @@ class RepoGeneratorTest {
     @Test
     fun `repo receives validation configuration in its constructor`() {
         val car = Car()
-        finalize(car, User())
+        resolveEdges(car, User())
         val output = generator.generate(car).toString().replace("\\s+".toRegex(), " ")
 
         val type = "EntityValidationConfig<ReadOnlyEntClient, CarWriteCandidate, CarUpdateRuleInput, CarDeleteRuleInput>"
@@ -632,7 +632,7 @@ class RepoGeneratorTest {
     @Test
     fun `delete operations are constructed independently by runtime factories`() {
         val car = Car()
-        finalize(car, User())
+        resolveEdges(car, User())
         val output = generator.generate(car).toString().replace("\\s+".toRegex(), " ")
 
         assert(Regex("buildDeleteMutationOperation\\(").findAll(output).count() == 1)
@@ -649,7 +649,7 @@ class RepoGeneratorTest {
     @Test
     fun `repo resolves its concrete rule client only through a protected getter`() {
         val car = Car()
-        finalize(car, User())
+        resolveEdges(car, User())
         val output = generator.generate(car).toString().replace("\\s+".toRegex(), " ")
 
         assert(output.contains("protected override val ruleClient: ReadOnlyEntClient get() = client.readOnlyClient"))

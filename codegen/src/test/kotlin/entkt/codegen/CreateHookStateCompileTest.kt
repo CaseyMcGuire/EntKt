@@ -114,7 +114,7 @@ class CreateHookStateCompileTest {
     fun `generated hook states implement entity markers including empty and colliding schemas`() {
         val schemas = listOf(Widget(), EmptyWidget(), BeforeCreateHookState())
         val registry = schemas.associateBy { it::class }
-        schemas.forEach { it.finalize(registry) }
+        schemas.forEach { it.resolveEdges(registry) }
         val generated = EntGenerator("com.example.ent", TEST_VIEWER_TYPE)
             .generate(schemas)
             .toCompileTestSources()

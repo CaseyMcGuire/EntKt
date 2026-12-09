@@ -88,7 +88,7 @@ The plugin registers the following tasks:
   classes, generates entity classes into `build/generated/entkt/`, adds
   them to the `main` source set, and runs automatically before
   `compileKotlin`.
-- **`validateEntSchemas`** — Validates the schema graph (finalization,
+- **`validateEntSchemas`** — Validates the schema graph (declarations, edges,
   cross-schema constraints, relation-name uniqueness) and prints
   structured diagnostics. See [Schema Inspection](#schema-inspection).
 - **`explainEntSchemas`** — Prints the resolved relational shape of all
@@ -328,7 +328,7 @@ codegen or connecting to a database.
 ./gradlew validateEntSchemas
 ```
 
-Runs the full validation pipeline — finalization, cross-schema
+Runs the full validation pipeline — declarations, edges, cross-schema
 constraints, member-name collisions, relation-name uniqueness — and
 prints structured diagnostics:
 

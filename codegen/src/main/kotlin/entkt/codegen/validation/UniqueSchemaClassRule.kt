@@ -2,7 +2,7 @@ package entkt.codegen.validation
 
 import entkt.schema.EntSchema
 
-/** Finalization looks each schema up by its class, so a class can appear only once. */
+/** Edges are resolved by looking each schema up by its class, so a class can appear only once. */
 internal object UniqueSchemaClassRule : SchemaValidationRule.AcrossSchemas {
     override fun validate(schemas: List<EntSchema>): SchemaValidationResult {
         val reasons = mutableListOf<String>()

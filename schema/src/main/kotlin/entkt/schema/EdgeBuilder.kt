@@ -124,7 +124,7 @@ class BelongsToBuilder<Target : EntSchema> internal constructor(
     private var inverseRef: KProperty1<Target, *>? = null
     private var comment: String? = null
 
-    // Resolved during finalize
+    // Set when edges are resolved
     private var resolvedTarget: EntSchema? = null
     private var resolvedRef: String? = null
 
@@ -225,7 +225,7 @@ class BelongsToBuilder<Target : EntSchema> internal constructor(
 
     override fun build(): Edge {
         val target = resolvedTarget
-            ?: error("Edge '$edgeName' has not been finalized — call schema.finalize() first")
+            ?: error("Edge '$edgeName' has not been resolved — call schema.resolveEdges() first")
         if (onDelete == OnDelete.SET_NULL && required) {
             error(
                 "onDelete SET_NULL is incompatible with required edges — " +
@@ -280,7 +280,7 @@ class HasManyBuilder<Target : EntSchema> internal constructor(
 
     override fun build(): Edge {
         val target = resolvedTarget
-            ?: error("Edge '$edgeName' has not been finalized — call schema.finalize() first")
+            ?: error("Edge '$edgeName' has not been resolved — call schema.resolveEdges() first")
         return Edge(
             name = edgeName,
             target = target,
@@ -321,7 +321,7 @@ class HasOneBuilder<Target : EntSchema> internal constructor(
 
     override fun build(): Edge {
         val target = resolvedTarget
-            ?: error("Edge '$edgeName' has not been finalized — call schema.finalize() first")
+            ?: error("Edge '$edgeName' has not been resolved — call schema.resolveEdges() first")
         return Edge(
             name = edgeName,
             target = target,
@@ -355,7 +355,7 @@ class ManyToManyBuilder<Target : EntSchema> internal constructor(
     private var mode: ManyToManyMode? = null
     private var comment: String? = null
 
-    // Resolved during finalize
+    // Set when edges are resolved
     private var resolvedTarget: EntSchema? = null
     private var resolvedThrough: ManyToManyThrough? = null
 
@@ -474,7 +474,7 @@ class ManyToManyBuilder<Target : EntSchema> internal constructor(
 
     override fun build(): Edge {
         val target = resolvedTarget
-            ?: error("Edge '$edgeName' has not been finalized — call schema.finalize() first")
+            ?: error("Edge '$edgeName' has not been resolved — call schema.resolveEdges() first")
         val t = resolvedThrough
             ?: error(
                 "manyToMany edge '$edgeName' must declare a write model — call either " +

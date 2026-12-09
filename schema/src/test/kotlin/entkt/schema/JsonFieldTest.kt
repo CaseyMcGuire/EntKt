@@ -34,17 +34,17 @@ class JsonFieldTest {
         val shared = include(::JsonFields)
     }
 
-    private fun finalize(vararg schemas: EntSchema) {
+    private fun resolveEdges(vararg schemas: EntSchema) {
         val registry = schemas.associateBy { it::class }
-        schemas.forEach { it.finalize(registry) }
+        schemas.forEach { it.resolveEdges(registry) }
     }
 
     @Test
     fun `mixins register typed JSON fields independently on each host with no property prefix`() {
         val first = Document()
         val second = Document()
-        finalize(first)
-        finalize(second)
+        resolveEdges(first)
+        resolveEdges(second)
         assertNotSame(first.shared.metadata, second.shared.metadata)
         assertEquals(first.fields(), second.fields())
 
@@ -93,7 +93,7 @@ class JsonFieldTest {
     @Test
     fun `json builds a JSON field carrying its jsonType`() {
         val s = JsonSchema()
-        finalize(s)
+        resolveEdges(s)
         val fields = s.fields().associateBy { it.name }
 
         val meta = fields.getValue("metadata")
@@ -112,7 +112,7 @@ class JsonFieldTest {
     @Test
     fun `json captures full generic types, type arguments intact`() {
         val s = JsonSchema()
-        finalize(s)
+        resolveEdges(s)
         val fields = s.fields().associateBy { it.name }
 
         val items = fields.getValue("items")
@@ -166,7 +166,7 @@ class JsonFieldTest {
             val m by json("m", Meta::class).nullable()
             val i = index("idx_m", m)
         }
-        finalize(s)
+        resolveEdges(s)
         // build() runs in indexes(); JSON columns can't be indexed in V1.
         val err = assertFailsWith<IllegalStateException> { s.indexes() }
         assertTrue("JSON column" in (err.message ?: ""), "got: ${err.message}")
@@ -180,7 +180,7 @@ class JsonFieldTest {
             val m by json("m", Meta::class).nullable()
             val i = index("idx_m", m).unique()
         }
-        finalize(s)
+        resolveEdges(s)
         val err = assertFailsWith<IllegalStateException> { s.indexes() }
         assertTrue("JSON column" in (err.message ?: ""), "got: ${err.message}")
     }

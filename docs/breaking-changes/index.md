@@ -29,6 +29,13 @@ above it.
 
 ## Unreleased
 
+- **Rename `EntSchema.finalize` to `resolveEdges`** (`schema`)
+  The method no longer makes anything final. It resolves each edge's target
+  against the schemas it is given, and can be called again. The error for
+  an edge read too early now says the edge "has not been resolved".
+  _Migration:_ replace `schema.finalize(registry)` with
+  `schema.resolveEdges(registry)`.
+
 - **Move the declaration checks out of `EntSchema.finalize`** (`schema`, `codegen`)
   `finalize` now only resolves edges. The checks it ran on a schema's own
   declarations, such as a field declared with `=` instead of `by`, are in the

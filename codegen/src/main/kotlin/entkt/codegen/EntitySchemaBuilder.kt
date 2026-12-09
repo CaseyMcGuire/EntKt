@@ -24,9 +24,9 @@ import kotlin.reflect.full.createInstance
 
 /**
  * Scan the given classpath entries for [EntSchema] subclasses and
- * instantiate them, but do **not** finalize or validate. The returned
- * schemas are unfinalized — pass them to [SchemaInspector.validate],
- * [EntGenerator.generate] or [buildEntitySchemas], which finalize them,
+ * instantiate them, but do **not** validate them or resolve their edges.
+ * Pass the returned schemas to [SchemaInspector.validate],
+ * [EntGenerator.generate] or [buildEntitySchemas], which do both,
  * before accessing edges.
  *
  * @throws SchemaCollectionException when the classpath cannot be scanned

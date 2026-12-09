@@ -22,7 +22,7 @@ private class DateRecord : EntSchema("date_records", clientName = "dateRecords")
 class DateCompileTest {
     private fun compile(body: String): JvmCompilationResult {
         val schema = DateRecord()
-        schema.finalize(mapOf(DateRecord::class to schema))
+        schema.resolveEdges(mapOf(DateRecord::class to schema))
         val generated = EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(listOf(schema))
         val application = SourceFile.kotlin(
             "DateApiProbe.kt",

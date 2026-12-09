@@ -31,8 +31,8 @@ class EdgeLoadHandleCompileTest {
             car::class to car,
             user::class to user,
         )
-        car.finalize(registry)
-        user.finalize(registry)
+        car.resolveEdges(registry)
+        user.resolveEdges(registry)
         return EntGenerator("com.example.ent", TEST_VIEWER_TYPE)
             .generate(listOf(car, user))
             .toCompileTestSources()

@@ -53,8 +53,8 @@ class KeywordStorageNameCompileTest {
             item::class to item,
             schema::class to schema,
         )
-        item.finalize(registry)
-        schema.finalize(registry)
+        item.resolveEdges(registry)
+        schema.resolveEdges(registry)
         return EntGenerator("com.example.ent", TEST_VIEWER_TYPE)
             .generate(listOf(item, schema))
     }

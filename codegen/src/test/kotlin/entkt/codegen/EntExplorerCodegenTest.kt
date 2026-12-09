@@ -45,7 +45,7 @@ class EntExplorerCodegenTest {
         val post = ExplorerPost()
         val all = listOfNotNull<EntSchema>(user, post, extra)
         val registry = all.associateBy { it::class }
-        all.forEach { it.finalize(registry) }
+        all.forEach { it.resolveEdges(registry) }
         return EntGenerator("com.example.ent", TEST_VIEWER_TYPE, generateEntExplorer = generateEntExplorer)
             .generate(all)
             .associate {

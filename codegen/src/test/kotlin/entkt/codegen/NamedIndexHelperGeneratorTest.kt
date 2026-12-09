@@ -32,13 +32,13 @@ class NamedIndexHelperGeneratorTest {
         val byLabel = index("idx_label", label)
     }
 
-    private fun finalized(vararg schemas: EntSchema) {
+    private fun resolveEdges(vararg schemas: EntSchema) {
         val registry = schemas.associateBy { it::class }
-        schemas.forEach { it.finalize(registry) }
+        schemas.forEach { it.resolveEdges(registry) }
     }
 
     private fun output(schema: EntSchema): String {
-        finalized(schema)
+        resolveEdges(schema)
         return IndexHelperGenerator("com.example.ent", TEST_VIEWER).generate(schema)!!.toString()
             .replace("\\s+".toRegex(), " ")
     }
@@ -47,7 +47,7 @@ class NamedIndexHelperGeneratorTest {
     fun `named FK composite helpers return existing full-key stages on both read surfaces`() {
         val problem = Problem()
         val testCase = TestCase()
-        finalized(problem, testCase)
+        resolveEdges(problem, testCase)
         for (surface in QuerySurface.entries) {
             val out = IndexHelperGenerator("com.example.ent", TEST_VIEWER, surface)
                 .generate(testCase)!!.toString().replace("\\s+".toRegex(), " ")
@@ -94,7 +94,7 @@ class NamedIndexHelperGeneratorTest {
         }
         val record = Record()
         val problem = Problem()
-        finalized(record, problem)
+        resolveEdges(record, problem)
         val out = IndexHelperGenerator("com.example.ent", TEST_VIEWER)
             .generate(record)!!.toString()
         assertContains(out, "fun byWriter(writer: Long): Writer")
@@ -124,7 +124,7 @@ class NamedIndexHelperGeneratorTest {
         }
         val record = Record()
         val problem = Problem()
-        finalized(record, problem)
+        resolveEdges(record, problem)
         val error = assertFailsWith<IllegalStateException> {
             IndexHelperGenerator("com.example.ent", TEST_VIEWER)
                 .generate(record)

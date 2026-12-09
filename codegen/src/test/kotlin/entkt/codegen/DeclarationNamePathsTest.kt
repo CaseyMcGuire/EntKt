@@ -38,8 +38,8 @@ class DeclarationNamePathsTest {
             user::class to user,
             dir::class to dir,
         )
-        user.finalize(registry)
-        dir.finalize(registry)
+        user.resolveEdges(registry)
+        dir.resolveEdges(registry)
         return user to dir
     }
 

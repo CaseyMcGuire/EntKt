@@ -17,9 +17,9 @@ import kotlin.test.assertIs
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
-private fun finalize(vararg schemas: EntSchema) {
+private fun resolveEdges(vararg schemas: EntSchema) {
     val registry = schemas.associateBy { it::class }
-    schemas.forEach { it.finalize(registry) }
+    schemas.forEach { it.resolveEdges(registry) }
 }
 
 // M2M test schemas for resolving a junction against the validated schemas
@@ -110,7 +110,7 @@ class EntGeneratorTest {
     fun `generates schema and client classes in separate files`() {
         val car = Car()
         val user = User()
-        finalize(car, user)
+        resolveEdges(car, user)
         val schemas = listOf(
             car,
             user,
@@ -158,7 +158,7 @@ class EntGeneratorTest {
     fun `generated files only document rule inputs and required creation when schemas have no comments`() {
         val car = Car()
         val user = User()
-        finalize(car, user)
+        resolveEdges(car, user)
         val commentStart = Regex("(?m)^\\s*(?://|/\\*)")
 
         val commentedFiles = generator.generate(listOf(car, user))
@@ -179,7 +179,7 @@ class EntGeneratorTest {
     fun `schema name colliding with a derived artifact name is rejected`() {
         val base = Account()
         val suffixed = AccountCreateDraft()
-        finalize(base, suffixed)
+        resolveEdges(base, suffixed)
         val error = assertFailsWith<IllegalStateException> {
             generator.generate(
                 listOf(
@@ -195,7 +195,7 @@ class EntGeneratorTest {
     fun `schema name colliding with an entity descriptor is rejected`() {
         val base = Account()
         val descriptorNamedEntity = AccountDescriptor()
-        finalize(base, descriptorNamedEntity)
+        resolveEdges(base, descriptorNamedEntity)
 
         val error = assertFailsWith<IllegalStateException> {
             generator.generate(
@@ -213,7 +213,7 @@ class EntGeneratorTest {
     fun `schema names colliding with read-only query artifacts are rejected`() {
         for (suffixed in listOf(AccountReadQuery(), AccountReadIndexes())) {
             val base = Account()
-            finalize(base, suffixed)
+            resolveEdges(base, suffixed)
 
             val error = assertFailsWith<IllegalStateException> {
                 generator.generate(listOf(base, suffixed))
@@ -227,7 +227,7 @@ class EntGeneratorTest {
     fun `schema name colliding with a generated write candidate is rejected`() {
         val post = Post()
         val candidateNamedEntity = PostWriteCandidate()
-        finalize(post, candidateNamedEntity)
+        resolveEdges(post, candidateNamedEntity)
 
         val error = assertFailsWith<IllegalStateException> {
             generator.generate(
@@ -254,7 +254,7 @@ class EntGeneratorTest {
             listOf(DupClientA(), DupClientB()),
             listOf(ReservedClientName()),
         )) {
-            inputs.forEach { finalize(it) }
+            inputs.forEach { resolveEdges(it) }
             val inspectorResult = assertIs<SchemaValidationResult.Invalid>(SchemaInspector.validate(inputs))
             val inspectorErrors = inspectorResult.reasons
             val generatorError = assertFailsWith<IllegalStateException> {
@@ -278,7 +278,7 @@ class EntGeneratorTest {
         // `driver` is a real property on the generated EntClient, so a
         // schema claiming it would emit a second declaration of that name.
         val schema = ReservedClientName()
-        finalize(schema)
+        resolveEdges(schema)
         val error = assertFailsWith<IllegalStateException> {
             generator.generate(listOf(schema))
         }
@@ -291,7 +291,7 @@ class EntGeneratorTest {
     fun `schemas declaring the same clientName are rejected`() {
         val box = Box()
         val boxe = Boxe()
-        finalize(box, boxe)
+        resolveEdges(box, boxe)
         val error = assertFailsWith<IllegalStateException> {
             generator.generate(
                 listOf(
@@ -321,7 +321,7 @@ class EntGeneratorTest {
     @Test
     fun `schema named EntTransactionClient is rejected as a reserved client type`() {
         val schema = EntTransactionClient()
-        finalize(schema)
+        resolveEdges(schema)
 
         val error = assertFailsWith<IllegalStateException> {
             generator.generate(listOf(schema))
@@ -333,7 +333,7 @@ class EntGeneratorTest {
     @Test
     fun `schema named EntClientScope is rejected as a reserved client type`() {
         val schema = EntClientScope()
-        finalize(schema)
+        resolveEdges(schema)
 
         val error = assertFailsWith<IllegalStateException> {
             generator.generate(listOf(schema))
@@ -426,7 +426,7 @@ class EntGeneratorTest {
     fun `generated code is bound to the configured viewer type`() {
         val car = Car()
         val user = User()
-        finalize(car, user)
+        resolveEdges(car, user)
 
         val files = EntGenerator("com.example.ent", "com.acme.identity.Principal")
             .generate(listOf(car, user))
@@ -449,7 +449,7 @@ class EntGeneratorTest {
     fun `all generated files have correct package`() {
         val car = Car()
         val user = User()
-        finalize(car, user)
+        resolveEdges(car, user)
         val schemas = listOf(
             car,
             user,

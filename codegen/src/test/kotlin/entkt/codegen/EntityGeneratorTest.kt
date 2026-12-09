@@ -71,9 +71,9 @@ private class BlobSchema : EntSchema("blobs", clientName = "blobSchemas") {
     val label by string("label")
 }
 
-private fun finalize(vararg schemas: EntSchema) {
+private fun resolveEdges(vararg schemas: EntSchema) {
     val registry = schemas.associateBy { it::class }
-    schemas.forEach { it.finalize(registry) }
+    schemas.forEach { it.resolveEdges(registry) }
 }
 
 class EntityGeneratorTest {
@@ -83,7 +83,7 @@ class EntityGeneratorTest {
     @Test
     fun `generates entity data class with fields`() {
         val car = Car()
-        finalize(car, User())
+        resolveEdges(car, User())
         val output = generator.generate(car).toString()
 
         assert(output.contains("data class Car")) { "Should generate data class\n$output" }
@@ -96,7 +96,7 @@ class EntityGeneratorTest {
     @Test
     fun `generates entity with UUID id`() {
         val user = User()
-        finalize(user, Car())
+        resolveEdges(user, Car())
         val output = generator.generate(user).toString()
 
         assert(output.contains("val id: UUID")) { "Should have UUID id\n$output" }
@@ -140,7 +140,7 @@ class EntityGeneratorTest {
 
         idFactories.forEach { (factoryName, entId) ->
             val schema = IdRecord(factoryName, entId)
-            finalize(schema)
+            resolveEdges(schema)
 
             val output = generator.generate(schema).toString()
             val contract = contractsByType.getValue(entId.type)
@@ -154,7 +154,7 @@ class EntityGeneratorTest {
     @Test
     fun `generates entity with inherited fields`() {
         val user = User()
-        finalize(user, Car())
+        resolveEdges(user, Car())
         val output = generator.generate(user).toString()
 
         assert(output.contains("val createdAt: Instant")) { "Should have createdAt\n$output" }
@@ -164,7 +164,7 @@ class EntityGeneratorTest {
     @Test
     fun `converts snake_case fields to camelCase Kotlin properties`() {
         val user = User()
-        finalize(user, Car())
+        resolveEdges(user, Car())
         val output = generator.generate(user).toString()
 
         // Kotlin property names use camelCase...
@@ -180,7 +180,7 @@ class EntityGeneratorTest {
     @Test
     fun `optional fields are nullable with default null`() {
         val user = User()
-        finalize(user, Car())
+        resolveEdges(user, Car())
         val output = generator.generate(user).toString()
 
         assert(output.contains("val age: Int? = null")) { "Should have nullable age with default null\n$output" }
@@ -189,7 +189,7 @@ class EntityGeneratorTest {
     @Test
     fun `generates correct package`() {
         val car = Car()
-        finalize(car, User())
+        resolveEdges(car, User())
         val file = generator.generate(car)
         assertEquals("com.example.ent", file.packageName)
     }
@@ -197,7 +197,7 @@ class EntityGeneratorTest {
     @Test
     fun `entity companion has no I_O entry points (those live on the repo)`() {
         val car = Car()
-        finalize(car, User())
+        resolveEdges(car, User())
         val output = generator.generate(car).toString()
 
         assert(output.contains("companion object")) { "Should still have companion object for column refs\n$output" }
@@ -212,7 +212,7 @@ class EntityGeneratorTest {
     @Test
     fun `entity has no instance update method (it lives on the repo)`() {
         val car = Car()
-        finalize(car, User())
+        resolveEdges(car, User())
         val output = generator.generate(car).toString()
 
         assert(!output.contains("fun update(")) {
@@ -227,7 +227,7 @@ class EntityGeneratorTest {
         // `Predicate.Leaf("id", Op.EQ, 42)`. The id type follows the
         // schema's `id` declaration.
         val car = Car()
-        finalize(car, User())
+        resolveEdges(car, User())
         val output = generator.generate(car).toString()
 
         // Car uses EntId.int() so the column ref is IntegralColumn<Int>
@@ -241,7 +241,7 @@ class EntityGeneratorTest {
         // User uses EntId.uuid() → OrderedColumn<UUID>: it sorts, ranges and
         // groups, and is not a ComparableColumn.
         val user = User()
-        finalize(user, Car())
+        resolveEdges(user, Car())
         val output = generator.generate(user).toString()
 
         assert(output.contains("val id: OrderedColumn<User, UUID> = OrderedColumn<User, UUID>(\"id\")")) {
@@ -253,7 +253,7 @@ class EntityGeneratorTest {
     fun `a foreign key to a uuid id is an ordered column`() {
         val user = User()
         val car = Car()
-        finalize(user, car)
+        resolveEdges(user, car)
         val output = generator.generate(car).toString()
             .replace("\\s+".toRegex(), " ")
 
@@ -265,7 +265,7 @@ class EntityGeneratorTest {
     @Test
     fun `emits typed column refs on the companion for each field`() {
         val car = Car()
-        finalize(car, User())
+        resolveEdges(car, User())
         val output = generator.generate(car).toString()
 
         assert(output.contains("val model: StringColumn<Car> = StringColumn<Car>(\"model\")")) {
@@ -289,7 +289,7 @@ class EntityGeneratorTest {
     @Test
     fun `emits GroupableScalarColumn (non-comparable) for bool fields`() {
         val user = User()
-        finalize(user, Car())
+        resolveEdges(user, Car())
         val output = generator.generate(user).toString()
 
         // GroupableScalarColumn<User, Boolean> is long enough that KotlinPoet wraps
@@ -305,7 +305,7 @@ class EntityGeneratorTest {
     @Test
     fun `column refs use snake_case for the column name`() {
         val user = User()
-        finalize(user, Car())
+        resolveEdges(user, Car())
         val output = generator.generate(user).toString()
 
         // Property name is camelCase, but the column name carried into
@@ -326,7 +326,7 @@ class EntityGeneratorTest {
     fun `emits an EdgeRef on the companion for each declared edge`() {
         val user = User()
         val car = Car()
-        finalize(user, car)
+        resolveEdges(user, car)
         val output = generator.generate(user).toString().replace("\\s+".toRegex(), " ")
 
         assert(output.contains("import entkt.query.EdgeRef")) {
@@ -340,7 +340,7 @@ class EntityGeneratorTest {
     @Test
     fun `generated SCHEMA includes unique flag on unique columns`() {
         val user = User()
-        finalize(user, Car())
+        resolveEdges(user, Car())
         val output = generator.generate(user).toString()
 
         // email is declared .uniqueIndex() so the generated ColumnMetadata should carry hasUniqueIndex = true
@@ -352,7 +352,7 @@ class EntityGeneratorTest {
     @Test
     fun `generated SCHEMA includes indexes from the schema`() {
         val user = User()
-        finalize(user, Car())
+        resolveEdges(user, Car())
         val output = generator.generate(user).toString()
 
         assert(output.contains("IndexMetadata")) {
@@ -370,7 +370,7 @@ class EntityGeneratorTest {
     @Test
     fun `generated SCHEMA includes where clause for partial indexes`() {
         val user = User()
-        finalize(user, Car())
+        resolveEdges(user, Car())
         val output = generator.generate(user).toString()
 
         assert(Regex("""whereClause\s*=\s*"active = true"""").containsMatchIn(output)) {
@@ -382,7 +382,7 @@ class EntityGeneratorTest {
     fun `entity with edges gets an Edges inner data class`() {
         val user = User()
         val car = Car()
-        finalize(user, car)
+        resolveEdges(user, car)
         val output = generator.generate(user).toString()
 
         assert(output.contains("data class Edges")) {
@@ -397,7 +397,7 @@ class EntityGeneratorTest {
     fun `Edges class has list property for to-many edges`() {
         val user = User()
         val car = Car()
-        finalize(user, car)
+        resolveEdges(user, car)
         val output = generator.generate(user).toString()
 
         assert(output.contains("val cars: EdgeState<List<Car>> = EdgeState.Unloaded")) {
@@ -411,7 +411,7 @@ class EntityGeneratorTest {
     @Test
     fun `entity without edges does not get Edges class`() {
         val ticket = Ticket()
-        finalize(ticket)
+        resolveEdges(ticket)
         val output = generator.generate(ticket).toString()
 
         assert(!output.contains("data class Edges")) {
@@ -425,7 +425,7 @@ class EntityGeneratorTest {
     @Test
     fun `typed enum field emits the Kotlin enum type on the entity`() {
         val ticket = Ticket()
-        finalize(ticket)
+        resolveEdges(ticket)
         val output = generator.generate(ticket).toString()
 
         assert(output.contains("val priority: Priority")) {
@@ -436,7 +436,7 @@ class EntityGeneratorTest {
     @Test
     fun `typed enum column ref uses EnumColumn`() {
         val ticket = Ticket()
-        finalize(ticket)
+        resolveEdges(ticket)
         val output = generator.generate(ticket).toString()
 
         assert(output.contains("val priority: EnumColumn<Ticket, Priority> = EnumColumn<Ticket, Priority>(\"priority\")")) {
@@ -452,7 +452,7 @@ class EntityGeneratorTest {
     @Test
     fun `typed enum fromRow uses valueOf`() {
         val ticket = Ticket()
-        finalize(ticket)
+        resolveEdges(ticket)
         val output = generator.generate(ticket).toString()
 
         assert(output.contains("priority = Priority.valueOf(row[\"priority\"] as String)")) {
@@ -463,7 +463,7 @@ class EntityGeneratorTest {
     @Test
     fun `second typed enum also uses enum type and EnumColumn`() {
         val ticket = Ticket()
-        finalize(ticket)
+        resolveEdges(ticket)
         val output = generator.generate(ticket).toString()
 
         assert(output.contains("val category: Category")) {
@@ -478,7 +478,7 @@ class EntityGeneratorTest {
     fun `fromRow does not reference edges`() {
         val user = User()
         val car = Car()
-        finalize(user, car)
+        resolveEdges(user, car)
         val output = generator.generate(user).toString()
 
         val fromRowBlock = output.substringAfter("fun fromRow").substringBefore("}")
@@ -491,7 +491,7 @@ class EntityGeneratorTest {
     fun `index can target synthesized edge FK column`() {
         val parent = IdxParentSchema()
         val child = IdxChildSchema()
-        finalize(parent, child)
+        resolveEdges(parent, child)
         // Should not throw — author_id is a synthesized edge FK column
         val output = generator.generate(child).toString()
         assert(output.contains("IndexMetadata(columnNames = listOf(\"author_id\")")) {
@@ -508,7 +508,7 @@ class EntityGeneratorTest {
     fun `field colliding with synthesized edge FK column is rejected`() {
         val parent = CollisionParentSchema()
         val child = CollisionChildSchema()
-        finalize(parent, child)
+        resolveEdges(parent, child)
         val error = kotlin.test.assertFailsWith<IllegalStateException> {
             generator.generate(child)
         }
@@ -525,7 +525,7 @@ class EntityGeneratorTest {
             val password by string("password").sensitive()
         }
         val schema = Account()
-        finalize(schema)
+        resolveEdges(schema)
         val output = generator.generate(schema).toString()
 
         assert(output.contains("override fun toString(): String")) {
@@ -545,7 +545,7 @@ class EntityGeneratorTest {
     @Test
     fun `no toString override when no sensitive fields`() {
         val car = Car()
-        finalize(car, User())
+        resolveEdges(car, User())
         val output = generator.generate(car).toString()
 
         assert(!output.contains("override fun toString()")) {
@@ -560,7 +560,7 @@ class EntityGeneratorTest {
             val name by string("name").comment("The user's display name")
         }
         val schema = Commented()
-        finalize(schema)
+        resolveEdges(schema)
         val output = generator.generate(schema).toString()
 
         assert(output.contains("The user's display name")) {
@@ -572,7 +572,7 @@ class EntityGeneratorTest {
     fun `edge comment emits KDoc on Edges property`() {
         val author = CommentAuthorSchema()
         val post = CommentPostSchema()
-        finalize(author, post)
+        resolveEdges(author, post)
         val output = generator.generate(author).toString()
 
         assert(output.contains("All posts authored by this user")) {
@@ -583,7 +583,7 @@ class EntityGeneratorTest {
     @Test
     fun `no KDoc when field has no comment`() {
         val car = Car()
-        finalize(car, User())
+        resolveEdges(car, User())
         val output = generator.generate(car).toString()
 
         // Car.model has no comment — should not have any KDoc markers
@@ -601,7 +601,7 @@ class EntityGeneratorTest {
             val name by string("name").comment("The user's display name")
         }
         val schema = Commented()
-        finalize(schema)
+        resolveEdges(schema)
         val output = generator.generate(schema).toString()
 
         assert(output.contains("""comment = "The user's display name"""")) {
@@ -613,7 +613,7 @@ class EntityGeneratorTest {
     fun `edge comment appears in generated SCHEMA EdgeMetadata`() {
         val target = EdgeCommentTargetSchema()
         val source = EdgeCommentSourceSchema()
-        finalize(source, target)
+        resolveEdges(source, target)
         val output = generator.generate(source).toString()
 
         assert(output.contains("""comment = "The author of this post"""")) {
@@ -624,7 +624,7 @@ class EntityGeneratorTest {
     @Test
     fun `no comment field in ColumnMetadata when field has no comment`() {
         val car = Car()
-        finalize(car, User())
+        resolveEdges(car, User())
         val output = generator.generate(car).toString()
 
         // ColumnMetadata for "model" should not have a comment parameter
@@ -638,7 +638,7 @@ class EntityGeneratorTest {
     @Test
     fun `bytes fields use the shared value type and normal data-class equality`() {
         val blob = BlobSchema()
-        finalize(blob)
+        resolveEdges(blob)
         val output = generator.generate(blob).toString()
 
         assert(output.contains("import entkt.types.Bytes")) { output }
@@ -651,7 +651,7 @@ class EntityGeneratorTest {
     @Test
     fun `entities without bytes fields keep data-class equality`() {
         val car = Car()
-        finalize(car, User())
+        resolveEdges(car, User())
         val output = generator.generate(car).toString()
 
         assert(!output.contains("override fun equals")) { "Should not override equals\n$output" }
@@ -672,7 +672,7 @@ class SensitiveColumnMetadataTest {
     @kotlin.test.Test
     fun `sensitive fields are stamped into the SCHEMA literal, non-sensitive are not`() {
         val s = Vault()
-        s.finalize(mapOf(s::class to s))
+        s.resolveEdges(mapOf(s::class to s))
         val entity = EntGenerator("com.example.ent", TEST_VIEWER_TYPE)
             .generate(listOf(s))
             .first { it.name == "Vault" }

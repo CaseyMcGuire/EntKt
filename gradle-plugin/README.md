@@ -77,7 +77,7 @@ circular dependency (`compileKotlin` -> `generateEntkt` -> `compileKotlin`).
   them to the `main` source set, and runs automatically before
   `compileKotlin`. Fails with a message naming `entkt.viewerType` when that
   option is not set.
-- **`validateEntSchemas`** -- Validates the schema graph (finalization,
+- **`validateEntSchemas`** -- Validates the schema graph (declarations, edges,
   cross-schema constraints).
 - **`explainEntSchemas`** -- Prints the resolved relational shape of all
   schemas. Supports `-Pformat=text|json|sql` and `-Pfilter=<name-or-table>`.

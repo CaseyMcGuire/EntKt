@@ -186,7 +186,7 @@ The two refs name the junction's `belongsTo` edges in source-first
 order: `sourceEdge` (here `UserGroup::user`) targets the schema
 declaring the `manyToMany` (`User`); `targetEdge` (here
 `UserGroup::group`) targets the M2M target type (`Group`). Schema
-finalization rejects the wrong orientation.
+validation rejects the wrong orientation.
 
 ### What this produces
 

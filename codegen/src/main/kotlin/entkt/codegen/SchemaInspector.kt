@@ -29,7 +29,7 @@ object SchemaInspector {
      * Build a normalized, inspectable view of the schema graph.
      * Runs the full validation path first — if the schema graph is
      * invalid, throws rather than rendering a misleading output.
-     * Schemas do not need to be pre-finalized.
+     * Schemas do not need their edges resolved beforehand.
      */
     fun explain(schemas: List<EntSchema>): ExplainedSchemaGraph {
         SchemaValidator.validateOrThrow(schemas)

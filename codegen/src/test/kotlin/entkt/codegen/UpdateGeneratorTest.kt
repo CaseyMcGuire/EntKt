@@ -24,9 +24,9 @@ private class LongUpdateAssignmentEntity : EntSchema(
     val allowExternalSources by bool("allow_external_sources")
 }
 
-private fun finalize(vararg schemas: EntSchema) {
+private fun resolveEdges(vararg schemas: EntSchema) {
     val registry = schemas.associateBy { it::class }
-    schemas.forEach { it.finalize(registry) }
+    schemas.forEach { it.resolveEdges(registry) }
 }
 
 class UpdateGeneratorTest {
@@ -36,7 +36,7 @@ class UpdateGeneratorTest {
     @Test
     fun `long owner value assignment never wraps before equals`() {
         val schema = LongUpdateAssignmentEntity()
-        finalize(schema)
+        resolveEdges(schema)
         val output = generator.generate(schema).toString()
 
         assert(
@@ -51,7 +51,7 @@ class UpdateGeneratorTest {
     @Test
     fun `generates update draft with mutable properties for mutable fields`() {
         val user = User()
-        finalize(user, Car())
+        resolveEdges(user, Car())
         val output = generator.generate(user).toString()
 
         assert(output.contains("class UserUpdateDraft")) { "Should generate UserUpdateDraft class\n$output" }
@@ -62,7 +62,7 @@ class UpdateGeneratorTest {
     @Test
     fun `prepared update state is the rule input`() {
         val user = User()
-        finalize(user, Car())
+        resolveEdges(user, Car())
         val output = generator.generate(user).toString()
 
         assert(output.contains("UpdatePreparation<UserUpdateRuleInput, UserWriteCandidate>")) {
@@ -76,7 +76,7 @@ class UpdateGeneratorTest {
     @Test
     fun `update draft is annotated as DSL scope`() {
         val user = User()
-        finalize(user, Car())
+        resolveEdges(user, Car())
         val output = generator.generate(user).toString()
 
         assert(output.contains("@EntktDsl")) { "Should be annotated @EntktDsl\n$output" }
@@ -85,7 +85,7 @@ class UpdateGeneratorTest {
     @Test
     fun `excludes immutable fields from mutable properties`() {
         val user = User()
-        finalize(user, Car())
+        resolveEdges(user, Car())
         val output = generator.generate(user).toString()
 
         assert(!output.contains("var createdAt")) { "Should not have mutable createdAt\n$output" }
@@ -94,7 +94,7 @@ class UpdateGeneratorTest {
     @Test
     fun `save preserves immutable fields from entity`() {
         val user = User()
-        finalize(user, Car())
+        resolveEdges(user, Car())
         val output = generator.generate(user).toString()
 
         assert(output.contains("createdAt = before.createdAt")) { "Should preserve immutable createdAt\n$output" }
@@ -103,7 +103,7 @@ class UpdateGeneratorTest {
     @Test
     fun `save lowers dirty tracking to FieldPatch entries`() {
         val user = User()
-        finalize(user, Car())
+        resolveEdges(user, Car())
         val output = generator.generate(user).toString()
             .replace("\\s+".toRegex(), " ")
 
@@ -130,7 +130,7 @@ class UpdateGeneratorTest {
     @Test
     fun `required assignments flow directly into the canonical typed patch`() {
         val user = User()
-        finalize(user, Car())
+        resolveEdges(user, Car())
         val output = generator.generate(user).toString()
             .replace("\\s+".toRegex(), " ")
 
@@ -155,7 +155,7 @@ class UpdateGeneratorTest {
     @Test
     fun `generated beforeUpdate values retain typed assignments without nullable conversion`() {
         val user = User()
-        finalize(user, Car())
+        resolveEdges(user, Car())
         val output = generator.generate(user).toString()
             .replace("\\s+".toRegex(), " ")
 
@@ -177,7 +177,7 @@ class UpdateGeneratorTest {
     @Test
     fun `update draft has dirtyFields set`() {
         val user = User()
-        finalize(user, Car())
+        resolveEdges(user, Car())
         val output = generator.generate(user).toString()
 
         assert(output.contains("dirtyFields: MutableSet<String> = mutableSetOf()")) {
@@ -188,7 +188,7 @@ class UpdateGeneratorTest {
     @Test
     fun `mutable property getter throws on untouched read`() {
         val user = User()
-        finalize(user, Car())
+        resolveEdges(user, Car())
         val output = generator.generate(user).toString()
             .replace("\\s+".toRegex(), " ")
 
@@ -215,7 +215,7 @@ class UpdateGeneratorTest {
     @Test
     fun `mutable property setter tracks dirty state`() {
         val user = User()
-        finalize(user, Car())
+        resolveEdges(user, Car())
         val output = generator.generate(user).toString()
 
         assert(output.contains("dirtyFields.add(\"name\")")) {
@@ -226,7 +226,7 @@ class UpdateGeneratorTest {
     @Test
     fun `draft and stable adapter retain no mutation request`() {
         val user = User()
-        finalize(user, Car())
+        resolveEdges(user, Car())
         val output = generator.generate(user).toString()
 
         assert(output.contains("class UserUpdateDraft @EntktInternal constructor()")) {
@@ -245,7 +245,7 @@ class UpdateGeneratorTest {
     @Test
     fun `prepared update has one empty field-assignment branch`() {
         val user = User()
-        finalize(user, Car())
+        resolveEdges(user, Car())
         val output = generator.generate(user).toString()
             .replace("\\s+".toRegex(), " ")
 
@@ -258,7 +258,7 @@ class UpdateGeneratorTest {
     @Test
     fun `beforeUpdate hooks receive immutable state converted from beforeSave state`() {
         val user = User()
-        finalize(user, Car())
+        resolveEdges(user, Car())
         val output = generator.generate(user).toString()
             .replace("\\s+".toRegex(), " ")
 
@@ -273,7 +273,7 @@ class UpdateGeneratorTest {
     @Test
     fun `unset is absent from the mutable draft and represented by immutable hook state`() {
         val user = User()
-        finalize(user, Car())
+        resolveEdges(user, Car())
         val output = generator.generate(user).toString()
             .replace("\\s+".toRegex(), " ")
 
@@ -284,7 +284,7 @@ class UpdateGeneratorTest {
     @Test
     fun `update draft implements only its runtime draft contract`() {
         val user = User()
-        finalize(user, Car())
+        resolveEdges(user, Car())
         val output = generator.generate(user).toString()
             .replace("\\s+".toRegex(), " ")
 
@@ -300,7 +300,7 @@ class UpdateGeneratorTest {
     @Test
     fun `hook-cleared empty patch prepares a no-op state for runtime rule evaluation`() {
         val user = User()
-        finalize(user, Car())
+        resolveEdges(user, Car())
         val output = generator.generate(user).toString()
             .replace("\\s+".toRegex(), " ")
 
@@ -335,7 +335,7 @@ class UpdateGeneratorTest {
         // (Decision: update-default derivation fires ONLY when a real
         // assignment already exists.)
         val schema = UpdateDefaultEntity()
-        finalize(schema)
+        resolveEdges(schema)
         val output = generator.generate(schema).toString()
             .replace("\\s+".toRegex(), " ")
 
@@ -366,7 +366,7 @@ class UpdateGeneratorTest {
     @Test
     fun `update adapters leave execution owner access and failure handling to runtime`() {
         val user = User()
-        finalize(user, Car())
+        resolveEdges(user, Car())
         val (post, _, _) = makeLinkM2MSchemas()
 
         // Cover both scalar-only and relationship-capable adapters. Junction
@@ -402,7 +402,7 @@ class UpdateGeneratorTest {
     @Test
     fun `update draft emits no legacy save terminals`() {
         val user = User()
-        finalize(user, Car())
+        resolveEdges(user, Car())
         val output = generator.generate(user).toString()
             .replace("\\s+".toRegex(), " ")
 
@@ -415,7 +415,7 @@ class UpdateGeneratorTest {
     @Test
     fun `implements the update draft contract without a mutable hook interface`() {
         val user = User()
-        finalize(user, Car())
+        resolveEdges(user, Car())
         val output = generator.generate(user).toString()
 
         assert(output.contains("UpdateMutationDraft<User>"))
@@ -425,7 +425,7 @@ class UpdateGeneratorTest {
     @Test
     fun `loaded entity remains an explicit method input`() {
         val user = User()
-        finalize(user, Car())
+        resolveEdges(user, Car())
         val output = generator.generate(user).toString()
             .replace("\\s+".toRegex(), " ")
 
@@ -438,7 +438,7 @@ class UpdateGeneratorTest {
     @Test
     fun `adapter takes only the driver and hook client scope`() {
         val user = User()
-        finalize(user, Car())
+        resolveEdges(user, Car())
         val output = generator.generate(user).toString()
             .replace("\\s+".toRegex(), " ")
 
@@ -454,7 +454,7 @@ class UpdateGeneratorTest {
     @Test
     fun `draft stays client-free and adapter does not retain the full client`() {
         val user = User()
-        finalize(user, Car())
+        resolveEdges(user, Car())
         val output = generator.generate(user).toString()
 
         val draft = output.substringAfter("class UserUpdateDraft").substringBefore("internal class UserUpdateAdapter")
@@ -469,7 +469,7 @@ class UpdateGeneratorTest {
     @Test
     fun `save uses typed hook state without emitting policy field rules`() {
         val schema = ValidatedEntity()
-        finalize(schema)
+        resolveEdges(schema)
         val output = generator.generate(schema).toString()
 
         assert(output.contains("buildRequestedPatch(hookState)")) { output }
@@ -480,7 +480,7 @@ class UpdateGeneratorTest {
     @Test
     fun `typed enum property uses the Kotlin enum type`() {
         val ticket = Ticket()
-        finalize(ticket)
+        resolveEdges(ticket)
         val output = generator.generate(ticket).toString()
 
         assert(output.contains("var priority: Priority\n")) {
@@ -491,7 +491,7 @@ class UpdateGeneratorTest {
     @Test
     fun `typed enum save converts to name for the row map`() {
         val ticket = Ticket()
-        finalize(ticket)
+        resolveEdges(ticket)
         val output = generator.generate(ticket).toString()
 
         // Effective patch entries are unwrapped through `as? FieldPatch.Set`;
@@ -512,7 +512,7 @@ class UpdateGeneratorTest {
     @Test
     fun `effective patch is prepared before the driver write set`() {
         val schema = ValidatedEntity()
-        finalize(schema)
+        resolveEdges(schema)
         val output = generator.generate(schema).toString()
 
         val patchPos = output.indexOf("val effectivePatch")
@@ -528,7 +528,7 @@ class UpdateGeneratorTest {
     @Test
     fun `updateDefault time field is applied to the effective patch when unset`() {
         val schema = UpdateDefaultEntity()
-        finalize(schema)
+        resolveEdges(schema)
         val output = generator.generate(schema).toString()
             .replace("\\s+".toRegex(), " ")
 
@@ -547,7 +547,7 @@ class UpdateGeneratorTest {
     @Test
     fun `fields without updateDefault pass requested patch entry through untouched`() {
         val schema = UpdateDefaultEntity()
-        finalize(schema)
+        resolveEdges(schema)
         val output = generator.generate(schema).toString()
 
         // For fields with no updateDefault, the effective patch entry is
@@ -761,7 +761,7 @@ class UpdateGeneratorTest {
     @Test
     fun `update draft without any M2M edges has no mutator scaffolding`() {
         val user = User()
-        finalize(user, Car())
+        resolveEdges(user, Car())
         val output = generator.generate(user).toString()
             .replace("\\s+".toRegex(), " ")
 
@@ -838,7 +838,7 @@ class UpdateGeneratorTest {
     @Test
     fun `_buildPendingEdgeOps short-circuits to empty aggregator for schemas without helper-eligible edges`() {
         val user = User()
-        finalize(user, Car())
+        resolveEdges(user, Car())
         val output = generator.generate(user).toString()
             .replace("\\s+".toRegex(), " ")
 
@@ -907,7 +907,7 @@ class UpdateGeneratorTest {
         // schema gaining a throughLink edge later doesn't silently
         // change the hook surface.
         val user = User()
-        finalize(user, Car())
+        resolveEdges(user, Car())
         val output = generator.generate(user).toString()
             .replace("\\s+".toRegex(), " ")
 
@@ -951,7 +951,7 @@ class UpdateGeneratorTest {
     @Test
     fun `update class carries no mutable pending-edge snapshot field`() {
         val user = User()
-        finalize(user, Car())
+        resolveEdges(user, Car())
         val userOutput = generator.generate(user).toString()
             .replace("\\s+".toRegex(), " ")
         assert(!userOutput.contains("_capturedPendingEdges")) {
@@ -992,7 +992,7 @@ class UpdateGeneratorTest {
             "Runtime-local pending edges should require no cleanup callback\n$output"
         }
         val user = User()
-        finalize(user, Car())
+        resolveEdges(user, Car())
         val userOutput = generator.generate(user).toString()
             .replace("\\s+".toRegex(), " ")
         assert(!userOutput.contains("_endUpdate") && !userOutput.contains("_capturedPendingEdges")) {
@@ -1190,7 +1190,7 @@ class UpdateGeneratorTest {
     @Test
     fun `schemas without helper-eligible M2M edges emit no relationship requirements helper`() {
         val user = User()
-        finalize(user, Car())
+        resolveEdges(user, Car())
         val output = generator.generate(user).toString()
             .replace("\\s+".toRegex(), " ")
 
@@ -1259,7 +1259,7 @@ class UpdateGeneratorTest {
     @Test
     fun `_buildEdgeChanges short-circuits to empty view when schema has no helper-eligible edges`() {
         val user = User()
-        finalize(user, Car())
+        resolveEdges(user, Car())
         val output = generator.generate(user).toString()
             .replace("\\s+".toRegex(), " ")
 
@@ -1347,7 +1347,7 @@ class UpdateGeneratorTest {
         // Schemas WITHOUT helper-eligible M2M keep the unguarded form
         // so non-M2M flow is untouched.
         val user = User()
-        finalize(user, Car())
+        resolveEdges(user, Car())
         val userOutput = generator.generate(user).toString()
             .replace("\\s+".toRegex(), " ")
         assert(userOutput.contains("if (!hasFieldAssignments) {")) {
@@ -1373,7 +1373,7 @@ class UpdateGeneratorTest {
     @Test
     fun `non-M2M schemas use the same runtime owner-write contract`() {
         val user = User()
-        finalize(user, Car())
+        resolveEdges(user, Car())
         val output = generator.generate(user).toString()
             .replace("\\s+".toRegex(), " ")
 
@@ -1454,7 +1454,7 @@ class UpdateGeneratorTest {
     @Test
     fun `non-M2M schemas emit no junction writes`() {
         val user = User()
-        finalize(user, Car())
+        resolveEdges(user, Car())
         val output = generator.generate(user).toString()
             .replace("\\s+".toRegex(), " ")
 
@@ -1493,7 +1493,7 @@ private fun makeClientUuidJunctionSchemas(): ClientUuidJunctionSchemas {
     val post = UuidJunctionPost()
     val tag = UuidJunctionTag()
     val postTag = UuidJunctionPostTag()
-    finalize(post, tag, postTag)
+    resolveEdges(post, tag, postTag)
     return ClientUuidJunctionSchemas(post, tag, postTag)
 }
 
@@ -1526,7 +1526,7 @@ private fun makeLinkM2MSchemas(): LinkSchemas {
     val post = M2MPost()
     val tag = M2MTag()
     val postTag = M2MPostTag()
-    finalize(post, tag, postTag)
+    resolveEdges(post, tag, postTag)
     return LinkSchemas(post, tag, postTag)
 }
 
@@ -1554,7 +1554,7 @@ private fun makeEntityM2MSchemas(): EntitySchemas {
     val team = M2MTeam()
     val member = M2MMember()
     val membership = M2MTeamMembership()
-    finalize(team, member, membership)
+    resolveEdges(team, member, membership)
     return EntitySchemas(team, member, membership)
 }
 
@@ -1594,7 +1594,7 @@ private fun makeMultiEdgeSchemas(): MultiEdgeSchemas {
     val label = M2MLabel()
     val docTag = M2MDocTag()
     val docLabel = M2MDocLabel()
-    finalize(doc, label, docTag, docLabel)
+    resolveEdges(doc, label, docTag, docLabel)
     return MultiEdgeSchemas(doc, label, docTag, docLabel)
 }
 
@@ -1623,6 +1623,6 @@ private fun makeDupJunctionSchemas(): DupJunctionDoc {
     val doc = DupJunctionDoc()
     val tag = DupJunctionTag()
     val docTag = DupJunctionDocTag()
-    finalize(doc, tag, docTag)
+    resolveEdges(doc, tag, docTag)
     return doc
 }

@@ -186,16 +186,16 @@ private class SamePropOwner : EntSchema("same_prop_owner", clientName = "samePro
         .throughEntity<SamePropJunction>(SamePropJunction::only, SamePropJunction::only)
 }
 
-// Helper to build a finalized schema graph
+// Helper to build a schema graph with resolved edges
 private fun buildRegistry(vararg schemas: EntSchema): Map<KClass<out EntSchema>, EntSchema> {
     val registry = schemas.associateBy { it::class }
-    schemas.forEach { it.finalize(registry) }
+    schemas.forEach { it.resolveEdges(registry) }
     return registry
 }
 
 class SchemaTest {
 
-    // Shared schema instances, finalized once
+    // Shared schema instances, resolved once
     private val car = Car()
     private val user = User()
     private val group = Group()
@@ -213,7 +213,7 @@ class SchemaTest {
     }
 
     @Test
-    fun `schema comments are preserved verbatim through finalization`() {
+    fun `schema comments are preserved verbatim through edge resolution`() {
         for (comment in listOf("", " \n\t", "People who can sign in.\nIncludes administrators.")) {
             val schema = object : EntSchema("accounts", clientName = "accounts", comment = comment) {
                 override val id = EntId.long()
@@ -629,7 +629,7 @@ class SchemaTest {
         }
         val owner = Owner()
         val error = assertFailsWith<IllegalStateException> {
-            owner.finalize(mapOf(Owner::class to owner, Group::class to Group()))
+            owner.resolveEdges(mapOf(Owner::class to owner, Group::class to Group()))
         }
         assertContains(error.message!!, "must declare a write model")
     }
@@ -755,7 +755,7 @@ class SchemaTest {
     }
 
     @Test
-    fun `finalize resolves each edge against the registry it is given`() {
+    fun `resolveEdges resolves each edge against the registry it is given`() {
         val owner = User()
         val firstCar = Car()
         val secondCar = Car()
@@ -768,12 +768,12 @@ class SchemaTest {
     }
 
     @Test
-    fun `edges cannot be accessed before finalization`() {
-        class Unfinalized : EntSchema("unfinalized", clientName = "unfinalizeds") {
+    fun `edges cannot be accessed before they are resolved`() {
+        class Unresolved : EntSchema("unresolved", clientName = "unresolveds") {
             override val id = EntId.int()
             val something by hasMany<Car>()
         }
-        val schema = Unfinalized()
+        val schema = Unresolved()
 
         assertFailsWith<IllegalStateException> {
             schema.edges()
@@ -781,7 +781,7 @@ class SchemaTest {
     }
 
     @Test
-    fun `computed getter inverse is rejected during finalization`() {
+    fun `computed getter inverse is rejected when edges are resolved`() {
         val err = assertFailsWith<IllegalStateException> {
             buildRegistry(ComputedGetterTarget(), ComputedGetterSource())
         }
@@ -796,7 +796,7 @@ class SchemaTest {
     }
 
     @Test
-    fun `computed getter through is rejected during finalization`() {
+    fun `computed getter through is rejected when edges are resolved`() {
         val err = assertFailsWith<IllegalStateException> {
             buildRegistry(M2mSide(), ComputedGetterJunction(), ComputedGetterOwner())
         }

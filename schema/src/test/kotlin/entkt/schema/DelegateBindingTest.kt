@@ -15,12 +15,6 @@ import kotlin.test.assertSame
  */
 class DelegateBindingTest {
 
-    private fun finalized(vararg schemas: EntSchema): EntSchema {
-        val registry = schemas.associateBy { it::class }
-        schemas.forEach { it.finalize(registry) }
-        return schemas.first()
-    }
-
     private fun fieldByColumn(schema: EntSchema, column: String): Field =
         schema.fields().single { it.name == column }
 
@@ -31,7 +25,7 @@ class DelegateBindingTest {
 
     @Test
     fun `delegated field binds its declaration name during construction`() {
-        // No finalize() call — the point is that `by` binds while the
+        // No resolveEdges() call — the point is that `by` binds while the
         // property is constructed, not in a later reflective pass.
         class Article : EntSchema("articles", clientName = "articles") {
             override val id = EntId.long()
@@ -68,7 +62,7 @@ class DelegateBindingTest {
             Profile2::class to profile,
             Junction2::class to junction,
         )
-        registry.values.forEach { it.finalize(registry) }
+        registry.values.forEach { it.resolveEdges(registry) }
 
         assertEquals("writer", edgeByName(article, "writer").declarationName)
         assertEquals("relatedStories", edgeByName(article, "relatedStories").declarationName)
@@ -215,7 +209,7 @@ class DelegateBindingTest {
     @Test
     fun `a wrapper-delegated declaration inside a mixin is rejected`() {
         // `by lazy` never runs the builder, so nothing registers and
-        // finalization has nothing to notice. The mixin is checked while
+        // the schema's own checks have nothing to notice. The mixin is checked while
         // its instance is still in hand, which is the only point where
         // the dropped column is observable.
         val err = assertFailsWith<IllegalStateException> {
@@ -321,7 +315,7 @@ class DelegateBindingTest {
             Target::class to target,
             Post::class to post,
         )
-        registry.values.forEach { it.finalize(registry) }
+        registry.values.forEach { it.resolveEdges(registry) }
         assertEquals("writer", edgeByName(post, "writer").declarationName)
     }
 
@@ -436,7 +430,7 @@ class DelegateBindingTest {
         // rather than letting the mixin exemption carry it past the
         // schema's own "declared here" check.
         val err = assertFailsWith<IllegalStateException> {
-            EdgeSmugglingHost().finalize(
+            EdgeSmugglingHost().resolveEdges(
                 mapOf(EdgeSmugglingHost::class to EdgeSmugglingHost() as EntSchema),
             )
         }

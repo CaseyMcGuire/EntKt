@@ -8,9 +8,9 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class IndexDelegateBindingTest {
-    private fun finalized(vararg schemas: EntSchema) {
+    private fun resolveEdges(vararg schemas: EntSchema) {
         val registry = schemas.associateBy { it::class }
-        schemas.forEach { it.finalize(registry) }
+        schemas.forEach { it.resolveEdges(registry) }
     }
 
     @Test
@@ -30,7 +30,7 @@ class IndexDelegateBindingTest {
         assertTrue(index.unique)
         assertSame(schema.byTenantAndPosition, schema.byTenantAndPosition)
         assertEquals(emptyList(), schema.findDeclarationProblems())
-        finalized(schema)
+        resolveEdges(schema)
         assertEquals(index, schema.indexes().single())
     }
 
@@ -44,7 +44,7 @@ class IndexDelegateBindingTest {
         }
 
         val schema = Record()
-        finalized(schema)
+        resolveEdges(schema)
         assertTrue(schema.indexes().all { it.declarationName == null })
         assertEquals("active = true", schema.byActiveStatus.build().where)
     }
@@ -62,7 +62,7 @@ class IndexDelegateBindingTest {
         }
 
         val child = Child()
-        finalized(Parent(), child)
+        resolveEdges(Parent(), child)
         assertEquals(listOf("parent_id", "position"), child.indexes().single().fields)
         assertEquals("byParentAndPosition", child.indexes().single().declarationName)
     }

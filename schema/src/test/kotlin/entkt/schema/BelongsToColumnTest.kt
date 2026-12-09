@@ -24,7 +24,7 @@ class BelongsToColumnTest {
         val columns = listOf("problem_language_id", "legacy_writer_ref", "owner", "legacy_id_id")
         assertEquals(columns, listOf(record.problemLanguage.fk, record.writer.fk, record.owner.fk, record.unusual.fk).map { it.fieldName })
         val registry = listOf(Target(), record).associateBy { it::class }
-        registry.values.forEach { it.finalize(registry) }
+        registry.values.forEach { it.resolveEdges(registry) }
         assertEquals(columns, record.indexes().single().fields)
         assertEquals(columns, record.edges().map { (it.kind as EdgeKind.BelongsTo).column })
         assertEquals(listOf("problemLanguage", "writer", "owner", "unusual"), record.edges().map { it.name })
@@ -53,7 +53,7 @@ class BelongsToColumnTest {
         }
         val record = Record()
         val registry = listOf(Target(), record).associateBy { it::class }
-        registry.values.forEach { it.finalize(registry) }
+        registry.values.forEach { it.resolveEdges(registry) }
         val edge = record.edges().single()
         assertEquals("author", edge.name)
         assertEquals("writer_ref", (edge.kind as EdgeKind.BelongsTo).column)
@@ -70,7 +70,7 @@ class BelongsToColumnTest {
         }
         val record = Record()
         val registry = listOf(Target(), record).associateBy { it::class }
-        registry.values.forEach { it.finalize(registry) }
+        registry.values.forEach { it.resolveEdges(registry) }
         val error = assertFailsWith<IllegalArgumentException> { record.indexes() }
         assertContains(error.message!!, "duplicate semantic indexes are not allowed")
     }

@@ -37,7 +37,7 @@ class BytesEqualityCompileTest {
     @Test
     fun `an entity named Bytes does not shadow the binary value type`() {
         val schema = BinaryNameFixture.Bytes()
-        schema.finalize(mapOf(schema::class to schema))
+        schema.resolveEdges(mapOf(schema::class to schema))
         val generated = EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(listOf(schema))
         val result = compileSources(generated.toCompileTestSources())
 
@@ -46,7 +46,7 @@ class BytesEqualityCompileTest {
 
     private fun compile(): JvmCompilationResult {
         val schema = Attachment()
-        schema.finalize(mapOf<kotlin.reflect.KClass<out EntSchema>, EntSchema>(schema::class to schema))
+        schema.resolveEdges(mapOf<kotlin.reflect.KClass<out EntSchema>, EntSchema>(schema::class to schema))
         val sources = EntGenerator("com.example.ent", TEST_VIEWER_TYPE)
             .generate(listOf(schema))
             .toCompileTestSources()
