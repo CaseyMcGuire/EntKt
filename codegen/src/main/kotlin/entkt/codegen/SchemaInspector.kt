@@ -1,18 +1,12 @@
 package entkt.codegen
 
-import entkt.codegen.manifest.formatMemberCollisionDiagnostic
-import entkt.codegen.manifest.runMemberCollisionCheck
 import entkt.codegen.metadata.columnMetadataFor
 import entkt.codegen.metadata.computeEdgeFks
 import entkt.codegen.metadata.findInverseEdge
 import entkt.codegen.metadata.idStrategyName
 import entkt.codegen.metadata.indexableColumnMap
-import entkt.codegen.metadata.resolveEdgeJoin
-import entkt.codegen.metadata.resolveM2MEdgeJoin
 import entkt.codegen.query.indexHelperPathsByName
-import entkt.codegen.query.indexHelperTree
 import entkt.runtime.driver.ForeignKeyRef
-import entkt.runtime.driver.findConstraintNameClashes
 import entkt.schema.EdgeKind
 import entkt.schema.EntSchema
 import entkt.schema.ManyToManyThrough
@@ -26,138 +20,8 @@ import entkt.schema.OnUpdate
  */
 object SchemaInspector {
 
-    /**
-     * Validate the schema graph: finalization, cross-schema constraints,
-     * member-name collisions, and relation-name uniqueness. Returns a
-     * [ValidationResult] rather than throwing.
-     */
-    fun validate(inputs: List<SchemaInput>): ValidationResult {
-        val errors = mutableListOf<String>()
-
-        // Finalization can leave schemas in a partially-resolved state on
-        // failure, so if it fails we report the error and stop early.
-        try {
-            ensureFinalized(inputs)
-        } catch (e: Exception) {
-            return ValidationResult(valid = false, errors = listOf(e.message ?: e.toString()))
-        }
-
-        // Run column/edge/index resolution per schema, collecting all
-        // errors rather than stopping at the first one.
-        val schemaNames = inputs.associate { it.schema to it.name }
-        for (input in inputs) {
-            validateSchema(input, schemaNames, errors)
-        }
-
-        // generated-member collision checks: generated-member-name collision detection. Runs
-        // AFTER per-schema column/edge/index resolution so that
-        // FK metadata is available to the manifest builder.
-        // Shared with [EntGenerator.generate] via
-        // [runMemberCollisionCheck] so direct codegen callers
-        // that bypass this inspector still get the check.
-        for (collision in runMemberCollisionCheck(inputs, schemaNames)) {
-            errors.add(formatMemberCollisionDiagnostic(collision))
-        }
-
-        // Cross-schema client-property checks, shared with
-        // [EntGenerator.generate] so this inspector cannot call a schema
-        // valid that generation rejects.
-        errors.addAll(findClientNameErrors(inputs))
-
-        // Schema names that would shadow Kotlin default imports inside
-        // the generated package — shared with [EntGenerator.generate]
-        // under the same contract.
-        errors.addAll(findShadowedKotlinTypeNameErrors(inputs))
-
-        return if (errors.isEmpty()) {
-            ValidationResult(valid = true, errors = emptyList())
-        } else {
-            ValidationResult(valid = false, errors = errors)
-        }
-    }
-
-    /** PostgreSQL NAMEDATALEN - 1: identifiers beyond this are silently truncated. */
-    private const val MAX_IDENTIFIER_BYTES = 63
-
-    private fun checkIdentifierLength(
-        kind: String,
-        schemaName: String,
-        identifier: String,
-        errors: MutableList<String>,
-    ) {
-        val bytes = identifier.toByteArray(Charsets.UTF_8).size
-        if (bytes > MAX_IDENTIFIER_BYTES) {
-            errors.add(
-                "$schemaName: $kind name '$identifier' is $bytes bytes, but PostgreSQL silently " +
-                    "truncates identifiers longer than $MAX_IDENTIFIER_BYTES bytes (quoted or not). " +
-                    "The truncated name would permanently desynchronize the migration differ from " +
-                    "the database — shorten the name.",
-            )
-        }
-    }
-
-    private fun validateSchema(
-        input: SchemaInput,
-        schemaNames: Map<EntSchema, String>,
-        errors: MutableList<String>,
-    ) {
-        val errorCountBeforeThisSchema = errors.size
-        val columns = columnMetadataFor(input.schema, schemaNames)
-
-        // PostgreSQL silently truncates identifiers longer than 63
-        // bytes (NAMEDATALEN - 1) — quoting does not exempt them. A
-        // too-long table or column name would ship, get truncated
-        // server-side, and then never introspect back under its
-        // declared name: the migration differ re-emits the same create
-        // on every run (and for columns also proposes dropping the
-        // real, truncated one). Index and FK-constraint names are
-        // hash-truncated by the renderers' normalizeIdentifier and are
-        // safe; table and column names have no such normalization, so
-        // reject them up front.
-        checkIdentifierLength("table", input.name, input.schema.tableName, errors)
-        for (col in columns) {
-            checkIdentifierLength("column", input.name, col.name, errors)
-        }
-
-        // Report every edge whose join cannot be resolved.
-        for (edge in input.schema.edges()) {
-            try {
-                if (edge.kind is EdgeKind.ManyToMany) {
-                    resolveM2MEdgeJoin(edge, input.schema, schemaNames)
-                } else {
-                    resolveEdgeJoin(edge, input.schema)
-                }
-            } catch (e: Exception) {
-                errors.add(e.message ?: e.toString())
-            }
-        }
-
-        // Index-helper generation collisions (two columns resolving to the
-        // same helper name at one stage, or two index prefixes resolving to
-        // the same generated stage-class name) fail codegen. Build the helper
-        // tree here too so validate() / explain() report the same problem
-        // instead of advertising (via ExplainedIndex.helpers) a helper
-        // surface codegen would reject. Shared with codegen through
-        // [indexHelperTree].
-        try {
-            indexHelperTree(input.schema, schemaNames)
-        } catch (e: Exception) {
-            errors.add(e.message ?: e.toString())
-        }
-
-        // Constraint names are checked on the entity schema the migration path builds, and only
-        // for a schema that is otherwise valid, so an earlier error is not reported twice.
-        if (errors.size == errorCountBeforeThisSchema) {
-            try {
-                val entitySchema = buildEntitySchema(input.name, input.schema, schemaNames)
-                for (clash in entitySchema.findConstraintNameClashes(::normalizeIdentifier)) {
-                    errors.add("${input.name}: $clash")
-                }
-            } catch (e: Exception) {
-                errors.add(e.message ?: e.toString())
-            }
-        }
-    }
+    /** Validate the schema graph. See [SchemaValidator.validate]. */
+    fun validate(inputs: List<SchemaInput>): ValidationResult = SchemaValidator.validate(inputs)
 
     /**
      * Build a normalized, inspectable view of the schema graph.
@@ -676,21 +540,5 @@ object SchemaInspector {
     private fun foreignKeyConstraintName(table: String, column: String, declaredName: String?): String {
         val constraintName = declaredName ?: ForeignKeyRef.defaultConstraintName(table, column)
         return normalizeIdentifier(constraintName)
-    }
-
-    /**
-     * Normalize an identifier to Postgres's 63-byte NAMEDATALEN limit.
-     * Mirrors the truncation+hash logic in [PostgresTypeMapper] so that
-     * explain text/json output matches the actual database names.
-     */
-    private fun normalizeIdentifier(name: String): String {
-        val bytes = name.toByteArray(Charsets.UTF_8)
-        if (bytes.size <= 63) return name
-        // 9 = underscore + 8 hex chars
-        var prefixLen = 63 - 9
-        while (prefixLen > 0 && (bytes[prefixLen].toInt() and 0xC0) == 0x80) prefixLen--
-        val prefix = String(bytes, 0, prefixLen, Charsets.UTF_8)
-        val hash = name.hashCode().toUInt().toString(16).padStart(8, '0')
-        return "${prefix}_$hash"
     }
 }
