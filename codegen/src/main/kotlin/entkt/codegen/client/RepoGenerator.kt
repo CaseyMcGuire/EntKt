@@ -15,6 +15,7 @@ import com.squareup.kotlinpoet.TypeName
 import com.squareup.kotlinpoet.TypeVariableName
 import com.squareup.kotlinpoet.UNIT
 import entkt.codegen.apiName
+import entkt.codegen.entityName
 import entkt.codegen.kotlinpoet.annotation
 import entkt.codegen.kotlinpoet.classType
 import entkt.codegen.kotlinpoet.codeBlock
@@ -66,10 +67,8 @@ internal class RepoGenerator(
     private val viewer: ClassName,
 ) {
 
-    fun generate(
-        entityName: String,
-        schema: EntSchema,
-    ): FileSpec {
+    fun generate(schema: EntSchema): FileSpec {
+        val entityName = schema.entityName
         val className = "${entityName}Repo"
         val entityClass = ClassName(packageName, entityName)
         val createDraftClass = ClassName(packageName, "${entityName}CreateDraft")
@@ -159,7 +158,7 @@ internal class RepoGenerator(
                     statement("return %T(id = id)", createDraftClass)
                 }
             }
-            addFunction(buildRequiredCreateEntry(entityName, schema))
+            addFunction(buildRequiredCreateEntry(schema))
             addFunction(buildWithTransaction(repositoryBase, entityName, schema.clientName))
         }
 
@@ -177,10 +176,8 @@ internal class RepoGenerator(
     }
 
     /** Supply schema-required values, then delegate draft construction and execution binding. */
-    private fun buildRequiredCreateEntry(
-        entityName: String,
-        schema: EntSchema,
-    ): FunSpec {
+    private fun buildRequiredCreateEntry(schema: EntSchema): FunSpec {
+        val entityName = schema.entityName
         val entityClass = ClassName(packageName, entityName)
         val draftClass = ClassName(packageName, "${entityName}CreateDraft")
         val explicitId = idStrategyName(schema) == "EXPLICIT"

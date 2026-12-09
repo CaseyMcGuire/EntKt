@@ -76,7 +76,7 @@ class IdIndexCodegenTest {
         finalize(chat, message)
 
         val output = EntityGenerator("com.example.ent")
-            .generate("Message", message)
+            .generate(message)
             .toString()
 
         assertContains(output, "IndexMetadata(columnNames = listOf(\"chat_id\", \"id\")")
@@ -89,12 +89,12 @@ class IdIndexCodegenTest {
         finalize(chat, message)
 
         val output = IndexHelperGenerator("com.example.ent", TEST_VIEWER)
-            .generate("Message", message)!!
+            .generate(message)!!
             .toString()
             .replace("\\s+".toRegex(), " ")
 
         assertContains(output, "fun id(id: Long)")
-        assertContains(output, "fun id(block: IndexRangeBuilder<Message, Long>")
+        assertContains(output, "fun id(block: IndexRangeBuilder<IdIndexMessage, Long>")
         assertContains(output, "class ChatIdId internal")
         assertContains(output, "class ChatIdIdRange internal")
     }
@@ -105,11 +105,11 @@ class IdIndexCodegenTest {
         finalize(token)
 
         val output = IndexHelperGenerator("com.example.ent", TEST_VIEWER)
-            .generate("Token", token)!!
+            .generate(token)!!
             .toString()
             .replace("\\s+".toRegex(), " ")
 
         assertContains(output, "fun id(id: UUID)")
-        assertContains(output, "fun id(block: IndexRangeBuilder<Token, UUID>")
+        assertContains(output, "fun id(block: IndexRangeBuilder<IdIndexToken, UUID>")
     }
 }

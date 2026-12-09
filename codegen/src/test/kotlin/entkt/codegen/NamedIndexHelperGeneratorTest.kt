@@ -39,7 +39,7 @@ class NamedIndexHelperGeneratorTest {
 
     private fun output(schema: EntSchema): String {
         finalized(schema)
-        return IndexHelperGenerator("com.example.ent", TEST_VIEWER).generate("Record", schema)!!.toString()
+        return IndexHelperGenerator("com.example.ent", TEST_VIEWER).generate(schema)!!.toString()
             .replace("\\s+".toRegex(), " ")
     }
 
@@ -50,7 +50,7 @@ class NamedIndexHelperGeneratorTest {
         finalized(problem, testCase)
         for (surface in QuerySurface.entries) {
             val out = IndexHelperGenerator("com.example.ent", TEST_VIEWER, surface)
-                .generate("TestCase", testCase)!!.toString().replace("\\s+".toRegex(), " ")
+                .generate(testCase)!!.toString().replace("\\s+".toRegex(), " ")
             assertContains(out, "fun byProblemAndPosition(problemId: Long, position: Int): ProblemIdPosition")
             assertContains(out, "= this.problemId(problemId).position(position)")
             assertContains(out, "fun byProblemAndLabel(problemId: Long, label: String): ProblemIdLabel")
@@ -96,7 +96,7 @@ class NamedIndexHelperGeneratorTest {
         val problem = Problem()
         finalized(record, problem)
         val out = IndexHelperGenerator("com.example.ent", TEST_VIEWER)
-            .generate("Record", record)!!.toString()
+            .generate(record)!!.toString()
         assertContains(out, "fun byWriter(writer: Long): Writer")
         assertContains(out, "= this.writer(writer)")
     }
@@ -127,7 +127,7 @@ class NamedIndexHelperGeneratorTest {
         finalized(record, problem)
         val error = assertFailsWith<IllegalStateException> {
             IndexHelperGenerator("com.example.ent", TEST_VIEWER)
-                .generate("Record", record)
+                .generate(record)
         }
         assertContains(error.message!!, "collides with column helper 'problemId'")
     }

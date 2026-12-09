@@ -6,6 +6,7 @@ import com.squareup.kotlinpoet.KModifier
 import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
 import com.squareup.kotlinpoet.TypeName
 import entkt.codegen.apiName
+import entkt.codegen.entityName
 import entkt.codegen.kotlinpoet.classType
 import entkt.codegen.kotlinpoet.codeBlock
 import entkt.codegen.kotlinpoet.function
@@ -34,10 +35,8 @@ internal class MutationGenerator(
     viewer: ClassName,
 ) {
     private val viewerContext = viewerContextType(viewer)
-    fun generate(
-        entityName: String,
-        schema: EntSchema,
-    ): List<FileSpec> {
+    fun generate(schema: EntSchema): List<FileSpec> {
+        val entityName = schema.entityName
         val fields = scalarFields(schema)
         val edgeFks = computeEdgeFks(schema)
         val mutableAssignments = buildList {

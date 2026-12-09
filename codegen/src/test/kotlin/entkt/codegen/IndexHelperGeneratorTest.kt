@@ -63,7 +63,7 @@ private fun postOutput(): String {
     val author = IdxAuthor()
     finalize(post, author)
     return IndexHelperGenerator("com.example.ent", TEST_VIEWER)
-        .generate("Post", post)!!
+        .generate(post)!!
         .toString().flat()
 }
 
@@ -229,26 +229,26 @@ class IndexHelperGeneratorTest {
     fun `repo with eligible indexes exposes an indexes namespace`() {
         val post = IdxPost(); val author = IdxAuthor()
         finalize(post, author)
-        val repoOut = repo.generate("Post", post).toString().flat()
-        assertTrue("val indexes: PostIndexes" in repoOut, repoOut)
-        assertTrue("PostIndexes(driver, client)" in repoOut, repoOut)
+        val repoOut = repo.generate(post).toString().flat()
+        assertTrue("val indexes: IdxPostIndexes" in repoOut, repoOut)
+        assertTrue("IdxPostIndexes(driver, client)" in repoOut, repoOut)
     }
 
     @Test
     fun `repo without eligible indexes has no indexes namespace and no file`() {
         val s = IdxNoIndex(); finalize(s)
-        val repoOut = repo.generate("Plain", s).toString()
+        val repoOut = repo.generate(s).toString()
         assertTrue("public val indexes:" !in repoOut, repoOut)
-        assertNull(gen.generate("Plain", s), "no eligible index → no Indexes file")
+        assertNull(gen.generate(s), "no eligible index → no Indexes file")
     }
 
     @Test
     fun `generates the indexes namespace class and delegates to the query builder`() {
         val out = postOutput()
-        assertTrue("public class PostIndexes internal constructor(" in out, out)
+        assertTrue("public class IdxPostIndexes internal constructor(" in out, out)
         // Delegates through PostQuery, seeding the prefix via where(); never
         // touches the driver directly.
-        assertTrue("val q = PostQuery(driver, client)" in out, out)
+        assertTrue("val q = IdxPostQuery(driver, client)" in out, out)
         assertTrue(".whereAllForInternalUse(predicates)" in out, out)
         assertTrue("driver.query" !in out, out)
         assertTrue("driver.count" !in out, out)
@@ -258,21 +258,21 @@ class IndexHelperGeneratorTest {
     fun `native non-btree (pgvector hnsw) indexes generate no helpers`() {
         val s = IdxVec(); finalize(s)
         assertTrue(eligibleResolvedIndexes(s).isEmpty())
-        assertNull(gen.generate("Vec", s))
+        assertNull(gen.generate(s))
     }
 
     @Test
     fun `plain index over a native pgvector column generates no helpers`() {
         val s = IdxPlainVec(); finalize(s)
         assertTrue(eligibleResolvedIndexes(s).isEmpty())
-        assertNull(gen.generate("Pvec", s))
+        assertNull(gen.generate(s))
     }
 
     @Test
     fun `bytes column generates no equality helper stage`() {
         val s = IdxBytes(); finalize(s)
         assertTrue(eligibleResolvedIndexes(s).isEmpty())
-        assertNull(gen.generate("Blob", s))
+        assertNull(gen.generate(s))
     }
 
     @Test
@@ -280,7 +280,7 @@ class IndexHelperGeneratorTest {
         // Typed JSON is rejected by the schema layer, so it never reaches
         // helper generation — a JSON column produces no equality helper.
         assertFailsWith<IllegalStateException> {
-            val s = IdxJson(); finalize(s); gen.generate("Json", s)
+            val s = IdxJson(); finalize(s); gen.generate(s)
         }
     }
 
@@ -288,13 +288,13 @@ class IndexHelperGeneratorTest {
     fun `partial raw-SQL indexes are skipped`() {
         val s = IdxPartial(); finalize(s)
         assertTrue(eligibleResolvedIndexes(s).isEmpty())
-        assertNull(gen.generate("Part", s))
+        assertNull(gen.generate(s))
     }
 
     @Test
     fun `unique single-column index generates a find terminal delegating to firstOrNull`() {
         val s = IdxEmailUser(); finalize(s)
-        val out = gen.generate("User", s)!!.toString().flat()
+        val out = gen.generate(s)!!.toString().flat()
         // Non-null param even though the helper reads by value.
         assertTrue("fun email(email: String)" in out, out)
         val email = classBody(out, "Email")
@@ -302,7 +302,7 @@ class IndexHelperGeneratorTest {
         // find() seeds the bound prefix and delegates to the canonical
         // first-row terminal, so its ReadResult carries the same
         // privacy/interceptor behavior as any query.
-        assertTrue("fun find(viewerContext: ViewerContext<AppViewer>): ReadResult<User?>" in email, email)
+        assertTrue("fun find(viewerContext: ViewerContext<AppViewer>): ReadResult<IdxEmailUser?>" in email, email)
         assertTrue("return q.firstOrNull(viewerContext)" in email, email)
         assertTrue("fun query(" in email, email)
         // The orNull/visibleOrNull/orError/orThrow quartet collapsed into
@@ -316,7 +316,7 @@ class IndexHelperGeneratorTest {
     @Test
     fun `unique composite generates find only at the full unique stage`() {
         val s = IdxFriendship(); finalize(s)
-        val out = gen.generate("Friendship", s)!!.toString().flat()
+        val out = gen.generate(s)!!.toString().flat()
         // Exactly one stage (the full pair) exposes the unique terminal.
         assertEquals(1, countOccurrences(out, "fun find(viewerContext: ViewerContext<AppViewer>)"), out)
         // The prefix stage exists, exposes query(), but no terminal.
@@ -326,7 +326,7 @@ class IndexHelperGeneratorTest {
         assertTrue("fun find(" !in prefix, prefix)
         // The full stage exposes the terminal.
         val full = classBody(out, "RequesterIdRecipientId")
-        assertTrue("fun find(viewerContext: ViewerContext<AppViewer>): ReadResult<Friendship?>" in full, full)
+        assertTrue("fun find(viewerContext: ViewerContext<AppViewer>): ReadResult<IdxFriendship?>" in full, full)
     }
 
     @Test
@@ -334,7 +334,7 @@ class IndexHelperGeneratorTest {
         // requesterId/recipientId are ordered, so a range overload exists,
         // but its terminal stage offers only query().
         val s = IdxFriendship(); finalize(s)
-        val out = gen.generate("Friendship", s)!!.toString().flat()
+        val out = gen.generate(s)!!.toString().flat()
         val rangeStage = classBody(out, "RequesterIdRecipientIdRange")
         assertTrue("fun query(" in rangeStage, rangeStage)
         assertTrue("fun find(" !in rangeStage, rangeStage)
@@ -366,32 +366,32 @@ class IndexHelperGeneratorTest {
     @Test
     fun `ordered next indexed columns generate range-block stages`() {
         val out = postOutput()
-        assertTrue("fun createdAt(block: IndexRangeBuilder<Post, Instant>" in out, out)
-        assertTrue("fun sequence(block: IndexRangeBuilder<Post, Long>" in out, out)
-        assertTrue("fun status(block: IndexRangeBuilder<Post, String>" in out, out)
+        assertTrue("fun createdAt(block: IndexRangeBuilder<IdxPost, Instant>" in out, out)
+        assertTrue("fun sequence(block: IndexRangeBuilder<IdxPost, Long>" in out, out)
+        assertTrue("fun status(block: IndexRangeBuilder<IdxPost, String>" in out, out)
         // The empty-prefix lead column is ordered, so the root has a range too.
-        assertTrue("fun authorId(block: IndexRangeBuilder<Post, Long>" in out, out)
+        assertTrue("fun authorId(block: IndexRangeBuilder<IdxPost, Long>" in out, out)
     }
 
     @Test
     fun `equality and range overloads for the same column coexist`() {
         val out = postOutput()
         assertTrue("fun createdAt(createdAt: Instant)" in out, out)
-        assertTrue("fun createdAt(block: IndexRangeBuilder<Post, Instant>" in out, out)
+        assertTrue("fun createdAt(block: IndexRangeBuilder<IdxPost, Instant>" in out, out)
     }
 
     @Test
     fun `a uuid field at the start of an index generates a range-block stage`() {
         val s = IdxUuidField(); finalize(s)
-        val out = gen.generate("Receipt", s)!!.toString().flat()
+        val out = gen.generate(s)!!.toString().flat()
         assertTrue("fun externalId(externalId: UUID)" in out, out)
-        assertTrue("fun externalId(block: IndexRangeBuilder<Receipt, UUID>" in out, out)
+        assertTrue("fun externalId(block: IndexRangeBuilder<IdxUuidField, UUID>" in out, out)
     }
 
     @Test
     fun `unordered indexed columns do not generate range-block stages`() {
         val s = IdxFlags(); finalize(s)
-        val out = gen.generate("Flag", s)!!.toString().flat()
+        val out = gen.generate(s)!!.toString().flat()
         assertTrue("fun active(active: Boolean)" in out, out)
         assertTrue("fun active(block:" !in out, out)
     }
@@ -419,7 +419,7 @@ class IndexHelperGeneratorTest {
     fun `field-backed FK uses the captured declaration name`() {
         val post = IdxFbPost(); val author = IdxFbAuthor()
         finalize(post, author)
-        val out = gen.generate("FbPost", post)!!.toString().flat()
+        val out = gen.generate(post)!!.toString().flat()
         assertTrue("fun writer(writer: Long)" in out, out)
         assertTrue("authorId" !in out, out)
     }
@@ -427,7 +427,7 @@ class IndexHelperGeneratorTest {
     @Test
     fun `nullable non-unique index generates a non-null helper parameter`() {
         val s = IdxNullable(); finalize(s)
-        val out = gen.generate("Nul", s)!!.toString().flat()
+        val out = gen.generate(s)!!.toString().flat()
         assertTrue("fun nickname(nickname: String)" in out, out)
         assertTrue("nickname: String?" !in out, out)
     }
@@ -435,7 +435,7 @@ class IndexHelperGeneratorTest {
     @Test
     fun `nullable composite prefix generates non-null helper parameters`() {
         val s = IdxNullableComposite(); finalize(s)
-        val out = gen.generate("Ncomp", s)!!.toString().flat()
+        val out = gen.generate(s)!!.toString().flat()
         // The nullable prefix column and the deeper column are both non-null params.
         assertTrue("fun tenantId(tenantId: Long)" in out, out)
         assertTrue("fun name(name: String)" in out, out)
@@ -446,7 +446,7 @@ class IndexHelperGeneratorTest {
     @Test
     fun `nullable unique index does not generate a find terminal in V1`() {
         val s = IdxNullableUnique(); finalize(s)
-        val out = gen.generate("Nuniq", s)!!.toString().flat()
+        val out = gen.generate(s)!!.toString().flat()
         assertTrue("fun nickname(nickname: String)" in out, out)
         assertEquals(0, countOccurrences(out, "fun find()"), out)
         assertTrue("fun query(" in out, out)
@@ -456,7 +456,7 @@ class IndexHelperGeneratorTest {
     fun `stage method name collisions are detected with a clear error`() {
         val s = IdxCollision(); val target = IdxCollisionTarget(); finalize(s, target)
         val ex = assertFailsWith<IllegalStateException> {
-            gen.generate("Collide", s)
+            gen.generate(s)
         }
         assertTrue(ex.message?.contains("collision") == true, ex.message ?: "")
     }
@@ -464,28 +464,28 @@ class IndexHelperGeneratorTest {
     @Test
     fun `equality stage and range terminal name collision is detected`() {
         val s = IdxRangeNameCollision(); finalize(s)
-        val ex = assertFailsWith<IllegalStateException> { gen.generate("Rnc", s) }
+        val ex = assertFailsWith<IllegalStateException> { gen.generate(s) }
         assertTrue(ex.message?.contains("collision") == true, ex.message ?: "")
     }
 
     @Test
     fun `cross-prefix stage class name collision is detected`() {
         val s = IdxPrefixCollision(); finalize(s)
-        val ex = assertFailsWith<IllegalStateException> { gen.generate("Pc", s) }
+        val ex = assertFailsWith<IllegalStateException> { gen.generate(s) }
         assertTrue(ex.message?.contains("collision") == true, ex.message ?: "")
     }
 
     @Test
     fun `ordered column named query collides with the query entrypoint`() {
         val s = IdxQueryColumn(); finalize(s)
-        val ex = assertFailsWith<IllegalStateException> { gen.generate("Qc", s) }
+        val ex = assertFailsWith<IllegalStateException> { gen.generate(s) }
         assertTrue(ex.message?.contains("builder entrypoint") == true, ex.message ?: "")
     }
 
     @Test
     fun `reserved-name column uses a suffixed value parameter in code and printed paths`() {
         val s = IdxValueColumn(); finalize(s)
-        val out = gen.generate("Vc", s)!!.toString().flat()
+        val out = gen.generate(s)!!.toString().flat()
         // `value` is a soft keyword, so the method name is backtick-escaped,
         // but the value parameter is suffixed rather than escaped.
         assertTrue("fun `value`(valueValue: Long)" in out, out)
@@ -514,7 +514,7 @@ class IndexHelperGeneratorTest {
     fun `query and query block delegate the seeded prefix to the query builder`() {
         val out = postOutput()
         val authorId = classBody(out, "AuthorId")
-        assertTrue("fun query(block: PostQueryScope.() -> Unit" in authorId, authorId)
+        assertTrue("fun query(block: IdxPostQueryScope.() -> Unit" in authorId, authorId)
         assertTrue(".apply(block)" in authorId, authorId)
     }
 

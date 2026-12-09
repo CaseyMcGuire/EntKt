@@ -1,6 +1,5 @@
 package entkt.codegen.manifest
 
-import entkt.codegen.entityName
 import entkt.codegen.metadata.helperEligibleM2MEdges
 import entkt.schema.EntSchema
 /**
@@ -171,7 +170,7 @@ internal class GeneratedMemberManifest(val schema: String) {
 /** Every generated member name that [schema] would declare twice on one generated type. */
 internal fun findMemberCollisions(schema: EntSchema): List<MemberCollision> {
     val helperEligibleEdges = helperEligibleM2MEdges(schema)
-    val manifest = buildMemberManifest(schema.entityName, schema, helperEligibleEdges)
+    val manifest = buildMemberManifest(schema, helperEligibleEdges)
     return manifest.findCollisions()
 }
 

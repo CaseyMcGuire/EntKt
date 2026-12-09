@@ -19,7 +19,7 @@ class ValidationScopeCompileTest {
     }
 
     private fun generatedSources(): List<SourceFile> =
-        listOf(ValidationGenerator("com.example.ent").generate("Entity", Entity()))
+        listOf(ValidationGenerator("com.example.ent").generate(Entity()))
             .toCompileTestSources() + SourceFile.kotlin(
             "ValidationInputs.kt",
             """

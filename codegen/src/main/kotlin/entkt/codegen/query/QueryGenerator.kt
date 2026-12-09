@@ -8,6 +8,7 @@ import com.squareup.kotlinpoet.KModifier
 import com.squareup.kotlinpoet.LambdaTypeName
 import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
 import com.squareup.kotlinpoet.UNIT
+import entkt.codegen.entityName
 import entkt.codegen.kotlinpoet.annotation
 import entkt.codegen.kotlinpoet.classType
 import entkt.codegen.kotlinpoet.constructor
@@ -30,11 +31,9 @@ internal class QueryGenerator(
     private val viewer: ClassName,
     private val surface: QuerySurface = QuerySurface.Full,
 ) {
-    fun generate(
-        entityName: String,
-        schema: EntSchema,
-    ): FileSpec {
-        val resolved = resolveQuerySchema(packageName, entityName, schema, surface)
+    fun generate(schema: EntSchema): FileSpec {
+        val entityName = schema.entityName
+        val resolved = resolveQuerySchema(packageName, schema, surface)
         val queryClass = resolved.queryClass
         val scopeClass = ClassName(packageName, "${entityName}QueryScope")
         val clientClass = ClassName(packageName, "EntReadRuntime").copy(nullable = true)

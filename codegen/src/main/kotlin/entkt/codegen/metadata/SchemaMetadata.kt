@@ -491,7 +491,6 @@ internal fun resolveM2MEdgeJoin(
  * by the static [schema], so that no runtime introspection is needed.
  */
 internal fun entitySchemaCodeBlock(
-    entityName: String,
     schema: EntSchema,
     /**
      * Which JSON mapper the generated metadata targets. Stamped into every

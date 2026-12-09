@@ -13,6 +13,7 @@ import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
 import com.squareup.kotlinpoet.PropertySpec
 import com.squareup.kotlinpoet.asClassName
 import entkt.codegen.columnName
+import entkt.codegen.entityName
 import entkt.codegen.kotlinpoet.annotation
 import entkt.codegen.kotlinpoet.classType
 import entkt.codegen.kotlinpoet.codeBlock
@@ -146,10 +147,8 @@ internal class CreateGenerator(
     private val packageName: String,
 ) {
 
-    fun generate(
-        entityName: String,
-        schema: EntSchema,
-    ): FileSpec {
+    fun generate(schema: EntSchema): FileSpec {
+        val entityName = schema.entityName
         val className = "${entityName}CreateDraft"
         // Backing FK columns are emitted via `edgeFks` so their generated
         // API name and assignment token come from the relationship. Don't
@@ -265,10 +264,8 @@ internal class CreateGenerator(
         }
 
     /** Describe required inputs in the final before-create hook state. */
-    fun buildRequiredInputViolationsFunction(
-        entityName: String,
-        schema: EntSchema,
-    ): FunSpec {
+    fun buildRequiredInputViolationsFunction(schema: EntSchema): FunSpec {
+        val entityName = schema.entityName
         val stateClass = ClassName(packageName, "${entityName}BeforeCreateState")
         val allFields = scalarFields(schema)
         val edgeFks = computeEdgeFks(schema)
@@ -311,10 +308,8 @@ internal class CreateGenerator(
     }
 
     /** Resolve final hook fields directly; the original draft supplies only an explicit ID. */
-    fun buildResolveFunction(
-        entityName: String,
-        schema: EntSchema,
-    ): FunSpec {
+    fun buildResolveFunction(schema: EntSchema): FunSpec {
+        val entityName = schema.entityName
         val draftClass = ClassName(packageName, "${entityName}CreateDraft")
         val stateClass = ClassName(packageName, "${entityName}BeforeCreateState")
         val candidateClass = ClassName(packageName, "${entityName}WriteCandidate")
@@ -327,7 +322,7 @@ internal class CreateGenerator(
             addModifiers(KModifier.OVERRIDE)
             parameter("originalDraft", draftClass)
             parameter("state", stateClass)
-            emitResolvedCreate(this, entityName, schema, allFields, edgeFks)
+            emitResolvedCreate(this, schema, allFields, edgeFks)
             val candidateArgs = buildCandidateArgs(allFields, edgeFks)
             addStatement("val candidate = %T(${candidateArgs.joinToString(", ")})", candidateClass)
             addCode(codeBlock {
@@ -340,10 +335,8 @@ internal class CreateGenerator(
     }
 
     /** Check storage shape on the stable resolved candidate; policy rules own field validation. */
-    fun buildCreateFieldViolationsFunction(
-        entityName: String,
-        schema: EntSchema,
-    ): FunSpec {
+    fun buildCreateFieldViolationsFunction(schema: EntSchema): FunSpec {
+        val entityName = schema.entityName
         val candidateClass = ClassName(packageName, "${entityName}WriteCandidate")
         val allFields = scalarFields(schema)
         return function(
@@ -394,11 +387,11 @@ internal class CreateGenerator(
      */
     private fun emitResolvedCreate(
         builder: FunSpec.Builder,
-        entityName: String,
         schema: EntSchema,
         allFields: List<Field>,
         edgeFks: List<EdgeFk>,
     ) {
+        val entityName = schema.entityName
         val idStrategy = idStrategyName(schema)
         val preparedValueNames = preparedCreateValueNames(allFields, edgeFks)
 

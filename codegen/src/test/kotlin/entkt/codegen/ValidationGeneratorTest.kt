@@ -27,7 +27,7 @@ class ValidationGeneratorTest {
     fun `generates only the validation scope`() {
         val user = User()
         finalize(user, Car())
-        val file = generator.generate("User", user)
+        val file = generator.generate(user)
 
         assertEquals(emptyList(), file.members.filterIsInstance<TypeAliasSpec>().map { it.name })
         assertEquals(listOf("UserValidationScope"), file.members.filterIsInstance<TypeSpec>().map { it.name })
@@ -37,7 +37,7 @@ class ValidationGeneratorTest {
     fun `does not generate load typealias`() {
         val user = User()
         finalize(user, Car())
-        val output = generator.generate("User", user).toString()
+        val output = generator.generate(user).toString()
 
         assert(!output.contains("LoadValidationRule")) {
             "Should not generate load validation rule\n$output"
@@ -51,7 +51,7 @@ class ValidationGeneratorTest {
     fun `no per-entity validation config type is generated`() {
         val user = User()
         finalize(user, Car())
-        val file = generator.generate("User", user)
+        val file = generator.generate(user)
 
         val declaredNames = file.members.filterIsInstance<TypeSpec>().map { it.name } +
             file.members.filterIsInstance<TypeAliasSpec>().map { it.name }
@@ -62,7 +62,7 @@ class ValidationGeneratorTest {
     fun `ValidationConfig does not have deleteDerivesFromCreate`() {
         val user = User()
         finalize(user, Car())
-        val output = generator.generate("User", user).toString()
+        val output = generator.generate(user).toString()
 
         assert(!output.contains("deleteDerivesFromCreate")) {
             "Should not have deleteDerivesFromCreate\n$output"
@@ -73,7 +73,7 @@ class ValidationGeneratorTest {
     fun `validation scope only binds the client and lifecycle items and passes config to the runtime base`() {
         val user = User()
         finalize(user, Car())
-        val scope = generator.generate("User", user).members.filterIsInstance<TypeSpec>()
+        val scope = generator.generate(user).members.filterIsInstance<TypeSpec>()
             .single { it.name == "UserValidationScope" }
 
         assertEquals(
@@ -106,7 +106,7 @@ class ValidationGeneratorTest {
     fun `ValidationScope has no load method`() {
         val user = User()
         finalize(user, Car())
-        val output = generator.generate("User", user).toString()
+        val output = generator.generate(user).toString()
 
         // Check there's no load method on the ValidationScope
         assert(!output.contains("fun load(")) {
@@ -118,7 +118,7 @@ class ValidationGeneratorTest {
     fun `does not generate WriteCandidate`() {
         val user = User()
         finalize(user, Car())
-        val output = generator.generate("User", user).toString()
+        val output = generator.generate(user).toString()
 
         assert(!output.contains("WriteCandidate(")) {
             "Should not generate WriteCandidate (reused from privacy)\n$output"
@@ -132,7 +132,7 @@ class ValidationGeneratorTest {
     fun `does not generate PolicyScope`() {
         val user = User()
         finalize(user, Car())
-        val output = generator.generate("User", user).toString()
+        val output = generator.generate(user).toString()
 
         assert(!output.contains("PolicyScope")) {
             "Should not generate PolicyScope (handled by privacy generator)\n$output"

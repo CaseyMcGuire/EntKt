@@ -4,6 +4,7 @@ import com.squareup.kotlinpoet.AnnotationSpec
 import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.FileSpec
 import com.squareup.kotlinpoet.TypeSpec
+import entkt.codegen.entityName
 import entkt.codegen.kotlinpoet.annotation
 import entkt.codegen.kotlinpoet.kotlinFile
 import entkt.schema.EntSchema
@@ -12,11 +13,9 @@ import entkt.schema.EntSchema
 internal class EntityDescriptorGenerator(
     private val packageName: String,
 ) {
-    fun generate(
-        entityName: String,
-        schema: EntSchema,
-    ): List<FileSpec> {
-        val resolved = resolveQuerySchema(packageName, entityName, schema)
+    fun generate(schema: EntSchema): List<FileSpec> {
+        val entityName = schema.entityName
+        val resolved = resolveQuerySchema(packageName, schema)
         return buildList {
             add(descriptorFile(resolved.entityDescriptorClass, buildEntityDescriptor(resolved)))
             buildEdgeDescriptors(resolved).forEach { edgeDescriptor ->

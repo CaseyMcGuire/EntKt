@@ -15,6 +15,7 @@ import com.squareup.kotlinpoet.TypeSpec
 import com.squareup.kotlinpoet.UNIT
 import com.squareup.kotlinpoet.asClassName
 import entkt.codegen.columnName
+import entkt.codegen.entityName
 import entkt.codegen.kotlinpoet.annotation
 import entkt.codegen.kotlinpoet.classType
 import entkt.codegen.kotlinpoet.constructor
@@ -434,10 +435,8 @@ internal class IndexHelperGenerator(
     private val surface: QuerySurface = QuerySurface.Full,
 ) {
     private val viewerContext = viewerContextType(viewer)
-    fun generate(
-        entityName: String,
-        schema: EntSchema,
-    ): FileSpec? {
+    fun generate(schema: EntSchema): FileSpec? {
+        val entityName = schema.entityName
         val root = indexHelperTree(schema) ?: return null
         val namedIndexes = eligibleResolvedIndexes(schema).filter { it.declarationName != null }
 

@@ -5,6 +5,7 @@ import com.squareup.kotlinpoet.FileSpec
 import com.squareup.kotlinpoet.KModifier
 import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
 import entkt.codegen.apiName
+import entkt.codegen.entityName
 import entkt.codegen.kotlinpoet.codeBlock
 import entkt.codegen.kotlinpoet.function
 import entkt.codegen.kotlinpoet.kotlinFile
@@ -19,10 +20,8 @@ private val DELETE_MUTATION_CONVERTER =
 
 /** Map loaded entities to DELETE rule candidates without repository callbacks. */
 internal class DeleteConverterGenerator(private val packageName: String) {
-    fun generate(
-        entityName: String,
-        schema: EntSchema,
-    ): FileSpec {
+    fun generate(schema: EntSchema): FileSpec {
+        val entityName = schema.entityName
         val className = "${entityName}DeleteConverter"
         val entityClass = ClassName(packageName, entityName)
         val candidateClass = ClassName(packageName, "${entityName}WriteCandidate")

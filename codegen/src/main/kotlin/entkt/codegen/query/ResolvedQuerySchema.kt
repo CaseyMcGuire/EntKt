@@ -34,7 +34,6 @@ import entkt.schema.EntSchema
  *    `queryX()` traversal (M2M traversal never needs an inverse).
  */
 internal class ResolvedQuerySchema(
-    /** The generated-name argument passed to [QueryGenerator.generate]. */
     val entityName: String,
     val schema: EntSchema,
     val entityClass: ClassName,
@@ -114,10 +113,10 @@ internal class ResolvedQueryEdge(
 
 internal fun resolveQuerySchema(
     packageName: String,
-    entityName: String,
     schema: EntSchema,
     surface: QuerySurface = QuerySurface.Full,
 ): ResolvedQuerySchema {
+    val entityName = schema.entityName
     val edges = schema.edges().map { edge ->
         val targetName = edge.target.entityName
         // The inverse is resolved before the join, so a broken edge reports its inverse error first.

@@ -25,7 +25,7 @@ class QueryGeneratorTest {
     fun `does not generate storage aggregate terminals`() {
         val car = Car()
         finalize(car, User())
-        val output = generator.generate("Car", car).toString()
+        val output = generator.generate(car).toString()
 
         for (removed in listOf(
             "rawCount",
@@ -45,7 +45,7 @@ class QueryGeneratorTest {
     fun `generates query builder class`() {
         val car = Car()
         finalize(car, User())
-        val output = generator.generate("Car", car).toString()
+        val output = generator.generate(car).toString()
 
         assert(output.contains("class CarQuery")) { "Should generate CarQuery\n$output" }
         assert(!output.contains("/**")) {
@@ -58,7 +58,7 @@ class QueryGeneratorTest {
     fun `query inherits immutable state and terminals from runtime base`() {
         val car = Car()
         finalize(car, User())
-        val output = generator.generate("Car", car).toString().replace("\\s+".toRegex(), " ")
+        val output = generator.generate(car).toString().replace("\\s+".toRegex(), " ")
 
         assert(output.contains("EntityQueryBuilder<AppViewer, Car, CarQuery>"))
         assert(output.contains("driver = driver, executionHost = client, entityQuery = query")) { output }
@@ -73,7 +73,7 @@ class QueryGeneratorTest {
     fun `query builder is annotated as DSL scope`() {
         val car = Car()
         finalize(car, User())
-        val output = generator.generate("Car", car).toString()
+        val output = generator.generate(car).toString()
 
         assert(output.contains("@EntktDsl")) { "Should be annotated @EntktDsl\n$output" }
     }
@@ -82,7 +82,7 @@ class QueryGeneratorTest {
     fun `runtime-owned query DSL and execution members are not re-emitted`() {
         val car = Car()
         finalize(car, User())
-        val output = generator.generate("Car", car).toString()
+        val output = generator.generate(car).toString()
 
         for (runtimeOwned in listOf(
             "fun `where`(",
@@ -134,7 +134,7 @@ class QueryGeneratorTest {
     fun `does not emit per-field predicate methods`() {
         val car = Car()
         finalize(car, User())
-        val output = generator.generate("Car", car).toString()
+        val output = generator.generate(car).toString()
 
         // All predicate construction is done via typed column refs on
         // the entity's companion object; the reusable builder DSL is inherited.
@@ -149,7 +149,7 @@ class QueryGeneratorTest {
         val car = Car()
         val user = User()
         finalize(car, user)
-        val output = scopeGenerator.generate("User", user).toString().replace("\\s+".toRegex(), " ")
+        val output = scopeGenerator.generate(user).toString().replace("\\s+".toRegex(), " ")
 
         assert(output.contains("EntityQueryScope<User, UserQueryScope>")) { output }
         assert(output.contains("initialQuery = query, edgeOrder = UserDescriptor.edgesByStorageName.values")) { output }
@@ -164,7 +164,7 @@ class QueryGeneratorTest {
         val car = Car()
         val user = User()
         finalize(car, user)
-        val output = descriptorGenerator.generate("User", user).joinToString("\n")
+        val output = descriptorGenerator.generate(user).joinToString("\n")
             .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("internal object UserDescriptor : EntityDescriptor<User, UUID>")) {
@@ -205,7 +205,7 @@ class QueryGeneratorTest {
         val car = Car()
         val user = User()
         finalize(car, user)
-        val output = generator.generate("User", user).toString().replace("\\s+".toRegex(), " ")
+        val output = generator.generate(user).toString().replace("\\s+".toRegex(), " ")
 
         assert(output.contains("queryCars(block: CarQueryScope.() -> Unit")) { output }
         assert(output.contains("traversalQuery(UserCarsEdgeDescriptor, \"queryCars()\")")) { output }
@@ -219,8 +219,8 @@ class QueryGeneratorTest {
     fun `snapshot and bind capacity algorithms are not generated`() {
         val car = Car()
         finalize(car, User())
-        val query = generator.generate("Car", car).toString()
-        val scope = scopeGenerator.generate("Car", car).toString()
+        val query = generator.generate(car).toString()
+        val scope = scopeGenerator.generate(car).toString()
         assert(query.contains("configureQuery(CarQueryScope(driver, client, entityQuery), block)")) { query }
         for (output in listOf(query, scope)) {
             assert(!output.contains("requireBindCapacity")) { output }
@@ -235,7 +235,7 @@ class QueryGeneratorTest {
         val pet = Pet()
         val owner = Owner()
         finalize(team, member, pet, owner)
-        val output = descriptorGenerator.generate("Team", team).joinToString("\n")
+        val output = descriptorGenerator.generate(team).joinToString("\n")
             .replace("\\s+".toRegex(), " ")
 
         assert(
@@ -262,7 +262,7 @@ class QueryGeneratorTest {
     fun `does not emit traversal methods for schemas with no edges`() {
         val ticket = Ticket()
         finalize(ticket)
-        val output = generator.generate("Ticket", ticket).toString()
+        val output = generator.generate(ticket).toString()
 
         assert(!output.contains("traversalQuery(")) { "Ticket has no edges -> no traversal\n$output" }
     }
@@ -273,7 +273,7 @@ class QueryGeneratorTest {
         val car = Car()
         val user = User()
         finalize(car, user)
-        val output = generator.generate("Car", car)
+        val output = generator.generate(car)
             .toString().replace("\\s+".toRegex(), " ")
 
         assert(output.contains("traversalQuery(CarUserEdgeDescriptor, \"queryUser()\")")) { output }
@@ -285,7 +285,7 @@ class QueryGeneratorTest {
         val car = Car()
         val user = User()
         finalize(car, user)
-        val output = generator.generate("Car", car).toString().replace("\\s+".toRegex(), " ")
+        val output = generator.generate(car).toString().replace("\\s+".toRegex(), " ")
 
         assert(!output.contains("activeTerminals")) {
             "captured immutable graphs should not need a generated in-flight counter\n$output"
@@ -305,7 +305,7 @@ class QueryGeneratorTest {
     fun `no selected-edge guard is emitted for queries without load-capable edges`() {
         val ticket = Ticket()
         finalize(ticket)
-        val output = generator.generate("Ticket", ticket).toString()
+        val output = generator.generate(ticket).toString()
 
         assert(!output.contains("requireNoSelectedEdges")) {
             "Guard should not exist when nothing can be selected\n$output"
@@ -325,7 +325,7 @@ class QueryGeneratorTest {
     fun `does not emit a generated graph executor for schemas with no edges`() {
         val car = Car()
         finalize(car, User())
-        val output = generator.generate("Car", car).toString()
+        val output = generator.generate(car).toString()
 
         assert(!output.contains("internal fun loadEdges(")) {
             "selected graph execution should remain runtime-owned\n$output"
@@ -349,7 +349,7 @@ class QueryGeneratorTest {
         // and no terminal keeps OrError/OrThrow/OrNull variant twins.
         val car = Car()
         finalize(car, User())
-        val output = generator.generate("Car", car).toString()
+        val output = generator.generate(car).toString()
 
         for (legacy in listOf(
             "visibleCount",
@@ -377,7 +377,7 @@ class QueryGeneratorTest {
     fun `query builders do not expose an explain API`() {
         val car = Car()
         finalize(car, User())
-        val output = generator.generate("Car", car).toString().replace("\\s+".toRegex(), " ")
+        val output = generator.generate(car).toString().replace("\\s+".toRegex(), " ")
 
         val explainMethods = Regex("public fun explain\\w*\\(").findAll(output).count()
         assert(explainMethods == 0) {
@@ -391,8 +391,8 @@ class QueryGeneratorTest {
         val car = Car()
         val user = User()
         finalize(car, user)
-        val query = generator.generate("User", user).toString()
-        val scope = scopeGenerator.generate("User", user).toString().replace("\\s+".toRegex(), " ")
+        val query = generator.generate(user).toString()
+        val scope = scopeGenerator.generate(user).toString().replace("\\s+".toRegex(), " ")
 
         assert(!query.contains("fun loadCars")) { query }
         assert(query.contains("configure(block: UserQueryScope.() -> Unit)")) { query }

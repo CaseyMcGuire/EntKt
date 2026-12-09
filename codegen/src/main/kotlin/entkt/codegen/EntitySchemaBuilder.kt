@@ -166,14 +166,11 @@ private fun tryLoadSchema(
 fun buildEntitySchemas(schemas: List<EntSchema>): List<EntitySchema> {
     SchemaValidator.validateOrThrow(schemas)
     return schemas.map { schema ->
-        buildEntitySchema(schema.entityName, schema)
+        buildEntitySchema(schema)
     }
 }
 
-internal fun buildEntitySchema(
-    entityName: String,
-    schema: EntSchema,
-): EntitySchema {
+internal fun buildEntitySchema(schema: EntSchema): EntitySchema {
     val table = schema.tableName
     val columns = columnMetadataFor(schema)
     val schemaIndexes = schema.indexes()

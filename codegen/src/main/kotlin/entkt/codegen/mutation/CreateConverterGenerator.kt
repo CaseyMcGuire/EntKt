@@ -5,6 +5,7 @@ import com.squareup.kotlinpoet.FileSpec
 import com.squareup.kotlinpoet.KModifier
 import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
 import entkt.codegen.apiName
+import entkt.codegen.entityName
 import entkt.codegen.kotlinpoet.classType
 import entkt.codegen.kotlinpoet.codeBlock
 import entkt.codegen.kotlinpoet.function
@@ -32,10 +33,8 @@ internal class CreateConverterGenerator(
     private val viewerContext = viewerContextType(viewer)
     private val clientScopeClass = ClassName(packageName, "EntClientScope")
 
-    fun generate(
-        entityName: String,
-        schema: EntSchema,
-    ): FileSpec {
+    fun generate(schema: EntSchema): FileSpec {
+        val entityName = schema.entityName
         val className = "${entityName}CreateConverter"
         val createDraftClass = ClassName(packageName, "${entityName}CreateDraft")
         val entityClass = ClassName(packageName, entityName)
@@ -152,9 +151,9 @@ internal class CreateConverterGenerator(
                 })
             }
             val createGenerator = CreateGenerator(packageName)
-            addFunction(createGenerator.buildRequiredInputViolationsFunction(entityName, schema))
-            addFunction(createGenerator.buildResolveFunction(entityName, schema))
-            addFunction(createGenerator.buildCreateFieldViolationsFunction(entityName, schema))
+            addFunction(createGenerator.buildRequiredInputViolationsFunction(schema))
+            addFunction(createGenerator.buildResolveFunction(schema))
+            addFunction(createGenerator.buildCreateFieldViolationsFunction(schema))
         }
         return kotlinFile(packageName, className) {
             addAnnotation(entktInternalFileOptIn())

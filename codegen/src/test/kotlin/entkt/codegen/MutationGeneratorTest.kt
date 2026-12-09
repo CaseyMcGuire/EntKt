@@ -28,7 +28,7 @@ class MutationGeneratorTest {
 
     private fun states(schema: EntSchema): Map<String, TypeSpec> =
         MutationGenerator("com.example.ent", TEST_VIEWER)
-            .generate(schema::class.simpleName!!, schema)
+            .generate(schema)
             .associate { it.name to it.members.filterIsInstance<TypeSpec>().single() }
 
     @Test

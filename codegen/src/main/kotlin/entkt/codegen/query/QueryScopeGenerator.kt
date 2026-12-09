@@ -5,6 +5,7 @@ import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.FileSpec
 import com.squareup.kotlinpoet.KModifier
 import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
+import entkt.codegen.entityName
 import entkt.codegen.kotlinpoet.annotation
 import entkt.codegen.kotlinpoet.classType
 import entkt.codegen.kotlinpoet.getter
@@ -17,11 +18,9 @@ import entkt.schema.EntSchema
 
 /** Generates only the schema-specific configuration surface, never query execution. */
 internal class QueryScopeGenerator(private val packageName: String) {
-    fun generate(
-        entityName: String,
-        schema: EntSchema,
-    ): FileSpec {
-        val resolved = resolveQuerySchema(packageName, entityName, schema)
+    fun generate(schema: EntSchema): FileSpec {
+        val entityName = schema.entityName
+        val resolved = resolveQuerySchema(packageName, schema)
         val scopeClass = ClassName(packageName, "${entityName}QueryScope")
         val driverClass = ClassName("entkt.runtime.driver", "DatabaseDriver")
         val clientClass = ClassName(packageName, "EntReadRuntime").copy(nullable = true)

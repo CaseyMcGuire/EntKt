@@ -47,7 +47,7 @@ class BuildMemberManifestTest {
         val schema = Notebook()
         finalized(schema)
 
-        val manifest = buildMemberManifest("Notebook", schema)
+        val manifest = buildMemberManifest(schema)
         val entries = manifest.snapshot()
         val byArtifact = entries.groupBy { it.artifact }.mapValues { (_, ms) -> ms.map { it.name }.toSet() }
 
@@ -144,7 +144,7 @@ class BuildMemberManifestTest {
         val article = Article()
         finalized(author, article)
 
-        val manifest = buildMemberManifest("Article", article)
+        val manifest = buildMemberManifest(article)
         val byArtifact = manifest.snapshot().groupBy { it.artifact }
             .mapValues { (_, ms) -> ms.map { it.name }.toSet() }
 

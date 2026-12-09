@@ -1,6 +1,7 @@
 package entkt.codegen.manifest
 
 import entkt.codegen.apiName
+import entkt.codegen.entityName
 import entkt.codegen.generatedStem
 import entkt.codegen.metadata.EdgeFk
 import entkt.codegen.metadata.HelperEligibleM2M
@@ -51,10 +52,10 @@ import entkt.schema.EntSchema
  * generated source members, and they're validated separately.
  */
 internal fun buildMemberManifest(
-    entityName: String,
     schema: EntSchema,
     helperEligibleM2M: List<HelperEligibleM2M> = emptyList(),
 ): GeneratedMemberManifest {
+    val entityName = schema.entityName
     val manifest = GeneratedMemberManifest(entityName)
 
     val scalars = scalarFields(schema)

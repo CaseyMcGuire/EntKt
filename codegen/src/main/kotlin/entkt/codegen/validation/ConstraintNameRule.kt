@@ -10,7 +10,7 @@ import entkt.schema.EntSchema
 internal object ConstraintNameRule : SchemaValidationRule.PerSchema {
     override fun validate(schema: EntSchema): SchemaValidationResult {
         try {
-            val entitySchema = buildEntitySchema(schema.entityName, schema)
+            val entitySchema = buildEntitySchema(schema)
             val clashes = entitySchema.findConstraintNameClashes(::normalizeIdentifier)
             return SchemaValidationResult.fromReasons(clashes.map { clash -> "${schema.entityName}: $clash" })
         } catch (e: Exception) {

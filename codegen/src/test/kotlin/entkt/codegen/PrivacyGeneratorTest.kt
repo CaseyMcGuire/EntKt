@@ -30,7 +30,7 @@ class PrivacyGeneratorTest {
     fun `generates no type aliases for rules`() {
         val user = User()
         finalize(user, Car())
-        val file = generator.generate("User", user)
+        val file = generator.generate(user)
 
         assertEquals(emptyList(), file.members.filterIsInstance<TypeAliasSpec>().map { it.name })
     }
@@ -39,7 +39,7 @@ class PrivacyGeneratorTest {
     fun `LOAD rules use the entity directly without a generated wrapper`() {
         val user = User()
         finalize(user, Car())
-        val output = generator.generate("User", user).toString()
+        val output = generator.generate(user).toString()
 
         assertFalse(
             output.contains("LoadPrivacyItem"),
@@ -55,7 +55,7 @@ class PrivacyGeneratorTest {
     fun `generates WriteCandidate with all schema fields except id`() {
         val user = User()
         finalize(user, Car())
-        val output = generator.generate("User", user).toString()
+        val output = generator.generate(user).toString()
 
         assertContains(output, "data class UserWriteCandidate")
         assertContains(output, ": WriteCandidate<User>")
@@ -72,7 +72,7 @@ class PrivacyGeneratorTest {
     fun `the write candidate tells rule authors to treat it as read-only`() {
         val user = User()
         finalize(user, Car())
-        val candidate = generator.generate("User", user).members.filterIsInstance<TypeSpec>()
+        val candidate = generator.generate(user).members.filterIsInstance<TypeSpec>()
             .single { it.name == "UserWriteCandidate" }
 
         assertEquals(
@@ -86,7 +86,7 @@ class PrivacyGeneratorTest {
     fun `no per-entity privacy config type is generated`() {
         val user = User()
         finalize(user, Car())
-        val file = generator.generate("User", user)
+        val file = generator.generate(user)
 
         val declaredNames = file.members.filterIsInstance<TypeSpec>().map { it.name } +
             file.members.filterIsInstance<TypeAliasSpec>().map { it.name }
@@ -97,7 +97,7 @@ class PrivacyGeneratorTest {
     fun `privacy scope only binds the viewer, the client and lifecycle items and passes config to the runtime base`() {
         val user = User()
         finalize(user, Car())
-        val scope = generator.generate("User", user).members.filterIsInstance<TypeSpec>()
+        val scope = generator.generate(user).members.filterIsInstance<TypeSpec>()
             .single { it.name == "UserPrivacyScope" }
 
         assertEquals(
@@ -132,11 +132,12 @@ class PrivacyGeneratorTest {
 
     @Test
     fun `id-only schema emits constructible WriteCandidate class`() {
-        val idOnly = object : EntSchema("empties", clientName = "empties") {
+        class Empty : EntSchema("empties", clientName = "empties") {
             override val id = EntId.int()
         }
+        val idOnly = Empty()
         finalize(idOnly)
-        val output = generator.generate("Empty", idOnly).toString()
+        val output = generator.generate(idOnly).toString()
 
         assertContains(output, "class EmptyWriteCandidate")
         assertContains(output, ": WriteCandidate<Empty>")
@@ -154,7 +155,7 @@ class PrivacyGeneratorTest {
     fun `generates PolicyScope with privacy block`() {
         val user = User()
         finalize(user, Car())
-        val output = generator.generate("User", user).toString()
+        val output = generator.generate(user).toString()
 
         assertContains(output, "class UserPolicyScope")
         assertContains(output, "fun privacy(block: UserPrivacyScope.() -> Unit)")
@@ -164,7 +165,7 @@ class PrivacyGeneratorTest {
     fun `generates PolicyScope with validation block`() {
         val user = User()
         finalize(user, Car())
-        val output = generator.generate("User", user).toString()
+        val output = generator.generate(user).toString()
 
         assertContains(output, "fun validation(block: UserValidationScope.() -> Unit)")
     }
@@ -173,7 +174,7 @@ class PrivacyGeneratorTest {
     fun `PolicyScope constructor takes both privacy and validation config`() {
         val user = User()
         finalize(user, Car())
-        val output = generator.generate("User", user).toString().replace("\\s+".toRegex(), " ")
+        val output = generator.generate(user).toString().replace("\\s+".toRegex(), " ")
 
         assertContains(
             output,
@@ -193,7 +194,7 @@ class PrivacyGeneratorTest {
     fun `emits empty PendingEdgeOps aggregator for schemas without helper-eligible edges`() {
         val user = User()
         finalize(user, Car())
-        val output = generator.generate("User", user).toString()
+        val output = generator.generate(user).toString()
             .replace("\\s+".toRegex(), " ")
 
         // Aggregator type exists so the hook context has uniform shape.
@@ -224,7 +225,7 @@ class PrivacyGeneratorTest {
     fun `beforeUpdate state gains a pendingEdges field`() {
         val user = User()
         finalize(user, Car())
-        val output = MutationGenerator("com.example.ent", TEST_VIEWER).generate("User", user)
+        val output = MutationGenerator("com.example.ent", TEST_VIEWER).generate(user)
             .single { it.name == "UserBeforeUpdateState" }.toString()
             .replace("\\s+".toRegex(), " ")
 
@@ -237,7 +238,7 @@ class PrivacyGeneratorTest {
     fun `beforeSave state implements its lifecycle marker`() {
         val user = User()
         finalize(user, Car())
-        val output = MutationGenerator("com.example.ent", TEST_VIEWER).generate("User", user)
+        val output = MutationGenerator("com.example.ent", TEST_VIEWER).generate(user)
             .single { it.name == "UserBeforeSaveState" }.toString()
 
         assertContains(output, ": BeforeSaveHookState<User>")
@@ -258,7 +259,7 @@ class PrivacyGeneratorTest {
     fun `emits empty EdgeChangesView for schemas without helper-eligible edges`() {
         val user = User()
         finalize(user, Car())
-        val output = generator.generate("User", user).toString()
+        val output = generator.generate(user).toString()
             .replace("\\s+".toRegex(), " ")
 
         // Uniform-shape pattern: plain class with a no-arg constructor
@@ -308,7 +309,7 @@ private fun makeLinkM2MOutput(): String {
     val postTag = PrivM2MPostTagJunction()
     finalize(post, tag, postTag)
     return PrivacyGenerator("com.example.ent", TEST_VIEWER)
-        .generate("PrivM2MPost", post)
+        .generate(post)
         .toString()
         .replace("\\s+".toRegex(), " ")
 }
@@ -319,7 +320,7 @@ private fun makeLinkM2MHookStateOutput(): String {
     val postTag = PrivM2MPostTagJunction()
     finalize(post, tag, postTag)
     return MutationGenerator("com.example.ent", TEST_VIEWER)
-        .generate("PrivM2MPost", post)
+        .generate(post)
         .single { it.name == "PrivM2MPostBeforeUpdateState" }
         .toString()
         .replace("\\s+".toRegex(), " ")

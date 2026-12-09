@@ -55,10 +55,8 @@ internal class EntityGenerator(
     private val jsonMapper: String = entkt.runtime.driver.JsonMapperIds.KOTLINX,
 ) {
 
-    fun generate(
-        entityName: String,
-        schema: EntSchema,
-    ): FileSpec {
+    fun generate(schema: EntSchema): FileSpec {
+        val entityName = schema.entityName
         val className = entityName
         val idField = buildIdProperty(schema)
         // Backing FK columns flow through `edgeFks` so the relationship's
@@ -81,7 +79,7 @@ internal class EntityGenerator(
         val tableName = schema.tableName
         val tableProperty = property("TABLE", STRING) { initializer("%S", tableName) }
         val schemaProperty = property("SCHEMA", ENTITY_SCHEMA) {
-            initializer(entitySchemaCodeBlock(entityName, schema, jsonMapper))
+            initializer(entitySchemaCodeBlock(schema, jsonMapper))
         }
         val fromRowFn = buildFromRowFunction(entityClass, schema)
 

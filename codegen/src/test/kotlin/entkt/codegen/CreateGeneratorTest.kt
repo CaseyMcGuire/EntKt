@@ -50,7 +50,7 @@ class CreateGeneratorTest {
         val car = Car()
         finalizeCreateSchemas(car, User())
 
-        val output = generator.generate("Car", car).toString()
+        val output = generator.generate(car).toString()
 
         assertTrue(output.contains("class CarCreateDraft"), output)
         assertTrue(output.contains("CreateMutationDraft<Car>"), output)
@@ -65,7 +65,7 @@ class CreateGeneratorTest {
         val car = Car()
         finalizeCreateSchemas(car, User())
 
-        val output = generator.generate("Car", car).toString()
+        val output = generator.generate(car).toString()
 
         assertTrue(!output.contains("EntClient"), output)
         assertTrue(!output.contains("MutationExecutor"), output)
@@ -79,12 +79,12 @@ class CreateGeneratorTest {
         val schema = ValidatedEntity()
         finalizeCreateSchemas(schema)
 
-        val requiredInputValidation = requiredInputViolations("ValidatedEntity", schema)
+        val requiredInputValidation = requiredInputViolations(schema)
             .replace("\\s+".toRegex(), " ")
-        val generatedResolver = resolve("ValidatedEntity", schema)
+        val generatedResolver = resolve(schema)
         val output = generatedResolver
             .replace("\\s+".toRegex(), " ")
-        val fieldValidation = fieldViolations("ValidatedEntity", schema)
+        val fieldValidation = fieldViolations(schema)
             .replace("\\s+".toRegex(), " ")
 
         assertTrue(
@@ -109,7 +109,7 @@ class CreateGeneratorTest {
         val user = User()
         finalizeCreateSchemas(user, Car())
 
-        val output = resolve("User", user)
+        val output = resolve(user)
             .replace("\\s+".toRegex(), " ")
 
         assertTrue(
@@ -127,8 +127,8 @@ class CreateGeneratorTest {
         val enumSchema = DefaultedCreateEnum()
         finalizeCreateSchemas(event, enumSchema)
 
-        val eventOutput = resolve("CreateEvent", event)
-        val enumOutput = resolve("DefaultedCreateEnum", enumSchema)
+        val eventOutput = resolve(event)
+        val enumOutput = resolve(enumSchema)
 
         assertTrue(eventOutput.contains("Instant.now()"), eventOutput)
         assertTrue(enumOutput.contains("CreateStatus.LOW"), enumOutput)
@@ -140,8 +140,8 @@ class CreateGeneratorTest {
         val session = Session()
         finalizeCreateSchemas(session)
 
-        val draft = generator.generate("Session", session).toString()
-        val resolver = resolve("Session", session)
+        val draft = generator.generate(session).toString()
+        val resolver = resolve(session)
 
         assertTrue(draft.contains("class SessionCreateDraft @EntktInternal constructor("), draft)
         assertTrue(draft.contains("@property:EntktInternal"), draft)
@@ -149,21 +149,12 @@ class CreateGeneratorTest {
         assertTrue(resolver.contains("\"id\" to originalDraft.id"), resolver)
     }
 
-    private fun resolve(entityName: String, schema: EntSchema): String =
-        generator.buildResolveFunction(
-            entityName = entityName,
-            schema = schema,
-        ).toString()
+    private fun resolve(schema: EntSchema): String =
+        generator.buildResolveFunction(schema).toString()
 
-    private fun requiredInputViolations(entityName: String, schema: EntSchema): String =
-        generator.buildRequiredInputViolationsFunction(
-            entityName = entityName,
-            schema = schema,
-        ).toString()
+    private fun requiredInputViolations(schema: EntSchema): String =
+        generator.buildRequiredInputViolationsFunction(schema).toString()
 
-    private fun fieldViolations(entityName: String, schema: EntSchema): String =
-        generator.buildCreateFieldViolationsFunction(
-            entityName = entityName,
-            schema = schema,
-        ).toString()
+    private fun fieldViolations(schema: EntSchema): String =
+        generator.buildCreateFieldViolationsFunction(schema).toString()
 }

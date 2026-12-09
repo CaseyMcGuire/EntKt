@@ -11,6 +11,7 @@ import com.squareup.kotlinpoet.PropertySpec
 import com.squareup.kotlinpoet.TypeName
 import com.squareup.kotlinpoet.TypeSpec
 import com.squareup.kotlinpoet.UNIT
+import entkt.codegen.entityName
 import entkt.codegen.metadata.EdgeFk
 import entkt.codegen.kotlinpoet.classType
 import entkt.codegen.kotlinpoet.function
@@ -55,10 +56,8 @@ internal class PrivacyGenerator(
     private val viewer: ClassName,
 ) {
 
-    fun generate(
-        entityName: String,
-        schema: EntSchema,
-    ): FileSpec {
+    fun generate(schema: EntSchema): FileSpec {
+        val entityName = schema.entityName
         val entityClass = ClassName(packageName, entityName)
         // Privacy rule contexts get the stable read-only client plus the caller's explicit
         // viewerContext — rule writes are compile errors, and nested rule reads

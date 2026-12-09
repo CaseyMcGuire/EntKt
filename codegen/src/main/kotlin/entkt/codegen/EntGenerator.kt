@@ -89,25 +89,24 @@ class EntGenerator(
     }
 
     private fun generateEntityFiles(schema: EntSchema): List<FileSpec> {
-        val entityName = schema.entityName
         return buildList {
-            add(entityGenerator.generate(entityName, schema))
-            addAll(mutationGenerator.generate(entityName, schema))
-            add(createGenerator.generate(entityName, schema))
-            add(createConverterGenerator.generate(entityName, schema))
-            add(deleteConverterGenerator.generate(entityName, schema))
-            add(updateGenerator.generate(entityName, schema))
-            addAll(entityDescriptorGenerator.generate(entityName, schema))
-            add(queryGenerator.generate(entityName, schema))
-            add(readQueryGenerator.generate(entityName, schema))
-            add(queryScopeGenerator.generate(entityName, schema))
-            add(repoGenerator.generate(entityName, schema))
+            add(entityGenerator.generate(schema))
+            addAll(mutationGenerator.generate(schema))
+            add(createGenerator.generate(schema))
+            add(createConverterGenerator.generate(schema))
+            add(deleteConverterGenerator.generate(schema))
+            add(updateGenerator.generate(schema))
+            addAll(entityDescriptorGenerator.generate(schema))
+            add(queryGenerator.generate(schema))
+            add(readQueryGenerator.generate(schema))
+            add(queryScopeGenerator.generate(schema))
+            add(repoGenerator.generate(schema))
             // A schema with no eligible index gets no index-helper files.
-            indexHelperGenerator.generate(entityName, schema)?.let { add(it) }
-            readIndexHelperGenerator.generate(entityName, schema)?.let { add(it) }
-            add(privacyGenerator.generate(entityName, schema))
-            add(validationGenerator.generate(entityName, schema))
-            addAll(lifecycleRuleInputGenerator.generate(entityName))
+            indexHelperGenerator.generate(schema)?.let { add(it) }
+            readIndexHelperGenerator.generate(schema)?.let { add(it) }
+            add(privacyGenerator.generate(schema))
+            add(validationGenerator.generate(schema))
+            addAll(lifecycleRuleInputGenerator.generate(schema.entityName))
         }
     }
 

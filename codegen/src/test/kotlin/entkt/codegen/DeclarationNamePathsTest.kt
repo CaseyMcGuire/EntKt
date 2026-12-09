@@ -53,10 +53,10 @@ class DeclarationNamePathsTest {
         return buildString {
             append(
                 QueryGenerator("com.example.ent", TEST_VIEWER)
-                    .generate("PathDirectory", dir),
+                    .generate(dir),
             )
             EntityDescriptorGenerator("com.example.ent")
-                .generate("PathDirectory", dir)
+                .generate(dir)
                 .forEach(::append)
         }
     }
@@ -86,7 +86,7 @@ class DeclarationNamePathsTest {
     fun `predicate dispatch and edge refs use the relationship name`() {
         val (user, dir) = fixture()
         val entity = EntityGenerator("com.example.ent")
-            .generate("PathDirectory", dir)
+            .generate(dir)
             .toString().replace("\\s+".toRegex(), " ")
 
         assertTrue(

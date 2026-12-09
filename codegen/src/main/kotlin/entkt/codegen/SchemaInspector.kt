@@ -34,7 +34,7 @@ object SchemaInspector {
     fun explain(schemas: List<EntSchema>): ExplainedSchemaGraph {
         SchemaValidator.validateOrThrow(schemas)
         val explainedSchemas = schemas.map { schema ->
-            explainSchema(schema.entityName, schema)
+            explainSchema(schema)
         }
         return ExplainedSchemaGraph(explainedSchemas)
     }
@@ -79,10 +79,8 @@ object SchemaInspector {
         return sb.toString()
     }
 
-    private fun explainSchema(
-        entityName: String,
-        schema: EntSchema,
-    ): ExplainedSchema {
+    private fun explainSchema(schema: EntSchema): ExplainedSchema {
+        val entityName = schema.entityName
         val id = ExplainedId(
             type = schema.id.type,
             strategy = idStrategyName(schema),
