@@ -200,16 +200,19 @@ class SchemaInspectorTest {
     }
 
     @Test
-    fun `validate reports a cause once when more than one rule finds it`() {
-        // The join rule and the constraint-name rule both fail on the missing inverse.
-        class Orphan : EntSchema("orphans", clientName = "orphans") { override val id = EntId.int() }
-        class Parent : EntSchema("parents", clientName = "parents") {
+    fun `validate reports a cause once when a rule finds it more than once`() {
+        // The column rule finds the second and the third use of the name.
+        class Contact : EntSchema("contacts", clientName = "contacts") {
             override val id = EntId.int()
-            val orphans by hasMany<Orphan>()
+            val email by string("email")
+            val backupEmail by string("email")
+            val workEmail by string("email")
         }
-        val result = SchemaInspector.validate(listOf(Parent(), Orphan()))
+
+        val result = SchemaInspector.validate(listOf(Contact()))
+
         assertIs<SchemaValidationResult.Invalid>(result)
-        assertContains(result.reasons.single(), "inverse")
+        assertContains(result.reasons.single(), "column 'email' appears more than once")
     }
 
     @Test

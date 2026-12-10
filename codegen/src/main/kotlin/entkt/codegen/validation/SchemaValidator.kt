@@ -29,6 +29,9 @@ object SchemaValidator {
         NoJsonIndexColumnRule,
         NoUniqueVectorIndexRule,
         NoDuplicateIndexRule,
+        RequiredInverseEdgeRule,
+        SingleInverseEdgeRule,
+        ManyToManyDistinctEdgesRule,
         ManyToManyWriteModelRule,
         ManyToManyOrientationRule,
         ThroughLinkJunctionTwoEdgesRule,
@@ -42,7 +45,6 @@ object SchemaValidator {
         ThroughLinkJunctionNoSingleColumnUniqueIndexRule,
         ThroughLinkJunctionSourceLeadingIndexRule,
         IdentifierLengthRule,
-        EdgeJoinRule,
         IndexHelperRule,
         ConstraintNameRule,
         MemberCollisionRule,
@@ -97,7 +99,7 @@ object SchemaValidator {
                 reasons.addAll(result.reasons)
             }
         }
-        // Two rules, or one rule on two schemas, can report one cause in the same words.
+        // A cause can be reported more than once in the same words.
         return SchemaValidationResult.fromReasons(reasons.distinct())
     }
 

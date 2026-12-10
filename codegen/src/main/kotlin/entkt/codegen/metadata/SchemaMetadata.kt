@@ -8,11 +8,9 @@ import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
 import com.squareup.kotlinpoet.asClassName
 import com.squareup.kotlinpoet.asTypeName
 import entkt.codegen.columnName
-import entkt.codegen.entityName
 import entkt.codegen.kotlinpoet.codeBlock
 import entkt.runtime.driver.JsonMapperIds
 import entkt.runtime.driver.RequiredOneConstraint
-import entkt.codegen.apiName
 import entkt.schema.Edge
 import entkt.schema.EdgeKind
 import entkt.schema.EntSchema
@@ -228,18 +226,16 @@ private data class ExplicitFieldEdge(
     val unique: Boolean,
 )
 
-/** The physical column of the field named [fieldName] on [schema]. */
-private fun resolveExplicitField(fieldName: String, schema: EntSchema): String =
-    fieldColumnMap(schema).getValue(fieldName)
-
 /**
  * Resolve [edge]'s join columns based on its [EdgeKind].
  *
  * - **BelongsTo**: the FK sits on this row, in the exact declared column.
- *   `.field(...)` reuses a scalar field with that same storage name.
- * - **HasMany / HasOne**: the FK sits on the target row. Finds the
- *   inverse `BelongsTo` edge to learn its column name.
+ * - **HasMany / HasOne**: the FK sits on the target row, in the column of the
+ *   `belongsTo` that names this edge as its inverse.
  * - **ManyToMany**: handled by [resolveM2MEdgeJoin]; returns null here.
+ *
+ * Also returns null for a `hasMany` or `hasOne` that no single `belongsTo` names, which
+ * validation reports.
  */
 internal fun resolveEdgeJoin(
     edge: Edge,
@@ -248,53 +244,13 @@ internal fun resolveEdgeJoin(
     when (val kind = edge.kind) {
         is EdgeKind.ManyToMany -> return null
 
-        is EdgeKind.BelongsTo -> {
-            // Owning side: the FK sits on this row.
-            val fieldName = kind.field
-            val fkColumn = if (fieldName != null) {
-                resolveExplicitField(fieldName, source)
-            } else {
-                kind.column
-            }
-            return EdgeJoin.Direct(sourceColumn = fkColumn, targetColumn = "id")
-        }
+        is EdgeKind.BelongsTo -> return EdgeJoin.Direct(sourceColumn = kind.column, targetColumn = "id")
 
         is EdgeKind.HasMany, is EdgeKind.HasOne -> {
-            // Inverse side: the FK sits on the target row. Find the
-            // matching BelongsTo edge to learn its column name.
-            val inverse = findInverseEdge(edge, source)
-                ?: error(
-                    "Edge '${edge.apiName}' (storage '${edge.name}') is a ${edge.kind::class.simpleName} edge but no " +
-                        "inverse belongsTo edge was found on the target schema. " +
-                        "The target must declare a belongsTo(...) edge pointing back at the source.",
-                )
-            val inverseBt = inverse.kind as? EdgeKind.BelongsTo
-                ?: error(
-                    "Edge '${edge.apiName}' (storage '${edge.name}') resolved to inverse " +
-                        "'${inverse.apiName}' (storage '${inverse.name}') " +
-                        "but it is not a belongsTo edge",
-                )
-            if (edge.kind is EdgeKind.HasOne && !inverseBt.unique) {
-                error(
-                    "hasOne edge '${edge.apiName}' (storage '${edge.name}') requires its " +
-                        "inverse belongsTo edge '${inverse.apiName}' (storage " +
-                        "'${inverse.name}') to declare .uniqueIndex()",
-                )
-            }
-            if (edge.kind is EdgeKind.HasMany && inverseBt.unique) {
-                error(
-                    "hasMany edge '${edge.apiName}' (storage '${edge.name}') found inverse " +
-                        "belongsTo edge '${inverse.apiName}' (storage '${inverse.name}') with " +
-                        ".uniqueIndex() — use hasOne instead of hasMany for one-to-one relationships",
-                )
-            }
-            val inverseFieldName = inverseBt.field
-            val fkColumn = if (inverseFieldName != null) {
-                resolveExplicitField(inverseFieldName, edge.target)
-            } else {
-                inverseBt.column
-            }
-            return EdgeJoin.Direct(sourceColumn = "id", targetColumn = fkColumn)
+            val inverse = findInverseEdge(edge, source) ?: return null
+            val inverseBelongsTo = inverse.kind as EdgeKind.BelongsTo
+
+            return EdgeJoin.Direct(sourceColumn = "id", targetColumn = inverseBelongsTo.column)
         }
     }
 }
@@ -304,72 +260,30 @@ internal fun requiredOneConstraintsFor(schema: EntSchema): List<RequiredOneConst
     schema.edges().mapNotNull { edge ->
         val kind = edge.kind
         if (kind !is EdgeKind.HasOne || !kind.required) return@mapNotNull null
-        val join = checkNotNull(resolveEdgeJoin(edge, schema))
+        val join = resolveEdgeJoin(edge, schema) ?: return@mapNotNull null
         RequiredOneConstraint(edge.name, edge.target.tableName, join.targetColumn)
     }
 
 /**
- * Resolve a many-to-many edge's join through its junction table.
- * The junction schema declares `belongsTo` edges pointing at both
- * sides; `through.sourceEdge` / `through.targetEdge` name them
- * explicitly (the DSL forces both refs via `throughLink` /
- * `throughEntity`), so we look them up directly and verify the targets.
+ * Resolve a many-to-many edge's join through its junction table. The junction declares a
+ * `belongsTo` edge to each side, and `through.sourceEdge` / `through.targetEdge` name them.
  */
-internal fun resolveM2MEdgeJoin(
-    edge: Edge,
-    source: EntSchema,
-): EdgeJoin.Junction? {
+internal fun resolveM2MEdgeJoin(edge: Edge): EdgeJoin.Junction? {
     val m2m = edge.kind as? EdgeKind.ManyToMany ?: return null
     val through = m2m.through
-    val junctionSchema = through.junction
-    val junctionName = junctionSchema.entityName
-    val junctionTable = junctionSchema.tableName
+    val junctionEdges = through.junction.edges()
 
-    val junctionEdges = junctionSchema.edges()
-
-    val sourceEdge = junctionEdges.firstOrNull { it.name == through.sourceEdge && it.kind is EdgeKind.BelongsTo && it.target === source }
-        ?: error(
-            "M2M sourceEdge \"${through.sourceEdge}\" does not match any belongsTo edge " +
-                "on junction $junctionName targeting ${source.entityName}. " +
-                "Available belongsTo edges: " +
-                "${junctionEdges.filter { it.kind is EdgeKind.BelongsTo }.map { "${it.apiName} (storage ${it.name})" }}.",
-        )
-    val sourceBt = sourceEdge.kind as EdgeKind.BelongsTo
-    val sourceFieldName = sourceBt.field
-    val sourceFk = if (sourceFieldName != null) {
-        resolveExplicitField(sourceFieldName, junctionSchema)
-    } else {
-        sourceBt.column
-    }
-
-    val targetEdge = junctionEdges.firstOrNull { it.name == through.targetEdge && it.kind is EdgeKind.BelongsTo && it.target === edge.target }
-        ?: error(
-            "M2M targetEdge \"${through.targetEdge}\" does not match any belongsTo edge " +
-                "on junction $junctionName targeting ${edge.target.entityName}. " +
-                "Available belongsTo edges: " +
-                "${junctionEdges.filter { it.kind is EdgeKind.BelongsTo }.map { "${it.apiName} (storage ${it.name})" }}.",
-        )
-    if (sourceEdge === targetEdge) {
-        error(
-            "M2M edge \"${edge.apiName}\" (storage \"${edge.name}\"): sourceEdge and targetEdge " +
-                "resolved to the same junction edge \"${sourceEdge.apiName}\" (storage " +
-                "\"${sourceEdge.name}\") on $junctionName — the two refs must be distinct.",
-        )
-    }
-    val targetBt = targetEdge.kind as EdgeKind.BelongsTo
-    val targetFieldName = targetBt.field
-    val targetFk = if (targetFieldName != null) {
-        resolveExplicitField(targetFieldName, junctionSchema)
-    } else {
-        targetBt.column
-    }
+    val sourceEdge = junctionEdges.first { junctionEdge -> junctionEdge.name == through.sourceEdge }
+    val targetEdge = junctionEdges.first { junctionEdge -> junctionEdge.name == through.targetEdge }
+    val sourceBelongsTo = sourceEdge.kind as EdgeKind.BelongsTo
+    val targetBelongsTo = targetEdge.kind as EdgeKind.BelongsTo
 
     return EdgeJoin.Junction(
         sourceColumn = "id",
         targetColumn = "id",
-        junctionTable = junctionTable,
-        junctionSourceColumn = sourceFk,
-        junctionTargetColumn = targetFk,
+        junctionTable = through.junction.tableName,
+        junctionSourceColumn = sourceBelongsTo.column,
+        junctionTargetColumn = targetBelongsTo.column,
     )
 }
 
@@ -474,7 +388,7 @@ internal fun entitySchemaCodeBlock(
     val edgeEntries = schema.edges()
         .mapNotNull { edge ->
             val join = if (edge.kind is EdgeKind.ManyToMany) {
-                resolveM2MEdgeJoin(edge, schema)
+                resolveM2MEdgeJoin(edge)
             } else {
                 resolveEdgeJoin(edge, schema)
             } ?: return@mapNotNull null

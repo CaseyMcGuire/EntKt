@@ -4,17 +4,14 @@ import entkt.codegen.entity.EntityGenerator
 import entkt.codegen.entity.PrivacyGenerator
 import entkt.codegen.metadata.columnMetadataFor
 import entkt.codegen.metadata.resolveEdgeJoin
-import entkt.codegen.metadata.resolveM2MEdgeJoin
 import entkt.codegen.mutation.CreateGenerator
 import entkt.codegen.mutation.MutationGenerator
 import entkt.codegen.mutation.UpdateGenerator
 import entkt.codegen.query.QueryGenerator
 import entkt.codegen.query.QueryScopeGenerator
 import entkt.schema.Edge
-import entkt.schema.EdgeKind
 import entkt.schema.EntId
 import entkt.schema.EntSchema
-import entkt.schema.ManyToManyThrough
 import entkt.schema.OnDelete
 import entkt.schema.OnUpdate
 import java.util.UUID
@@ -104,21 +101,6 @@ class ProjectAssignment : EntSchema("project_assignments", clientName = "project
     val project by belongsTo<Project>("project_id").field(projectId)
     val assignee by belongsTo<Pet>("assignee_id").field(assigneeId)
     val reviewer by belongsTo<Pet>("reviewer_id").field(reviewerId)
-}
-
-// ---------- Test schemas for "ambiguous ref" test ----------
-
-private class AmbigPostSchema : EntSchema("posts", clientName = "ambigPostSchemas") {
-    override val id = EntId.int()
-    val title by string("title")
-    val author by belongsTo<AmbigUserSchema>("author_id").inverse(AmbigUserSchema::posts)
-    val editor by belongsTo<AmbigUserSchema>("editor_id").inverse(AmbigUserSchema::posts)
-}
-
-private class AmbigUserSchema : EntSchema("users", clientName = "ambigUserSchemas") {
-    override val id = EntId.int()
-    val name by string("name")
-    val posts by hasMany<AmbigPostSchema>()
 }
 
 // ---------- Test schemas for self-ref M2M "same edge" tests ----------
@@ -1077,19 +1059,6 @@ class EdgeCodegenTest {
         }
     }
 
-    @Test
-    fun `ambiguous ref aliases on target fail at codegen time`() {
-        val user = AmbigUserSchema()
-        val post = AmbigPostSchema()
-        EntSchema.resolveEdges(listOf(user, post))
-        val error = assertFailsWith<IllegalStateException> {
-            QueryGenerator("com.example.ent", TEST_VIEWER).generate(user)
-        }
-        assert(error.message!!.contains("ambiguous")) {
-            "Error should mention ambiguity\n${error.message}"
-        }
-    }
-
     // ---------- M2M edge codegen ----------
 
     @Test
@@ -1433,54 +1402,6 @@ class EdgeCodegenTest {
         }
         assert(output.contains("junctionTargetColumnName = \"assignee_id\"")) {
             "Target FK should be assignee_id, not reviewer_id\n$output"
-        }
-    }
-
-    @Test
-    fun `wrong sourceEdge ref fails fast with clear error`() {
-        val byName = createAllSchemas()
-        val pet = byName["Pet"]!!
-        val projectAssignment = byName["ProjectAssignment"]!!
-        val project = byName["Project"]!!
-        val edge = Edge(
-            name = "assignees",
-            target = pet,
-            kind = EdgeKind.ManyToMany(ManyToManyThrough.ThroughEntity(
-                junction = projectAssignment,
-                sourceEdge = "assignee",
-                targetEdge = "reviewer",
-            )),
-        )
-
-        val error = assertFailsWith<IllegalStateException> {
-            resolveM2MEdgeJoin(edge, project)
-        }
-        assert(error.message!!.contains("M2M sourceEdge")) {
-            "Should mention M2M sourceEdge: ${error.message}"
-        }
-    }
-
-    @Test
-    fun `wrong targetEdge ref fails fast with clear error`() {
-        val byName = createAllSchemas()
-        val pet = byName["Pet"]!!
-        val projectAssignment = byName["ProjectAssignment"]!!
-        val project = byName["Project"]!!
-        val edge = Edge(
-            name = "assignees",
-            target = pet,
-            kind = EdgeKind.ManyToMany(ManyToManyThrough.ThroughEntity(
-                junction = projectAssignment,
-                sourceEdge = "project",
-                targetEdge = "project",
-            )),
-        )
-
-        val error = assertFailsWith<IllegalStateException> {
-            resolveM2MEdgeJoin(edge, project)
-        }
-        assert(error.message!!.contains("M2M targetEdge")) {
-            "Should mention M2M targetEdge: ${error.message}"
         }
     }
 

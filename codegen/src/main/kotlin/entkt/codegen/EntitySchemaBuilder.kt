@@ -215,7 +215,7 @@ private fun buildEdgeMap(schema: EntSchema): Map<String, EdgeMetadata> {
     val map = mutableMapOf<String, EdgeMetadata>()
     for (edge in schema.edges()) {
         val join = if (edge.kind is entkt.schema.EdgeKind.ManyToMany) {
-            resolveM2MEdgeJoin(edge, schema)
+            resolveM2MEdgeJoin(edge)
         } else {
             resolveEdgeJoin(edge, schema)
         } ?: continue

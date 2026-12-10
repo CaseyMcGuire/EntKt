@@ -119,14 +119,13 @@ internal fun resolveQuerySchema(
     val entityName = schema.entityName
     val edges = schema.edges().map { edge ->
         val targetName = edge.target.entityName
-        // The inverse is resolved before the join, so a broken edge reports its inverse error first.
         val inverse = if (edge.kind is EdgeKind.ManyToMany) {
             null
         } else {
             findInverseEdge(edge, schema)
         }
         val join = if (edge.kind is EdgeKind.ManyToMany) {
-            resolveM2MEdgeJoin(edge, schema)
+            resolveM2MEdgeJoin(edge)
         } else {
             resolveEdgeJoin(edge, schema)
         }

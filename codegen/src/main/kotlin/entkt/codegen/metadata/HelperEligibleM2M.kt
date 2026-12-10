@@ -65,7 +65,7 @@ internal fun helperEligibleM2MEdges(schema: EntSchema): List<HelperEligibleM2M> 
     return schema.edges().mapNotNull { edge ->
         val m2m = edge.kind as? EdgeKind.ManyToMany ?: return@mapNotNull null
         val through = m2m.through as? ManyToManyThrough.LinkTable ?: return@mapNotNull null
-        val join = resolveM2MEdgeJoin(edge, schema) ?: return@mapNotNull null
+        val join = resolveM2MEdgeJoin(edge) ?: return@mapNotNull null
         val targetId = edge.target.id
         val junction = through.junction
         HelperEligibleM2M(

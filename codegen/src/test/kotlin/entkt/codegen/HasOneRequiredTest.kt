@@ -115,7 +115,7 @@ class HasOneRequiredTest {
         val error = assertFailsWith<IllegalStateException> {
             buildEntitySchemas(listOf(MissingInverse(), UnlinkedProfile()))
         }
-        assertContains(error.message!!, "no inverse belongsTo")
+        assertContains(error.message!!, "no belongsTo edge on 'UnlinkedProfile' names it as its inverse")
     }
 
     private class NonUniqueOwner : EntSchema("non_unique_owners", clientName = "nonUniqueOwners") {

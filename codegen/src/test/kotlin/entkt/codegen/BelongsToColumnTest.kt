@@ -73,7 +73,7 @@ class BelongsToColumnTest {
         val uniqueInverseEdge = owner.edges().single { it.declarationName == "featuredRecord" }
         assertEquals("featured_key", resolveEdgeJoin(uniqueInverseEdge, owner)!!.targetColumn)
 
-        val m2m = resolveM2MEdgeJoin(record.edges().single { it.declarationName == "tags" }, record)!!
+        val m2m = resolveM2MEdgeJoin(record.edges().single { it.declarationName == "tags" })!!
         assertEquals("record_ref", m2m.junctionSourceColumn)
         assertEquals("tag_key", m2m.junctionTargetColumn)
 
