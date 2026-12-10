@@ -1,7 +1,6 @@
 package entkt.codegen.validation
 
 import entkt.schema.EntSchema
-import kotlin.reflect.KClass
 
 /** Decides whether a set of schemas is valid for code generation and migrations. */
 object SchemaValidator {
@@ -95,15 +94,12 @@ object SchemaValidator {
      * It changes the schemas, so it is a step of its own and not a rule.
      */
     private fun resolveEdges(schemas: List<EntSchema>): SchemaValidationResult {
-        val registry: Map<KClass<out EntSchema>, EntSchema> = schemas.associate { it::class to it }
-        for (schema in schemas) {
-            try {
-                schema.resolveEdges(registry)
-            } catch (e: Exception) {
-                // A failure leaves edges unresolved, so the rest are not attempted.
-                return SchemaValidationResult.Invalid(listOf(e.message ?: e.toString()))
-            }
+        try {
+            EntSchema.resolveEdges(schemas)
+        } catch (e: Exception) {
+            return SchemaValidationResult.Invalid(listOf(e.message ?: e.toString()))
         }
+
         return SchemaValidationResult.Valid
     }
 }

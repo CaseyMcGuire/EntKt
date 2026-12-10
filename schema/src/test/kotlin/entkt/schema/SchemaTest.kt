@@ -768,6 +768,16 @@ class SchemaTest {
     }
 
     @Test
+    fun `resolveEdges resolves the edges of a list of schemas among themselves`() {
+        val owner = User()
+        val ownedCar = Car()
+
+        EntSchema.resolveEdges(listOf(owner, ownedCar))
+
+        assertSame(ownedCar, owner.edges().single().target)
+    }
+
+    @Test
     fun `edges cannot be accessed before they are resolved`() {
         class Unresolved : EntSchema("unresolved", clientName = "unresolveds") {
             override val id = EntId.int()

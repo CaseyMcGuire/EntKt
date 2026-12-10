@@ -117,6 +117,15 @@ abstract class EntSchema(
                     "Choose a different $kind."
             }
         }
+
+        /** Resolves every edge of [schemas] to its target among them. */
+        fun resolveEdges(schemas: List<EntSchema>) {
+            val classToSchema = schemas.associateBy { it::class }
+
+            for (schema in schemas) {
+                schema.resolveEdges(classToSchema)
+            }
+        }
     }
 
     init {
