@@ -346,10 +346,10 @@ public data class StorageQuerySpec<E : Any> public constructor(
  *   meaning inside an EXISTS subquery.
  *
  * Used by [InterceptScopeImpl] / [GlobalInterceptScopeImpl] to
- * gate `requireLimitAtMost` / `setDefaultLimitIfAbsent` /
- * `rejectIfLimitGreaterThan` — so a `global { requireLimitAtMost(100) }`
+ * gate `capLimitAt` / `setDefaultLimitIfAbsent` /
+ * `rejectIfLimitMissingOrAbove` — so a `global { capLimitAt(100) }`
  * doesn't corrupt framework-owned relationship queries, and a
- * `rejectIfLimitGreaterThan(10)` doesn't reject every `findById`
+ * `rejectIfLimitMissingOrAbove(10)` doesn't reject every `findById`
  * call just because it has a null effective limit.
  */
 internal fun limitOpsApply(operation: ReadOperation): Boolean = when (operation) {
@@ -365,7 +365,7 @@ internal fun limitOpsApply(operation: ReadOperation): Boolean = when (operation)
     // first N matching rows" without the caller knowing — that's
     // a footgun a limit clamp shouldn't be allowed to set up.
     // reject() still fires, so a max-limit interceptor that wants
-    // to gate broad deletes uses rejectIfLimitGreaterThan in the
+    // to gate broad deletes uses rejectIfLimitMissingOrAbove in the
     // normal way.
     ReadOperation.DELETE_CANDIDATES -> false
 }
@@ -376,8 +376,8 @@ internal fun limitOpsApply(operation: ReadOperation): Boolean = when (operation)
  * re-derives [shape] on every access. A captured [QueryShape] remains the
  * snapshot observed at the time it was read.
  *
- * Limit mutators (`requireLimitAtMost` / `setDefaultLimitIfAbsent` /
- * `rejectIfLimitGreaterThan`) silently no-op when [readOperation]
+ * Limit mutators (`capLimitAt` / `setDefaultLimitIfAbsent` /
+ * `rejectIfLimitMissingOrAbove`) silently no-op when [readOperation]
  * is a shape on which limit operations have no meaning — see
  * [limitOpsApply] for the per-operation table. Those unsupported
  * shapes are silent no-ops, as documented on the [InterceptScope]
@@ -395,8 +395,8 @@ internal class InterceptScopeImpl<E : Any>(
         builder.addInterceptorPredicate(predicate)
     }
 
-    override fun requireLimitAtMost(max: Int) {
-        require(max >= 0) { "requireLimitAtMost: max must be non-negative; was $max" }
+    override fun capLimitAt(max: Int) {
+        require(max >= 0) { "capLimitAt: max must be non-negative; was $max" }
         if (!limitOpsApply(readOperation)) return
         builder.clampLimit(max)
     }
@@ -407,8 +407,8 @@ internal class InterceptScopeImpl<E : Any>(
         builder.setDefaultLimit(default)
     }
 
-    override fun rejectIfLimitGreaterThan(max: Int, reason: () -> String) {
-        require(max >= 0) { "rejectIfLimitGreaterThan: max must be non-negative; was $max" }
+    override fun rejectIfLimitMissingOrAbove(max: Int, reason: () -> String) {
+        require(max >= 0) { "rejectIfLimitMissingOrAbove: max must be non-negative; was $max" }
         if (!limitOpsApply(readOperation)) return
         val effective = builder.effectiveLimit
         if (effective == null || effective > max) {
@@ -449,8 +449,8 @@ internal class GlobalInterceptScopeImpl(
 ) : GlobalInterceptScope {
     override val shape: UntypedQueryShape get() = builder.untypedShape()
 
-    override fun requireLimitAtMost(max: Int) {
-        require(max >= 0) { "requireLimitAtMost: max must be non-negative; was $max" }
+    override fun capLimitAt(max: Int) {
+        require(max >= 0) { "capLimitAt: max must be non-negative; was $max" }
         if (!limitOpsApply(readOperation)) return
         builder.clampLimit(max)
     }
@@ -461,8 +461,8 @@ internal class GlobalInterceptScopeImpl(
         builder.setDefaultLimit(default)
     }
 
-    override fun rejectIfLimitGreaterThan(max: Int, reason: () -> String) {
-        require(max >= 0) { "rejectIfLimitGreaterThan: max must be non-negative; was $max" }
+    override fun rejectIfLimitMissingOrAbove(max: Int, reason: () -> String) {
+        require(max >= 0) { "rejectIfLimitMissingOrAbove: max must be non-negative; was $max" }
         if (!limitOpsApply(readOperation)) return
         val effective = builder.effectiveLimit
         if (effective == null || effective > max) {

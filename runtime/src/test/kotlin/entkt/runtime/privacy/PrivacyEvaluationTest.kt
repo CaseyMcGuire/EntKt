@@ -26,7 +26,7 @@ class PrivacyEvaluationTest {
 
         assertEquals(2, evaluation.size)
         assertSame(first, evaluation.allowedSubjects().single())
-        val denied = evaluation.firstDeniedOrNull()
+        val denied = evaluation.findFirstDeniedOutcome()
         assertIs<PrivacyOutcome.Denied<Subject>>(denied)
         assertSame(equalButDistinct, denied.subject)
         assertEquals("hidden", denied.reason)
@@ -39,7 +39,7 @@ class PrivacyEvaluationTest {
 
         val evaluation = evaluator.evaluate(context.viewerContext, context.client, listOf(subject))
 
-        val denied = evaluation.firstDeniedOrNull()
+        val denied = evaluation.findFirstDeniedOutcome()
         assertIs<PrivacyOutcome.Denied<Subject>>(denied)
         assertSame(subject, denied.subject)
         assertEquals("no load rule allowed access", denied.reason)

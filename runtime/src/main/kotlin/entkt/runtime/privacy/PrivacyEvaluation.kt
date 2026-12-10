@@ -17,7 +17,7 @@ class PrivacyEvaluation<Subject> internal constructor(
     fun isEmpty(): Boolean = outcomes.isEmpty()
 
     /** First denied subject in encounter order, or `null` when all subjects were allowed. */
-    fun firstDeniedOrNull(): PrivacyOutcome.Denied<Subject>? =
+    fun findFirstDeniedOutcome(): PrivacyOutcome.Denied<Subject>? =
         outcomes.firstNotNullOfOrNull { outcome ->
             when (outcome) {
                 is PrivacyOutcome.Allowed -> null

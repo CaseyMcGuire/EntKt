@@ -30,7 +30,7 @@ internal object MutationTransactionFailure {
                 ).also { unknown ->
                     denial?.let {
                         unknown.addSuppressed(
-                            loadDenialException(
+                            buildLoadDenialException(
                                 writeState = MutationWriteState.PersistenceUnknown,
                                 denial = it,
                             ),
@@ -62,7 +62,7 @@ internal object MutationTransactionFailure {
                 }
                 denial?.let {
                     primary.addSuppressed(
-                        loadDenialException(MutationWriteState.NotPersisted, it),
+                        buildLoadDenialException(MutationWriteState.NotPersisted, it),
                     )
                 }
                 if (
@@ -75,7 +75,7 @@ internal object MutationTransactionFailure {
                 primary
             }
 
-            denial != null -> loadDenialException(
+            denial != null -> buildLoadDenialException(
                 MutationWriteState.NotPersisted,
                 denial,
             ).also { rolledBack ->
@@ -97,7 +97,7 @@ internal object MutationTransactionFailure {
         return exception
     }
 
-    private fun loadDenialException(
+    private fun buildLoadDenialException(
         writeState: MutationWriteState,
         denial: PrivacyDenial,
     ): EntMutationPrivacyDeniedException = EntMutationPrivacyDeniedException(

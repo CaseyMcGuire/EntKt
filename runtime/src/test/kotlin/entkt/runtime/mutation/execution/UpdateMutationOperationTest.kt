@@ -104,7 +104,7 @@ class UpdateMutationOperationTest {
                 return transaction
             }
 
-        override fun byId(table: String, id: Any): Map<String, Any?>? {
+        override fun findRowById(table: String, id: Any): Map<String, Any?>? {
             events += "load-row"
             return loadedRow
         }

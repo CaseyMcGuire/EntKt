@@ -49,7 +49,7 @@ class DeleteMutationOperation<Viewer : Any, RuleClient : EntRuleClient, Entity :
         id: Any,
     ): Boolean {
         val row = try {
-            execution.driver.byId(entity.table, id)
+            execution.driver.findRowById(entity.table, id)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

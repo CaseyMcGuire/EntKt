@@ -255,15 +255,15 @@ class PostgresDriverTest {
     }
 
     @Test
-    fun `byId returns null for missing rows and the persisted row otherwise`() {
+    fun `findRowById returns null for missing rows and the persisted row otherwise`() {
         val driver = fresh()
         val inserted = driver.insert(
             "users",
             mapOf<String, Any?>("name" to "Alice", "age" to 30, "active" to true),
         )
 
-        assertEquals(inserted, driver.byId("users", inserted["id"]!!))
-        assertNull(driver.byId("users", 9999L))
+        assertEquals(inserted, driver.findRowById("users", inserted["id"]!!))
+        assertNull(driver.findRowById("users", 9999L))
     }
 
     @Test
@@ -589,7 +589,7 @@ class PostgresDriverTest {
         val row = driver.insert("users", mapOf<String, Any?>("name" to "Alice"))
 
         assertTrue(driver.delete("users", row["id"]!!))
-        assertNull(driver.byId("users", row["id"]!!))
+        assertNull(driver.findRowById("users", row["id"]!!))
         assertEquals(false, driver.delete("users", row["id"]!!), "second delete is a no-op")
     }
 
@@ -751,7 +751,7 @@ class PostgresDriverTest {
         // withTransaction exits; a captured reference must fail loudly, not
         // run I/O on a recycled connection.
         val ex = assertFailsWith<IllegalStateException> {
-            leaked!!.byId("users", 1L)
+            leaked!!.findRowById("users", 1L)
         }
         assertTrue("after transaction block" in ex.message!!, ex.message ?: "")
     }
@@ -1818,7 +1818,7 @@ class PostgresDriverTest {
             driver.delete("cascade_parents", parent["id"]!!)
         }
         // Parent should still exist
-        assertNotNull(driver.byId("cascade_parents", parent["id"]!!))
+        assertNotNull(driver.findRowById("cascade_parents", parent["id"]!!))
     }
 
     @Test

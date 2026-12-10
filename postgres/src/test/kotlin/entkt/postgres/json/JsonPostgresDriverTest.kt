@@ -99,8 +99,8 @@ class JsonPostgresDriverTest {
         val meta = Meta(nickname = "Mochi", tags = listOf("senior", "cat"))
         val row = driver.insert("json_items", mapOf("name" to "a", "metadata" to meta))
         assertEquals(meta, row["metadata"], "insert RETURNING * decodes the JSON")
-        val back = driver.byId("json_items", row["id"]!!)!!
-        assertEquals(meta, back["metadata"], "byId decodes the JSON")
+        val back = driver.findRowById("json_items", row["id"]!!)!!
+        assertEquals(meta, back["metadata"], "findRowById decodes the JSON")
     }
 
     @Test
@@ -124,8 +124,8 @@ class JsonPostgresDriverTest {
         val rects = listOf(Meta("a", listOf("x")), Meta(null, emptyList()))
         val row = driver.insert("json_items", mapOf("name" to "a", "rects" to rects))
         assertEquals(rects, row["rects"], "insert RETURNING * decodes List<Meta>")
-        val back = driver.byId("json_items", row["id"]!!)!!
-        assertEquals(rects, back["rects"], "byId decodes typed elements, not maps")
+        val back = driver.findRowById("json_items", row["id"]!!)!!
+        assertEquals(rects, back["rects"], "findRowById decodes typed elements, not maps")
     }
 
     @Test
@@ -158,7 +158,7 @@ class JsonPostgresDriverTest {
         val driver = fresh()
         val row = driver.insert("json_items", mapOf("name" to "a", "metadata" to null))
         assertNull(row["metadata"])
-        assertNull(driver.byId("json_items", row["id"]!!)!!["metadata"])
+        assertNull(driver.findRowById("json_items", row["id"]!!)!!["metadata"])
     }
 
     @Test

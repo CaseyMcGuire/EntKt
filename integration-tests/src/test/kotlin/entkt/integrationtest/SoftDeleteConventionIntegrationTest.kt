@@ -142,7 +142,7 @@ class SoftDeleteConventionIntegrationTest : PostgresTestBase() {
     @Test
     fun `restore through the filtered client also works today — but pattern is brittle`() {
         // Owner-row load inside update(id).save(testViewerContext) routes through
-        // driver.byId(...) directly today, NOT through the
+        // driver.findRowById(...) directly today, NOT through the
         // read-interceptor chain. So the filtered client can in
         // fact restore a soft-deleted row. This test pins the
         // current behavior; the contract text recommends the unfiltered

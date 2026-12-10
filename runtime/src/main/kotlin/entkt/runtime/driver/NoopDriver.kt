@@ -62,8 +62,8 @@ object NoopDriver : DatabaseDriver {
     ): Map<String, Any?>? =
         error("NoopDriver cannot update — was a terminal op called inside EdgeRef.has { }?")
 
-    override fun byId(table: String, id: Any): Map<String, Any?>? =
-        error("NoopDriver cannot byId — was a terminal op called inside EdgeRef.has { }?")
+    override fun findRowById(table: String, id: Any): Map<String, Any?>? =
+        error("NoopDriver cannot findRowById — was a terminal op called inside EdgeRef.has { }?")
 
     override fun query(
         table: String,

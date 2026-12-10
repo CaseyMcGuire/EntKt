@@ -21,7 +21,7 @@ import entkt.codegen.kotlinpoet.primaryConstructor
 import entkt.codegen.kotlinpoet.property
 import entkt.codegen.kotlinpoet.statement
 import entkt.codegen.metadata.HelperEligibleM2M
-import entkt.codegen.metadata.computeEdgeFks
+import entkt.codegen.metadata.buildBelongsToForeignKeyMetadata
 import entkt.codegen.metadata.entityPrivacyConfigType
 import entkt.codegen.metadata.entityValidationConfigType
 import entkt.codegen.metadata.helperEligibleM2MEdges
@@ -76,7 +76,7 @@ internal class PrivacyGenerator(
         // and update patches so their type/nullability come from the
         // relationship, not the scalar field declaration.
         val fields = scalarFields(schema)
-        val edgeFks = computeEdgeFks(schema)
+        val edgeFks = buildBelongsToForeignKeyMetadata(schema)
 
         // Helper-eligible link-table M2M edges. Each
         // contributes a typed `PendingEdgeOps<ID>` field on the per-entity

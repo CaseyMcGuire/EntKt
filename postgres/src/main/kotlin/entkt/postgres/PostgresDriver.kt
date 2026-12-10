@@ -918,8 +918,8 @@ class PostgresDriver(
     override fun update(table: String, id: Any, values: Map<String, Any?>): Map<String, Any?>? =
         withConnection { ops.update(it, table, id, values) }
 
-    override fun byId(table: String, id: Any): Map<String, Any?>? =
-        withConnection { ops.byId(it, table, id) }
+    override fun findRowById(table: String, id: Any): Map<String, Any?>? =
+        withConnection { ops.findRowById(it, table, id) }
 
     override fun query(
         table: String,

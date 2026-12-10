@@ -23,7 +23,7 @@ import entkt.schema.ManyToManyThrough
  * leading with this side's source FK, etc.).
  * [helperEligibleM2MEdges] filters M2M edges to the
  * `ManyToManyThrough.LinkTable` variant and resolves the FK column names
- * through [resolveM2MEdgeJoin]. With symmetric link tables both pair-swapped
+ * through [resolveJunctionJoin]. With symmetric link tables both pair-swapped
  * endpoints are writable, so a junction can surface here from both sides.
  *
  * The mutator is named after the source edge, not its target type, so
@@ -65,7 +65,7 @@ internal fun helperEligibleM2MEdges(schema: EntSchema): List<HelperEligibleM2M> 
     return schema.edges().mapNotNull { edge ->
         val m2m = edge.kind as? EdgeKind.ManyToMany ?: return@mapNotNull null
         val through = m2m.through as? ManyToManyThrough.LinkTable ?: return@mapNotNull null
-        val join = resolveM2MEdgeJoin(edge) ?: return@mapNotNull null
+        val join = resolveJunctionJoin(edge) ?: return@mapNotNull null
         val targetId = edge.target.id
         val junction = through.junction
         HelperEligibleM2M(

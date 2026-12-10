@@ -225,7 +225,7 @@ interface DatabaseDriver {
      */
     fun update(table: String, id: Any, values: Map<String, Any?>): Map<String, Any?>?
 
-    fun byId(table: String, id: Any): Map<String, Any?>?
+    fun findRowById(table: String, id: Any): Map<String, Any?>?
 
     /**
      * Assert this driver can bind at least [minimumParameters]

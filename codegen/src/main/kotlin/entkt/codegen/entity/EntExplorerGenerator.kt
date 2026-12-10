@@ -21,9 +21,9 @@ import entkt.codegen.kotlinpoet.property
 import entkt.codegen.kotlinpoet.statement
 import entkt.codegen.metadata.ColumnDescriptor
 import entkt.codegen.metadata.FIELD_TYPE
-import entkt.codegen.metadata.columnMetadataFor
-import entkt.codegen.metadata.computeEdgeFks
-import entkt.codegen.metadata.resolveEdgeJoin
+import entkt.codegen.metadata.buildBelongsToForeignKeyMetadata
+import entkt.codegen.metadata.buildColumnDescriptors
+import entkt.codegen.metadata.resolveDirectJoin
 import entkt.codegen.metadata.viewerContextType
 import entkt.schema.EdgeKind
 import entkt.schema.EntSchema
@@ -77,7 +77,7 @@ internal class EntExplorerGenerator(
         val objectName = "${entityName}ExplorerEntity"
         val repoProp = schema.clientName
 
-        val columns = columnMetadataFor(schema)
+        val columns = buildColumnDescriptors(schema)
 
         val type = objectType(objectName) {
             addSuperinterface(EXPLORER_ENTITY.parameterizedBy(viewer, clientClass))
@@ -106,8 +106,8 @@ internal class EntExplorerGenerator(
                 initializer("columns.associateBy { it.name }")
             }
             addProperty(buildEnumNamesProperty(schema))
-            addFunction(buildListFunction(schema, clientClass, entityClass, repoProp))
-            addFunction(buildGetFunction(schema, clientClass, entityClass, repoProp))
+            addFunction(buildFetchRowPageFunction(schema, clientClass, entityClass, repoProp))
+            addFunction(buildFindRowByIdFunction(schema, clientClass, entityClass, repoProp))
             addFunction(buildToRowFunction(schema, entityClass))
             addFunction(buildPredicateFunction(entityClass))
         }
@@ -173,7 +173,7 @@ internal class EntExplorerGenerator(
             // Route to the target's declared client name, so explorer links
             // agree with the routes those entities register under.
             val targetRoute = edge.target.clientName
-            val join = if (edge.kind is EdgeKind.ManyToMany) null else resolveEdgeJoin(edge, schema)
+            val join = if (edge.kind is EdgeKind.ManyToMany) null else resolveDirectJoin(edge, schema)
             val (cardinality, localFk, targetFilter) = when (edge.kind) {
                 is EdgeKind.BelongsTo -> Triple("to-one", join?.sourceColumn, null)
                 is EdgeKind.HasOne -> Triple("to-one", null, join?.targetColumn)
@@ -225,7 +225,7 @@ internal class EntExplorerGenerator(
         }
     }
 
-    private fun buildListFunction(
+    private fun buildFetchRowPageFunction(
         schema: EntSchema,
         clientClass: ClassName,
         entityClass: ClassName,
@@ -279,7 +279,7 @@ internal class EntExplorerGenerator(
                 EXPLORER_LIST_RESULT,
             )
         }
-        return function("list", EXPLORER_LIST_RESULT) {
+        return function("fetchRowPage", EXPLORER_LIST_RESULT) {
             addModifiers(KModifier.OVERRIDE)
             parameter("client", clientClass)
             parameter("viewerContext", viewerContext)
@@ -288,7 +288,7 @@ internal class EntExplorerGenerator(
         }
     }
 
-    private fun buildGetFunction(
+    private fun buildFindRowByIdFunction(
         schema: EntSchema,
         clientClass: ClassName,
         entityClass: ClassName,
@@ -303,7 +303,7 @@ internal class EntExplorerGenerator(
             )
             else -> CodeBlock.of("id")
         }
-        return function("get", EXPLORER_ROW.copy(nullable = true)) {
+        return function("findRowById", EXPLORER_ROW.copy(nullable = true)) {
             addModifiers(KModifier.OVERRIDE)
             parameter("client", clientClass)
             parameter("viewerContext", viewerContext)
@@ -324,9 +324,9 @@ internal class EntExplorerGenerator(
         schema: EntSchema,
         entityClass: ClassName,
     ): FunSpec {
-        val columns = columnMetadataFor(schema)
+        val columns = buildColumnDescriptors(schema)
         val fieldsByColumn = schema.fields().associateBy { it.columnName }
-        val fkByColumn = computeEdgeFks(schema).associateBy { it.columnName }
+        val fkByColumn = buildBelongsToForeignKeyMetadata(schema).associateBy { it.columnName }
 
         val values = columns.map { col ->
             if (col.sensitive) {

@@ -41,7 +41,7 @@ class FriendshipController(
     @PostMapping("/friendships/{id}/accept")
     fun accept(@PathVariable id: Int): FriendshipResponse {
         val viewerContext = auth.viewerContext()
-        // No pre-load: `update(id)` does its own internal byId.
+        // No pre-load: `update(id)` does its own internal findRowById.
         // Missing-row → Failed(EntTargetAbsentException) → 404 via ErrorHandler.
         val updated = client.friendships.update(id) {
             status = FriendshipStatus.ACCEPTED

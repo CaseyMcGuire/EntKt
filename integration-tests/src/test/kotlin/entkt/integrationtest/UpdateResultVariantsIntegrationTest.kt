@@ -232,7 +232,7 @@ class UpdateResultVariantsIntegrationTest : PostgresTestBase() {
         // Target-existence check reads; nothing writes — no update
         // synthesized from defaults either.
         assertEquals(0, recording.callCount("update:"))
-        assertTrue(recording.callCount("byId:") >= 1, "target-existence check must read the row")
+        assertTrue(recording.callCount("findRowById:") >= 1, "target-existence check must read the row")
 
         val reread = client.users.findById(testViewerContext, user.id).getOrThrow()!!
         assertEquals("N", reread.name)

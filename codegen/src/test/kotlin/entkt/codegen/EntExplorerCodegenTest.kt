@@ -109,8 +109,8 @@ class EntExplorerCodegenTest {
     @Test
     fun `reads go through the generated repo terminals`() {
         val adapter = gen(generateEntExplorer = true).getValue("ExplorerUserExplorerEntity")
+        assertTrue("override fun fetchRowPage(" in adapter, adapter)
         assertTrue("client.explorerUsers.query" in adapter, adapter)
-        // list: strict projection of all() over an overfetch-by-one page.
         assertTrue(".all(viewerContext)" in adapter, adapter)
         assertTrue("val fetchLimit = request.pageSize + 1" in adapter, adapter)
         assertTrue("result.getOrThrow()" in adapter, adapter)
@@ -122,8 +122,7 @@ class EntExplorerCodegenTest {
             adapter,
         )
         assertTrue("hasNext = rows.size > request.pageSize" in adapter, adapter)
-        // get: findById + visibleOrNull — an individually denied row
-        // reads as absent (null), not as an error.
+        assertTrue("override fun findRowById(" in adapter, adapter)
         assertTrue(
             "client.explorerUsers.findById(viewerContext, parsed).visibleOrNull().getOrThrow() ?: return null" in adapter,
             adapter,

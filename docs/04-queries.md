@@ -856,11 +856,10 @@ val client = EntClient(driver) {
             },
             name = "tenant-scope",
         )
-        // Global: cap unbounded scans at 1000 rows on every entity.
         global(
             interceptor = GlobalQueryInterceptor { scope, _ ->
-                scope.rejectIfLimitGreaterThan(1000) {
-                    "unbounded reads not allowed; pass query { limit(N) }"
+                scope.rejectIfLimitMissingOrAbove(1000) {
+                    "Set a query limit of 1000 rows or fewer"
                 }
             },
             name = "max-limit",
@@ -898,10 +897,10 @@ The `scope` exposes only operations that *narrow* the query:
 
 - `addPredicate(predicate)` — AND with existing predicates
   (per-entity scope only; globals can't add typed predicates)
-- `requireLimitAtMost(max)` — clamp the effective limit
+- `capLimitAt(max)` — clamp the effective limit
 - `setDefaultLimitIfAbsent(default)` — set a default when caller
   set none
-- `rejectIfLimitGreaterThan(max) { reason }` — reject with
+- `rejectIfLimitMissingOrAbove(max) { reason }` — reject with
   `code = "max_limit_exceeded"` if unbounded or above `max`
 - `addAnnotation(key, value)` — attach diagnostic metadata visible to
   the current and later interceptors through `scope.shape.annotations`

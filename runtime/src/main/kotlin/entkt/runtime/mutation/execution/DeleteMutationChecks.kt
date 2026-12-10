@@ -39,7 +39,7 @@ internal fun <
         toRuleInput = { ruleInput -> ruleInput },
         toCandidate = { ruleInput -> ruleInput.candidate },
     )
-    val firstDenial = privacyEvaluation.firstDeniedOrNull()
+    val firstDenial = privacyEvaluation.findFirstDeniedOutcome()
     if (firstDenial != null) {
         val deniedEntity = firstDenial.subject.entity
         execution.reject(

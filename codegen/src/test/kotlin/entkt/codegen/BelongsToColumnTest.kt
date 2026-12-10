@@ -4,10 +4,10 @@ package entkt.codegen
 
 import com.tschuchort.compiletesting.KotlinCompilation
 import com.tschuchort.compiletesting.SourceFile
-import entkt.codegen.metadata.columnMetadataFor
-import entkt.codegen.metadata.computeEdgeFks
-import entkt.codegen.metadata.resolveEdgeJoin
-import entkt.codegen.metadata.resolveM2MEdgeJoin
+import entkt.codegen.metadata.buildBelongsToForeignKeyMetadata
+import entkt.codegen.metadata.buildColumnDescriptors
+import entkt.codegen.metadata.resolveDirectJoin
+import entkt.codegen.metadata.resolveJunctionJoin
 import entkt.schema.EntId
 import entkt.schema.EntSchema
 import entkt.schema.OnDelete
@@ -62,18 +62,18 @@ class BelongsToColumnTest {
             "problemLanguageId" to "problem_language_id", "rawId" to "plain",
             "unusualId" to "legacy_id_id", "writer" to "writer_key",
         )
-        assertEquals(expected, computeEdgeFks(record).associate { it.propertyName to it.columnName })
-        assertEquals(setOf("id") + expected.values, columnMetadataFor(record).map { it.name }.toSet())
+        assertEquals(expected, buildBelongsToForeignKeyMetadata(record).associate { it.propertyName to it.columnName })
+        assertEquals(setOf("id") + expected.values, buildColumnDescriptors(record).map { it.name }.toSet())
         assertEquals(listOf("owner_ref", "problem_language_id"), record.indexes().single().fields)
 
         val owningEdge = record.edges().single { it.declarationName == "owner" }
-        assertEquals("owner_ref", resolveEdgeJoin(owningEdge, record)!!.sourceColumn)
+        assertEquals("owner_ref", resolveDirectJoin(owningEdge, record)!!.sourceColumn)
         val inverseEdge = owner.edges().single { it.declarationName == "records" }
-        assertEquals("owner_ref", resolveEdgeJoin(inverseEdge, owner)!!.targetColumn)
+        assertEquals("owner_ref", resolveDirectJoin(inverseEdge, owner)!!.targetColumn)
         val uniqueInverseEdge = owner.edges().single { it.declarationName == "featuredRecord" }
-        assertEquals("featured_key", resolveEdgeJoin(uniqueInverseEdge, owner)!!.targetColumn)
+        assertEquals("featured_key", resolveDirectJoin(uniqueInverseEdge, owner)!!.targetColumn)
 
-        val m2m = resolveM2MEdgeJoin(record.edges().single { it.declarationName == "tags" })!!
+        val m2m = resolveJunctionJoin(record.edges().single { it.declarationName == "tags" })!!
         assertEquals("record_ref", m2m.junctionSourceColumn)
         assertEquals("tag_key", m2m.junctionTargetColumn)
 
@@ -88,10 +88,10 @@ class BelongsToColumnTest {
         val edges = owner.edges().associateBy { it.name }
 
         assertEquals(setOf("records", "featuredRecord", "parent"), edges.keys)
-        assertEquals(listOf("id", "records"), columnMetadataFor(owner).map { it.name })
-        assertEquals("records", resolveEdgeJoin(edges.getValue("parent"), owner)!!.sourceColumn)
-        assertEquals("owner_ref", resolveEdgeJoin(edges.getValue("records"), owner)!!.targetColumn)
-        assertEquals("featured_key", resolveEdgeJoin(edges.getValue("featuredRecord"), owner)!!.targetColumn)
+        assertEquals(listOf("id", "records"), buildColumnDescriptors(owner).map { it.name })
+        assertEquals("records", resolveDirectJoin(edges.getValue("parent"), owner)!!.sourceColumn)
+        assertEquals("owner_ref", resolveDirectJoin(edges.getValue("records"), owner)!!.targetColumn)
+        assertEquals("featured_key", resolveDirectJoin(edges.getValue("featuredRecord"), owner)!!.targetColumn)
     }
 
     @Test

@@ -498,13 +498,13 @@ class ReadInterceptorRound3FixesIntegrationTest : PostgresTestBase() {
         val client = EntClient(driver) {
 
             interceptors {
-                // requireLimitAtMost(2) on DELETE_CANDIDATES MUST
+                // capLimitAt(2) on DELETE_CANDIDATES MUST
                 // NOT clamp the candidate fetch — that would turn
                 // deleteMany into "delete first 2 matching rows"
                 // without the caller knowing. Silent no-op per the
                 // limit-shape rules.
                 global(
-                    GlobalQueryInterceptor { scope, _ -> scope.requireLimitAtMost(2) },
+                    GlobalQueryInterceptor { scope, _ -> scope.capLimitAt(2) },
                     name = "cap-2",
                 )
             }

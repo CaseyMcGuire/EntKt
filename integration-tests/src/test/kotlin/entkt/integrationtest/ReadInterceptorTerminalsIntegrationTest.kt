@@ -300,14 +300,14 @@ class ReadInterceptorTerminalsIntegrationTest : PostgresTestBase() {
     // ---------- Global interceptor mutators ----------
 
     @Test
-    fun `global rejectIfLimitGreaterThan surfaces as Failed with max_limit_exceeded code`() {
+    fun `global rejectIfLimitMissingOrAbove surfaces as Failed with max_limit_exceeded code`() {
         val driver = freshDriver()
         val client = EntClient(driver) {
 
             interceptors {
                 global(
                     GlobalQueryInterceptor { scope, _ ->
-                        scope.rejectIfLimitGreaterThan(10) { "max 10 rows" }
+                        scope.rejectIfLimitMissingOrAbove(10) { "max 10 rows" }
                     },
                     name = "max-limit",
                 )
@@ -321,13 +321,13 @@ class ReadInterceptorTerminalsIntegrationTest : PostgresTestBase() {
     }
 
     @Test
-    fun `interceptor requireLimitAtMost clamps the driver fetch on all`() {
+    fun `interceptor capLimitAt clamps the driver fetch on all`() {
         val driver = freshDriver()
         val client = EntClient(driver) {
 
             interceptors {
                 posts(
-                    QueryInterceptor { scope, _ -> scope.requireLimitAtMost(2) },
+                    QueryInterceptor { scope, _ -> scope.capLimitAt(2) },
                     name = "cap-at-2",
                 )
             }

@@ -1,6 +1,6 @@
 package entkt.runtime
 import entkt.runtime.mutation.PendingEdgeOps
-import entkt.runtime.mutation.computeEdgeChanges
+import entkt.runtime.mutation.calculateEdgeChanges
 import entkt.runtime.mutation.EdgeChanges
 import entkt.runtime.mutation.immutableSetSnapshotForInternalUse
 import entkt.runtime.mutation.snapshotEdgeChangesForInternalUse
@@ -167,13 +167,13 @@ class EdgeOpsTest {
         assertTrue(stringEc.hasDatabaseEffect)
     }
 
-    // ---------- computeEdgeChanges ----------
+    // ---------- calculateEdgeChanges ----------
 
     @Test
     fun `replacement mode — added is requestedSet minus current, removed is current minus requestedSet`() {
         // Canonical replacement example: current=[a,c],
         // tags.set([a,b]) → added=[b], removed=[c].
-        val ec = computeEdgeChanges(
+        val ec = calculateEdgeChanges(
             PendingEdgeOps(requestedSet = setOf("a", "b")),
             setOf("a", "c"),
         )
@@ -189,7 +189,7 @@ class EdgeOpsTest {
 
     @Test
     fun `replacement mode with empty requestedSet removes everything currently linked`() {
-        val ec = computeEdgeChanges(
+        val ec = calculateEdgeChanges(
             PendingEdgeOps(requestedSet = emptySet()),
             setOf("a", "b"),
         )
@@ -200,7 +200,7 @@ class EdgeOpsTest {
 
     @Test
     fun `delta mode add only — added is requestedAdds minus current`() {
-        val ec = computeEdgeChanges(
+        val ec = calculateEdgeChanges(
             PendingEdgeOps(requestedAdds = setOf("a", "b")),
             setOf("a"),
         )
@@ -212,7 +212,7 @@ class EdgeOpsTest {
 
     @Test
     fun `delta mode remove only — removed is requestedRemoves intersect current`() {
-        val ec = computeEdgeChanges(
+        val ec = calculateEdgeChanges(
             PendingEdgeOps(requestedRemoves = setOf("a", "x")),
             setOf("a"),
         )
@@ -224,7 +224,7 @@ class EdgeOpsTest {
     }
 
     @Test
-    fun `computeEdgeChanges rejects requestedSet alongside non-empty intent sets`() {
+    fun `calculateEdgeChanges rejects requestedSet alongside non-empty intent sets`() {
         // Defense-in-depth for direct callers: the data class doesn't
         // enforce mutual exclusivity in its constructor, but the
         // utility does. Generated-code call sites can't trip this —
@@ -234,19 +234,19 @@ class EdgeOpsTest {
             requestedAdds = setOf("b"),
         )
         val ex = assertFailsWith<IllegalArgumentException> {
-            computeEdgeChanges(mixedReplacement, emptySet())
+            calculateEdgeChanges(mixedReplacement, emptySet())
         }
         assertTrue(ex.message!!.contains("mutually exclusive"))
     }
 
     @Test
-    fun `computeEdgeChanges rejects overlapping requestedAdds and requestedRemoves`() {
+    fun `calculateEdgeChanges rejects overlapping requestedAdds and requestedRemoves`() {
         val overlap = PendingEdgeOps(
             requestedAdds = setOf("a", "b"),
             requestedRemoves = setOf("b", "c"),
         )
         val ex = assertFailsWith<IllegalArgumentException> {
-            computeEdgeChanges(overlap, emptySet())
+            calculateEdgeChanges(overlap, emptySet())
         }
         assertTrue(ex.message!!.contains("disjoint"))
         assertTrue(ex.message!!.contains("b"))
@@ -256,9 +256,9 @@ class EdgeOpsTest {
     fun `delta mode with disjoint adds and removes computes straight set algebra`() {
         // Per link-table M2M helpers: requestedAdds and requestedRemoves are disjoint
         // by construction (mutator rejects same-id mixed-direction at
-        // the call site). computeEdgeChanges therefore doesn't need
+        // the call site). calculateEdgeChanges therefore doesn't need
         // cancellation logic — just set algebra.
-        val ec = computeEdgeChanges(
+        val ec = calculateEdgeChanges(
             PendingEdgeOps(
                 requestedAdds = setOf("a", "b", "c"),
                 requestedRemoves = setOf("d"),

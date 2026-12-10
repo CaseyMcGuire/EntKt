@@ -96,7 +96,7 @@ class DirectToManyExecutionTest {
         override fun registeredIdColumn(table: String): String = "id"
         override fun insert(table: String, values: Map<String, Any?>): Map<String, Any?> = error("unused")
         override fun update(table: String, id: Any, values: Map<String, Any?>): Map<String, Any?>? = error("unused")
-        override fun byId(table: String, id: Any): Map<String, Any?>? = error("unused")
+        override fun findRowById(table: String, id: Any): Map<String, Any?>? = error("unused")
         override fun count(table: String, predicates: List<Predicate<*>>): Long = error("unused")
         override fun exists(table: String, predicates: List<Predicate<*>>): Boolean = error("unused")
         override fun delete(table: String, id: Any): Boolean = error("unused")

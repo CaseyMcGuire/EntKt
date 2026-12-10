@@ -2,8 +2,8 @@ package entkt.codegen
 
 import entkt.codegen.entity.EntityGenerator
 import entkt.codegen.entity.PrivacyGenerator
-import entkt.codegen.metadata.columnMetadataFor
-import entkt.codegen.metadata.resolveEdgeJoin
+import entkt.codegen.metadata.buildColumnDescriptors
+import entkt.codegen.metadata.resolveDirectJoin
 import entkt.codegen.mutation.CreateGenerator
 import entkt.codegen.mutation.MutationGenerator
 import entkt.codegen.mutation.UpdateGenerator
@@ -1412,7 +1412,7 @@ class EdgeCodegenTest {
         val parent = FkParentSchema()
         val child = FkChildCascadeSchema()
         EntSchema.resolveEdges(listOf(parent, child))
-        val columns = columnMetadataFor(child)
+        val columns = buildColumnDescriptors(child)
         val fkCol = columns.firstOrNull { it.name == "owner_id" }
 
         assertNotNull(fkCol, "Should find owner_id column")
@@ -1426,7 +1426,7 @@ class EdgeCodegenTest {
         val parent = FkParentSchema()
         val child = FkChildUniqueSchema()
         EntSchema.resolveEdges(listOf(parent, child))
-        val columns = columnMetadataFor(child)
+        val columns = buildColumnDescriptors(child)
         val fkCol = columns.firstOrNull { it.name == "owner_id" }
 
         assertNotNull(fkCol, "Should find owner_id column")
@@ -1440,7 +1440,7 @@ class EdgeCodegenTest {
         val parent = FkParentSchema()
         val child = FkChildOnUpdateSchema()
         EntSchema.resolveEdges(listOf(parent, child))
-        val fkCol = columnMetadataFor(child).single { it.name == "owner_id" }
+        val fkCol = buildColumnDescriptors(child).single { it.name == "owner_id" }
 
         assertEquals(OnUpdate.CASCADE, fkCol.onUpdate)
     }
@@ -1450,7 +1450,7 @@ class EdgeCodegenTest {
         val parent = FkParentSchema()
         val child = FkChildFieldBackedOnUpdateSchema()
         EntSchema.resolveEdges(listOf(parent, child))
-        val fkCol = columnMetadataFor(child).single { it.name == "owner_id" }
+        val fkCol = buildColumnDescriptors(child).single { it.name == "owner_id" }
 
         assertEquals(OnUpdate.CASCADE, fkCol.onUpdate)
     }
@@ -1460,7 +1460,7 @@ class EdgeCodegenTest {
         val parent = FkParentSchema()
         val child = FkChildCascadeSchema()
         EntSchema.resolveEdges(listOf(parent, child))
-        val fkCol = columnMetadataFor(child).single { it.name == "owner_id" }
+        val fkCol = buildColumnDescriptors(child).single { it.name == "owner_id" }
 
         assertEquals(null, fkCol.onUpdate)
     }
@@ -1500,7 +1500,7 @@ class EdgeCodegenTest {
         val parent = FkParentSchema()
         val child = FkChildConstraintNameSchema()
         EntSchema.resolveEdges(listOf(parent, child))
-        val fkCol = columnMetadataFor(child).single { it.name == "owner_id" }
+        val fkCol = buildColumnDescriptors(child).single { it.name == "owner_id" }
 
         assertEquals("fk_child_owner", fkCol.constraintName)
     }
@@ -1510,7 +1510,7 @@ class EdgeCodegenTest {
         val parent = FkParentSchema()
         val child = FkChildFieldBackedConstraintNameSchema()
         EntSchema.resolveEdges(listOf(parent, child))
-        val fkCol = columnMetadataFor(child).single { it.name == "owner_id" }
+        val fkCol = buildColumnDescriptors(child).single { it.name == "owner_id" }
 
         assertEquals("fk_child_owner", fkCol.constraintName)
     }
@@ -1520,7 +1520,7 @@ class EdgeCodegenTest {
         val parent = FkParentSchema()
         val child = FkChildCascadeSchema()
         EntSchema.resolveEdges(listOf(parent, child))
-        val fkCol = columnMetadataFor(child).single { it.name == "owner_id" }
+        val fkCol = buildColumnDescriptors(child).single { it.name == "owner_id" }
 
         assertEquals(null, fkCol.constraintName)
     }
@@ -1567,7 +1567,7 @@ class EdgeCodegenTest {
         val parent = HasOneParentSchema()
         val child = HasOneChildSchema()
         EntSchema.resolveEdges(listOf(parent, child))
-        val join = resolveEdgeJoin(parent.edges().first(), parent)
+        val join = resolveDirectJoin(parent.edges().first(), parent)
         assertNotNull(join)
         assertEquals("id", join.sourceColumn)
         assertEquals("parent_id", join.targetColumn)

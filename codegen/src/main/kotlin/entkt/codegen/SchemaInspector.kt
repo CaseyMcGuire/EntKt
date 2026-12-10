@@ -1,7 +1,7 @@
 package entkt.codegen
 
-import entkt.codegen.metadata.columnMetadataFor
-import entkt.codegen.metadata.computeEdgeFks
+import entkt.codegen.metadata.buildBelongsToForeignKeyMetadata
+import entkt.codegen.metadata.buildColumnDescriptors
 import entkt.codegen.metadata.findInverseEdge
 import entkt.codegen.metadata.idStrategyName
 import entkt.codegen.metadata.indexableColumnMap
@@ -89,7 +89,7 @@ object SchemaInspector {
         // Use the resolved column metadata so that edge-driven modifiers
         // (e.g. belongsTo().field(handle).uniqueIndex()) are reflected on the
         // backing field rather than only on the raw field declaration.
-        val columns = columnMetadataFor(schema)
+        val columns = buildColumnDescriptors(schema)
         val columnByName = columns.associateBy { it.name }
 
         val fields = schema.fields().map { field ->
@@ -142,7 +142,7 @@ object SchemaInspector {
             val effectiveOnUpdate = bt.onUpdate ?: OnUpdate.NO_ACTION
             ExplainedForeignKey(
                 column = fkColumn,
-                propertyName = computeEdgeFks(schema)
+                propertyName = buildBelongsToForeignKeyMetadata(schema)
                     .first { it.edgeName == edge.name }.propertyName,
                 targetTable = edge.target.tableName,
                 targetColumn = "id",
@@ -263,7 +263,7 @@ object SchemaInspector {
         // for every non-PK unique column. Include these so the explain output
         // shows all indexes that will actually be emitted.
         val table = schema.tableName
-        val columns = columnMetadataFor(schema)
+        val columns = buildColumnDescriptors(schema)
         val synthesized = columns
             .filter { it.unique && !it.primaryKey }
             .map { col ->

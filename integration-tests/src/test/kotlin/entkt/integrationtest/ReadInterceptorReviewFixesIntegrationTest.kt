@@ -28,7 +28,7 @@ import kotlin.test.assertTrue
  *
  * - **P1** limit interceptor methods are no-ops on read shapes where
  *   row limits have no meaning (BY_ID / FIRST / EAGER / EDGE_PREDICATE),
- *   so `global { rejectIfLimitGreaterThan(10) }` no longer rejects
+ *   so `global { rejectIfLimitMissingOrAbove(10) }` no longer rejects
  *   `findById`, and limit mutators never silently clamp those shapes.
  *
  * - **P2b** by-id reads route through the *Query's
@@ -43,14 +43,14 @@ class ReadInterceptorReviewFixesIntegrationTest : PostgresTestBase() {
     // ---------- Limit ops scoped by ReadOperation ----------
 
     @Test
-    fun `rejectIfLimitGreaterThan is a silent no-op for findById`() {
+    fun `rejectIfLimitMissingOrAbove is a silent no-op for findById`() {
         val driver = freshDriver()
         val client = EntClient(driver) {
 
             interceptors {
                 global(
                     GlobalQueryInterceptor { scope, _ ->
-                        scope.rejectIfLimitGreaterThan(10) { "no broad scans" }
+                        scope.rejectIfLimitMissingOrAbove(10) { "no broad scans" }
                     },
                     name = "max-limit",
                 )
@@ -86,13 +86,13 @@ class ReadInterceptorReviewFixesIntegrationTest : PostgresTestBase() {
     }
 
     @Test
-    fun `requireLimitAtMost applies normally for all`() {
+    fun `capLimitAt applies normally for all`() {
         val driver = freshDriver()
         val client = EntClient(driver) {
 
             interceptors {
                 global(
-                    GlobalQueryInterceptor { scope, _ -> scope.requireLimitAtMost(2) },
+                    GlobalQueryInterceptor { scope, _ -> scope.capLimitAt(2) },
                     name = "cap-2",
                 )
             }

@@ -493,7 +493,7 @@ class ResultAlgebraTest {
             error("unused")
         override fun update(table: String, id: Any, values: Map<String, Any?>): Map<String, Any?>? =
             error("unused")
-        override fun byId(table: String, id: Any): Map<String, Any?>? = error("unused")
+        override fun findRowById(table: String, id: Any): Map<String, Any?>? = error("unused")
         override fun query(
             table: String,
             predicates: List<Predicate<*>>,

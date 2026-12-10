@@ -28,7 +28,7 @@ interface DatabaseDriver {
     fun <T> copyJsonValue(table: String, column: String, value: T): T
     fun insert(table: String, values: Map<String, Any?>): Map<String, Any?>
     fun update(table: String, id: Any, values: Map<String, Any?>): Map<String, Any?>?
-    fun byId(table: String, id: Any): Map<String, Any?>?
+    fun findRowById(table: String, id: Any): Map<String, Any?>?
     fun query(
         table: String,
         predicates: List<Predicate<*>>,

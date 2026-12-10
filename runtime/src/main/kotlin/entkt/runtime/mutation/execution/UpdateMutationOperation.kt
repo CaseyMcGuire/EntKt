@@ -235,7 +235,7 @@ class UpdateMutationOperation<
             execution.driver.readRowForUpdate(entity.table, request.id)
         relationshipRequirements.hasPendingWrites ->
             execution.driver.serializeOwnerEdgeAndRead(entity.table, request.id)
-        else -> execution.driver.byId(entity.table, request.id)
+        else -> execution.driver.findRowById(entity.table, request.id)
     }
 
     private fun evaluatePrivacy(
@@ -252,7 +252,7 @@ class UpdateMutationOperation<
             toRuleInput = { preparedUpdate -> preparedUpdate.state },
             toCandidate = { preparedUpdate -> preparedUpdate.candidate },
         )
-      val denial = evaluation.firstDeniedOrNull()
+      val denial = evaluation.findFirstDeniedOutcome()
           ?: return
 
       attempt.reject(
@@ -366,7 +366,7 @@ class UpdateMutationOperation<
             entities = listOf(result),
         )
         check(evaluation.size == 1) { "LOAD privacy must return exactly one update result" }
-        val denied = evaluation.firstDeniedOrNull()
+        val denied = evaluation.findFirstDeniedOutcome()
         if (denied == null) {
             MutationCompletion.Ready(result)
         } else {

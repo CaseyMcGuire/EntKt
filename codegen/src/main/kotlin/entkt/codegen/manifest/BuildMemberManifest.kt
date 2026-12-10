@@ -5,7 +5,7 @@ import entkt.codegen.entityName
 import entkt.codegen.generatedStem
 import entkt.codegen.metadata.EdgeFk
 import entkt.codegen.metadata.HelperEligibleM2M
-import entkt.codegen.metadata.computeEdgeFks
+import entkt.codegen.metadata.buildBelongsToForeignKeyMetadata
 import entkt.codegen.metadata.scalarFields
 import entkt.schema.EdgeKind
 import entkt.schema.EntSchema
@@ -60,7 +60,7 @@ internal fun buildMemberManifest(
 
     val scalars = scalarFields(schema)
     val mutableScalars = scalars.filter { !it.immutable }
-    val fks = computeEdgeFks(schema)
+    val fks = buildBelongsToForeignKeyMetadata(schema)
     val mutableFks = fks.filter { !it.immutable }
     // Non-belongsTo edges (hasMany / hasOne / M2M) — collected to
     // detect collisions with FK property names on the entity class.

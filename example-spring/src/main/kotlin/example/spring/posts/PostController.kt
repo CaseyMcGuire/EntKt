@@ -65,7 +65,7 @@ class PostController(
     @PutMapping("/{id}")
     fun update(@PathVariable id: Long, @RequestBody req: UpdatePostRequest): PostResponse {
         val viewerContext = auth.viewerContext()
-        // No pre-load: `update(id)` does its own internal byId.
+        // No pre-load: `update(id)` does its own internal findRowById.
         // Missing-row → Failed(EntTargetAbsentException) → 404 via ErrorHandler.
         val updated = client.posts.update(id) {
             req.title?.let { title = it }

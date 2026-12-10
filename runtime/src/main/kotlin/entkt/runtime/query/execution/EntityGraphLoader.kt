@@ -223,7 +223,7 @@ internal class EntityGraphLoader<Viewer : Any>(
 
         return when (denialPolicy) {
             is LoadDenialPolicy.FailEdge -> {
-                val firstDenied = evaluation.firstDeniedOrNull()
+                val firstDenied = evaluation.findFirstDeniedOutcome()
                 if (firstDenied != null) {
                     throw EntPrivacyDeniedException(
                         denialPolicy.origin,

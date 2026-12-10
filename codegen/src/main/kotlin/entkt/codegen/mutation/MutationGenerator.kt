@@ -14,7 +14,7 @@ import entkt.codegen.kotlinpoet.kotlinFile
 import entkt.codegen.kotlinpoet.parameter
 import entkt.codegen.kotlinpoet.primaryConstructor
 import entkt.codegen.kotlinpoet.property
-import entkt.codegen.metadata.computeEdgeFks
+import entkt.codegen.metadata.buildBelongsToForeignKeyMetadata
 import entkt.codegen.metadata.resolvedTypeName
 import entkt.codegen.metadata.scalarFields
 import entkt.codegen.metadata.toTypeName
@@ -38,7 +38,7 @@ internal class MutationGenerator(
     fun generate(schema: EntSchema): List<FileSpec> {
         val entityName = schema.entityName
         val fields = scalarFields(schema)
-        val edgeFks = computeEdgeFks(schema)
+        val edgeFks = buildBelongsToForeignKeyMetadata(schema)
         val mutableAssignments = buildList {
             fields.filterNot { it.immutable }.forEach { field ->
                 add(

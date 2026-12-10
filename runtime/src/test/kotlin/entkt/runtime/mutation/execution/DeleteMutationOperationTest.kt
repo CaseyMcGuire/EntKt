@@ -99,7 +99,7 @@ class DeleteMutationOperationTest {
                 return transaction
             }
 
-        override fun byId(table: String, id: Any): Map<String, Any?>? {
+        override fun findRowById(table: String, id: Any): Map<String, Any?>? {
             events += "by-id:$id"
             return row
         }

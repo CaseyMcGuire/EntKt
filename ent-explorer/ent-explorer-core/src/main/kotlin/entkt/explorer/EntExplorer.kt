@@ -223,7 +223,7 @@ class EntExplorer<Viewer : Any, C : Any>(
             offset = offset.toInt(),
         )
         val context = viewerContext(request)
-        val result = entity.list(client, context, listRequest)
+        val result = entity.fetchRowPage(client, context, listRequest)
         val rows = result.rows.take(size).map { applyExtraRedaction(entity, it) }
 
         return html.listPage(
@@ -245,7 +245,7 @@ class EntExplorer<Viewer : Any, C : Any>(
         id: String,
     ): EntExplorerResponse {
         val context = viewerContext(request)
-        val row = entity.get(client, context, id)
+        val row = entity.findRowById(client, context, id)
             ?: return html.error(404, "Not found.")
 
         val visible = visibleEntities()

@@ -78,7 +78,7 @@ class UserController(
     @PutMapping("/{id}")
     fun update(@PathVariable id: UUID, @RequestBody req: UpdateUserRequest): UserResponse {
         val viewerContext = auth.viewerContext()
-        // No pre-load: `update(id)` does its own internal byId before
+        // No pre-load: `update(id)` does its own internal findRowById before
         // hooks/privacy/validation. A missing row surfaces as
         // Failed(EntTargetAbsentException), mapped to 404 by ErrorHandler.
         val updated = client.users.update(id) {

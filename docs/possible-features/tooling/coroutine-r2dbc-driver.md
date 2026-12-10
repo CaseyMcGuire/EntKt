@@ -57,7 +57,7 @@ Introduce a parallel suspend driver:
 interface SuspendDriver {
     suspend fun insert(table: String, values: Map<String, Any?>): Map<String, Any?>
     suspend fun update(table: String, id: Any, values: Map<String, Any?>): Map<String, Any?>?
-    suspend fun byId(table: String, id: Any): Map<String, Any?>?
+    suspend fun findRowById(table: String, id: Any): Map<String, Any?>?
     suspend fun query(
         table: String,
         predicates: List<Predicate<*>>,

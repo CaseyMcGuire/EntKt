@@ -18,7 +18,7 @@ import entkt.codegen.columnName
 import entkt.codegen.entityName
 import entkt.codegen.metadata.EdgeFk
 import entkt.codegen.metadata.HelperEligibleM2M
-import entkt.codegen.metadata.computeEdgeFks
+import entkt.codegen.metadata.buildBelongsToForeignKeyMetadata
 import entkt.codegen.metadata.helperEligibleM2MEdges
 import entkt.codegen.metadata.resolvedTypeName
 import entkt.codegen.metadata.scalarFields
@@ -47,7 +47,7 @@ private val UPDATE_MUTATION_DRAFT =
 private val MUTABLE_LIST = ClassName("kotlin.collections", "MutableList")
 private val ILLEGAL_STATE_EXCEPTION = ClassName("kotlin", "IllegalStateException")
 private val PENDING_EDGE_OPS = ClassName("entkt.runtime.mutation", "PendingEdgeOps")
-private val COMPUTE_EDGE_CHANGES = MemberName("entkt.runtime.mutation", "computeEdgeChanges")
+private val CALCULATE_EDGE_CHANGES = MemberName("entkt.runtime.mutation", "calculateEdgeChanges")
 private val IMMUTABLE_SET_SNAPSHOT =
     MemberName("entkt.runtime.mutation", "immutableSetSnapshotForInternalUse")
 private val PREDICATE = ClassName("entkt.query", "Predicate")
@@ -76,7 +76,7 @@ internal class UpdateGenerator(
         // hook-facing view, and the patch must not expose a write path
         // for them. `allEdgeFks` is used only for candidate construction
         // (which carries the unchanged value from the loaded entity).
-        val allEdgeFks = computeEdgeFks(schema)
+        val allEdgeFks = buildBelongsToForeignKeyMetadata(schema)
         val edgeFks = allEdgeFks.filter { !it.immutable }
 
         val entityClass = ClassName(packageName, entityName)
@@ -617,7 +617,7 @@ internal class UpdateGenerator(
      *  - When the edge has pending ops, read the junction table for
      *    rows whose source FK matches the owner id, deduplicate the
      *    target ids into a set, and delegate to
-     *    [entkt.runtime.mutation.computeEdgeChanges] for the actual added /
+     *    [entkt.runtime.mutation.calculateEdgeChanges] for the actual added /
      *    removed delta.
      *
      * For schemas with zero helper-eligible M2M edges the function just
@@ -664,7 +664,7 @@ internal class UpdateGenerator(
                 val currentVar = "_current_${prop}"
                 add(
                     "  %L = %M(pendingEdges.%L, %L),\n",
-                    prop, COMPUTE_EDGE_CHANGES, prop, currentVar,
+                    prop, CALCULATE_EDGE_CHANGES, prop, currentVar,
                 )
             }
             add(")\n")

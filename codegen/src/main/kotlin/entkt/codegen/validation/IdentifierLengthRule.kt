@@ -1,7 +1,7 @@
 package entkt.codegen.validation
 
 import entkt.codegen.entityName
-import entkt.codegen.metadata.columnMetadataFor
+import entkt.codegen.metadata.buildColumnDescriptors
 import entkt.schema.EntSchema
 
 /**
@@ -13,7 +13,7 @@ internal object IdentifierLengthRule : SchemaValidationRule.PerSchema {
     private const val MAX_IDENTIFIER_BYTES = 63
 
     override fun validate(schema: EntSchema): SchemaValidationResult {
-        val columnNames = columnMetadataFor(schema).map { column -> column.name }
+        val columnNames = buildColumnDescriptors(schema).map { column -> column.name }
         val kindAndIdentifierPairs = listOf("table" to schema.tableName) + columnNames.map { columnName -> "column" to columnName }
         val reasons = mutableListOf<String>()
         for ((kind, identifier) in kindAndIdentifierPairs) {

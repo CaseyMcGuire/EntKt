@@ -90,7 +90,7 @@ class JacksonPostgresIntegrationTest {
         assertEquals(rect, row["rect"], "insert RETURNING * decodes the value through Jackson")
         assertEquals(rects, row["rects"], "generic elements decode typed, not as maps")
 
-        val back = driver.byId("jackson_docs", row["id"]!!)!!
+        val back = driver.findRowById("jackson_docs", row["id"]!!)!!
         assertEquals(rect, back["rect"])
         assertEquals(rects, back["rects"])
     }
@@ -100,7 +100,7 @@ class JacksonPostgresIntegrationTest {
         val driver = fresh()
         val row = driver.insert("jackson_docs", mapOf("name" to "a", "rect" to null, "rects" to null))
         assertNull(row["rect"])
-        assertNull(driver.byId("jackson_docs", row["id"]!!)!!["rects"])
+        assertNull(driver.findRowById("jackson_docs", row["id"]!!)!!["rects"])
     }
 
     @Test

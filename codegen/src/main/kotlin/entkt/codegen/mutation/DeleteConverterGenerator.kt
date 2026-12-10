@@ -11,7 +11,7 @@ import entkt.codegen.kotlinpoet.function
 import entkt.codegen.kotlinpoet.kotlinFile
 import entkt.codegen.kotlinpoet.objectType
 import entkt.codegen.kotlinpoet.parameter
-import entkt.codegen.metadata.computeEdgeFks
+import entkt.codegen.metadata.buildBelongsToForeignKeyMetadata
 import entkt.codegen.metadata.scalarFields
 import entkt.schema.EntSchema
 
@@ -38,7 +38,7 @@ internal class DeleteConverterGenerator(private val packageName: String) {
                     for (field in scalarFields(schema)) {
                         add("%L = entity.%L,\n", field.apiName, field.apiName)
                     }
-                    for (fk in computeEdgeFks(schema)) {
+                    for (fk in buildBelongsToForeignKeyMetadata(schema)) {
                         add("%L = entity.%L,\n", fk.propertyName, fk.propertyName)
                     }
                     unindent()

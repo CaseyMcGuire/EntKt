@@ -1,7 +1,7 @@
 package entkt.codegen.validation
 
 import entkt.codegen.entityName
-import entkt.codegen.metadata.columnMetadataFor
+import entkt.codegen.metadata.buildColumnDescriptors
 import entkt.schema.EntSchema
 
 /**
@@ -18,7 +18,7 @@ internal object RelationNameRule : SchemaValidationRule.AcrossSchemas {
         for (schema in schemas) {
             val table = schema.tableName
             val indexes = schema.indexes()
-            val columns = columnMetadataFor(schema)
+            val columns = buildColumnDescriptors(schema)
             for (idx in indexes) {
                 val prev = relationOwners.put(idx.name, "index '${idx.name}' on '${schema.entityName}'")
                 if (prev != null) {
