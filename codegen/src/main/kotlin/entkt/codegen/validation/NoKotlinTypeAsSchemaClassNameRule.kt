@@ -3,6 +3,7 @@ package entkt.codegen.validation
 import entkt.codegen.entityName
 import entkt.schema.EntSchema
 
+/** Generated code writes some Kotlin declarations without an import, so a schema class cannot be named after one. */
 internal object NoKotlinTypeAsSchemaClassNameRule : SchemaValidationRule.PerSchema {
     /**
      * Kotlin names that generated code may write without an import. Generated files share a

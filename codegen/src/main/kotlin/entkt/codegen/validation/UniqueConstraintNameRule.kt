@@ -6,7 +6,7 @@ import entkt.codegen.normalizeIdentifier
 import entkt.runtime.driver.findConstraintNameClashes
 import entkt.schema.EntSchema
 
-/** Constraint names are checked on the entity schema that the migration path builds. */
+/** A table's primary key, foreign keys and required `hasOne` reverse keys cannot share a constraint name. */
 internal object UniqueConstraintNameRule : SchemaValidationRule.PerSchema {
     override fun validate(schema: EntSchema): SchemaValidationResult {
         val entitySchema = buildEntitySchema(schema)

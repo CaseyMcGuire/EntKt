@@ -5,8 +5,9 @@ import entkt.codegen.metadata.columnMetadataFor
 import entkt.schema.EntSchema
 
 /**
- * Only table and column names are checked: index and constraint names are shortened by
- * normalizeIdentifier, but a truncated table or column name never matches its declaration again.
+ * A table or column name must be short enough that PostgreSQL does not truncate it, because a
+ * truncated name never matches its declaration again. Index and constraint names are not checked:
+ * normalizeIdentifier shortens them.
  */
 internal object TableAndColumnNameLengthRule : SchemaValidationRule.PerSchema {
     /** PostgreSQL NAMEDATALEN - 1: identifiers beyond this are silently truncated. */
