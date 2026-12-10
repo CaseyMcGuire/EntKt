@@ -475,9 +475,6 @@ internal fun columnClassFor(type: FieldType, nullable: Boolean, entityClass: Cla
             else ClassName("entkt.query", "Column")
             cls.parameterizedBy(entityClass, type.toTypeName())
         }
-        // Vector field: a plain Column<E, PgVector> (no comparable/equality
-        // helpers — those make no sense for a vector). Distance-ordering helpers
-        // are added on top in Phase 6.
         FieldType.PGVECTOR -> {
             val cls = if (nullable) ClassName("entkt.query", "NullableColumn")
             else ClassName("entkt.query", "Column")

@@ -164,9 +164,6 @@ private class IdxNoIndex : EntSchema("plain", clientName = "idxNoIndexes") {
     val name by string("name")
 }
 
-// Two distinct prefixes whose PascalCase joins both equal "AB...": the
-// equality stage for `createdAtRange` and the range terminal for
-// `createdAt` both want the nested class "AuthorIdCreatedAtRange".
 private class IdxRangeNameCollision : EntSchema("rnc", clientName = "idxRangeNameCollisions") {
     override val id = EntId.long()
     val authorId by long("author_id")
@@ -176,7 +173,6 @@ private class IdxRangeNameCollision : EntSchema("rnc", clientName = "idxRangeNam
     val i2 = index("idx_rnc_created_range", authorId, createdAtRange)
 }
 
-// Distinct prefixes (a_b, c) and (a, b_c) both join to "ABC".
 private class IdxPrefixCollision : EntSchema("pc", clientName = "idxPrefixCollisions") {
     override val id = EntId.long()
     val aB by long("a_b")

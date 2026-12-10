@@ -269,25 +269,16 @@ private fun checkNamedAccessorCollisions(root: IndexPrefixNode, indexes: List<Re
     }
 }
 
-/** `PascalCase` join of a prefix's property names, e.g. [authorId, createdAt] → "AuthorIdCreatedAt". */
 internal fun indexStageSimpleName(prefix: List<ResolvedIndexColumn>): String =
     prefix.joinToString("") { it.propertyName.replaceFirstChar { c -> c.uppercase() } }
 
-/** The nested class name of a range-block terminal, e.g. [authorId] + createdAt → "AuthorIdCreatedAtRange". */
 internal fun indexRangeStageSimpleName(prefix: List<ResolvedIndexColumn>, col: ResolvedIndexColumn): String =
     indexStageSimpleName(prefix + col) + "Range"
 
 /**
- * Fail fast when two distinct index stages (equality stages and/or
- * range-block terminals) resolve to the same generated nested-class name.
- *
- * Stage names are a separator-less PascalCase join of property names, so
- * distinct prefixes can collide — e.g. `(a_b, c)` and `(a, b_c)` both
- * yield `ABC`, and an equality stage for a column whose name ends in
- * `range` can collide with a range-block terminal. Left unchecked, the
- * emitter would silently bind both chains to whichever class is emitted
- * first, producing a wrong helper surface. The RFC requires a clear error
- * instead.
+ * The Kotlin property names `(aB, c)` and `(a, bC)` both produce `ABC`.
+ * With the same prefix, an equality stage for `createdAtRange` also collides
+ * with the range stage for `createdAt`.
  */
 private fun checkStageNameCollisions(root: IndexPrefixNode) {
     val seen = HashMap<String, String>()
