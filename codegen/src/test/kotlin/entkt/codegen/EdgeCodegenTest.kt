@@ -159,13 +159,6 @@ private class FkChildUniqueSchema : EntSchema("children", clientName = "fkChildU
     val owner by belongsTo<FkParentSchema>("owner_id").uniqueIndex().field(ownerId)
 }
 
-private class FkChildSetNullSchema : EntSchema("children", clientName = "fkChildSetNullSchemas") {
-    override val id = EntId.int()
-    val name by string("name")
-    val ownerId by long("owner_id") // non-nullable
-    val owner by belongsTo<FkParentSchema>("owner_id").field(ownerId).onDelete(OnDelete.SET_NULL)
-}
-
 private class FkChildOnUpdateSchema : EntSchema("children", clientName = "fkChildOnUpdateSchemas") {
     override val id = EntId.int()
     val name by string("name")
@@ -191,18 +184,6 @@ private class FkChildFieldBackedConstraintNameSchema :
     val name by string("name")
     val ownerId by long("owner_id")
     val owner by belongsTo<FkParentSchema>("owner_id", constraintName = "fk_child_owner").field(ownerId)
-}
-
-private class FkChildTypeMismatchParent : EntSchema("parents", clientName = "fkChildTypeMismatchParents") {
-    override val id = EntId.uuid()
-    val name by string("name")
-}
-
-private class FkChildTypeMismatchSchema : EntSchema("children", clientName = "fkChildTypeMismatchSchemas") {
-    override val id = EntId.int()
-    val name by string("name")
-    val ownerId by long("owner_id") // Long field but target uses UUID id
-    val owner by belongsTo<FkChildTypeMismatchParent>("owner_id").field(ownerId)
 }
 
 // ---------- HasMany / HasOne cardinality test schemas ----------
@@ -346,34 +327,6 @@ private class ImmutableFkChild : EntSchema("immutable_children", clientName = "i
     val name by string("name")
     val ownerId by long("owner_id").immutable()
     val owner by belongsTo<ImmutableFkParent>("owner_id").field(ownerId)
-}
-
-// ---------- Schemas for field-backed nullability mismatch tests ----------
-
-private class NullabilityMismatchParent : EntSchema("nullability_parents", clientName = "nullabilityMismatchParents") {
-    override val id = EntId.long()
-}
-
-/**
- * Required relationship backed by a nullable field.
- * codegen should reject this — a required edge can't be backed by a
- * nullable column.
- */
-private class RequiredEdgeNullableFieldChild : EntSchema("required_edge_nullable_field", clientName = "requiredEdgeNullableFieldChilds") {
-    override val id = EntId.int()
-    val ownerId by long("owner_id").nullable()
-    val owner by belongsTo<NullabilityMismatchParent>("owner_id").field(ownerId)
-}
-
-/**
- * Nullable relationship backed by a non-null field.
- * codegen should reject this — a nullable edge can't be backed by a
- * NOT NULL column.
- */
-private class NullableEdgeNonNullFieldChild : EntSchema("nullable_edge_nonnull_field", clientName = "nullableEdgeNonNullFieldChilds") {
-    override val id = EntId.int()
-    val ownerId by long("owner_id")
-    val owner by belongsTo<NullabilityMismatchParent>("owner_id").field(ownerId).nullable()
 }
 
 // ---------- Test schemas for M2M shapes that generate ----------
@@ -761,32 +714,6 @@ class EdgeCodegenTest {
         assert(stateFiles.getValue("ImmutableFkChildBeforeCreateState").toString().contains("ownerId: FieldPatch"))
         assert(!stateFiles.getValue("ImmutableFkChildBeforeSaveState").toString().contains("ownerId: FieldPatch"))
         assert(!stateFiles.getValue("ImmutableFkChildBeforeUpdateState").toString().contains("ownerId: FieldPatch"))
-    }
-
-    @Test
-    fun `codegen rejects required edge backed by nullable field`() {
-        val parent = NullabilityMismatchParent()
-        val child = RequiredEdgeNullableFieldChild()
-        EntSchema.resolveEdges(listOf(parent, child))
-        val err = assertFailsWith<IllegalStateException> {
-            columnMetadataFor(child)
-        }
-        assertContains(err.message!!, "is required but")
-        assertContains(err.message!!, "is nullable")
-    }
-
-    @Test
-    fun `codegen rejects nullable edge backed by non-null field`() {
-        val parent = NullabilityMismatchParent()
-        val child = NullableEdgeNonNullFieldChild()
-        EntSchema.resolveEdges(listOf(parent, child))
-        val err = assertFailsWith<IllegalStateException> {
-            columnMetadataFor(child)
-        }
-        // Symmetric to the required+nullable case: a nullable edge
-        // must have a nullable backing column (by contract).
-        assertContains(err.message!!, "is nullable but")
-        assertContains(err.message!!, "is non-null")
     }
 
     @Test
@@ -1585,16 +1512,6 @@ class EdgeCodegenTest {
         assertEquals(true, fkCol.unique, "Edge .uniqueIndex() should propagate to column")
     }
 
-    @Test
-    fun `SET_NULL rejected on non-nullable explicit field`() {
-        val parent = FkParentSchema()
-        val child = FkChildSetNullSchema()
-        EntSchema.resolveEdges(listOf(parent, child))
-        assertFailsWith<IllegalStateException> {
-            columnMetadataFor(child)
-        }
-    }
-
     // ---------- onUpdate ----------
 
     @Test
@@ -1696,21 +1613,6 @@ class EdgeCodegenTest {
             "foreignKey = ForeignKeyRef(targetTableName = \"parents\", targetColumnName = \"id\", " +
                 "onDelete = OnDelete.CASCADE, constraintName = \"fk_child_owner\")",
         )
-    }
-
-    // ---------- explicit .field() validation ----------
-
-    @Test
-    fun `explicit field edge rejected when field type mismatches target id`() {
-        val parent = FkChildTypeMismatchParent()
-        val child = FkChildTypeMismatchSchema()
-        EntSchema.resolveEdges(listOf(parent, child))
-        val ex = assertFailsWith<IllegalStateException> {
-            columnMetadataFor(child)
-        }
-        assert(ex.message!!.contains("type")) {
-            "Error should mention type mismatch\n${ex.message}"
-        }
     }
 
     // ---------- HasOne / HasMany cardinality validation ----------

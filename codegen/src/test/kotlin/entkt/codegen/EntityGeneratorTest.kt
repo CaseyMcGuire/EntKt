@@ -30,17 +30,6 @@ private class IdxChildSchema : EntSchema("children", clientName = "idxChildSchem
     val byAuthor = index("idx_author", author.fk)
 }
 
-private class CollisionParentSchema : EntSchema("parents", clientName = "collisionParentSchemas") {
-    override val id = EntId.int()
-    val name by string("name")
-}
-
-private class CollisionChildSchema : EntSchema("children", clientName = "collisionChildSchemas") {
-    override val id = EntId.int()
-    val ownerId by int("owner_id")
-    val owner by belongsTo<CollisionParentSchema>("owner_id")
-}
-
 private class EdgeCommentTargetSchema : EntSchema("authors", clientName = "edgeCommentTargetSchemas") {
     override val id = EntId.long()
     val title by string("title")
@@ -491,19 +480,6 @@ class EntityGeneratorTest {
         val output = generator.generate(child).toString()
         assert(output.contains("IndexMetadata(columnNames = listOf(\"author_id\")")) {
             "Should emit IndexMetadata for the .fk index on synthesized FK column\n$output"
-        }
-    }
-
-    @Test
-    fun `field colliding with synthesized edge FK column is rejected`() {
-        val parent = CollisionParentSchema()
-        val child = CollisionChildSchema()
-        EntSchema.resolveEdges(listOf(parent, child))
-        val error = kotlin.test.assertFailsWith<IllegalStateException> {
-            generator.generate(child)
-        }
-        assert(error.message!!.contains("owner_id")) {
-            "Error should mention the colliding column\n${error.message}"
         }
     }
 

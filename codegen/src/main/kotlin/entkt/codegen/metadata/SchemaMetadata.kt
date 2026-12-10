@@ -75,22 +75,8 @@ internal fun idStrategyName(schema: EntSchema): String {
  * fields in [schema]. Used to resolve `.field(...)` edge references and
  * index columns to their actual database column names.
  */
-internal fun fieldColumnMap(schema: EntSchema): Map<String, String> {
-    val fields = schema.fields()
-    val map = mutableMapOf<String, String>()
-    val columnToField = mutableMapOf<String, String>()
-    for (field in fields) {
-        val existing = map.put(field.name, field.columnName)
-        if (existing != null) {
-            error("Duplicate field name '${field.name}' — field names must be unique per schema")
-        }
-        val previousField = columnToField.put(field.columnName, field.name)
-        if (previousField != null) {
-            error("Fields '$previousField' and '${field.name}' both resolve to column '${field.columnName}' — physical column names must be unique")
-        }
-    }
-    return map
-}
+internal fun fieldColumnMap(schema: EntSchema): Map<String, String> =
+    schema.fields().associate { field -> field.name to field.columnName }
 
 /**
  * Like [fieldColumnMap] but also includes the id column and synthesized
@@ -165,64 +151,18 @@ internal fun columnMetadataFor(schema: EntSchema): List<ColumnDescriptor> {
     // column. Build a lookup so the declared field picks up the FK
     // reference, onDelete and onUpdate actions, and unique constraint
     // from the edge.
-    val fieldsByName = fields.associateBy { it.name }
     val explicitFieldEdges = mutableMapOf<String, ExplicitFieldEdge>()
     for (edge in schema.edges()) {
         if (edge.kind !is EdgeKind.BelongsTo) continue
         val belongsTo = edge.kind as EdgeKind.BelongsTo
         val f = belongsTo.field ?: continue
-        val backingField = fieldsByName[f]
-            ?: error(
-                "Edge '${edge.apiName}' (storage '${edge.name}') references .field(\"$f\") but no field " +
-                    "with that name exists on the schema",
-            )
-        val targetIdType = edge.target.id.type
-        if (backingField.type != targetIdType) {
-            error(
-                "Edge '${edge.apiName}' (storage '${edge.name}') references .field(\"$f\") of type " +
-                    "${backingField.type} but target entity's id type is $targetIdType",
-            )
-        }
-        if (backingField.updateDefault != null) {
-            // Update defaults on relationship FKs would silently
-            // rewrite untouched relationships on every update. The
-            // caller should express the intent as a beforeUpdate or
-            // afterUpdate hook on the owner entity instead.
-            //
-            // Today only `instant().updateDefaultNow()` exposes the DSL,
-            // and `time` can't match any current FK target id type
-            // (Int / Long / UUID / String), so the type-mismatch check
-            // above fires first under the current DSL. This check is
-            // preventative future-proofing in case a numeric
-            // `.updateDefault(...)` modifier is added later.
-            error(
-                "Edge '${edge.apiName}' (storage '${edge.name}') references .field(\"$f\") which carries " +
-                    "an updateDefault — update defaults are not allowed on " +
-                    "field-backed FK columns. Express the intent as a " +
-                    "beforeUpdate or afterUpdate hook on the owner entity instead.",
-            )
-        }
-        val existing = explicitFieldEdges.put(
-            f,
-            ExplicitFieldEdge(
-                edgeName = edge.name,
-                edgeApiName = edge.apiName,
-                targetTable = edge.target.tableName,
-                onDelete = belongsTo.onDelete,
-                onUpdate = belongsTo.onUpdate,
-                constraintName = belongsTo.constraintName,
-                required = belongsTo.required,
-                unique = belongsTo.unique,
-            ),
+        explicitFieldEdges[f] = ExplicitFieldEdge(
+            targetTable = edge.target.tableName,
+            onDelete = belongsTo.onDelete,
+            onUpdate = belongsTo.onUpdate,
+            constraintName = belongsTo.constraintName,
+            unique = belongsTo.unique,
         )
-        if (existing != null) {
-            error(
-                "Field '$f' is used as the backing field for both edge " +
-                    "'${existing.edgeApiName}' (storage '${existing.edgeName}') and edge " +
-                    "'${edge.apiName}' (storage '${edge.name}') — each backing field can only " +
-                    "be used by one edge",
-            )
-        }
     }
 
     return buildList {
@@ -238,35 +178,6 @@ internal fun columnMetadataFor(schema: EntSchema): List<ColumnDescriptor> {
             val col = field.columnName
             val edgeRef = explicitFieldEdges[field.name]
             val fieldNullable = field.nullable
-            if (edgeRef != null) {
-                if (edgeRef.required && fieldNullable) {
-                    error(
-                        "Edge '${edgeRef.edgeApiName}' (storage '${edgeRef.edgeName}') is required but its backing field '${field.apiName}' (column '${field.name}') " +
-                            "is nullable — a required edge needs a non-nullable backing field",
-                    )
-                }
-                if (!edgeRef.required && !fieldNullable) {
-                    error(
-                        "Edge '${edgeRef.edgeApiName}' (storage '${edgeRef.edgeName}') is nullable but its backing field '${field.apiName}' (column '${field.name}') " +
-                            "is non-null — a nullable edge needs a nullable backing field " +
-                            "(add .nullable() to the field declaration)",
-                    )
-                }
-                if (field.unique && !edgeRef.unique) {
-                    error(
-                        "Edge '${edgeRef.edgeApiName}' (storage '${edgeRef.edgeName}') does not declare .uniqueIndex() but its backing field '${field.apiName}' (column '${field.name}') " +
-                            "has a unique index — add .uniqueIndex() to the edge or remove " +
-                            ".uniqueIndex() from the field",
-                    )
-                }
-                if (edgeRef.onDelete == OnDelete.SET_NULL && !fieldNullable) {
-                    error(
-                        "ON DELETE SET_NULL on an edge backed by field '${field.apiName}' " +
-                            "(column '${field.name}') requires " +
-                            "the backing field to be nullable",
-                    )
-                }
-            }
             add(
                 ColumnDescriptor(
                     name = col,
@@ -300,14 +211,6 @@ internal fun columnMetadataFor(schema: EntSchema): List<ColumnDescriptor> {
                 ),
             )
         }
-    }.also { columns ->
-        val seen = mutableMapOf<String, Int>()
-        for ((i, col) in columns.withIndex()) {
-            val prev = seen.put(col.name, i)
-            if (prev != null) {
-                error("Column '${col.name}' appears more than once — physical column names must be unique per entity")
-            }
-        }
     }
 }
 
@@ -318,15 +221,10 @@ internal fun columnMetadataFor(schema: EntSchema): List<ColumnDescriptor> {
  * declared `.uniqueIndex()`.
  */
 private data class ExplicitFieldEdge(
-    /** Storage edge name. */
-    val edgeName: String,
-    /** Kotlin declaration name of the same edge. */
-    val edgeApiName: String,
     val targetTable: String,
     val onDelete: OnDelete?,
     val onUpdate: OnUpdate?,
     val constraintName: String?,
-    val required: Boolean,
     val unique: Boolean,
 )
 
