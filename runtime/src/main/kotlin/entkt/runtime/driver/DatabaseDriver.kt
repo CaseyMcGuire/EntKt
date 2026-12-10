@@ -188,12 +188,6 @@ interface DatabaseDriver {
      */
     fun insert(table: String, values: Map<String, Any?>): Map<String, Any?>
 
-    /**
-     * Whether [insertIgnore] is supported. Drivers that can express a
-     * targeted upsert-skip (e.g. Postgres `ON CONFLICT ... DO NOTHING`)
-     * override this to `true`. Generated symmetric link-table writes
-     * preflight this flag before issuing junction inserts.
-     */
     val supportsInsertIgnore: Boolean
         get() = false
 
@@ -231,7 +225,6 @@ interface DatabaseDriver {
      */
     fun update(table: String, id: Any, values: Map<String, Any?>): Map<String, Any?>?
 
-    /** Look up one row by primary key. */
     fun byId(table: String, id: Any): Map<String, Any?>?
 
     /**
@@ -663,13 +656,6 @@ interface DatabaseDriver {
                 "check supportsOwnerEdgeSerialization before calling.",
         )
 
-    /**
-     * Whether [serializeRelationship] is supported. Drivers with a
-     * transaction-scoped advisory-lock primitive (e.g. Postgres
-     * `pg_advisory_xact_lock`) override this to `true`. Generated saves
-     * preflight this flag when `relationshipLocking = Canonical` is
-     * selected for a symmetric link-table write.
-     */
     val supportsRelationshipSerialization: Boolean
         get() = false
 

@@ -83,7 +83,6 @@ internal class EntityGenerator(
         }
         val fromRowFn = buildFromRowFunction(entityClass, schema)
 
-        // Build Edges inner data class for schemas with edges
         val edgeDescriptors = schema.edges().map { edge ->
             val targetClass = ClassName(packageName, edge.target.entityName)
             EdgeDescriptor(edge.apiName, targetClass, edge.kind is EdgeKind.BelongsTo || edge.kind is EdgeKind.HasOne, edge.comment)
@@ -112,12 +111,6 @@ internal class EntityGenerator(
             }
         }
 
-        // Every generated entity file constructs `EdgeRef(...)` and
-        // therefore needs `@file:OptIn(EntktInternal::class)` — the
-        // EdgeRef constructor is opt-in-restricted so it can't be
-        // fabricated from application code.
-        // Emitting the file-level OptIn lets the per-edge initializers
-        // compile without per-call annotation.
         val serializerOptIns = if (jsonMapper == JsonMapperIds.KOTLINX) {
             allFields.asSequence()
                 .filter { it.type == FieldType.JSON }
@@ -324,8 +317,6 @@ internal class EntityGenerator(
             val enumTypeName = field.resolvedTypeName()
             val cls = if (nullable) ClassName("entkt.query", "NullableEnumColumn")
             else ClassName("entkt.query", "EnumColumn")
-            // Phantom-typed columns: first type arg is the owning entity
-            // (`E`), second is the value type (`T`).
             val columnType = cls.parameterizedBy(entityClass, enumTypeName)
             return property(propertyName, columnType) {
                 initializer("%T(%S) { %T.valueOf(it) }", columnType, field.columnName, enumTypeName)
@@ -360,7 +351,6 @@ internal class EntityGenerator(
         val targetName = edge.target.entityName
         val targetEntity = ClassName(packageName, targetName)
         val targetScope = ClassName(packageName, "${targetName}QueryScope")
-        // EdgeRef now carries three type args: Source, Target, Q.
         val edgeRefType = EDGE_REF.parameterizedBy(sourceEntity, targetEntity, targetScope)
         val propertyName = edge.apiName
         // Edge predicates accumulate in a configuration-only scope. No query
@@ -421,17 +411,10 @@ private fun buildEdgesClass(edges: List<EdgeDescriptor>): TypeSpec {
 }
 
 internal fun columnClassFor(type: FieldType, nullable: Boolean, entityClass: ClassName): TypeName {
-    // Phantom-typed columns: every column class is parameterized by
-    // `<E, T>` (the StringColumn variants and EnumColumn `<E, T>` carry
-    // the same E in the first position). The entity scope flows in as
-    // the first type argument; the value type is the second (when the
-    // column class takes one).
     return when (type) {
         FieldType.STRING -> {
             val cls = if (nullable) ClassName("entkt.query", "NullableStringColumn")
             else ClassName("entkt.query", "StringColumn")
-            // StringColumn<E> takes only the entity-scope parameter;
-            // its value type is fixed as `String` by the class.
             cls.parameterizedBy(entityClass)
         }
         FieldType.INT,
