@@ -29,6 +29,11 @@ above it.
 
 ## Unreleased
 
+- **Rename the `belongsTo` parameter `column` to `columnName`** (`schema`)
+  Only callers that pass the foreign key column by name need a source change.
+  _Migration:_ replace `belongsTo<User>(column = "author_id")` with
+  `belongsTo<User>(columnName = "author_id")`.
+
 - **Rename `EntSchema.finalize` to `resolveEdges`** (`schema`)
   The method no longer makes anything final. It resolves each edge's target
   against the schemas it is given, and can be called again. The error for
