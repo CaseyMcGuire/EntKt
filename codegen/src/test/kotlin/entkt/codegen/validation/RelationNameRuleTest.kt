@@ -1,0 +1,71 @@
+package entkt.codegen.validation
+
+import entkt.schema.EntId
+import entkt.schema.EntSchema
+import kotlin.test.Test
+import kotlin.test.assertContains
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+
+class RelationNameRuleTest {
+
+    private class User : EntSchema("users", clientName = "users") {
+        override val id = EntId.int()
+        val email by string("email")
+        val byEmail = index("idx_users_email", email)
+    }
+
+    /** A unique field makes the driver create `idx_members_email_unique`, which no index here declares. */
+    private class Member : EntSchema("members", clientName = "members") {
+        override val id = EntId.int()
+        val email by string("email").uniqueIndex()
+    }
+
+    /** A schema whose one index takes the name a test gives it. */
+    private class Org(indexName: String) : EntSchema("orgs", clientName = "orgs") {
+        override val id = EntId.int()
+        val name by string("name")
+        val byName = index(indexName, name)
+    }
+
+    @Test
+    fun `index names that no other table or index uses are valid`() {
+        val result = RelationNameRule.validate(listOf(User(), Member(), Org("idx_orgs_name")))
+
+        assertEquals(SchemaValidationResult.Valid, result)
+    }
+
+    @Test
+    fun `an index named like a table is reported`() {
+        val result = RelationNameRule.validate(listOf(User(), Org("users")))
+
+        assertIs<SchemaValidationResult.Invalid>(result)
+        assertContains(
+            result.reasons.single(),
+            "Index name 'users' on schema 'Org' collides with table 'User' — relation names must be globally unique",
+        )
+    }
+
+    @Test
+    fun `an index named like an index on another table is reported`() {
+        val result = RelationNameRule.validate(listOf(User(), Org("idx_users_email")))
+
+        assertIs<SchemaValidationResult.Invalid>(result)
+        assertContains(
+            result.reasons.single(),
+            "Index name 'idx_users_email' on schema 'Org' collides with index 'idx_users_email' on 'User'",
+        )
+    }
+
+    @Test
+    fun `an index named like a synthesized unique index is reported`() {
+        val result = RelationNameRule.validate(listOf(Member(), Org("idx_members_email_unique")))
+
+        assertIs<SchemaValidationResult.Invalid>(result)
+        assertContains(
+            result.reasons.single(),
+            "Index name 'idx_members_email_unique' on schema 'Org' collides with " +
+                "synthesized unique index 'idx_members_email_unique' on 'Member'",
+        )
+    }
+}

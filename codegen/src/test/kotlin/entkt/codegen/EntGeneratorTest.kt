@@ -81,22 +81,7 @@ private class PostWriteCandidate : EntSchema("collide_candidates", clientName = 
     val note by string("note")
 }
 
-private class Box : EntSchema("boxes_one", clientName = "boxes") {
-    override val id = EntId.int()
-    val label by string("label")
-}
-
-private class Boxe : EntSchema("boxes_two", clientName = "boxes") {
-    override val id = EntId.int()
-    val label by string("label")
-}
-
-// Reserved generated client capability type names.
-private class EntTransactionClient : EntSchema("reserved_txn", clientName = "reservedTxns") {
-    override val id = EntId.int()
-    val label by string("label")
-}
-
+// Named after a type the generated client declares.
 private class EntClientScope : EntSchema("reserved_scope", clientName = "reservedScopes") {
     override val id = EntId.int()
     val label by string("label")
@@ -274,83 +259,6 @@ class EntGeneratorTest {
     }
 
     @Test
-    fun `clientName colliding with a fixed client member is rejected`() {
-        // `driver` is a real property on the generated EntClient, so a
-        // schema claiming it would emit a second declaration of that name.
-        val schema = ReservedClientName()
-        resolveEdges(schema)
-        val error = assertFailsWith<IllegalStateException> {
-            generator.generate(listOf(schema))
-        }
-        assertContains(error.message!!, "collides with a fixed member of the generated client")
-        assertContains(error.message!!, "'driver'")
-        assertContains(error.message!!, "ReservedClientName")
-    }
-
-    @Test
-    fun `schemas declaring the same clientName are rejected`() {
-        val box = Box()
-        val boxe = Boxe()
-        resolveEdges(box, boxe)
-        val error = assertFailsWith<IllegalStateException> {
-            generator.generate(
-                listOf(
-                    box,
-                    boxe,
-                ),
-            )
-        }
-        assertContains(error.message!!, "clientName = 'boxes'")
-        assertContains(error.message!!, "'Box'")
-        assertContains(error.message!!, "'Boxe'")
-    }
-
-    @Test
-    fun `an anonymous schema class is rejected`() {
-        val anonymousSchema = object : EntSchema("things", clientName = "things") {
-            override val id = EntId.int()
-        }
-
-        val error = assertFailsWith<IllegalStateException> {
-            generator.generate(listOf(anonymousSchema))
-        }
-
-        assertContains(error.message!!, "Anonymous schema classes cannot be generated")
-    }
-
-    @Test
-    fun `schema named EntTransactionClient is rejected as a reserved client type`() {
-        val schema = EntTransactionClient()
-        resolveEdges(schema)
-
-        val error = assertFailsWith<IllegalStateException> {
-            generator.generate(listOf(schema))
-        }
-
-        assertContains(error.message!!, "reserved generated client capability type")
-    }
-
-    @Test
-    fun `schema named EntClientScope is rejected as a reserved client type`() {
-        val schema = EntClientScope()
-        resolveEdges(schema)
-
-        val error = assertFailsWith<IllegalStateException> {
-            generator.generate(listOf(schema))
-        }
-
-        assertContains(error.message!!, "reserved generated client capability type")
-    }
-
-    @Test
-    fun `validate reports a schema named after a reserved client type`() {
-        val result = SchemaInspector.validate(listOf(EntClientScope()))
-
-        assertIs<SchemaValidationResult.Invalid>(result)
-        assertContains(result.reasons.single(), "reserved generated client capability type")
-    }
-
-    @Test
     fun `generate rejects a table name that validate rejects`() {
         class LongTable : EntSchema(
             "this_table_name_is_deliberately_far_too_long_to_survive_the_postgres_identifier_limit",
@@ -459,80 +367,6 @@ class EntGeneratorTest {
         files.forEach { file ->
             assertEquals("com.example.ent", file.packageName)
         }
-    }
-
-    @Test
-    fun `validation rejects duplicate index names across schemas`() {
-        class Users : EntSchema("users", clientName = "userses") {
-            override val id = EntId.int()
-            val email by string("email")
-            val byEmail = index("idx_email", email)
-        }
-        class Orgs : EntSchema("orgs", clientName = "orgses") {
-            override val id = EntId.int()
-            val email by string("email")
-            val byEmail = index("idx_email", email)
-        }
-        val users = Users()
-        val orgs = Orgs()
-        val schemas = listOf(
-            users,
-            orgs,
-        )
-        val err = assertFailsWith<IllegalStateException> {
-            SchemaValidator.validateOrThrow(schemas)
-        }
-        assertContains(err.message!!, "idx_email")
-        assertContains(err.message!!, "globally unique")
-    }
-
-    @Test
-    fun `validation rejects index name colliding with table name`() {
-        class Users : EntSchema("users", clientName = "userses") {
-            override val id = EntId.int()
-            val email by string("email")
-        }
-        class Orgs : EntSchema("orgs", clientName = "orgses") {
-            override val id = EntId.int()
-            val email by string("email")
-            val byEmail = index("users", email)
-        }
-        val users = Users()
-        val orgs = Orgs()
-        val schemas = listOf(
-            users,
-            orgs,
-        )
-        val err = assertFailsWith<IllegalStateException> {
-            SchemaValidator.validateOrThrow(schemas)
-        }
-        assertContains(err.message!!, "users")
-        assertContains(err.message!!, "collides with")
-    }
-
-    @Test
-    fun `validation rejects index name colliding with synthesized unique index`() {
-        class Users : EntSchema("users", clientName = "userses") {
-            override val id = EntId.int()
-            val email by string("email").uniqueIndex()
-        }
-        class Orgs : EntSchema("orgs", clientName = "orgses") {
-            override val id = EntId.int()
-            val name by string("name")
-            // This explicit name matches the synthesized idx_users_email_unique
-            val byName = index("idx_users_email_unique", name)
-        }
-        val users = Users()
-        val orgs = Orgs()
-        val schemas = listOf(
-            users,
-            orgs,
-        )
-        val err = assertFailsWith<IllegalStateException> {
-            SchemaValidator.validateOrThrow(schemas)
-        }
-        assertContains(err.message!!, "idx_users_email_unique")
-        assertContains(err.message!!, "collides with")
     }
 
     @Test

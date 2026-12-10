@@ -1,0 +1,52 @@
+package entkt.codegen.validation
+
+import entkt.schema.EntId
+import entkt.schema.EntSchema
+import kotlin.test.Test
+import kotlin.test.assertContains
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+
+class ReservedClientTypeNameRuleTest {
+
+    private class Ledger : EntSchema("ledgers", clientName = "ledgers") {
+        override val id = EntId.int()
+    }
+
+    private class EntTransactionClient : EntSchema("reserved_transactions", clientName = "reservedTransactions") {
+        override val id = EntId.int()
+    }
+
+    private class EntClientScope : EntSchema("reserved_scopes", clientName = "reservedScopes") {
+        override val id = EntId.int()
+    }
+
+    @Test
+    fun `a schema class with an ordinary name is valid`() {
+        val result = ReservedClientTypeNameRule.validate(Ledger())
+
+        assertEquals(SchemaValidationResult.Valid, result)
+    }
+
+    @Test
+    fun `a schema class named EntTransactionClient is reported`() {
+        val result = ReservedClientTypeNameRule.validate(EntTransactionClient())
+
+        assertIs<SchemaValidationResult.Invalid>(result)
+        assertContains(
+            result.reasons.single(),
+            "Schema name 'EntTransactionClient' collides with a reserved generated client capability type",
+        )
+    }
+
+    @Test
+    fun `a schema class named EntClientScope is reported`() {
+        val result = ReservedClientTypeNameRule.validate(EntClientScope())
+
+        assertIs<SchemaValidationResult.Invalid>(result)
+        assertContains(
+            result.reasons.single(),
+            "Schema name 'EntClientScope' collides with a reserved generated client capability type",
+        )
+    }
+}

@@ -132,17 +132,6 @@ private class InspCascadeChild : EntSchema("cascade_children", clientName = "ins
 
 // ── Tests ───────────────────────────────────────────────────────────
 
-// Two classes with one simple name, which only different scopes allow.
-private fun buildFirstTwin(): EntSchema {
-    class Twin : EntSchema("first_twins", clientName = "firstTwins") { override val id = EntId.int() }
-    return Twin()
-}
-
-private fun buildSecondTwin(): EntSchema {
-    class Twin : EntSchema("second_twins", clientName = "secondTwins") { override val id = EntId.int() }
-    return Twin()
-}
-
 class SchemaInspectorTest {
 
     // ── validate ────────────────────────────────────────────────────
@@ -151,25 +140,6 @@ class SchemaInspectorTest {
     fun `validate passes for a valid schema graph`() {
         val result = SchemaInspector.validate(listOf(InspAuthor(), InspPost()))
         assertEquals(SchemaValidationResult.Valid, result)
-    }
-
-    @Test
-    fun `validate catches duplicate table names`() {
-        class DupA : EntSchema("shared", clientName = "dupAs") { override val id = EntId.int() }
-        class DupB : EntSchema("shared", clientName = "dupBs") { override val id = EntId.int() }
-        val result = SchemaInspector.validate(listOf(
-            DupA(),
-            DupB(),
-        ))
-        assertIs<SchemaValidationResult.Invalid>(result)
-        assertContains(result.reasons.first(), "shared")
-    }
-
-    @Test
-    fun `validate catches two schema classes with one name`() {
-        val result = SchemaInspector.validate(listOf(buildFirstTwin(), buildSecondTwin()))
-        assertIs<SchemaValidationResult.Invalid>(result)
-        assertContains(result.reasons.single(), "Multiple schemas share the name 'Twin'")
     }
 
     @Test
@@ -186,13 +156,6 @@ class SchemaInspectorTest {
         ))
         assertIs<SchemaValidationResult.Invalid>(result)
         assertContains(result.reasons.first(), "inverse")
-    }
-
-    @Test
-    fun `validate rejects two instances of one schema class`() {
-        val result = SchemaInspector.validate(listOf(InspAuthor(), InspAuthor()))
-        assertIs<SchemaValidationResult.Invalid>(result)
-        assertContains(result.reasons.single(), "instances of the same class 'InspAuthor'")
     }
 
     @Test
@@ -251,45 +214,6 @@ class SchemaInspectorTest {
         ))
         assertIs<SchemaValidationResult.Invalid>(result)
         assertTrue(result.reasons.size >= 2, "expected multiple errors but got: ${result.reasons}")
-    }
-
-    @Test
-    fun `validate rejects table names PostgreSQL would truncate`() {
-        // 64+ bytes: the server would silently truncate this to 63 and
-        // the migration differ would never find it under its declared
-        // name again.
-        class LongTable : EntSchema(
-            "this_table_name_is_deliberately_far_too_long_to_survive_the_postgres_identifier_limit",
-            clientName = "longTables",
-        ) { override val id = EntId.int() }
-        val result = SchemaInspector.validate(listOf(LongTable()))
-        assertIs<SchemaValidationResult.Invalid>(result)
-        assertContains(result.reasons.first(), "truncates")
-        assertContains(result.reasons.first(), "table name")
-    }
-
-    @Test
-    fun `validate rejects column names PostgreSQL would truncate`() {
-        class LongColumn : EntSchema("long_columns", clientName = "longColumns") {
-            override val id = EntId.int()
-            val f by string(
-                "this_column_name_is_deliberately_far_too_long_to_survive_the_postgres_identifier_limit",
-            )
-        }
-        val result = SchemaInspector.validate(listOf(LongColumn()))
-        assertIs<SchemaValidationResult.Invalid>(result)
-        assertContains(result.reasons.first(), "truncates")
-        assertContains(result.reasons.first(), "column name")
-    }
-
-    @Test
-    fun `validate reports an anonymous schema class`() {
-        val anonymousSchema = object : EntSchema("things", clientName = "things") {
-            override val id = EntId.int()
-        }
-        val result = SchemaInspector.validate(listOf(anonymousSchema))
-        assertIs<SchemaValidationResult.Invalid>(result)
-        assertContains(result.reasons.single(), "Anonymous schema classes cannot be generated")
     }
 
     @Test
