@@ -112,6 +112,20 @@ class FieldTypeDslCompileTest {
     }
 
     @Test
+    fun `an indexable column cannot be implemented outside entkt`() {
+        val result = compile(
+            """
+            object HandMadeColumn : IndexableColumn {
+                override val fieldName = "ghost"
+            }
+            """.trimIndent(),
+        )
+
+        assertEquals(KotlinCompilation.ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
+        assertTrue(result.messages.contains("sealed"), result.messages)
+    }
+
+    @Test
     fun `date does not expose clock based defaults`() {
         for (method in listOf("defaultNow", "updateDefaultNow")) {
             val result = compile(

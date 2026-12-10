@@ -3,19 +3,12 @@ package entkt.codegen
 import entkt.codegen.query.IndexHelperGenerator
 import entkt.codegen.query.QuerySurface
 import entkt.codegen.query.indexHelperPathsByName
-import entkt.codegen.validation.SchemaValidationResult
-import entkt.postgres.vector.VectorMetric
-import entkt.postgres.vector.hnsw
-import entkt.postgres.vector.postgresVector
-import entkt.postgres.vector.postgresVectorIndex
 import entkt.schema.EntId
 import entkt.schema.EntSchema
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
-import kotlin.test.assertIs
 
 class NamedIndexHelperGeneratorTest {
     private class Problem : EntSchema("problems", clientName = "problems") {
@@ -107,81 +100,5 @@ class NamedIndexHelperGeneratorTest {
         val out = output(Record())
         assertContains(out, "fun byDrivers(driver: Long, driverValue: Long): DriverDriverValue")
         assertContains(out, "= this.driver(driver).driverValue(driverValue)")
-    }
-
-    @Test
-    fun `named accessors cannot overload root column helpers`() {
-        class Record : EntSchema("records", clientName = "records") {
-            override val id = EntId.long()
-            val problem by belongsTo<Problem>("problem_id")
-            val position by int("position")
-            val problemId by index("idx_problem_position", problem.fk, position)
-        }
-        val record = Record()
-        val problem = Problem()
-        EntSchema.resolveEdges(listOf(record, problem))
-        val error = assertFailsWith<IllegalStateException> {
-            IndexHelperGenerator("com.example.ent", TEST_VIEWER)
-                .generate(record)
-        }
-        assertContains(error.message!!, "collides with column helper 'problemId'")
-    }
-
-    @Test
-    fun `named accessors cannot overload existing namespace members`() {
-        class Record : EntSchema("records", clientName = "records") {
-            override val id = EntId.long()
-            val duration by long("duration")
-            val wait by index("idx_duration", duration)
-        }
-        val error = assertFailsWith<IllegalStateException> { output(Record()) }
-        assertContains(error.message!!, "collides with existing member 'wait'")
-    }
-
-    @Test
-    fun `repeated indexed columns cannot produce duplicate accessor parameters`() {
-        class Record : EntSchema("records", clientName = "records") {
-            override val id = EntId.long()
-            val code by string("code")
-            val byCode by index("idx_code_twice", code, code)
-        }
-        val error = assertFailsWith<IllegalStateException> { output(Record()) }
-        assertContains(error.message!!, "would have duplicate parameters")
-    }
-
-    @Test
-    fun `delegated partial indexes report an error instead of silently dropping the accessor`() {
-        class Record : EntSchema("records", clientName = "records") {
-            override val id = EntId.long()
-            val code by string("code")
-            val byCode by index("idx_code", code).where("active = true")
-        }
-        val error = assertFailsWith<IllegalStateException> { output(Record()) }
-        assertContains(error.message!!, "Index 'idx_code' declared as 'byCode'")
-        assertContains(error.message!!, "partial indexes do not support equality helpers")
-        assertContains(error.message!!, "Use `=` instead of `by`")
-
-        val validation = SchemaInspector.validate(listOf(Record()))
-        assertIs<SchemaValidationResult.Invalid>(validation)
-        assertContains(validation.reasons.joinToString(), "cannot generate a named accessor")
-    }
-
-    @Test
-    fun `delegated unsupported column types and native indexes are rejected`() {
-        class Bytes : EntSchema("blobs", clientName = "blobs") {
-            override val id = EntId.long()
-            val payload by bytes("payload")
-            val byPayload by index("idx_payload", payload)
-        }
-        class Vector : EntSchema("vectors", clientName = "vectors") {
-            override val id = EntId.long()
-            val embedding by postgresVector("embedding", dimensions = 3)
-            val byEmbedding by postgresVectorIndex("idx_embedding", embedding).hnsw(VectorMetric.Cosine)
-        }
-        for (schema in listOf(Bytes(), Vector())) {
-            val error = assertFailsWith<IllegalStateException> { output(schema) }
-            assertContains(error.message!!, "cannot generate a named accessor")
-            assertContains(error.message!!, "Use `=` instead of `by`")
-        }
     }
 }

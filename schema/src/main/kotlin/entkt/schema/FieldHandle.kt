@@ -9,8 +9,10 @@ package entkt.schema
  * [BelongsToBuilder.fk] returns this directly since the synthesized FK
  * column's type is not known until edges are resolved. [EntId] implements it so
  * a schema's own `id` can be indexed.
+ *
+ * Sealed, so an index can only name a field, a foreign key column or an id.
  */
-interface IndexableColumn {
+sealed interface IndexableColumn {
     val fieldName: String
 }
 

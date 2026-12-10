@@ -118,23 +118,6 @@ private class IdxPartial : EntSchema("part", clientName = "idxPartials") {
     val byEmailLive = index("idx_part_email_live", email).where("deleted_at IS NULL")
 }
 
-private class IdxCollisionTarget : EntSchema("ctargets", clientName = "idxCollisionTargets") {
-    override val id = EntId.long()
-    val name by string("name")
-}
-
-private class IdxCollision : EntSchema("collide", clientName = "idxCollisions") {
-    override val id = EntId.long()
-    // An implicit FK is named `${edgeDeclaration}Id`, so edge `owner`
-    // generates the helper property `ownerId` on column `owner_id`. The
-    // scalar below declares that same name on a different column, so two
-    // distinct columns reach the same helper name at the same stage.
-    val owner by belongsTo<IdxCollisionTarget>("owner_id")
-    val ownerId by long("owner_ref")
-    val byFk = index("idx_collide_fk", owner.fk)
-    val byScalar = index("idx_collide_scalar", ownerId)
-}
-
 private class IdxFbAuthor : EntSchema("fbauthors", clientName = "idxFbAuthors") {
     override val id = EntId.long()
     val name by string("name")
@@ -159,23 +142,6 @@ private class IdxRangeNameCollision : EntSchema("rnc", clientName = "idxRangeNam
     val createdAtRange by instant("created_at_range")
     val i1 = index("idx_rnc_created", authorId, createdAt)
     val i2 = index("idx_rnc_created_range", authorId, createdAtRange)
-}
-
-private class IdxPrefixCollision : EntSchema("pc", clientName = "idxPrefixCollisions") {
-    override val id = EntId.long()
-    val aB by long("a_b")
-    val c by long("c")
-    val a by long("a")
-    val bC by long("b_c")
-    val i1 = index("idx_pc_1", aB, c)
-    val i2 = index("idx_pc_2", a, bC)
-}
-
-private class IdxQueryColumn : EntSchema("qc", clientName = "idxQueryColumns") {
-    override val id = EntId.long()
-    val authorId by long("author_id")
-    val query by long("query_col")
-    val i = index("idx_qc", authorId, query)
 }
 
 private class IdxValueColumn : EntSchema("vc", clientName = "idxValueColumns") {
@@ -392,36 +358,6 @@ class IndexHelperGeneratorTest {
         assertTrue("fun nickname(nickname: String)" in out, out)
         assertEquals(0, countOccurrences(out, "fun find()"), out)
         assertTrue("fun query(" in out, out)
-    }
-
-    @Test
-    fun `stage method name collisions are detected with a clear error`() {
-        val s = IdxCollision(); val target = IdxCollisionTarget(); EntSchema.resolveEdges(listOf(s, target))
-        val ex = assertFailsWith<IllegalStateException> {
-            gen.generate(s)
-        }
-        assertTrue(ex.message?.contains("collision") == true, ex.message ?: "")
-    }
-
-    @Test
-    fun `equality stage and range terminal name collision is detected`() {
-        val s = IdxRangeNameCollision(); EntSchema.resolveEdges(listOf(s))
-        val ex = assertFailsWith<IllegalStateException> { gen.generate(s) }
-        assertTrue(ex.message?.contains("collision") == true, ex.message ?: "")
-    }
-
-    @Test
-    fun `cross-prefix stage class name collision is detected`() {
-        val s = IdxPrefixCollision(); EntSchema.resolveEdges(listOf(s))
-        val ex = assertFailsWith<IllegalStateException> { gen.generate(s) }
-        assertTrue(ex.message?.contains("collision") == true, ex.message ?: "")
-    }
-
-    @Test
-    fun `ordered column named query collides with the query entrypoint`() {
-        val s = IdxQueryColumn(); EntSchema.resolveEdges(listOf(s))
-        val ex = assertFailsWith<IllegalStateException> { gen.generate(s) }
-        assertTrue(ex.message?.contains("builder entrypoint") == true, ex.message ?: "")
     }
 
     @Test

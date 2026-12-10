@@ -438,8 +438,7 @@ internal fun entitySchemaCodeBlock(
             add("listOf(\n")
             for (idx in schemaIndexes) {
                 val fieldsLiteral = idx.fields.joinToString(", ") {
-                    val col = idxColMap[it]
-                        ?: error("Index references field '$it' but no field with that name exists on the schema")
+                    val col = idxColMap.getValue(it)
                     "\"$col\""
                 }
                 add(codeBlock {

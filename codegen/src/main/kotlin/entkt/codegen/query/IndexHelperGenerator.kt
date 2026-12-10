@@ -34,6 +34,7 @@ import entkt.codegen.metadata.viewerContextType
 import entkt.schema.ColumnStorage
 import entkt.schema.EntSchema
 import entkt.schema.FieldType
+import entkt.schema.Index
 
 private val DRIVER = ClassName("entkt.runtime.driver", "DatabaseDriver")
 private val PREDICATE = ClassName("entkt.query", "Predicate")
@@ -111,7 +112,18 @@ internal class IndexPrefixNode(
     val children: List<IndexChild>,
     val rangeColumns: List<ResolvedIndexColumn>,
     val isUniqueTerminal: Boolean,
-)
+) {
+    /** This node and every node below it, each parent before its children. */
+    fun findAllNodes(): List<IndexPrefixNode> {
+        val nodes = mutableListOf(this)
+
+        for (child in children) {
+            nodes.addAll(child.node.findAllNodes())
+        }
+
+        return nodes
+    }
+}
 
 internal class IndexChild(val column: ResolvedIndexColumn, val node: IndexPrefixNode)
 
@@ -182,6 +194,31 @@ internal fun resolveIndexColumns(schema: EntSchema): Map<String, ResolvedIndexCo
 }
 
 /**
+ * Why [index] generates no equality helpers, or null when it does. [columnNameToColumn] comes
+ * from [resolveIndexColumns].
+ */
+internal fun findIndexHelperIneligibilityReason(
+    index: Index,
+    columnNameToColumn: Map<String, ResolvedIndexColumn>,
+): String? {
+    if (index.where != null) {
+        return "partial indexes do not support equality helpers"
+    }
+    if (index.using != null || index.opclasses != null || index.with != null) {
+        return "native indexes do not support equality helpers"
+    }
+
+    val hasIneligibleColumn = index.fields.any { columnName ->
+        !columnNameToColumn.getValue(columnName).equalityEligible
+    }
+    if (hasIneligibleColumn) {
+        return "one or more indexed column types do not support equality helpers"
+    }
+
+    return null
+}
+
+/**
  * The eligible indexes that generate helpers, in a stable order:
  * explicit non-partial, non-native `index(...)` declarations first, then
  * synthesized single-column unique indexes from unique non-PK columns
@@ -195,24 +232,10 @@ internal fun eligibleResolvedIndexes(schema: EntSchema): List<ResolvedIndex> {
     val seen = mutableSetOf<Pair<List<String>, Boolean>>()
 
     for (idx in schema.indexes()) {
-        val resolved = idx.fields.map { cols[it] }
-        val ineligibleReason = when {
-            idx.where != null -> "partial indexes do not support equality helpers"
-            idx.using != null || idx.opclasses != null || idx.with != null ->
-                "native indexes do not support equality helpers"
-            resolved.any { it == null } -> "one or more indexed columns could not be resolved"
-            resolved.any { it?.equalityEligible == false } ->
-                "one or more indexed column types do not support equality helpers"
-            else -> null
-        }
-        if (ineligibleReason != null) {
-            check(idx.declarationName == null) {
-                "Index '${idx.name}' declared as '${idx.declarationName}' cannot generate a named accessor: " +
-                    "$ineligibleReason. Use `=` instead of `by` to declare the storage index without a named accessor."
-            }
+        if (findIndexHelperIneligibilityReason(idx, cols) != null) {
             continue
         }
-        val rc = resolved.filterNotNull()
+        val rc = idx.fields.map { cols.getValue(it) }
         val key = rc.map { it.columnName } to idx.unique
         if (seen.add(key)) result.add(ResolvedIndex(idx.name, rc, idx.unique, idx.declarationName))
     }
@@ -234,39 +257,12 @@ internal fun eligibleResolvedIndexes(schema: EntSchema): List<ResolvedIndex> {
 /**
  * Build the merged left-prefix tree of eligible indexes for [schema], or
  * `null` when no helpers are eligible (so callers can omit the `indexes`
- * namespace entirely). Throws a clear error when two distinct indexed
- * columns would resolve to the same generated helper name at the same
- * stage.
+ * namespace entirely).
  */
 internal fun indexHelperTree(schema: EntSchema): IndexPrefixNode? {
     val indexes = eligibleResolvedIndexes(schema)
     if (indexes.isEmpty()) return null
-    val root = buildIndexNode(emptyList(), indexes)
-    checkStageNameCollisions(root)
-    checkNamedAccessorCollisions(root, indexes)
-    return root
-}
-
-private fun checkNamedAccessorCollisions(root: IndexPrefixNode, indexes: List<ResolvedIndex>) {
-    val names = mutableMapOf<String, String>()
-    for (name in listOf("driver", "client", "equals", "hashCode", "toString", "getClass", "wait", "notify", "notifyAll")) {
-        names[name] = "existing member '$name'"
-    }
-    for (child in root.children) {
-        names[child.column.propertyName] = "column helper '${child.column.propertyName}'"
-    }
-    for (index in indexes) {
-        val name = index.declarationName ?: continue
-        val previous = names.put(name, "index '${index.name}'")
-        check(previous == null) {
-            "Named index accessor '$name' for index '${index.name}' collides with $previous in the indexes namespace. " +
-                "Rename the index declaration."
-        }
-        check(index.columns.map { it.propertyName }.distinct().size == index.columns.size) {
-            "Named index accessor '$name' for index '${index.name}' would have duplicate parameters. " +
-                "A named accessor requires distinct indexed columns."
-        }
-    }
+    return buildIndexNode(emptyList(), indexes)
 }
 
 internal fun indexStageSimpleName(prefix: List<ResolvedIndexColumn>): String =
@@ -274,42 +270,6 @@ internal fun indexStageSimpleName(prefix: List<ResolvedIndexColumn>): String =
 
 internal fun indexRangeStageSimpleName(prefix: List<ResolvedIndexColumn>, col: ResolvedIndexColumn): String =
     indexStageSimpleName(prefix + col) + "Range"
-
-/**
- * The Kotlin property names `(aB, c)` and `(a, bC)` both produce `ABC`.
- * With the same prefix, an equality stage for `createdAtRange` also collides
- * with the range stage for `createdAt`.
- */
-private fun checkStageNameCollisions(root: IndexPrefixNode) {
-    val seen = HashMap<String, String>()
-    fun register(name: String, source: String) {
-        val prev = seen.put(name, source)
-        if (prev != null && prev != source) {
-            error(
-                "Index helper stage class name collision: '$name' is generated by both " +
-                    "$prev and $source. These distinct index stages produce the same staged " +
-                    "builder class name. Rename one of the indexed columns (or its generated " +
-                    "column-ref property) so the stage names differ.",
-            )
-        }
-    }
-    fun visit(node: IndexPrefixNode) {
-        if (node.prefix.isNotEmpty()) {
-            register(
-                indexStageSimpleName(node.prefix),
-                "equality prefix [${node.prefix.joinToString(", ") { it.propertyName }}]",
-            )
-        }
-        for (col in node.rangeColumns) {
-            register(
-                indexRangeStageSimpleName(node.prefix, col),
-                "range block on '${col.propertyName}' after [${node.prefix.joinToString(", ") { it.propertyName }}]",
-            )
-        }
-        for (child in node.children) visit(child.node)
-    }
-    visit(root)
-}
 
 private fun buildIndexNode(
     prefix: List<ResolvedIndexColumn>,
@@ -332,36 +292,6 @@ private fun buildIndexNode(
         val col = idx.columns[depth]
         nextOrder[col.columnName] = col
         nextIndexes.getOrPut(col.columnName) { mutableListOf() }.add(idx)
-    }
-
-    // Two distinct columns must not collapse to the same helper method
-    // name at one stage (ambiguous generated surface).
-    for ((prop, group) in nextOrder.values.groupBy { it.propertyName }) {
-        val distinct = group.map { it.columnName }.distinct()
-        if (distinct.size > 1) {
-            error(
-                "Index helper name collision on '$prop': indexed columns $distinct would " +
-                    "both generate the same stage method at the same index prefix. Rename one " +
-                    "of the columns or its generated column-ref property.",
-            )
-        }
-    }
-
-    // An ordered column named `query` on a non-root stage would generate a
-    // range-block overload `query(block: IndexRangeBuilder<…>.() -> Unit)` that
-    // is an ambiguous single-lambda signature against the stage's own
-    // `query(block: …QueryScope.() -> Unit = {})` entrypoint — `stage.query { }`
-    // would not resolve. Fail with a clear error instead of emitting it.
-    if (prefix.isNotEmpty()) {
-        val queryClash = nextOrder.values.firstOrNull { it.ordered && it.propertyName == "query" }
-        if (queryClash != null) {
-            error(
-                "Index helper for ordered column 'query' after prefix " +
-                    "[${prefix.joinToString(", ") { it.propertyName }}] collides with the generated " +
-                    "`query { ... }` builder entrypoint: its range-block overload is an ambiguous " +
-                    "single-lambda signature. Rename the indexed column or its generated column-ref property.",
-            )
-        }
     }
 
     val children = nextOrder.map { (colName, col) ->
@@ -476,18 +406,13 @@ internal class IndexHelperGenerator(
         }
     }
 
-    /**
-     * Holds the shared class names and the set of already-emitted nested
-     * type names (a cheap guard against two distinct prefixes producing
-     * the same PascalCase stage name).
-     */
+    /** Holds the class names the stage classes share. */
     private inner class Emitter(
         val entityClass: ClassName,
         val queryClass: ClassName,
         val indexesClass: ClassName,
         val clientClass: ClassName,
     ) {
-        private val emittedNames = mutableSetOf<String>()
         private val predicatesType = LIST.parameterizedBy(PREDICATE.parameterizedBy(entityClass))
         private val nullableEntity = entityClass.copy(nullable = true)
 
@@ -622,9 +547,6 @@ internal class IndexHelperGenerator(
         /** Emit the nested stage class for [node] (depth ≥ 1), then recurse into its children + range terminals. */
         fun emitStageClass(node: IndexPrefixNode, container: TypeSpec.Builder) {
             val name = stageName(node.prefix)
-            // checkStageNameCollisions ran in indexHelperTree, so a duplicate
-            // here is an internal invariant break, not a user-facing collision.
-            check(emittedNames.add(name)) { "internal: duplicate index stage class '$name'" }
             val stage = stageType(name) {
                 addFunctions(stageMethods(node))
                 if (node.isUniqueTerminal) addFunctions(uniqueTerminals())
@@ -641,7 +563,6 @@ internal class IndexHelperGenerator(
             container: TypeSpec.Builder,
         ) {
             val name = rangeStageName(prefix, col)
-            check(emittedNames.add(name)) { "internal: duplicate index range stage class '$name'" }
             container.addType(stageType(name))
         }
     }

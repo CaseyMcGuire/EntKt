@@ -29,6 +29,13 @@ above it.
 
 ## Unreleased
 
+- **Seal `IndexableColumn`** (`schema`)
+  `IndexableColumn` is a sealed interface, so an index can only name a
+  field, a foreign key column (`edge.fk`) or the schema's `id`. Validation
+  no longer has a check for an index column that no schema declares.
+  _Migration:_ code that implemented `IndexableColumn` by hand passes the
+  declared field, `edge.fk` or `id` to `index(...)`.
+
 - **Seal `FieldHandle`** (`schema`)
   `FieldHandle` is a sealed interface, so only entkt's own field builders
   implement it. An edge's `.field(...)` therefore always names a field its

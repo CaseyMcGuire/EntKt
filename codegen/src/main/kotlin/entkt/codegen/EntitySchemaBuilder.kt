@@ -198,7 +198,7 @@ internal fun buildEntitySchema(schema: EntSchema): EntitySchema {
         requiredOneConstraints = requiredOneConstraintsFor(schema),
         indexes = schemaIndexes.map { idx ->
             IndexMetadata(
-                columnNames = idx.fields.map { idxColMap[it] ?: error("Index references field '$it' but no field with that name exists on the schema") },
+                columnNames = idx.fields.map { idxColMap.getValue(it) },
                 isUnique = idx.unique,
                 name = idx.name,
                 whereClause = idx.where,
