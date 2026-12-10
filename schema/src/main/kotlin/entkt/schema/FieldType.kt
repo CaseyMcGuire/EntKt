@@ -21,11 +21,6 @@ enum class FieldType {
      */
     PGVECTOR,
 
-    /**
-     * A typed JSON column. The Kotlin class and its
-     * kotlinx serializer live on the column's `JsonColumnMetadata`; this is just
-     * the discriminator codegen and the driver switch on. Declared via
-     * `json(name, KClass)` / `json<T>(name)`; stored as Postgres `jsonb`.
-     */
+    /** A typed JSON field encoded by the configured mapper. */
     JSON,
 }

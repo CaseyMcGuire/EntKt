@@ -147,10 +147,7 @@ interface DatabaseDriver {
         }
     }
 
-    /**
-     * Whether this driver can store typed JSON columns (`FieldType.JSON`).
-     * Defaults to false; Postgres overrides to true.
-     */
+    /** Whether this driver can store typed JSON columns. */
     fun supportsTypedJson(): Boolean = false
 
     /**
@@ -299,59 +296,28 @@ interface DatabaseDriver {
         get() = false
 
     /**
-     * Whether this driver can push a direct to-many eager edge's
-     * per-parent ordering, offset, and limit into storage. The
-     * runtime consults this before every direct to-many eager fetch
-     * and routes NATIVE drivers through [queryDirectToMany]; EMULATED
-     * drivers retain the phase-1 lowering (one ordinary [query] with
-     * the window applied in memory), so no eager query a driver
-     * accepted before this capability existed is ever rejected.
+     * Whether this driver can apply per-parent windows in [queryDirectToMany].
      *
-     * Deliberately abstract, like [registerAll] and
-     * [requireBindCapacity]: a decorator that forwards each operation
-     * by hand but inherited an EMULATED default would silently
-     * downgrade a native driver back to full-result overfetch — and
-     * one that inherited a NATIVE default over an emulated driver
-     * would route reads to a [queryDirectToMany] that cannot execute.
-     * Kotlin `by`-delegating wrappers forward it automatically;
-     * manual and Java decorators are forced to choose.
+     * Decorators must forward both methods together so the runtime selects the
+     * strategy supported by the underlying driver.
      */
     fun directToManyWindowCapability(): DirectToManyWindowCapability
 
     /**
-     * Execute one logical direct to-many relationship read with the
-     * per-parent window applied in storage. Called by the runtime
-     * only when [directToManyWindowCapability] is NATIVE; drivers
-     * without the capability implement this as a throwing stub.
+     * Fetch related rows with each parent's window applied in storage. The runtime calls
+     * this only for [DirectToManyWindowCapability.NATIVE]. A driver that reports
+     * [DirectToManyWindowCapability.EMULATED] can throw here.
      *
-     * Contract, per the set-based eager graph loader RFC:
-     *  - The relationship constraint is lowered by the driver itself
-     *    from [DirectToManyQuery.sourceKeys] and
-     *    [DirectToManyQuery.targetForeignKey], without spending one
-     *    scalar bind per parent key (PostgreSQL: one typed-array
-     *    parameter). [DirectToManyQuery.targetPredicates] are AND-ed
-     *    with it before any ranking, so a predicate can never make a
-     *    window return fewer than `limit` rows while later matching
-     *    rows exist.
-     *  - Rows return in the one global canonical
-     *    [DirectToManyQuery.effectiveOrder], each carrying its source
-     *    key ([RelatedRow.sourceKey], the decoded FK value).
-     *  - Rows outside a parent's window are not returned; window
-     *    bound arithmetic must not overflow `Int`.
-     *  - Synthetic driver columns (ranking aliases) never appear in
-     *    the returned row maps, and must not collide with registered
-     *    storage columns.
-     *  - All physical reads for the one logical query observe one
-     *    database snapshot (a single statement satisfies this).
-     *  - Deterministic pre-I/O guards (bind-parameter budgets) apply
-     *    to the statement's complete bind list before any I/O.
-     *
-     * Deliberately abstract, paired with [directToManyWindowCapability]:
-     * the two members are one forwarding unit for decorators.
-     *
-     * `@EntktInternal` propagates from the relationship-plan types:
-     * implementing or calling this member is framework wiring, and a
-     * custom driver opts in explicitly.
+     * - Match [DirectToManyQuery.targetForeignKey] against [DirectToManyQuery.sourceKeys]
+     *   as a set. The runtime budgets one bind for the parent keys. Apply all
+     *   [DirectToManyQuery.targetPredicates] before ranking the matching rows.
+     * - Return the rows within each parent's window in global [DirectToManyQuery.effectiveOrder],
+     *   with the decoded foreign key in [RelatedRow.sourceKey]. Compute window bounds in
+     *   `Long` or wider.
+     * - Keep internal ranking columns out of returned rows and their names distinct from
+     *   registered column names.
+     * - Use one snapshot across all reads for this query. Check the full bind count
+     *   before performing any I/O.
      */
     @entkt.query.EntktInternal
     fun queryDirectToMany(query: DirectToManyQuery): RelatedRows
@@ -369,9 +335,8 @@ interface DatabaseDriver {
     fun exists(table: String, predicates: List<Predicate<*>>): Boolean
 
     /**
-     * Whether this driver can execute aggregate queries (a single min / max /
-     * sum / avg / count metric, optionally grouped by one column). Defaults to
-     * false; Postgres overrides to true.
+     * Whether this driver can compute a single min, max, sum, average, or count,
+     * optionally grouped by one column.
      */
     fun supportsAggregates(): Boolean = false
 

@@ -11,18 +11,10 @@ data class IndexMetadata(
     val name: String,
     /** Optional SQL WHERE clause for partial indexes (e.g. `"active = true"`). */
     val whereClause: String? = null,
-    /**
-     * Index access method, e.g. `"hnsw"` / `"ivfflat"` for `pgvector`. Null =
-     * the dialect default (btree).
-     */
+    /** Index access method. A null value uses the driver's default. */
     val accessMethod: String? = null,
-    /**
-     * Per-column operator class, e.g. `["vector_cosine_ops"]`. Null for btree.
-     */
+    /** Explicit operator classes in [columnNames] order, when specified. */
     val operatorClasses: List<String>? = null,
-    /**
-     * Index storage parameters rendered as `WITH (k = v, ...)`, e.g. IVFFlat
-     * `{"lists": "100"}` or HNSW `{"m": "16"}`. Null/empty = no `WITH` clause.
-     */
+    /** A null or empty map omits explicit storage parameters. */
     val storageParameterNameToValue: Map<String, String>? = null,
 )
