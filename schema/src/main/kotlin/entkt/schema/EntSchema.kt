@@ -536,7 +536,10 @@ abstract class EntSchema(
 
     /** Lists every field, edge and index declared in a form entkt cannot generate from. */
     fun findDeclarationProblems(): List<String> =
-        findDeclarationBindingProblems() + findIndexDeclarationBindingProblems() + findIndexIdColumnProblems()
+        findDeclarationBindingProblems() +
+            findIndexDeclarationBindingProblems() +
+            findIndexIdColumnProblems() +
+            findVectorIndexAccessMethodProblems()
 
     /**
      * True when a property's declared type can only have come from a
@@ -717,81 +720,17 @@ abstract class EntSchema(
         return indexBuilders.flatMap { index -> index.findIdColumnProblems(id, schemaName) }
     }
 
+    /** A `postgresVectorIndex(...)` is unfinished until `.hnsw(...)` or `.ivfflat(...)` names its access method. */
+    private fun findVectorIndexAccessMethodProblems(): List<String> {
+        val schemaName = this::class.simpleName ?: "<anonymous>"
+        return indexBuilders.flatMap { index -> index.findAccessMethodProblems(schemaName) }
+    }
+
     // ── Accessors ──────────────────────────────────────────────────
 
-    fun fields(): List<Field> {
-        val built = fieldBuilders.map { it.build() }
-        val seen = mutableSetOf<String>()
-        for (field in built) {
-            require(seen.add(field.name)) {
-                "Duplicate field name '${field.name}' — field names must be unique per schema"
-            }
-        }
-        return built
-    }
+    fun fields(): List<Field> = fieldBuilders.map { it.build() }
 
-    fun edges(): List<Edge> {
-        val built = edgeBuilders.map { it.build() }
-        val seen = mutableSetOf<String>()
-        for (edge in built) {
-            require(seen.add(edge.name)) {
-                "Duplicate edge name '${edge.name}' — edge names must be unique per schema"
-            }
-        }
-        return built
-    }
+    fun edges(): List<Edge> = edgeBuilders.map { it.build() }
 
-    fun indexes(): List<Index> {
-        val built = indexBuilders.map { it.build() }
-        val seenNames = mutableSetOf<String>()
-        val seenShapes = mutableSetOf<List<Any?>>()
-
-        // The semantic identity of an index — mirrors the migration differ's
-        // IndexKey (columns, uniqueness, where, access method, operator classes,
-        // storage params) so two genuinely-distinct indexes are not falsely
-        // rejected here. Two pgvector indexes on the same column that differ
-        // only by access method or operator class (e.g. hnsw vector_cosine_ops
-        // vs hnsw vector_l2_ops) are distinct and both must be allowed.
-        fun shapeOf(
-            fields: List<String>,
-            unique: Boolean,
-            where: String?,
-            using: String?,
-            opclasses: List<String>?,
-            with: Map<String, String>?,
-        ): List<Any?> = listOf(fields, unique, where, using, opclasses, with)
-
-        // Pre-populate shapes from synthesized unique indexes so that
-        // explicit indexes that duplicate a field.uniqueIndex() or
-        // belongsTo().uniqueIndex() are caught here rather than
-        // producing duplicate indexes at migration time.
-        for (field in fieldBuilders) {
-            val f = field.build()
-            if (f.unique) {
-                seenShapes.add(shapeOf(listOf(f.name), true, null, null, null, null))
-            }
-        }
-        for (edge in edgeBuilders) {
-            if (edge is BelongsToBuilder<*>) {
-                val e = edge.build()
-                val bt = e.kind as EdgeKind.BelongsTo
-                if (bt.unique) {
-                    val fkCol = bt.column
-                    seenShapes.add(shapeOf(listOf(fkCol), true, null, null, null, null))
-                }
-            }
-        }
-
-        for (index in built) {
-            require(seenNames.add(index.name)) {
-                "Duplicate index name '${index.name}' — index names must be unique per schema"
-            }
-            val shape = shapeOf(index.fields, index.unique, index.where, index.using, index.opclasses, index.with)
-            require(seenShapes.add(shape)) {
-                "Index '${index.name}' has the same columns, uniqueness, where clause, access method, " +
-                    "and operator classes as another index — duplicate semantic indexes are not allowed"
-            }
-        }
-        return built
-    }
+    fun indexes(): List<Index> = indexBuilders.map { it.build() }
 }

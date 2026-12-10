@@ -17,7 +17,6 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.serialization.Serializable
 
 /** Collapse generated whitespace so single-line substring matching works. */
 private fun String.flat(): String = replace("\\s+".toRegex(), " ")
@@ -113,15 +112,6 @@ private class IdxPlainVec : EntSchema("pvecs", clientName = "idxPlainVecs") {
     override val id = EntId.long()
     val embedding by postgresVector("embedding", dimensions = 8).nullable()
     val byEmb = index("idx_pvec_emb", embedding)
-}
-
-@Serializable
-private data class IdxMeta(val k: String)
-
-private class IdxJson : EntSchema("jsons", clientName = "idxJsons") {
-    override val id = EntId.long()
-    val meta by json("meta", IdxMeta::class)
-    val byMeta = index("idx_json_meta", meta)
 }
 
 private class IdxPartial : EntSchema("part", clientName = "idxPartials") {
@@ -264,15 +254,6 @@ class IndexHelperGeneratorTest {
         val s = IdxBytes(); EntSchema.resolveEdges(listOf(s))
         assertTrue(eligibleResolvedIndexes(s).isEmpty())
         assertNull(gen.generate(s))
-    }
-
-    @Test
-    fun `json column cannot be indexed (schema rejects it)`() {
-        // Typed JSON is rejected by the schema layer, so it never reaches
-        // helper generation — a JSON column produces no equality helper.
-        assertFailsWith<IllegalStateException> {
-            val s = IdxJson(); EntSchema.resolveEdges(listOf(s)); gen.generate(s)
-        }
     }
 
     @Test

@@ -8,7 +8,7 @@ internal object ThroughLinkJunctionUniquePairIndexRule : SchemaValidationRule.Ac
         val reasons = mutableListOf<String>()
 
         for (junction in ThroughLinkJunction.findAll(schemas)) {
-            val indexes = junction.findIndexes() ?: continue
+            val indexes = junction.schema.indexes()
             val sourceColumnName = junction.sourceColumnName
             val targetColumnName = junction.targetColumnName
 

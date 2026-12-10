@@ -3,9 +3,11 @@ package entkt.codegen
 import entkt.codegen.fixtures.Car
 import entkt.codegen.fixtures.User
 import entkt.codegen.mutation.CreateGenerator
+import entkt.codegen.validation.SchemaValidationResult
 import entkt.schema.EntId
 import entkt.schema.EntSchema
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class Session : EntSchema("sessions", clientName = "sessions") {
@@ -27,6 +29,19 @@ private class DefaultedCreateEnum : EntSchema(
 ) {
     override val id = EntId.int()
     val priority by enum<CreateStatus>("priority").default(CreateStatus.LOW)
+}
+
+/** Each constant has a body, so Kotlin gives each its own class. */
+private enum class CreatePlan {
+    FREE { override val seatLimit = 1 },
+    TEAM { override val seatLimit = 50 };
+
+    abstract val seatLimit: Int
+}
+
+private class PlanDefaultedCreate : EntSchema("plan_defaulted_entities", clientName = "planDefaultedCreates") {
+    override val id = EntId.int()
+    val plan by enum<CreatePlan>("plan").default(CreatePlan.FREE)
 }
 
 class ValidatedEntity : EntSchema("validated_entities", clientName = "validatedEntities") {
@@ -128,6 +143,17 @@ class CreateGeneratorTest {
         assertTrue(eventOutput.contains("Instant.now()"), eventOutput)
         assertTrue(enumOutput.contains("CreateStatus.LOW"), enumOutput)
         assertTrue(enumOutput.contains("_entktValuePriority.name"), enumOutput)
+    }
+
+    @Test
+    fun `an enum constant with its own body works as a default`() {
+        val schema = PlanDefaultedCreate()
+
+        val validation = SchemaInspector.validate(listOf(schema))
+        val output = resolve(schema)
+
+        assertEquals(SchemaValidationResult.Valid, validation)
+        assertTrue(output.contains("CreatePlan.FREE"), output)
     }
 
     @Test

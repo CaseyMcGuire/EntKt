@@ -28,6 +28,15 @@ class RelationNameRuleTest {
         val byName = index(indexName, name)
     }
 
+    /** A schema whose two indexes take the names a test gives them. */
+    private class Team(nameIndexName: String, slugIndexName: String) : EntSchema("teams", clientName = "teams") {
+        override val id = EntId.int()
+        val name by string("name")
+        val slug by string("slug")
+        val byName = index(nameIndexName, name)
+        val bySlug = index(slugIndexName, slug)
+    }
+
     @Test
     fun `index names that no other table or index uses are valid`() {
         val result = RelationNameRule.validate(listOf(User(), Member(), Org("idx_orgs_name")))
@@ -54,6 +63,17 @@ class RelationNameRuleTest {
         assertContains(
             result.reasons.single(),
             "Index name 'idx_users_email' on schema 'Org' collides with index 'idx_users_email' on 'User'",
+        )
+    }
+
+    @Test
+    fun `two indexes on one table with the same name are reported`() {
+        val result = RelationNameRule.validate(listOf(Team("idx_teams", "idx_teams")))
+
+        assertIs<SchemaValidationResult.Invalid>(result)
+        assertContains(
+            result.reasons.single(),
+            "Index name 'idx_teams' on schema 'Team' collides with index 'idx_teams' on 'Team'",
         )
     }
 

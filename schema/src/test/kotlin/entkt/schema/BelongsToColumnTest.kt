@@ -58,17 +58,4 @@ class BelongsToColumnTest {
         assertEquals("writer_ref", (edge.kind as EdgeKind.BelongsTo).field)
         assertEquals(listOf("writer_ref"), record.indexes().single().fields)
     }
-
-    @Test
-    fun `unique FK duplicate index checks use the literal column`() {
-        class Record : EntSchema("records", clientName = "records") {
-            override val id = EntId.long()
-            val owner by belongsTo<Target>("owner_ref").uniqueIndex()
-            val byOwner = index("uq_owner", owner.fk).unique()
-        }
-        val record = Record()
-        EntSchema.resolveEdges(listOf(Target(), record))
-        val error = assertFailsWith<IllegalArgumentException> { record.indexes() }
-        assertContains(error.message!!, "duplicate semantic indexes are not allowed")
-    }
 }

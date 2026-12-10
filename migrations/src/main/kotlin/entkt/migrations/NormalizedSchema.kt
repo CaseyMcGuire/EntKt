@@ -685,9 +685,9 @@ fun formatSqlDefault(fieldType: FieldType, value: Any?): String? {
         FieldType.ENUM -> sqlStringLiteral((value as? Enum<*>)?.name ?: value.toString())
         FieldType.STRING -> sqlStringLiteral(value.toString())
         FieldType.BOOL -> value.toString()
-        // Numeric literals render bare. Non-finite floats (NaN / ±Infinity)
-        // are rejected upstream at FieldBuilder.build(), so value.toString()
-        // is always a valid SQL numeric here.
+        // Numeric literals render bare. Schema validation rejects non-finite
+        // floats (NaN / ±Infinity), so value.toString() is always a valid SQL
+        // numeric here.
         FieldType.INT, FieldType.LONG, FieldType.FLOAT, FieldType.DOUBLE -> value.toString()
         // UUID / BYTES have no DSL default surface today; treat any value
         // defensively as a quoted literal.
@@ -695,8 +695,8 @@ fun formatSqlDefault(fieldType: FieldType, value: Any?): String? {
         // pgvector columns expose no default (the builder has no .default()),
         // so this is only reached defensively (value != null can't happen).
         FieldType.PGVECTOR -> error("pgvector columns have no default")
-        // JSON columns expose no default (rejected at the builder), so this is
-        // only reached defensively (value != null can't happen).
+        // JSON columns expose no default (the builder has no .default()), so this
+        // is only reached defensively (value != null can't happen).
         FieldType.JSON -> error("json columns have no default")
     }
 }

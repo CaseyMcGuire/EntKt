@@ -153,30 +153,4 @@ class JsonFieldTest {
         }
         assertTrue("projection" in (err.message ?: ""), "got: ${err.message}")
     }
-
-    @Test
-    fun `a json column in an index is rejected at build`() {
-        val s = object : EntSchema("idx", clientName = "idx") {
-            override val id = EntId.long()
-            val m by json("m", Meta::class).nullable()
-            val i = index("idx_m", m)
-        }
-        EntSchema.resolveEdges(listOf(s))
-        // build() runs in indexes(); JSON columns can't be indexed in V1.
-        val err = assertFailsWith<IllegalStateException> { s.indexes() }
-        assertTrue("JSON column" in (err.message ?: ""), "got: ${err.message}")
-        assertTrue("'m'" in (err.message ?: ""), "should name the column: ${err.message}")
-    }
-
-    @Test
-    fun `a unique index over a json column is rejected at build`() {
-        val s = object : EntSchema("uidx", clientName = "uidx") {
-            override val id = EntId.long()
-            val m by json("m", Meta::class).nullable()
-            val i = index("idx_m", m).unique()
-        }
-        EntSchema.resolveEdges(listOf(s))
-        val err = assertFailsWith<IllegalStateException> { s.indexes() }
-        assertTrue("JSON column" in (err.message ?: ""), "got: ${err.message}")
-    }
 }

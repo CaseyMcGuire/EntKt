@@ -122,33 +122,6 @@ abstract class FieldBuilder<Self : FieldBuilder<Self, V>, V> internal constructo
     }
 
     fun build(): Field {
-        if (immutable && updateDefault != null) {
-            error("Field '$fieldName' cannot be both immutable and have an updateDefault — immutable fields are never updated")
-        }
-        // Backstop internal metadata: native builders do not expose uniqueness.
-        val nativeStorage = storage
-        if (nativeStorage is ColumnStorage.Native && hasUniqueIndex) {
-            error("Field '$fieldName' is a native ${nativeStorage.typeName} column; .uniqueIndex() is not supported")
-        }
-        // JSON uniqueness and defaults are not exposed by the public builder.
-        if (type == FieldType.JSON) {
-            if (hasUniqueIndex) error("Field '$fieldName' is a JSON column; .uniqueIndex() is not supported")
-            if (default != null) error("Field '$fieldName' is a JSON column; defaults are not supported")
-        }
-        // Non-finite IEEE values (NaN / ±Infinity) have no portable SQL
-        // literal — Postgres needs the quoted-cast form, and generated
-        // Kotlin would emit a bare `NaN` token. Reject them at the source
-        // rather than producing broken DDL or code downstream.
-        val d = default
-        if ((d is Double && !d.isFinite()) || (d is Float && !d.isFinite())) {
-            error("Field '$fieldName' default must be a finite number, got $d")
-        }
-        if (enumClass != null && default is Enum<*>) {
-            require((default as Enum<*>)::class == enumClass) {
-                "Field '$fieldName' default must be a ${enumClass!!.simpleName} constant, " +
-                    "got ${(default as Enum<*>)::class.simpleName}"
-            }
-        }
         return Field(
             name = fieldName,
             type = type,

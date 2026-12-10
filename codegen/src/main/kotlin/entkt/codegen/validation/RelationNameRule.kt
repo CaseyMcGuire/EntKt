@@ -4,7 +4,6 @@ import entkt.codegen.entityName
 import entkt.codegen.metadata.ColumnDescriptor
 import entkt.codegen.metadata.columnMetadataFor
 import entkt.schema.EntSchema
-import entkt.schema.Index
 
 /**
  * PostgreSQL keeps tables and indexes in one namespace, so an index name can collide with a
@@ -19,13 +18,12 @@ internal object RelationNameRule : SchemaValidationRule.AcrossSchemas {
         }
         for (schema in schemas) {
             val table = schema.tableName
-            val indexes: List<Index>
+            val indexes = schema.indexes()
             val columns: List<ColumnDescriptor>
             try {
-                indexes = schema.indexes()
                 columns = columnMetadataFor(schema)
             } catch (e: Exception) {
-                // IndexHelperRule and ColumnMetadataRule report why these cannot be resolved.
+                // ColumnMetadataRule reports why the columns cannot be resolved.
                 continue
             }
             for (idx in indexes) {

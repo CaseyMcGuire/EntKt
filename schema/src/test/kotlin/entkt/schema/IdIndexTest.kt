@@ -3,7 +3,6 @@ package entkt.schema
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 private class IdIndexChat : EntSchema("id_index_chats", clientName = "idIndexChats") {
@@ -79,24 +78,6 @@ class IdIndexTest {
         assertEquals(emptyList(), schema.findDeclarationProblems())
 
         assertEquals(listOf("tenant_id", "id"), schema.indexes().single().fields)
-    }
-
-    @Test
-    fun `an index on the id alone is rejected because the primary key already covers it`() {
-        val plain = object : EntSchema("id_index_alone", clientName = "idIndexAlones") {
-            override val id = EntId.long()
-            val byId = index("idx_id_index_alone", id)
-        }
-        val unique = object : EntSchema("id_index_alone_unique", clientName = "idIndexAloneUniques") {
-            override val id = EntId.long()
-            val byId = index("idx_id_index_alone_unique", id).unique()
-        }
-        EntSchema.resolveEdges(listOf(plain, unique))
-
-        for (schema in listOf(plain, unique)) {
-            val error = assertFailsWith<IllegalArgumentException> { schema.indexes() }
-            assertContains(error.message!!, "covers only the id")
-        }
     }
 
     @Test

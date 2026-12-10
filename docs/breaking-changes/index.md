@@ -29,6 +29,25 @@ above it.
 
 ## Unreleased
 
+- **Report invalid field, edge and index definitions from validation** (`schema`, `codegen`)
+  `EntSchema.fields()`, `edges()` and `indexes()`, and each builder's
+  `build()`, no longer throw for a definition entkt cannot generate from:
+  an immutable field with an update default, a default that is not a finite
+  number, `SET_NULL` on a required edge, an index with no columns, with only
+  the id, or with a JSON column, a unique vector index, a repeated field or
+  index name, or two indexes that are the same index under different names.
+  Validation reports each of them, so the Gradle tasks reject the same
+  schemas, and `SchemaInspector.validate` returns `SET_NULL` on a required
+  edge as a reason where it used to throw. Most reasons keep their wording
+  and gain a `Schema '<name>':` prefix; a repeated field name is reported as
+  a column that appears more than once, and a repeated index name as a
+  relation name collision. A `postgresVectorIndex(...)` without
+  `.hnsw(...)` or `.ivfflat(...)` is listed by
+  `EntSchema.findDeclarationProblems()`. `edges()` still throws for an edge
+  that has not been resolved.
+  _Migration:_ code that relied on `fields()`, `edges()`, `indexes()` or
+  `build()` throwing goes through `SchemaInspector.validate`.
+
 - **Rename the `belongsTo` parameter `column` to `columnName`** (`schema`)
   Only callers that pass the foreign key column by name need a source change.
   _Migration:_ replace `belongsTo<User>(column = "author_id")` with

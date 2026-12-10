@@ -179,13 +179,6 @@ private class FkChildFieldBackedOnUpdateSchema : EntSchema("children", clientNam
     val owner by belongsTo<FkParentSchema>("owner_id").field(ownerId).onUpdate(OnUpdate.CASCADE)
 }
 
-private class FkChildOnUpdateSetNullSchema : EntSchema("children", clientName = "fkChildOnUpdateSetNullSchemas") {
-    override val id = EntId.int()
-    val name by string("name")
-    val ownerId by long("owner_id") // non-nullable
-    val owner by belongsTo<FkParentSchema>("owner_id").field(ownerId).onUpdate(OnUpdate.SET_NULL)
-}
-
 private class FkChildConstraintNameSchema : EntSchema("children", clientName = "fkChildConstraintNameSchemas") {
     override val id = EntId.int()
     val name by string("name")
@@ -1632,16 +1625,6 @@ class EdgeCodegenTest {
         val fkCol = columnMetadataFor(child).single { it.name == "owner_id" }
 
         assertEquals(null, fkCol.onUpdate)
-    }
-
-    @Test
-    fun `onUpdate SET_NULL rejected on non-nullable explicit field`() {
-        val parent = FkParentSchema()
-        val child = FkChildOnUpdateSetNullSchema()
-        EntSchema.resolveEdges(listOf(parent, child))
-        assertFailsWith<IllegalStateException> {
-            columnMetadataFor(child)
-        }
     }
 
     /** The generated entity source for [child], with runs of whitespace collapsed so line wrapping cannot matter. */

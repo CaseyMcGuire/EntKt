@@ -226,18 +226,6 @@ class BelongsToBuilder<Target : EntSchema> internal constructor(
     override fun build(): Edge {
         val target = resolvedTarget
             ?: error("Edge '$edgeName' has not been resolved — call EntSchema.resolveEdges(schemas) first")
-        if (onDelete == OnDelete.SET_NULL && required) {
-            error(
-                "onDelete SET_NULL is incompatible with required edges — " +
-                    "edge '$edgeName' cannot be both required (NOT NULL) and SET_NULL on delete",
-            )
-        }
-        if (onUpdate == OnUpdate.SET_NULL && required) {
-            error(
-                "onUpdate SET_NULL is incompatible with required edges — " +
-                    "edge '$edgeName' cannot be both required (NOT NULL) and SET_NULL on update",
-            )
-        }
         return Edge(
             name = edgeName,
             target = target,

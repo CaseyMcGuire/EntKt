@@ -80,32 +80,22 @@ class IndexBuilder internal constructor(
         return problems
     }
 
+    /**
+     * Reports a `postgresVectorIndex(...)` that never named its access method. Once built it
+     * looks the same as a plain `index(...)` on that column, so only the builder can tell.
+     */
+    internal fun findAccessMethodProblems(schemaName: String): List<String> {
+        if (!isVectorIndex || using != null) {
+            return emptyList()
+        }
+
+        return listOf(
+            "Schema '$schemaName': postgresVectorIndex('$name') requires an access method; " +
+                "call .hnsw(...) or .ivfflat(...)",
+        )
+    }
+
     fun build(): Index {
-        require(columns.isNotEmpty()) { "Index must have at least one field" }
-        // The primary key already indexes the id on its own. A second index
-        // over only the id is different from it only when it is partial,
-        // because it then covers fewer rows.
-        val coversOnlyTheId = columns.size == 1 && columns[0] is EntId
-        if (coversOnlyTheId) {
-            require(where != null) {
-                "Index '$name' covers only the id, which the primary key already indexes. " +
-                    "Add another column, or make the index partial with .where(...)"
-            }
-        }
-        // Typed JSON columns can't be indexed in V1 (whole-document equality and
-        // JSON indexes are deferred); reject them in any index, unique or not.
-        val jsonColumn = columns.firstOrNull { (it as? FieldHandle<*>)?.fieldType == FieldType.JSON }
-        if (jsonColumn != null) {
-            error("Index '$name' includes JSON column '${jsonColumn.fieldName}'; JSON columns cannot be indexed")
-        }
-        if (isVectorIndex) {
-            // A pgvector index has no UNIQUE form, and needs an access method
-            // (there is no default btree opclass for `vector`).
-            require(!unique) { "pgvector index '$name' cannot be UNIQUE" }
-            require(using != null) {
-                "postgresVectorIndex('$name') requires an access method; call .hnsw(...) or .ivfflat(...)"
-            }
-        }
         return Index(
             name = name,
             fields = columns.map { it.fieldName },

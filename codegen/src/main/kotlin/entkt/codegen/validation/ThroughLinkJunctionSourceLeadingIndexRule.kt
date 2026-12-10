@@ -16,7 +16,7 @@ internal object ThroughLinkJunctionSourceLeadingIndexRule : SchemaValidationRule
                 continue
             }
 
-            val indexes = junction.findIndexes() ?: continue
+            val indexes = junction.schema.indexes()
             val sourceColumnName = junction.sourceColumnName
             val targetColumnName = junction.targetColumnName
 

@@ -432,23 +432,6 @@ class SchemaTest {
     }
 
     @Test
-    fun `onDelete SET_NULL rejected on required edge`() {
-        class Owner : EntSchema("owners", clientName = "owners") { override val id = EntId.int() }
-        class Pet : EntSchema("pets", clientName = "pets") {
-            override val id = EntId.int()
-            val owner by belongsTo<Owner>("owner_id")
-                .onDelete(OnDelete.SET_NULL)
-        }
-        val ownerSchema = Owner()
-        val petSchema = Pet()
-        EntSchema.resolveEdges(listOf(ownerSchema, petSchema))
-
-        assertFailsWith<IllegalStateException> {
-            petSchema.edges()
-        }
-    }
-
-    @Test
     fun `onDelete SET_NULL accepted on non-required edge`() {
         class Owner : EntSchema("owners", clientName = "owners") { override val id = EntId.int() }
         class Pet : EntSchema("pets", clientName = "pets") {
@@ -494,24 +477,6 @@ class SchemaTest {
         val edge = petSchema.edges()[0]
         val kind = edge.kind as EdgeKind.BelongsTo
         assertNull(kind.onUpdate)
-    }
-
-    @Test
-    fun `onUpdate SET_NULL rejected on required edge`() {
-        class Owner : EntSchema("owners", clientName = "owners") { override val id = EntId.int() }
-        class Pet : EntSchema("pets", clientName = "pets") {
-            override val id = EntId.int()
-            val owner by belongsTo<Owner>("owner_id")
-                .onUpdate(OnUpdate.SET_NULL)
-        }
-        val ownerSchema = Owner()
-        val petSchema = Pet()
-        EntSchema.resolveEdges(listOf(ownerSchema, petSchema))
-
-        val error = assertFailsWith<IllegalStateException> {
-            petSchema.edges()
-        }
-        assertContains(error.message!!, "onUpdate SET_NULL is incompatible with required edges")
     }
 
     @Test
@@ -624,117 +589,6 @@ class SchemaTest {
             EntSchema.resolveEdges(listOf(owner, Group()))
         }
         assertContains(error.message!!, "must declare a write model")
-    }
-
-    @Test
-    fun `immutable field with updateDefaultNow is rejected`() {
-        assertFailsWith<IllegalStateException> {
-            InstantFieldBuilder("updated_at")
-                .immutable()
-                .updateDefaultNow()
-                .build()
-        }
-    }
-
-    @Test
-    fun `non-finite double default is rejected`() {
-        assertFailsWith<IllegalStateException> {
-            DoubleFieldBuilder("ratio").default(Double.NaN).build()
-        }
-        assertFailsWith<IllegalStateException> {
-            DoubleFieldBuilder("ratio").default(Double.POSITIVE_INFINITY).build()
-        }
-    }
-
-    @Test
-    fun `non-finite float default is rejected`() {
-        assertFailsWith<IllegalStateException> {
-            FloatFieldBuilder("ratio").default(Float.NEGATIVE_INFINITY).build()
-        }
-    }
-
-    @Test
-    fun `empty index is rejected`() {
-        assertFailsWith<IllegalArgumentException> {
-            IndexBuilder("idx_empty", emptyList()).build()
-        }
-    }
-
-    @Test
-    fun `duplicate semantic indexes are rejected`() {
-        class Duped : EntSchema("duped", clientName = "dupeds") {
-            override val id = EntId.int()
-            val email by string("email")
-            val a = index("idx_a", email)
-            val b = index("idx_b", email)
-        }
-        val schema = Duped()
-        EntSchema.resolveEdges(listOf(schema))
-        assertFailsWith<IllegalArgumentException> {
-            schema.indexes()
-        }
-    }
-
-    @Test
-    fun `same columns with different uniqueness are allowed`() {
-        class Allowed : EntSchema("allowed", clientName = "alloweds") {
-            override val id = EntId.int()
-            val email by string("email")
-            val a = index("idx_a", email)
-            val b = index("idx_b", email).unique()
-        }
-        val schema = Allowed()
-        EntSchema.resolveEdges(listOf(schema))
-        assertEquals(2, schema.indexes().size)
-    }
-
-    @Test
-    fun `same columns with different where clauses are allowed`() {
-        class Allowed : EntSchema("allowed", clientName = "alloweds") {
-            override val id = EntId.int()
-            val email by string("email")
-            val a = index("idx_a", email).where("active = true")
-            val b = index("idx_b", email).where("deleted_at IS NULL")
-        }
-        val schema = Allowed()
-        EntSchema.resolveEdges(listOf(schema))
-        assertEquals(2, schema.indexes().size)
-    }
-
-    @Test
-    fun `explicit unique index duplicating field unique is rejected`() {
-        class Duped : EntSchema("duped", clientName = "dupeds") {
-            override val id = EntId.int()
-            val email by string("email").uniqueIndex()
-            val idx = index("idx_email", email).unique()
-        }
-        val schema = Duped()
-        EntSchema.resolveEdges(listOf(schema))
-        assertFailsWith<IllegalArgumentException> {
-            schema.indexes()
-        }
-    }
-
-    @Test
-    fun `non-unique index on unique field is allowed`() {
-        class Allowed : EntSchema("allowed", clientName = "alloweds") {
-            override val id = EntId.int()
-            val email by string("email").uniqueIndex()
-            val idx = index("idx_email", email) // not unique — different shape
-        }
-        val schema = Allowed()
-        EntSchema.resolveEdges(listOf(schema))
-        assertEquals(1, schema.indexes().size)
-    }
-
-    @Test
-    fun `enum default rejects mismatched internal enum metadata`() {
-        assertFailsWith<IllegalArgumentException> {
-            EnumFieldBuilder<OnDelete>("priority").apply {
-                setEnumClass(TaskStatus::class)
-                default(OnDelete.CASCADE)
-            }.build()
-        }
     }
 
     @Test

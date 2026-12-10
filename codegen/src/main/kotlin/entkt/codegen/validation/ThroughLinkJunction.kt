@@ -5,7 +5,6 @@ import entkt.codegen.entityName
 import entkt.schema.Edge
 import entkt.schema.EdgeKind
 import entkt.schema.EntSchema
-import entkt.schema.Index
 import entkt.schema.ManyToManyThrough
 
 /**
@@ -39,14 +38,6 @@ internal class ThroughLinkJunction(
     val description: String
         get() = "throughLink edge '${declaration.declaringSchema.entityName}.${declaration.edge.apiName}' " +
             "(storage '${declaration.edge.name}', junction '${declaration.junctionEntityName}')"
-
-    /** The junction's indexes, or null when they cannot be resolved; `IndexHelperRule` reports why. */
-    fun findIndexes(): List<Index>? =
-        try {
-            schema.indexes()
-        } catch (e: Exception) {
-            null
-        }
 
     companion object {
         /** Lists every `throughLink` declaration in [schemas] with its junction. */

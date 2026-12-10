@@ -185,6 +185,35 @@ class SchemaInspectorTest {
     }
 
     @Test
+    fun `validate reports two fields with one column name`() {
+        class Contact : EntSchema("contacts", clientName = "contacts") {
+            override val id = EntId.int()
+            val email by string("email")
+            val backupEmail by string("email")
+        }
+
+        val result = SchemaInspector.validate(listOf(Contact()))
+
+        assertIs<SchemaValidationResult.Invalid>(result)
+        assertContains(result.reasons.single(), "Column 'email' appears more than once")
+    }
+
+    @Test
+    fun `validate reports an indexed field that takes the id's column name once`() {
+        class Import : EntSchema("imports", clientName = "imports") {
+            override val id = EntId.int()
+            val legacyId by string("id")
+            @Suppress("unused")
+            val byLegacyId = index("idx_imports_legacy_id", legacyId)
+        }
+
+        val result = SchemaInspector.validate(listOf(Import()))
+
+        assertIs<SchemaValidationResult.Invalid>(result)
+        assertContains(result.reasons.single(), "Column 'id' appears more than once")
+    }
+
+    @Test
     fun `validate reports a cause once when more than one rule finds it`() {
         // The join rule and the constraint-name rule both fail on the missing inverse.
         class Orphan : EntSchema("orphans", clientName = "orphans") { override val id = EntId.int() }

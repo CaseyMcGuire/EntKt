@@ -118,27 +118,16 @@ class PgVectorDslTest {
     }
 
     @Test
-    fun `unique on a vector index is rejected at build`() {
-        val s = object : EntSchema("uqidx", clientName = "uqidx") {
-            override val id = EntId.long()
-            val emb by postgresVector("emb", 4)
-            val i = postgresVectorIndex("i", emb).hnsw(VectorMetric.Cosine).unique()
-        }
-        EntSchema.resolveEdges(listOf(s))
-        val err = assertFailsWith<IllegalArgumentException> { s.indexes() }
-        assertTrue("cannot be UNIQUE" in (err.message ?: ""), err.message ?: "")
-    }
-
-    @Test
-    fun `vector index without an access method is rejected at build`() {
+    fun `vector index without an access method is a declaration problem`() {
         val s = object : EntSchema("noam", clientName = "noam") {
             override val id = EntId.long()
             val emb by postgresVector("emb", 4)
             val i = postgresVectorIndex("i", emb)
         }
-        EntSchema.resolveEdges(listOf(s))
-        val err = assertFailsWith<IllegalArgumentException> { s.indexes() }
-        assertTrue("requires an access method" in (err.message ?: ""), err.message ?: "")
+
+        val problem = s.findDeclarationProblems().single()
+
+        assertTrue("requires an access method" in problem, problem)
     }
 
     @Test
@@ -150,6 +139,8 @@ class PgVectorDslTest {
         }
         EntSchema.resolveEdges(listOf(s))
         val h = s.indexes().single()
+
+        assertEquals(emptyList(), s.findDeclarationProblems())
         assertEquals("hnsw", h.using)
         assertEquals(listOf("vector_cosine_ops"), h.opclasses)
         assertEquals(null, h.with)
@@ -165,35 +156,10 @@ class PgVectorDslTest {
         }
         EntSchema.resolveEdges(listOf(s))
         val v = s.indexes().single()
+
+        assertEquals(emptyList(), s.findDeclarationProblems())
         assertEquals("ivfflat", v.using)
         assertEquals(listOf("vector_l2_ops"), v.opclasses)
         assertEquals(mapOf("lists" to "100"), v.with)
-    }
-
-    @Test
-    fun `two vector indexes on one column with different metrics are both allowed`() {
-        // The dedup key mirrors the migration differ's index identity, so
-        // indexes that differ by operator class are distinct, not duplicates.
-        val s = object : EntSchema("multi", clientName = "multi") {
-            override val id = EntId.long()
-            val emb by postgresVector("emb", 4)
-            val cos = postgresVectorIndex("cos", emb).hnsw(VectorMetric.Cosine)
-            val l2 = postgresVectorIndex("l2", emb).hnsw(VectorMetric.L2)
-        }
-        EntSchema.resolveEdges(listOf(s))
-        assertEquals(2, s.indexes().size)
-    }
-
-    @Test
-    fun `two identical vector indexes on one column are still rejected as duplicates`() {
-        val s = object : EntSchema("dup", clientName = "dup") {
-            override val id = EntId.long()
-            val emb by postgresVector("emb", 4)
-            val a = postgresVectorIndex("a", emb).hnsw(VectorMetric.Cosine)
-            val b = postgresVectorIndex("b", emb).hnsw(VectorMetric.Cosine)
-        }
-        EntSchema.resolveEdges(listOf(s))
-        val err = assertFailsWith<IllegalArgumentException> { s.indexes() }
-        assertTrue("duplicate semantic indexes" in (err.message ?: ""), err.message ?: "")
     }
 }

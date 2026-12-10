@@ -11,7 +11,7 @@ internal object ThroughLinkJunctionNoSingleColumnUniqueIndexRule : SchemaValidat
         val reasons = mutableListOf<String>()
 
         for (junction in ThroughLinkJunction.findAll(schemas)) {
-            val indexes = junction.findIndexes() ?: continue
+            val indexes = junction.schema.indexes()
             val foreignKeyColumnNames = setOf(junction.sourceColumnName, junction.targetColumnName)
 
             val singleColumnUniqueIndex = indexes.firstOrNull {
