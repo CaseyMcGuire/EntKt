@@ -29,6 +29,11 @@ above it.
 
 ## Unreleased
 
+- **Rename the `belongsTo` parameter `column` to `columnName`** (`schema`)
+  Only callers that pass the foreign key column by name need a source change.
+  _Migration:_ replace `belongsTo<User>(column = "author_id")` with
+  `belongsTo<User>(columnName = "author_id")`.
+
 - **Resolve the edges of a list of schemas in one call** (`schema`)
   `EntSchema.resolveEdges(schemas)` takes the schemas and resolves every
   edge among them. The per-schema `schema.resolveEdges(registry)` is removed,

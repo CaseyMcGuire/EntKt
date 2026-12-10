@@ -131,7 +131,7 @@ class PostgresDdlTest {
         }
         class Problem : EntSchema("problems", clientName = "problems") {
             override val id = EntId.long()
-            val language by belongsTo<Language>(column = "problem_language_id")
+            val language by belongsTo<Language>(columnName = "problem_language_id")
             val fallbackLanguage by belongsTo<Language>("fallback_ref").nullable().uniqueIndex()
             val byLanguage by index("idx_problem_language", language.fk)
         }

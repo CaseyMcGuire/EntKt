@@ -345,26 +345,26 @@ abstract class EntSchema(
     // ── Edge builder methods ───────────────────────────────────────
 
     /**
-     * Declare a relationship stored in exactly [column]; no FK suffix is added.
+     * Declare a relationship whose foreign key column uses [columnName] exactly as written.
      * [constraintName] names its foreign key, which is `fk_<table>_<column>` when omitted.
      * It is used exactly as written, and may be any name PostgreSQL accepts for a constraint.
      */
     protected inline fun <reified Target : EntSchema> belongsTo(
-        column: String,
+        columnName: String,
         constraintName: String? = null,
-    ): BelongsToBuilder<Target> = belongsTo(column, Target::class, constraintName)
+    ): BelongsToBuilder<Target> = belongsTo(columnName, Target::class, constraintName)
 
     @PublishedApi
     internal fun <Target : EntSchema> belongsTo(
-        column: String,
+        columnName: String,
         target: KClass<Target>,
         constraintName: String? = null,
     ): BelongsToBuilder<Target> {
-        validateName(column, "FK column")
+        validateName(columnName, "FK column")
         if (constraintName != null) {
             validateConstraintName(constraintName)
         }
-        val builder = BelongsToBuilder<Target>(column, target, constraintName)
+        val builder = BelongsToBuilder<Target>(columnName, target, constraintName)
         builder.declarationOwner = this
         edgeBuilders.add(builder)
         return builder

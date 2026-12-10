@@ -14,7 +14,7 @@ class BelongsToColumnTest {
     fun `belongsTo stores the column verbatim regardless of suffix`() {
         class Record : EntSchema("records", clientName = "records") {
             override val id = EntId.long()
-            val problemLanguage by belongsTo<Target>(column = "problem_language_id")
+            val problemLanguage by belongsTo<Target>(columnName = "problem_language_id")
             val writer by belongsTo<Target>("legacy_writer_ref")
             val owner by belongsTo<Target>("owner")
             val unusual by belongsTo<Target>("legacy_id_id")

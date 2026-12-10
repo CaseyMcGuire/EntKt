@@ -388,7 +388,7 @@ class User : EntSchema("users", clientName = "users") {
 
 ### BelongsTo
 
-`belongsTo<Target>(column)` declares the FK-owning side. The string is the
+`belongsTo<Target>(columnName)` declares the FK-owning side. The string is the
 exact FK column name on the current entity; no `_id` suffix is added.
 These relationships are required by default; add `.nullable()` to make
 the FK nullable. An optional `constraintName` argument names the foreign
