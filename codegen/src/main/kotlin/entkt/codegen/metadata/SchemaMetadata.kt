@@ -69,30 +69,6 @@ internal fun idStrategyName(schema: EntSchema): String {
 }
 
 /**
- * Build a map from schema field name to physical column name for all
- * fields in [schema]. Used to resolve `.field(...)` edge references and
- * index columns to their actual database column names.
- */
-internal fun fieldColumnMap(schema: EntSchema): Map<String, String> =
-    schema.fields().associate { field -> field.name to field.columnName }
-
-/**
- * Like [fieldColumnMap] but also includes the id column and synthesized
- * edge FK columns. Used for index resolution, where indexes may target
- * the id or an edge FK column.
- */
-internal fun indexableColumnMap(schema: EntSchema): Map<String, String> {
-    val base = fieldColumnMap(schema).toMutableMap()
-    // Add the primary key column so an index can include it.
-    val idColumn = schema.id.fieldName
-    base[idColumn] = idColumn
-    for (fk in computeEdgeFks(schema)) {
-        base[fk.columnName] = fk.columnName
-    }
-    return base
-}
-
-/**
  * One column descriptor as it should appear in the generated
  * `EntitySchema.columns` list. Captured as a plain Kotlin record so
  * codegen can fold it into either the runtime [entkt.runtime.driver.ColumnMetadata]
@@ -394,12 +370,6 @@ internal fun entitySchemaCodeBlock(
             } ?: return@mapNotNull null
             EdgeEntry(edge.name, edge.target.tableName, join, edge.comment)
         }
-    val seenEdges = mutableSetOf<String>()
-    for (entry in edgeEntries) {
-        require(seenEdges.add(entry.name)) {
-            "Duplicate edge name '${entry.name}' — edge names must be unique per entity"
-        }
-    }
 
     val edgesLiteral = codeBlock {
         if (edgeEntries.isEmpty()) {
@@ -430,17 +400,13 @@ internal fun entitySchemaCodeBlock(
     }
 
     val schemaIndexes = schema.indexes()
-    val idxColMap = indexableColumnMap(schema)
     val indexesLiteral = codeBlock {
         if (schemaIndexes.isEmpty()) {
             add("emptyList()")
         } else {
             add("listOf(\n")
             for (idx in schemaIndexes) {
-                val fieldsLiteral = idx.fields.joinToString(", ") {
-                    val col = idxColMap.getValue(it)
-                    "\"$col\""
-                }
+                val fieldsLiteral = idx.fields.joinToString(", ") { columnName -> "\"$columnName\"" }
                 add(codeBlock {
                     add("  %T(columnNames = listOf($fieldsLiteral), isUnique = %L, name = %S", INDEX_METADATA, idx.unique, idx.name)
                     if (idx.where != null) add(", whereClause = %S", idx.where)

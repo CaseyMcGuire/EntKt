@@ -3,7 +3,6 @@ package entkt.codegen
 import entkt.codegen.metadata.EdgeJoin
 import entkt.codegen.metadata.columnMetadataFor
 import entkt.codegen.metadata.idStrategyName
-import entkt.codegen.metadata.indexableColumnMap
 import entkt.codegen.metadata.resolveEdgeJoin
 import entkt.codegen.metadata.resolveM2MEdgeJoin
 import entkt.codegen.metadata.requiredOneConstraintsFor
@@ -174,7 +173,6 @@ internal fun buildEntitySchema(schema: EntSchema): EntitySchema {
     val table = schema.tableName
     val columns = columnMetadataFor(schema)
     val schemaIndexes = schema.indexes()
-    val idxColMap = indexableColumnMap(schema)
 
     return EntitySchema(
         tableName = table,
@@ -198,7 +196,7 @@ internal fun buildEntitySchema(schema: EntSchema): EntitySchema {
         requiredOneConstraints = requiredOneConstraintsFor(schema),
         indexes = schemaIndexes.map { idx ->
             IndexMetadata(
-                columnNames = idx.fields.map { idxColMap.getValue(it) },
+                columnNames = idx.fields,
                 isUnique = idx.unique,
                 name = idx.name,
                 whereClause = idx.where,
@@ -219,10 +217,7 @@ private fun buildEdgeMap(schema: EntSchema): Map<String, EdgeMetadata> {
         } else {
             resolveEdgeJoin(edge, schema)
         } ?: continue
-        val existing = map.put(edge.name, buildEdgeMetadata(edge, join))
-        if (existing != null) {
-            error("Duplicate edge name '${edge.name}' — edge names must be unique per entity")
-        }
+        map[edge.name] = buildEdgeMetadata(edge, join)
     }
     return map
 }

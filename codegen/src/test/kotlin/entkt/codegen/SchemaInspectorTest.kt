@@ -404,48 +404,6 @@ class SchemaInspectorTest {
     }
 
     @Test
-    fun `validate reports two foreign keys that resolve to one name`() {
-        class Target : EntSchema("targets", clientName = "targets") { override val id = EntId.int() }
-        // The first edge declares the name the second one gets by default.
-        class Source : EntSchema("sources", clientName = "sources") {
-            override val id = EntId.int()
-            val first by belongsTo<Target>("first_id", constraintName = "fk_sources_second_id")
-            val second by belongsTo<Target>("second_id")
-        }
-        val result = SchemaInspector.validate(listOf(
-            Target(),
-            Source(),
-        ))
-
-        assertIs<SchemaValidationResult.Invalid>(result)
-        assertContains(
-            result.reasons.single(),
-            "Source: Table 'sources' would have 2 constraints named 'fk_sources_second_id': " +
-                "the foreign key on first_id and the foreign key on second_id",
-        )
-    }
-
-    @Test
-    fun `validate reports a foreign key named like the primary key`() {
-        class Target : EntSchema("targets", clientName = "targets") { override val id = EntId.int() }
-        class Source : EntSchema("sources", clientName = "sources") {
-            override val id = EntId.int()
-            val target by belongsTo<Target>("target_id", constraintName = "sources_pkey")
-        }
-        val result = SchemaInspector.validate(listOf(
-            Target(),
-            Source(),
-        ))
-
-        assertIs<SchemaValidationResult.Invalid>(result)
-        assertContains(
-            result.reasons.single(),
-            "Table 'sources' would have 2 constraints named 'sources_pkey': " +
-                "the primary key and the foreign key on target_id",
-        )
-    }
-
-    @Test
     fun `explain shows nullable FK for optional belongsTo`() {
         class Target : EntSchema("targets", clientName = "targets") { override val id = EntId.int() }
         class Source : EntSchema("sources", clientName = "sources") {

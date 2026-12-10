@@ -1,6 +1,5 @@
-package entkt.codegen
+package entkt.codegen.validation
 
-import entkt.codegen.validation.SchemaValidationResult
 import entkt.schema.EntId
 import entkt.schema.EntSchema
 import kotlin.test.Test
@@ -9,24 +8,21 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 import kotlin.test.fail
 
-/**
- * end-to-end coverage for generated-member collision checks's
- * generated-member-name collision detection. Exercises
- * `SchemaInspector.validate` over schemas that should and should
- * not produce a member-collision diagnostic.
- *
- * Negative-test pattern: schemas that today pass the existing
- * column-collision check but
- * trip the new member-collision check.
- */
-class MemberCollisionValidationTest {
+class MemberCollisionRuleTest {
 
-    private fun validate(vararg schemas: Pair<String, EntSchema>): List<String> {
-        val inputs = schemas.map { it.second }
-        return when (val result = SchemaInspector.validate(inputs)) {
-            SchemaValidationResult.Valid -> emptyList()
-            is SchemaValidationResult.Invalid -> result.reasons
+    /** The reasons the rule gives for each of [schemas], once their edges are resolved. */
+    private fun validate(vararg schemas: EntSchema): List<String> {
+        EntSchema.resolveEdges(schemas.toList())
+
+        val reasons = mutableListOf<String>()
+        for (schema in schemas) {
+            val result = MemberCollisionRule.validate(schema)
+            if (result is SchemaValidationResult.Invalid) {
+                reasons.addAll(result.reasons)
+            }
         }
+
+        return reasons
     }
 
     /**
@@ -63,7 +59,7 @@ class MemberCollisionValidationTest {
             val unsetName by bool("unset_name")
         }
 
-        val errors = validate("S" to S())
+        val errors = validate(S())
         assertCollision(errors, "SBeforeSaveState", "unsetName")
     }
 
@@ -79,7 +75,7 @@ class MemberCollisionValidationTest {
             val copy by string("copy")
         }
 
-        val errors = validate("S" to S())
+        val errors = validate(S())
         assertCollision(errors, "S", "copy")
         // Framework-member hint should be present since `copy`
         // is data-class synthesized.
@@ -101,7 +97,7 @@ class MemberCollisionValidationTest {
             val title by string("title")
         }
 
-        val errors = validate("S" to S())
+        val errors = validate(S())
         assertCollision(errors, "S", "component1")
     }
 
@@ -118,7 +114,7 @@ class MemberCollisionValidationTest {
             val edges by string("edges")
         }
 
-        val errors = validate("S" to S())
+        val errors = validate(S())
         assertCollision(errors, "S", "edges")
     }
     // A field whose generated name matches a generic mutation terminal
@@ -132,7 +128,7 @@ class MemberCollisionValidationTest {
             val saveAndLoad by bool("save_and_load")
         }
 
-        val errors = validate("S" to S())
+        val errors = validate(S())
         assertTrue(
             errors.none { it.contains("SUpdateDraft") && it.contains("'saveAndLoad'") },
             "saveAndLoad belongs to PendingUpdateMutation, not SUpdateDraft: ${errors.joinToString()}",
@@ -146,7 +142,7 @@ class MemberCollisionValidationTest {
             val dirtyFields by bool("dirty_fields")
         }
 
-        assertCollision(validate("S" to S()), "SUpdateDraft", "dirtyFields")
+        assertCollision(validate(S()), "SUpdateDraft", "dirtyFields")
     }
 
     @Test
@@ -156,7 +152,7 @@ class MemberCollisionValidationTest {
             val assignedFields by bool("assigned_fields")
         }
 
-        assertCollision(validate("S" to S()), "SCreateDraft", "assignedFields")
+        assertCollision(validate(S()), "SCreateDraft", "assignedFields")
     }
 
     // ──────────────────────────────────────────────────────────────
@@ -174,7 +170,7 @@ class MemberCollisionValidationTest {
             val fromRow by string("from_row")
         }
 
-        val errors = validate("S" to S())
+        val errors = validate(S())
         // The column ref `S.Companion.fromRow` (PROPERTY, from
         // the field) clashes with the fixed `S.Companion.fromRow()`
         // function. Manifest detects both on the `S.Companion`
@@ -195,7 +191,7 @@ class MemberCollisionValidationTest {
             val unsetName by bool("unset_name")
         }
 
-        val errors = validate("S" to S())
+        val errors = validate(S())
         val diag = errors.first { it.contains("SBeforeSaveState") && it.contains("'unsetName'") }
         assertTrue("Schema 'S'" in diag, "Diagnostic should name the schema: $diag")
         assertTrue("SBeforeSaveState" in diag, "Diagnostic should name the artifact: $diag")
@@ -227,8 +223,20 @@ class MemberCollisionValidationTest {
             val pendingEdges by string("pending_edges")
         }
 
-        val errors = validate("S" to S())
+        val errors = validate(S())
         assertCollision(errors, "SBeforeUpdateState", "pendingEdges")
+    }
+
+    @Test
+    fun `immutable field 'client' collides with the fixed beforeCreate client member`() {
+        // An immutable field is left out of the update states, so only the before-create state holds it.
+        class S : EntSchema("s", clientName = "ses") {
+            override val id = EntId.long()
+            val client by string("client").immutable()
+        }
+
+        val errors = validate(S())
+        assertCollision(errors, "SBeforeCreateState", "client")
     }
 
     // ──────────────────────────────────────────────────────────────
@@ -264,9 +272,9 @@ class MemberCollisionValidationTest {
     @Test
     fun `edge ref collides with implicit FK column ref on the companion`() {
         val errors = validate(
-            "CompanionAuthor" to CompanionAuthor(),
-            "CompanionReader" to CompanionReader(),
-            "CompanionPost" to CompanionPost(),
+            CompanionAuthor(),
+            CompanionReader(),
+            CompanionPost(),
         )
         assertCollision(errors, "CompanionPost.Companion", "authorId")
     }
@@ -333,8 +341,8 @@ class MemberCollisionValidationTest {
     @Test
     fun `edge declared 'copy' collides with the Edges data-class member`() {
         val errors = validate(
-            "EdgesCopyOwner" to EdgesCopyOwner(),
-            "EdgesCopyTarget" to EdgesCopyTarget(),
+            EdgesCopyOwner(),
+            EdgesCopyTarget(),
         )
         assertCollision(errors, "EdgesCopyOwner.Edges", "copy")
     }
@@ -342,8 +350,8 @@ class MemberCollisionValidationTest {
     @Test
     fun `edge whose traversal collides with a fixed query member is rejected`() {
         val errors = validate(
-            "QueryClashOwner" to QueryClashOwner(),
-            "QueryClashTarget" to QueryClashTarget(),
+            QueryClashOwner(),
+            QueryClashTarget(),
         )
         assertCollision(errors, "QueryClashOwnerQuery", "queryLimit")
     }
@@ -351,8 +359,8 @@ class MemberCollisionValidationTest {
     @Test
     fun `edge declared 'edges' is not rejected for a removed loadEdges helper`() {
         val errors = validate(
-            "LoadClashOwner" to LoadClashOwner(),
-            "LoadClashTarget" to LoadClashTarget(),
+            LoadClashOwner(),
+            LoadClashTarget(),
         )
         assertEquals(emptyList(), errors)
     }
@@ -363,7 +371,7 @@ class MemberCollisionValidationTest {
         // to the same signature, so generated mutation surfaces holding
         // both hit a platform declaration clash. Source names differ, so
         // only JVM-signature modelling catches it.
-        val errors = validate("IsPrefix" to IsPrefix())
+        val errors = validate(IsPrefix())
         assertCollision(errors, "IsPrefixCreateDraft", "setActive(…)")
     }
 
@@ -372,7 +380,7 @@ class MemberCollisionValidationTest {
         // The getters are `getActive()` and `isActive()` — distinct. Only
         // settable members share a signature, so an entity-only pair must
         // not be rejected.
-        val errors = validate("IsPrefixImmutable" to IsPrefixImmutable())
+        val errors = validate(IsPrefixImmutable())
         assertTrue(
             errors.none { "setActive" in it },
             "immutable is-prefix pair must not report a setter collision: $errors",
@@ -398,7 +406,7 @@ class MemberCollisionValidationTest {
             val author by belongsTo<Author>("author_id")
         }
 
-        val errors = validate("Author" to Author(), "Post" to Post())
+        val errors = validate(Author(), Post())
         assertEquals(emptyList(), errors)
     }
 }

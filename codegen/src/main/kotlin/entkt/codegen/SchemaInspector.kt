@@ -4,7 +4,6 @@ import entkt.codegen.metadata.columnMetadataFor
 import entkt.codegen.metadata.computeEdgeFks
 import entkt.codegen.metadata.findInverseEdge
 import entkt.codegen.metadata.idStrategyName
-import entkt.codegen.metadata.indexableColumnMap
 import entkt.codegen.query.indexHelperPathsByName
 import entkt.codegen.validation.SchemaValidationResult
 import entkt.codegen.validation.SchemaValidator
@@ -244,7 +243,6 @@ object SchemaInspector {
         junction.edges().first { it.name == storageName }.apiName
 
     private fun buildIndexes(schema: EntSchema): List<ExplainedIndex> {
-        val idxColMap = indexableColumnMap(schema)
         // Generated helper access paths keyed by raw (pre-normalization)
         // index name, so explain output can advertise the index-helper
         // surface. Empty for ineligible indexes.
@@ -252,7 +250,7 @@ object SchemaInspector {
         val explicit = schema.indexes().map { idx ->
             ExplainedIndex(
                 name = normalizeIdentifier(idx.name),
-                columns = idx.fields.map { idxColMap.getValue(it) },
+                columns = idx.fields,
                 unique = idx.unique,
                 where = idx.where,
                 helpers = helperPaths[idx.name] ?: emptyList(),
