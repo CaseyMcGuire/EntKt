@@ -346,8 +346,8 @@ abstract class EntSchema(
 
     /**
      * Declare a relationship whose foreign key column uses [columnName] exactly as written.
-     * [constraintName] names its foreign key, which is `fk_<table>_<column>` when omitted.
-     * It is used exactly as written, and may be any name PostgreSQL accepts for a constraint.
+     * [constraintName] overrides the default `fk_<table>_<column>`. For PostgreSQL, EntKt
+     * shortens constraint names longer than 63 UTF-8 bytes with a hash suffix.
      */
     protected inline fun <reified Target : EntSchema> belongsTo(
         columnName: String,
@@ -593,44 +593,13 @@ abstract class EntSchema(
     }
 
     /**
-     * Lists every declaration shape that cannot produce a stable
-     * generated API name.
-     *
-     * Binding itself happens in each builder's `provideDelegate` during
-     * construction, so by the time this runs each builder either carries
-     * a declaration name or never bound. Two things still need checking:
-     *
-     *  1. **Registered but unbound** — `val x = string("col")` builds and
-     *     registers a real field that names nothing. Walking [fieldBuilders] and
-     *     [edgeBuilders] catches it, including programmatic registration with no
-     *     property at all.
-     *
-     *  2. **Declared but never registered** — `val x by lazy { string("col") }`
-     *     never runs the builder during construction, so the field is
-     *     absent from [fieldBuilders] entirely and (1) cannot see it. Walking the
-     *     class's *declared properties* and looking for builder-typed ones
-     *     that never bound catches it. This reads declared return types
-     *     only; it never invokes a getter, so a computed getter cannot
-     *     register a field as a side effect of being inspected.
-     *
-     * The same property walk detects a declaration inherited from a
-     * superclass: it bound (so (1) passes) but has no property on the
-     * concrete class. Mixin-contributed fields look identical from the
-     * host's perspective, which is why binding records
-     * [FieldBuilder.declarationMixinClass] to tell them apart.
-     *
-     * This pass only sees the schema class. A mixin's own declarations
-     * are checked by [validateMixinBindings] while the mixin instance is
-     * still in hand — entkt does not retain mixin instances after
-     * `include(...)` returns, so by the time this runs a `by lazy` inside
-     * a mixin would have left nothing to notice.
-     *
-     * See `docs/02-schema.md#names`.
+     * A declaration written with `=` registers a builder without binding its property name.
+     * A declaration wrapped in `by lazy` can leave a property without a registered builder,
+     * so validation inspects both registered builders and the schema's Kotlin properties.
      */
     private fun findDeclarationBindingProblems(): List<String> {
         val schemaName = this::class.simpleName ?: "<anonymous>"
 
-        // (1) Registered builders that never bound to a property.
         val unbound = buildList {
             for (f in fieldBuilders) if (f.declarationName == null) add("field '${f.fieldName}'")
             for (e in edgeBuilders) if (e.declarationName == null) add("edge '${e.diagnosticName}'")
@@ -667,8 +636,6 @@ abstract class EntSchema(
         for (f in fieldBuilders) claim(f.declarationName!!, "field '${f.fieldName}'")
         for (e in edgeBuilders) claim(e.declarationName!!, "edge '${e.edgeName}'")
 
-        // (2) Builder-typed properties on the concrete class that never
-        // bound, and bound declarations with no property on this class.
         val declaredHere: Set<String> = this::class.declaredMemberProperties
             .asSequence()
             .filter { it.visibility == KVisibility.PUBLIC }
