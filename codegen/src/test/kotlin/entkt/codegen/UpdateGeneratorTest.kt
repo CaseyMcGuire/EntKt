@@ -556,10 +556,6 @@ class UpdateGeneratorTest {
         }
     }
 
-    // NOTE: The old test `updateDefault Now on non-INSTANT field is rejected` has been
-    // removed because the typed builder API now prevents this at compile time —
-    // updateDefaultNow() only exists on InstantFieldBuilder.
-
     // ---------- link-table M2M mutator generation ----------
 
     @Test

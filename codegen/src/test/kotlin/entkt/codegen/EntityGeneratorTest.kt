@@ -494,11 +494,6 @@ class EntityGeneratorTest {
         }
     }
 
-    // NOTE: The old test `index referencing nonexistent field fails at codegen time`
-    // has been removed because the typed-handles API uses FieldHandle references
-    // for indexes, which catches invalid field references at compile time rather
-    // than at codegen time.
-
     @Test
     fun `field colliding with synthesized edge FK column is rejected`() {
         val parent = CollisionParentSchema()

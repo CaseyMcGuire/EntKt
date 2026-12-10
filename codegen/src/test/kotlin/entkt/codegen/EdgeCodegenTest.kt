@@ -1157,11 +1157,6 @@ class EdgeCodegenTest {
         }
     }
 
-    // NOTE: The old test "bad ref value fails at codegen time" has been removed
-    // because the typed builder API's .inverse() now prevents bad ref values at
-    // compile time. The ref field on BelongsTo edges is set by the framework from
-    // the KProperty1 reference, so a bad ref is no longer possible.
-
     @Test
     fun `ambiguous ref aliases on target fail at codegen time`() {
         val user = AmbigUserSchema()
@@ -1721,11 +1716,6 @@ class EdgeCodegenTest {
     }
 
     // ---------- explicit .field() validation ----------
-
-    // NOTE: The old test "explicit field edge rejected when field does not exist"
-    // has been removed because the typed builder API now prevents this at compile
-    // time — .field(handle) takes a FieldHandle from the same schema, so referencing
-    // a nonexistent field is a compile error.
 
     @Test
     fun `explicit field edge rejected when field type mismatches target id`() {
