@@ -13,12 +13,7 @@ internal object IdentifierLengthRule : SchemaValidationRule.PerSchema {
     private const val MAX_IDENTIFIER_BYTES = 63
 
     override fun validate(schema: EntSchema): SchemaValidationResult {
-        val columnNames = try {
-            columnMetadataFor(schema).map { column -> column.name }
-        } catch (e: Exception) {
-            // ColumnMetadataRule reports why the columns cannot be resolved.
-            emptyList()
-        }
+        val columnNames = columnMetadataFor(schema).map { column -> column.name }
         val kindAndIdentifierPairs = listOf("table" to schema.tableName) + columnNames.map { columnName -> "column" to columnName }
         val reasons = mutableListOf<String>()
         for ((kind, identifier) in kindAndIdentifierPairs) {

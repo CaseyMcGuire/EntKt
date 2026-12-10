@@ -41,7 +41,6 @@ object SchemaValidator {
         ThroughLinkJunctionUniquePairIndexRule,
         ThroughLinkJunctionNoSingleColumnUniqueIndexRule,
         ThroughLinkJunctionSourceLeadingIndexRule,
-        ColumnMetadataRule,
         IdentifierLengthRule,
         EdgeJoinRule,
         IndexHelperRule,

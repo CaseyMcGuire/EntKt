@@ -97,6 +97,21 @@ class FieldTypeDslCompileTest {
     }
 
     @Test
+    fun `a field handle cannot be implemented outside entkt`() {
+        val result = compile(
+            """
+            object HandMadeHandle : FieldHandle<Long> {
+                override val fieldName = "owner_id"
+                override val fieldType = FieldType.LONG
+            }
+            """.trimIndent(),
+        )
+
+        assertEquals(KotlinCompilation.ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
+        assertTrue(result.messages.contains("sealed"), result.messages)
+    }
+
+    @Test
     fun `date does not expose clock based defaults`() {
         for (method in listOf("defaultNow", "updateDefaultNow")) {
             val result = compile(

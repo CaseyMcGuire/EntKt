@@ -66,8 +66,8 @@ internal object ThroughLinkJunctionNoWriteModifiersRule : SchemaValidationRule.A
                     )
                 }
 
-                // No check for a unique backing field: ColumnMetadataRule requires its edge to be
-                // unique too, and ThroughLinkJunctionNoUniqueEdgeRule rejects that.
+                // No check for a unique backing field: BackingFieldUniquenessRule requires its edge to
+                // be unique too, and ThroughLinkJunctionNoUniqueEdgeRule rejects that.
             }
         }
 

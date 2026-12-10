@@ -29,6 +29,15 @@ above it.
 
 ## Unreleased
 
+- **Seal `FieldHandle`** (`schema`)
+  `FieldHandle` is a sealed interface, so only entkt's own field builders
+  implement it. An edge's `.field(...)` therefore always names a field its
+  schema declares, and validation no longer has a check for one that does
+  not.
+  _Migration:_ code that implemented `FieldHandle` by hand declares the
+  field with the DSL, for example `val ownerId by long("owner_id")`, and
+  passes that to `.field(...)`.
+
 - **Report invalid field, edge and index definitions from validation** (`schema`, `codegen`)
   `EntSchema.fields()`, `edges()` and `indexes()`, and each builder's
   `build()`, no longer throw for a definition entkt cannot generate from:

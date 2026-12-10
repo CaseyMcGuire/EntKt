@@ -228,19 +228,9 @@ private data class ExplicitFieldEdge(
     val unique: Boolean,
 )
 
-/**
- * Look up a field by schema name on [schema], verify it exists, and
- * return its physical column name. Used by
- * edge join resolution so a typo in `.field(...)` fails early.
- */
-private fun resolveExplicitField(fieldName: String, schema: EntSchema, edgeName: String): String {
-    val colMap = fieldColumnMap(schema)
-    return colMap[fieldName]
-        ?: error(
-            "Edge '$edgeName' references .field(\"$fieldName\") but no field " +
-                "with that name exists on the schema",
-        )
-}
+/** The physical column of the field named [fieldName] on [schema]. */
+private fun resolveExplicitField(fieldName: String, schema: EntSchema): String =
+    fieldColumnMap(schema).getValue(fieldName)
 
 /**
  * Resolve [edge]'s join columns based on its [EdgeKind].
@@ -262,7 +252,7 @@ internal fun resolveEdgeJoin(
             // Owning side: the FK sits on this row.
             val fieldName = kind.field
             val fkColumn = if (fieldName != null) {
-                resolveExplicitField(fieldName, source, edge.name)
+                resolveExplicitField(fieldName, source)
             } else {
                 kind.column
             }
@@ -300,7 +290,7 @@ internal fun resolveEdgeJoin(
             }
             val inverseFieldName = inverseBt.field
             val fkColumn = if (inverseFieldName != null) {
-                resolveExplicitField(inverseFieldName, edge.target, inverse.name)
+                resolveExplicitField(inverseFieldName, edge.target)
             } else {
                 inverseBt.column
             }
@@ -347,7 +337,7 @@ internal fun resolveM2MEdgeJoin(
     val sourceBt = sourceEdge.kind as EdgeKind.BelongsTo
     val sourceFieldName = sourceBt.field
     val sourceFk = if (sourceFieldName != null) {
-        resolveExplicitField(sourceFieldName, junctionSchema, sourceEdge.name)
+        resolveExplicitField(sourceFieldName, junctionSchema)
     } else {
         sourceBt.column
     }
@@ -369,7 +359,7 @@ internal fun resolveM2MEdgeJoin(
     val targetBt = targetEdge.kind as EdgeKind.BelongsTo
     val targetFieldName = targetBt.field
     val targetFk = if (targetFieldName != null) {
-        resolveExplicitField(targetFieldName, junctionSchema, targetEdge.name)
+        resolveExplicitField(targetFieldName, junctionSchema)
     } else {
         targetBt.column
     }

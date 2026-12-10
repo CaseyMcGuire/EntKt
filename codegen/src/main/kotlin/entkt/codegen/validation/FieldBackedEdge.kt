@@ -33,8 +33,7 @@ internal class FieldBackedEdge(
                 }
 
                 val backingFieldName = kind.field ?: continue
-                // ColumnMetadataRule reports an edge that names a field the schema does not declare.
-                val backingField = fieldNameToField[backingFieldName] ?: continue
+                val backingField = fieldNameToField.getValue(backingFieldName)
 
                 fieldBackedEdges.add(FieldBackedEdge(edge, kind, backingField))
             }

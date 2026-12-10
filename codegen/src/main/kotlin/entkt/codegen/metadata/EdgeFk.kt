@@ -108,22 +108,12 @@ fun computeEdgeFks(schema: EntSchema): List<EdgeFk> {
             val targetName = edge.target.entityName
             val backingColumn = belongsTo.field
             if (backingColumn != null) {
-                val backingField = fieldsByName[backingColumn]
-                // A field-backed FK takes its generated API name from the
-                // backing field's Kotlin declaration, never from the
-                // column. There is no fallback: validation guarantees
-                // every registered field carries a declaration name, so a
-                // missing backing field here means the edge references a
-                // column no field declares.
-                val fkPropertyName = backingField?.apiName
-                    ?: error(
-                        "Edge '${edge.apiName}' (storage '${edge.name}'): .field(...) references column '$backingColumn', " +
-                            "which no field on this schema declares.",
-                    )
+                val backingField = fieldsByName.getValue(backingColumn)
                 EdgeFk(
                     edgeName = edge.name,
                     edgeApiName = edge.apiName,
-                    propertyName = fkPropertyName,
+                    // A field-backed FK takes its API name from the backing field's declaration.
+                    propertyName = backingField.apiName,
                     columnName = backingColumn,
                     targetName = targetName,
                     targetTable = edge.target.tableName,
@@ -134,10 +124,10 @@ fun computeEdgeFks(schema: EntSchema): List<EdgeFk> {
                     onUpdate = belongsTo.onUpdate,
                     constraintName = belongsTo.constraintName,
                     isFieldBacked = true,
-                    default = backingField?.default,
-                    immutable = belongsTo.immutable || backingField?.immutable == true,
-                    sensitive = backingField?.sensitive == true,
-                    comment = backingField?.comment ?: edge.comment,
+                    default = backingField.default,
+                    immutable = belongsTo.immutable || backingField.immutable,
+                    sensitive = backingField.sensitive,
+                    comment = backingField.comment ?: edge.comment,
                 )
             } else {
                 EdgeFk(

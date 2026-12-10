@@ -21,7 +21,9 @@ interface IndexableColumn {
  *
  * The type parameter [T] carries the field's value type so that
  * codegen-time validation can verify FK type compatibility.
+ *
+ * Sealed, so every handle is a field that a schema declared.
  */
-interface FieldHandle<out T> : IndexableColumn {
+sealed interface FieldHandle<out T> : IndexableColumn {
     val fieldType: FieldType
 }
