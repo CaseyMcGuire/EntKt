@@ -388,37 +388,7 @@ private fun resolveEdges(vararg schemas: EntSchema) {
     schemas.forEach { it.resolveEdges(registry) }
 }
 
-// ---------- Test schemas for M2M orientation / alias rules ----------
-
-private class M2MUser : EntSchema("m2m_users", clientName = "m2MUsers") {
-    override val id = EntId.long()
-}
-private class M2MGroup : EntSchema("m2m_groups", clientName = "m2MGroups") {
-    override val id = EntId.long()
-}
-private class M2MMembership : EntSchema("m2m_memberships", clientName = "m2MMemberships") {
-    override val id = EntId.long()
-    val user by belongsTo<M2MUser>("user_id")
-    val group by belongsTo<M2MGroup>("group_id")
-}
-
-// Same-orientation alias: two manyToMany declarations on the same
-// schema with identical (junction, sourceEdge, targetEdge) keys.
-private class M2MAliasGroup : EntSchema("alias_groups", clientName = "m2MAliasGroups") {
-    override val id = EntId.long()
-    val members by manyToMany<M2MAliasUser>()
-        .throughEntity<M2MAliasMembership>(M2MAliasMembership::group, M2MAliasMembership::user)
-    val users by manyToMany<M2MAliasUser>()
-        .throughEntity<M2MAliasMembership>(M2MAliasMembership::group, M2MAliasMembership::user)
-}
-private class M2MAliasUser : EntSchema("alias_users", clientName = "m2MAliasUsers") {
-    override val id = EntId.long()
-}
-private class M2MAliasMembership : EntSchema("alias_memberships", clientName = "m2MAliasMemberships") {
-    override val id = EntId.long()
-    val user by belongsTo<M2MAliasUser>("user_id")
-    val group by belongsTo<M2MAliasGroup>("group_id")
-}
+// ---------- Test schemas for M2M shapes that generate ----------
 
 // Cross-schema pair-swap with throughEntity is allowed (this is the
 // canonical bidirectional traversal pattern).
@@ -471,61 +441,6 @@ private class LinkMembership : EntSchema("link_memberships", clientName = "linkM
     val group by belongsTo<LinkGroup>("group_id").onDelete(OnDelete.CASCADE)
     val byUserGroup = index("idx_link_memberships_user_group", user.fk, group.fk).unique()
     val byGroupUser = index("idx_link_memberships_group_user", group.fk, user.fk)
-}
-
-// Two same-orientation throughLink aliases over one junction are rejected
-// (two declarations must be pair-swapped, not the same direction).
-private class SameOrientGroup : EntSchema("same_orient_groups", clientName = "sameOrientGroups") {
-    override val id = EntId.long()
-}
-private class SameOrientMembership : EntSchema("same_orient_memberships", clientName = "sameOrientMemberships") {
-    override val id = EntId.long()
-    val user by belongsTo<SameOrientUser>("user_id").onDelete(OnDelete.CASCADE)
-    val group by belongsTo<SameOrientGroup>("group_id").onDelete(OnDelete.CASCADE)
-    val byUserGroup = index("idx_same_orient_user_group", user.fk, group.fk).unique()
-}
-private class SameOrientUser : EntSchema("same_orient_users", clientName = "sameOrientUsers") {
-    override val id = EntId.long()
-    val groups by manyToMany<SameOrientGroup>()
-        .throughLink<SameOrientMembership>(SameOrientMembership::user, SameOrientMembership::group)
-    val groupsAlias by manyToMany<SameOrientGroup>()
-        .throughLink<SameOrientMembership>(SameOrientMembership::user, SameOrientMembership::group)
-}
-
-// Mixed mode (one side throughLink, the other throughEntity) over the
-// same canonical identity is rejected.
-private class MixedLinkUser : EntSchema("mixed_users", clientName = "mixedLinkUsers") {
-    override val id = EntId.long()
-    val groups by manyToMany<MixedLinkGroup>()
-        .throughLink<MixedLinkMembership>(MixedLinkMembership::user, MixedLinkMembership::group)
-}
-private class MixedLinkGroup : EntSchema("mixed_groups", clientName = "mixedLinkGroups") {
-    override val id = EntId.long()
-    val users by manyToMany<MixedLinkUser>()
-        .throughEntity<MixedLinkMembership>(MixedLinkMembership::group, MixedLinkMembership::user)
-}
-private class MixedLinkMembership : EntSchema("mixed_memberships", clientName = "mixedLinkMemberships") {
-    override val id = EntId.long()
-    val user by belongsTo<MixedLinkUser>("user_id")
-    val group by belongsTo<MixedLinkGroup>("group_id")
-}
-
-// One pair declared twice in the same direction with two write models, so it breaks both
-// many-to-many rules at once.
-private class TwoProblemUser : EntSchema("two_problem_users", clientName = "twoProblemUsers") {
-    override val id = EntId.long()
-    val groups by manyToMany<TwoProblemGroup>()
-        .throughLink<TwoProblemMembership>(TwoProblemMembership::user, TwoProblemMembership::group)
-    val groupsAlias by manyToMany<TwoProblemGroup>()
-        .throughEntity<TwoProblemMembership>(TwoProblemMembership::user, TwoProblemMembership::group)
-}
-private class TwoProblemGroup : EntSchema("two_problem_groups", clientName = "twoProblemGroups") {
-    override val id = EntId.long()
-}
-private class TwoProblemMembership : EntSchema("two_problem_memberships", clientName = "twoProblemMemberships") {
-    override val id = EntId.long()
-    val user by belongsTo<TwoProblemUser>("user_id")
-    val group by belongsTo<TwoProblemGroup>("group_id")
 }
 
 // Multi-relationship junction (distinct canonical identities) is
@@ -1480,21 +1395,8 @@ class EdgeCodegenTest {
         }
     }
 
-    // ---------- M2M orientation / alias rules ----------
-
-    @Test
-    fun `same-orientation alias throughEntity declarations on one schema are rejected`() {
-        val err = assertFailsWith<IllegalStateException> {
-            EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(listOf(
-                M2MAliasGroup(),
-                M2MAliasUser(),
-                M2MAliasMembership(),
-            ))
-        }
-        assertContains(err.message!!, "Same-orientation alias")
-        assertContains(err.message!!, "AliasGroup.members")
-        assertContains(err.message!!, "AliasGroup.users")
-    }
+    // ---------- M2M shapes that generate ----------
+    // The two many-to-many rules have their own test classes in entkt.codegen.validation.
 
     @Test
     fun `cross-schema pair-swapped throughEntity is allowed`() {
@@ -1527,45 +1429,6 @@ class EdgeCodegenTest {
             LinkGroup(),
             LinkMembership(),
         ))
-    }
-
-    @Test
-    fun `same-orientation throughLink aliases are rejected`() {
-        val err = assertFailsWith<IllegalStateException> {
-            EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(listOf(
-                SameOrientUser(),
-                SameOrientGroup(),
-                SameOrientMembership(),
-            ))
-        }
-        assertContains(err.message!!, "Same-orientation alias")
-    }
-
-    @Test
-    fun `mixed throughLink and throughEntity on same canonical identity is rejected`() {
-        val err = assertFailsWith<IllegalStateException> {
-            EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(listOf(
-                MixedLinkUser(),
-                MixedLinkGroup(),
-                MixedLinkMembership(),
-            ))
-        }
-        assertContains(err.message!!, "Mixed M2M write models")
-        assertContains(err.message!!, "throughLink")
-        assertContains(err.message!!, "throughEntity")
-    }
-
-    @Test
-    fun `mixed write models in one orientation report both problems`() {
-        val err = assertFailsWith<IllegalStateException> {
-            EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(listOf(
-                TwoProblemUser(),
-                TwoProblemGroup(),
-                TwoProblemMembership(),
-            ))
-        }
-        assertContains(err.message!!, "Mixed M2M write models")
-        assertContains(err.message!!, "Same-orientation alias")
     }
 
     @Test
