@@ -13,7 +13,6 @@ import com.squareup.kotlinpoet.PropertySpec
 import com.squareup.kotlinpoet.TypeName
 import com.squareup.kotlinpoet.TypeSpec
 import com.squareup.kotlinpoet.UNIT
-import com.squareup.kotlinpoet.asClassName
 import entkt.codegen.columnName
 import entkt.codegen.entityName
 import entkt.codegen.kotlinpoet.annotation

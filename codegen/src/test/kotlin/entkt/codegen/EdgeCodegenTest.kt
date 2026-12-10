@@ -9,13 +9,10 @@ import entkt.codegen.mutation.MutationGenerator
 import entkt.codegen.mutation.UpdateGenerator
 import entkt.codegen.query.QueryGenerator
 import entkt.codegen.query.QueryScopeGenerator
-import entkt.schema.Edge
 import entkt.schema.EntId
 import entkt.schema.EntSchema
 import entkt.schema.OnDelete
 import entkt.schema.OnUpdate
-import java.util.UUID
-import kotlin.reflect.KClass
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
