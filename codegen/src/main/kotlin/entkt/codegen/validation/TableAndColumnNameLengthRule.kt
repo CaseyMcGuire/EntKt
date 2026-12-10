@@ -8,7 +8,7 @@ import entkt.schema.EntSchema
  * Only table and column names are checked: index and constraint names are shortened by
  * normalizeIdentifier, but a truncated table or column name never matches its declaration again.
  */
-internal object IdentifierLengthRule : SchemaValidationRule.PerSchema {
+internal object TableAndColumnNameLengthRule : SchemaValidationRule.PerSchema {
     /** PostgreSQL NAMEDATALEN - 1: identifiers beyond this are silently truncated. */
     private const val MAX_IDENTIFIER_BYTES = 63
 
@@ -20,8 +20,8 @@ internal object IdentifierLengthRule : SchemaValidationRule.PerSchema {
             val byteCount = identifier.toByteArray(Charsets.UTF_8).size
             if (byteCount > MAX_IDENTIFIER_BYTES) {
                 reasons.add(
-                    "${schema.entityName}: $kind name '$identifier' is $byteCount bytes, but PostgreSQL silently " +
-                        "truncates identifiers longer than $MAX_IDENTIFIER_BYTES bytes (quoted or not). " +
+                    "Schema '${schema.entityName}': $kind name '$identifier' is $byteCount bytes, but PostgreSQL " +
+                        "silently truncates identifiers longer than $MAX_IDENTIFIER_BYTES bytes (quoted or not). " +
                         "The truncated name would permanently desynchronize the migration differ from " +
                         "the database — shorten the name.",
                 )

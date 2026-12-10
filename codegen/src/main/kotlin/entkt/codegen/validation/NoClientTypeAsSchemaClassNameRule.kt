@@ -3,7 +3,7 @@ package entkt.codegen.validation
 import entkt.codegen.entityName
 import entkt.schema.EntSchema
 
-internal object ReservedClientTypeNameRule : SchemaValidationRule.PerSchema {
+internal object NoClientTypeAsSchemaClassNameRule : SchemaValidationRule.PerSchema {
     /** The generated client file declares these types, so a schema class cannot use their names. */
     private val RESERVED_CLIENT_TYPE_NAMES = setOf("EntTransactionClient", "EntClientScope")
 

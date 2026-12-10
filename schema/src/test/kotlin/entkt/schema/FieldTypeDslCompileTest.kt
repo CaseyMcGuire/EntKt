@@ -144,6 +144,23 @@ class FieldTypeDslCompileTest {
     }
 
     @Test
+    fun `an edge builder cannot be extended outside entkt`() {
+        val result = compile(
+            """
+            import kotlin.reflect.KClass
+
+            class HandMadeEdge : EdgeBuilderBase() {
+                override fun resolve(classToSchema: Map<KClass<out EntSchema>, EntSchema>) {}
+                override fun build(): Edge = error("never built")
+            }
+            """.trimIndent(),
+        )
+
+        assertEquals(KotlinCompilation.ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
+        assertTrue(result.messages.contains("sealed"), result.messages)
+    }
+
+    @Test
     fun `date does not expose clock based defaults`() {
         for (method in listOf("defaultNow", "updateDefaultNow")) {
             val result = compile(

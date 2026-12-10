@@ -8,7 +8,7 @@ import entkt.schema.EntSchema
  * PostgreSQL keeps tables and indexes in one namespace, so an index name can collide with a
  * table name or with an index on another table.
  */
-internal object RelationNameRule : SchemaValidationRule.AcrossSchemas {
+internal object UniqueIndexNameRule : SchemaValidationRule.AcrossSchemas {
     override fun validate(schemas: List<EntSchema>): SchemaValidationResult {
         val reasons = mutableListOf<String>()
         val relationOwners = mutableMapOf<String, String>()

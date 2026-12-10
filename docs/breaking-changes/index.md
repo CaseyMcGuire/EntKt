@@ -29,16 +29,22 @@ above it.
 
 ## Unreleased
 
-- **Seal the edge handle interfaces** (`schema`)
+- **Name the schema the same way in two validation reasons** (`codegen`)
+  A constraint name that two constraints share, and a table or column name
+  over 63 bytes, were reported as `Post: ...`. Both now start
+  `Schema 'Post': ...`, like the reasons around them.
+  _Migration:_ code that matches either reason on its start matches the new
+  one.
+
+- **Seal the edge handle interfaces and `EdgeBuilderBase`** (`schema`)
   `BelongsToHandle`, `HasManyHandle`, `HasOneHandle` and `ManyToManyHandle`
-  are sealed interfaces, so a property given to `.inverse(...)`,
-  `throughLink(...)` or `throughEntity(...)` always holds an edge that entkt
-  built. Edge resolution no longer has checks for a handle written by hand.
-  A class that extends `EdgeBuilderBase` outside entkt no longer compiles
-  either, because the class gained an internal abstract member.
-  _Migration:_ code that implemented a handle by hand declares the edge with
-  the DSL, for example `val posts by hasMany<Post>()`, and passes that
-  property.
+  are sealed interfaces, and `EdgeBuilderBase` is a sealed class, so a
+  property given to `.inverse(...)`, `throughLink(...)` or
+  `throughEntity(...)` always holds an edge that entkt built. Edge
+  resolution no longer has checks for a handle written by hand.
+  _Migration:_ code that implemented a handle or extended `EdgeBuilderBase`
+  by hand declares the edge with the DSL, for example
+  `val posts by hasMany<Post>()`, and passes that property.
 
 - **Report edges that cannot be resolved from validation** (`schema`, `codegen`)
   `EntSchema.resolveEdges(schemas)` no longer checks what it resolves. The
@@ -52,7 +58,8 @@ above it.
   disagrees with the `belongsTo` about `.uniqueIndex()`, junction edges that
   target the wrong schemas, and one junction edge named as both source and
   target. The reasons keep their wording and gain a `Schema '<name>':`
-  prefix, except that one junction edge named twice is reported as
+  prefix, with two exceptions: a target or junction that is missing reads
+  "is not among the schemas", and one junction edge named twice reads
   "resolved to the same junction edge". `EdgeBuilderBase.resolve` takes
   only the map of class to schema.
   _Migration:_ code that called `resolveEdges` to check a set of schemas

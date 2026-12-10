@@ -7,7 +7,7 @@ import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 
-class RelationNameRuleTest {
+class UniqueIndexNameRuleTest {
 
     private class User : EntSchema("users", clientName = "users") {
         override val id = EntId.int()
@@ -39,14 +39,14 @@ class RelationNameRuleTest {
 
     @Test
     fun `index names that no other table or index uses are valid`() {
-        val result = RelationNameRule.validate(listOf(User(), Member(), Org("idx_orgs_name")))
+        val result = UniqueIndexNameRule.validate(listOf(User(), Member(), Org("idx_orgs_name")))
 
         assertEquals(SchemaValidationResult.Valid, result)
     }
 
     @Test
     fun `an index named like a table is reported`() {
-        val result = RelationNameRule.validate(listOf(User(), Org("users")))
+        val result = UniqueIndexNameRule.validate(listOf(User(), Org("users")))
 
         assertIs<SchemaValidationResult.Invalid>(result)
         assertContains(
@@ -57,7 +57,7 @@ class RelationNameRuleTest {
 
     @Test
     fun `an index named like an index on another table is reported`() {
-        val result = RelationNameRule.validate(listOf(User(), Org("idx_users_email")))
+        val result = UniqueIndexNameRule.validate(listOf(User(), Org("idx_users_email")))
 
         assertIs<SchemaValidationResult.Invalid>(result)
         assertContains(
@@ -68,7 +68,7 @@ class RelationNameRuleTest {
 
     @Test
     fun `two indexes on one table with the same name are reported`() {
-        val result = RelationNameRule.validate(listOf(Team("idx_teams", "idx_teams")))
+        val result = UniqueIndexNameRule.validate(listOf(Team("idx_teams", "idx_teams")))
 
         assertIs<SchemaValidationResult.Invalid>(result)
         assertContains(
@@ -79,7 +79,7 @@ class RelationNameRuleTest {
 
     @Test
     fun `an index named like a synthesized unique index is reported`() {
-        val result = RelationNameRule.validate(listOf(Member(), Org("idx_members_email_unique")))
+        val result = UniqueIndexNameRule.validate(listOf(Member(), Org("idx_members_email_unique")))
 
         assertIs<SchemaValidationResult.Invalid>(result)
         assertContains(

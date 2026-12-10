@@ -7,7 +7,7 @@ import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 
-class ReservedClientNameRuleTest {
+class NoClientMemberAsClientNameRuleTest {
 
     /** A schema whose client name a test chooses. */
     private class Vehicle(clientName: String) : EntSchema("vehicles", clientName = clientName) {
@@ -16,14 +16,14 @@ class ReservedClientNameRuleTest {
 
     @Test
     fun `a client name the generated client does not use is valid`() {
-        val result = ReservedClientNameRule.validate(Vehicle(clientName = "vehicles"))
+        val result = NoClientMemberAsClientNameRule.validate(Vehicle(clientName = "vehicles"))
 
         assertEquals(SchemaValidationResult.Valid, result)
     }
 
     @Test
     fun `a client name that is a member of the generated client is reported`() {
-        val result = ReservedClientNameRule.validate(Vehicle(clientName = "driver"))
+        val result = NoClientMemberAsClientNameRule.validate(Vehicle(clientName = "driver"))
 
         assertIs<SchemaValidationResult.Invalid>(result)
         assertContains(

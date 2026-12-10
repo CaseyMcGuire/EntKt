@@ -7,7 +7,7 @@ import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 
-class ShadowedKotlinNameRuleTest {
+class NoKotlinTypeAsSchemaClassNameRuleTest {
 
     // These classes are named after Kotlin declarations that generated sources write without an
     // import. They are legal here; the shadowing only bites inside the generated package. Nothing
@@ -31,7 +31,7 @@ class ShadowedKotlinNameRuleTest {
 
     @Test
     fun `an ordinary schema class name is valid`() {
-        val result = ShadowedKotlinNameRule.validate(Plain())
+        val result = NoKotlinTypeAsSchemaClassNameRule.validate(Plain())
 
         assertEquals(SchemaValidationResult.Valid, result)
     }
@@ -39,7 +39,7 @@ class ShadowedKotlinNameRuleTest {
     @Test
     fun `a schema class named after a Kotlin declaration is reported`() {
         for (schema in listOf(Int(), MutableSet(), Regex())) {
-            val result = ShadowedKotlinNameRule.validate(schema)
+            val result = NoKotlinTypeAsSchemaClassNameRule.validate(schema)
 
             assertIs<SchemaValidationResult.Invalid>(result)
             val reason = result.reasons.single()

@@ -4,7 +4,8 @@ import kotlin.reflect.KClass
 import kotlin.reflect.KProperty
 import kotlin.reflect.KProperty1
 
-abstract class EdgeBuilderBase(private val storageName: String? = null) {
+/** Sealed, so every edge builder is one of entkt's own. */
+sealed class EdgeBuilderBase(private val storageName: String? = null) {
     /** Relationship identifier, taken verbatim from its delegated Kotlin property. */
     val edgeName: String
         get() = checkNotNull(declarationName) { "Edge must be bound to a Kotlin property with `by`" }
@@ -81,7 +82,7 @@ abstract class EdgeBuilderBase(private val storageName: String? = null) {
         }
 
         return "Schema '$schemaName': edge '$diagnosticName': $role schema ${schemaClass.simpleName} " +
-            "not found in registry"
+            "is not among the schemas"
     }
 
     /**

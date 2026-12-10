@@ -162,7 +162,7 @@ class SchemaInspectorTest {
     fun `validate reports an edge whose target is not among the schemas`() {
         val result = SchemaInspector.validate(listOf(InspPost()))
         assertIs<SchemaValidationResult.Invalid>(result)
-        assertContains(result.reasons.single(), "target schema InspAuthor not found in registry")
+        assertContains(result.reasons.single(), "target schema InspAuthor is not among the schemas")
     }
 
     @Test

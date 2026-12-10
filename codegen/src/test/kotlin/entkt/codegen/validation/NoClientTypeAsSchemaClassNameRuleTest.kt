@@ -7,7 +7,7 @@ import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 
-class ReservedClientTypeNameRuleTest {
+class NoClientTypeAsSchemaClassNameRuleTest {
 
     private class Ledger : EntSchema("ledgers", clientName = "ledgers") {
         override val id = EntId.int()
@@ -23,14 +23,14 @@ class ReservedClientTypeNameRuleTest {
 
     @Test
     fun `a schema class with an ordinary name is valid`() {
-        val result = ReservedClientTypeNameRule.validate(Ledger())
+        val result = NoClientTypeAsSchemaClassNameRule.validate(Ledger())
 
         assertEquals(SchemaValidationResult.Valid, result)
     }
 
     @Test
     fun `a schema class named EntTransactionClient is reported`() {
-        val result = ReservedClientTypeNameRule.validate(EntTransactionClient())
+        val result = NoClientTypeAsSchemaClassNameRule.validate(EntTransactionClient())
 
         assertIs<SchemaValidationResult.Invalid>(result)
         assertContains(
@@ -41,7 +41,7 @@ class ReservedClientTypeNameRuleTest {
 
     @Test
     fun `a schema class named EntClientScope is reported`() {
-        val result = ReservedClientTypeNameRule.validate(EntClientScope())
+        val result = NoClientTypeAsSchemaClassNameRule.validate(EntClientScope())
 
         assertIs<SchemaValidationResult.Invalid>(result)
         assertContains(

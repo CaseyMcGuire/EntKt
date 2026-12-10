@@ -7,7 +7,7 @@ import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 
-class ConstraintNameRuleTest {
+class UniqueConstraintNameRuleTest {
 
     private class Target : EntSchema("targets", clientName = "targets") {
         override val id = EntId.int()
@@ -34,7 +34,7 @@ class ConstraintNameRuleTest {
         assertIs<SchemaValidationResult.Invalid>(result)
         assertContains(
             result.reasons.single(),
-            "Source: Table 'sources' would have 2 constraints named 'fk_sources_second_id': " +
+            "Schema 'Source': Table 'sources' would have 2 constraints named 'fk_sources_second_id': " +
                 "the foreign key on first_id and the foreign key on second_id",
         )
     }
@@ -46,7 +46,7 @@ class ConstraintNameRuleTest {
         assertIs<SchemaValidationResult.Invalid>(result)
         assertContains(
             result.reasons.single(),
-            "Table 'sources' would have 2 constraints named 'sources_pkey': " +
+            "Schema 'Source': Table 'sources' would have 2 constraints named 'sources_pkey': " +
                 "the primary key and the foreign key on first_id",
         )
     }
@@ -54,6 +54,6 @@ class ConstraintNameRuleTest {
     private fun validate(source: Source): SchemaValidationResult {
         EntSchema.resolveEdges(listOf(Target(), source))
 
-        return ConstraintNameRule.validate(source)
+        return UniqueConstraintNameRule.validate(source)
     }
 }

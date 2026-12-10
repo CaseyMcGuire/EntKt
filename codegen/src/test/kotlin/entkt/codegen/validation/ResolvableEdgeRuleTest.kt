@@ -32,7 +32,7 @@ class ResolvableEdgeRuleTest {
         assertIs<SchemaValidationResult.Invalid>(result)
         assertContains(
             result.reasons.single(),
-            "Schema 'Post': edge 'author': target schema User not found in registry",
+            "Schema 'Post': edge 'author': target schema User is not among the schemas",
         )
     }
 }

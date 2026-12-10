@@ -111,14 +111,17 @@ class EdgeResolutionProblemsTest {
     fun `a belongsTo target that is not among the schemas is reported`() {
         val problems = EntSchema.findEdgeResolutionProblems(listOf(Article()))
 
-        assertEquals(listOf("Schema 'Article': edge 'author': target schema Author not found in registry"), problems)
+        assertEquals(listOf("Schema 'Article': edge 'author': target schema Author is not among the schemas"), problems)
     }
 
     @Test
     fun `a hasMany target that is not among the schemas is reported`() {
         val problems = EntSchema.findEdgeResolutionProblems(listOf(Author(), Biography(), Topic(), AuthorTopic()))
 
-        assertEquals(listOf("Schema 'Author': edge 'articles': target schema Article not found in registry"), problems)
+        assertEquals(
+            listOf("Schema 'Author': edge 'articles': target schema Article is not among the schemas"),
+            problems,
+        )
     }
 
     @Test
@@ -126,7 +129,7 @@ class EdgeResolutionProblemsTest {
         val problems = EntSchema.findEdgeResolutionProblems(listOf(Author(), Article(), Topic(), AuthorTopic()))
 
         assertEquals(
-            listOf("Schema 'Author': edge 'biography': target schema Biography not found in registry"),
+            listOf("Schema 'Author': edge 'biography': target schema Biography is not among the schemas"),
             problems,
         )
     }
@@ -137,8 +140,8 @@ class EdgeResolutionProblemsTest {
 
         assertEquals(
             listOf(
-                "Schema 'Author': edge 'topics': target schema Topic not found in registry",
-                "Schema 'AuthorTopic': edge 'topic': target schema Topic not found in registry",
+                "Schema 'Author': edge 'topics': target schema Topic is not among the schemas",
+                "Schema 'AuthorTopic': edge 'topic': target schema Topic is not among the schemas",
             ),
             problems,
         )
@@ -149,7 +152,7 @@ class EdgeResolutionProblemsTest {
         val problems = EntSchema.findEdgeResolutionProblems(listOf(Author(), Article(), Biography(), Topic()))
 
         assertEquals(
-            listOf("Schema 'Author': edge 'topics': junction schema AuthorTopic not found in registry"),
+            listOf("Schema 'Author': edge 'topics': junction schema AuthorTopic is not among the schemas"),
             problems,
         )
     }
@@ -247,10 +250,10 @@ class EdgeResolutionProblemsTest {
 
         assertEquals(
             listOf(
-                "Schema 'Article': edge 'author': target schema Author not found in registry",
-                "Schema 'Biography': edge 'author': target schema Author not found in registry",
-                "Schema 'AuthorTopic': edge 'author': target schema Author not found in registry",
-                "Schema 'AuthorTopic': edge 'topic': target schema Topic not found in registry",
+                "Schema 'Article': edge 'author': target schema Author is not among the schemas",
+                "Schema 'Biography': edge 'author': target schema Author is not among the schemas",
+                "Schema 'AuthorTopic': edge 'author': target schema Author is not among the schemas",
+                "Schema 'AuthorTopic': edge 'topic': target schema Topic is not among the schemas",
             ),
             problems,
         )

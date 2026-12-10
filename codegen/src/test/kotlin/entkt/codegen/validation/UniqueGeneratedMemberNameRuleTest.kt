@@ -8,7 +8,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 import kotlin.test.fail
 
-class MemberCollisionRuleTest {
+class UniqueGeneratedMemberNameRuleTest {
 
     /** The reasons the rule gives for each of [schemas], once their edges are resolved. */
     private fun validate(vararg schemas: EntSchema): List<String> {
@@ -16,7 +16,7 @@ class MemberCollisionRuleTest {
 
         val reasons = mutableListOf<String>()
         for (schema in schemas) {
-            val result = MemberCollisionRule.validate(schema)
+            val result = UniqueGeneratedMemberNameRule.validate(schema)
             if (result is SchemaValidationResult.Invalid) {
                 reasons.addAll(result.reasons)
             }

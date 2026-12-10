@@ -3,7 +3,7 @@ package entkt.codegen.validation
 import entkt.codegen.entityName
 import entkt.schema.EntSchema
 
-internal object ShadowedKotlinNameRule : SchemaValidationRule.PerSchema {
+internal object NoKotlinTypeAsSchemaClassNameRule : SchemaValidationRule.PerSchema {
     /**
      * Kotlin names that generated code may write without an import. Generated files share a
      * package with the entity classes, and a same-package class outranks Kotlin's default

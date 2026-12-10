@@ -7,7 +7,7 @@ import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 
-class IdentifierLengthRuleTest {
+class TableAndColumnNameLengthRuleTest {
 
     /** A schema whose table, column and index take the names a test gives them. */
     private class Row(
@@ -22,7 +22,7 @@ class IdentifierLengthRuleTest {
 
     @Test
     fun `a table name and a column name of 63 bytes are valid`() {
-        val result = IdentifierLengthRule.validate(Row(tableName = "t".repeat(63), columnName = "c".repeat(63)))
+        val result = TableAndColumnNameLengthRule.validate(Row(tableName = "t".repeat(63), columnName = "c".repeat(63)))
 
         assertEquals(SchemaValidationResult.Valid, result)
     }
@@ -31,11 +31,11 @@ class IdentifierLengthRuleTest {
     fun `a table name of 64 bytes is reported`() {
         val tableName = "t".repeat(64)
 
-        val result = IdentifierLengthRule.validate(Row(tableName = tableName))
+        val result = TableAndColumnNameLengthRule.validate(Row(tableName = tableName))
 
         assertIs<SchemaValidationResult.Invalid>(result)
         val reason = result.reasons.single()
-        assertContains(reason, "Row: table name '$tableName' is 64 bytes")
+        assertContains(reason, "Schema 'Row': table name '$tableName' is 64 bytes")
         assertContains(reason, "PostgreSQL silently truncates identifiers longer than 63 bytes")
     }
 
@@ -43,15 +43,15 @@ class IdentifierLengthRuleTest {
     fun `a column name of 64 bytes is reported`() {
         val columnName = "c".repeat(64)
 
-        val result = IdentifierLengthRule.validate(Row(columnName = columnName))
+        val result = TableAndColumnNameLengthRule.validate(Row(columnName = columnName))
 
         assertIs<SchemaValidationResult.Invalid>(result)
-        assertContains(result.reasons.single(), "Row: column name '$columnName' is 64 bytes")
+        assertContains(result.reasons.single(), "Schema 'Row': column name '$columnName' is 64 bytes")
     }
 
     @Test
     fun `an index name longer than 63 bytes is not reported`() {
-        val result = IdentifierLengthRule.validate(Row(indexName = "i".repeat(64)))
+        val result = TableAndColumnNameLengthRule.validate(Row(indexName = "i".repeat(64)))
 
         assertEquals(SchemaValidationResult.Valid, result)
     }
