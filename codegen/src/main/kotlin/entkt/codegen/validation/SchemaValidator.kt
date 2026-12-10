@@ -6,13 +6,13 @@ import entkt.schema.EntSchema
 object SchemaValidator {
 
     /** Resolving edges looks schemas up by class and reads their declarations, so these must hold first. */
-    private val rulesBeforeResolvingEdges: List<SchemaValidationRule> = listOf(
+    internal val rulesBeforeResolvingEdges: List<SchemaValidationRule> = listOf(
         NamedSchemaClassRule,
         UniqueSchemaClassRule,
         FieldEdgeAndIndexDeclarationRule,
     )
 
-    private val rules: List<SchemaValidationRule> = listOf(
+    internal val rules: List<SchemaValidationRule> = listOf(
         UniqueEntityNameRule,
         UniqueTableNameRule,
         RelationNameRule,
