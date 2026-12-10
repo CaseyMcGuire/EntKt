@@ -492,27 +492,6 @@ private class SameOrientUser : EntSchema("same_orient_users", clientName = "same
         .throughLink<SameOrientMembership>(SameOrientMembership::user, SameOrientMembership::group)
 }
 
-// Pair-swapped throughLink whose junction is missing the OTHER side's
-// leading-column index → rejected by ThroughLinkJunctionSourceLeadingIndexRule. Only the unique pair index
-// (leading with user_id) is present, so the group side has no group_id
-// leading index.
-private class NoLeadUser : EntSchema("no_lead_users", clientName = "noLeadUsers") {
-    override val id = EntId.long()
-    val groups by manyToMany<NoLeadGroup>()
-        .throughLink<NoLeadMembership>(NoLeadMembership::user, NoLeadMembership::group)
-}
-private class NoLeadGroup : EntSchema("no_lead_groups", clientName = "noLeadGroups") {
-    override val id = EntId.long()
-    val users by manyToMany<NoLeadUser>()
-        .throughLink<NoLeadMembership>(NoLeadMembership::group, NoLeadMembership::user)
-}
-private class NoLeadMembership : EntSchema("no_lead_memberships", clientName = "noLeadMemberships") {
-    override val id = EntId.long()
-    val user by belongsTo<NoLeadUser>("user_id").onDelete(OnDelete.CASCADE)
-    val group by belongsTo<NoLeadGroup>("group_id").onDelete(OnDelete.CASCADE)
-    val byUserGroup = index("idx_no_lead_user_group", user.fk, group.fk).unique()
-}
-
 // Mixed mode (one side throughLink, the other throughEntity) over the
 // same canonical identity is rejected.
 private class MixedLinkUser : EntSchema("mixed_users", clientName = "mixedLinkUsers") {
@@ -568,7 +547,7 @@ private class MultiRelAssignment : EntSchema("multi_rel_assignments", clientName
     val reviewer by belongsTo<MultiRelPet>("reviewer_id")
 }
 
-// ---------- Test schemas for throughLink junction-shape rules ----------
+// ---------- Test schemas for a throughLink junction ----------
 
 private class LinkPost : EntSchema("link_posts", clientName = "linkPosts") {
     override val id = EntId.long()
@@ -579,211 +558,12 @@ private class LinkTag : EntSchema("link_tags", clientName = "linkTags") {
     override val id = EntId.long()
 }
 // Helper-eligible junction: id + 2 FK columns, both non-null, CASCADE,
-// non-partial unique index on (post_id, tag_id). Used as the baseline
-// for "all rules pass" tests.
+// non-partial unique index on (post_id, tag_id).
 private class LinkPostTag : EntSchema("link_post_tags", clientName = "linkPostTags") {
     override val id = EntId.long()
     val post by belongsTo<LinkPost>("post_id").onDelete(OnDelete.CASCADE)
     val tag by belongsTo<LinkTag>("tag_id").onDelete(OnDelete.CASCADE)
     val pair = index("idx_link_post_tags_post_tag", post.fk, tag.fk).unique()
-}
-
-// Junction with a payload column (violates ThroughLinkJunctionNoPayloadRule).
-private class PayloadLinkPost : EntSchema("payload_link_posts", clientName = "payloadLinkPosts") {
-    override val id = EntId.long()
-    val tags by manyToMany<PayloadLinkTag>()
-        .throughLink<PayloadLinkPostTag>(PayloadLinkPostTag::post, PayloadLinkPostTag::tag)
-}
-private class PayloadLinkTag : EntSchema("payload_link_tags", clientName = "payloadLinkTags") {
-    override val id = EntId.long()
-}
-private class PayloadLinkPostTag : EntSchema("payload_link_post_tags", clientName = "payloadLinkPostTags") {
-    override val id = EntId.long()
-    val nickname by string("nickname")
-    val post by belongsTo<PayloadLinkPost>("post_id").onDelete(OnDelete.CASCADE)
-    val tag by belongsTo<PayloadLinkTag>("tag_id").onDelete(OnDelete.CASCADE)
-    val pair = index("idx_payload_link_post_tags_post_tag", post.fk, tag.fk).unique()
-}
-
-// Junction with a nullable belongsTo (violates ThroughLinkJunctionRequiredEdgesRule).
-private class NullableLinkPost : EntSchema("nullable_link_posts", clientName = "nullableLinkPosts") {
-    override val id = EntId.long()
-    val tags by manyToMany<NullableLinkTag>()
-        .throughLink<NullableLinkPostTag>(NullableLinkPostTag::post, NullableLinkPostTag::tag)
-}
-private class NullableLinkTag : EntSchema("nullable_link_tags", clientName = "nullableLinkTags") {
-    override val id = EntId.long()
-}
-private class NullableLinkPostTag : EntSchema("nullable_link_post_tags", clientName = "nullableLinkPostTags") {
-    override val id = EntId.long()
-    val post by belongsTo<NullableLinkPost>("post_id").onDelete(OnDelete.CASCADE).nullable()
-    val tag by belongsTo<NullableLinkTag>("tag_id").onDelete(OnDelete.CASCADE)
-    val pair = index("idx_nullable_link_post_tags_post_tag", post.fk, tag.fk).unique()
-}
-
-// Junction missing OnDelete.CASCADE (violates ThroughLinkJunctionCascadeDeleteRule).
-private class NoCascadeLinkPost : EntSchema("no_cascade_link_posts", clientName = "noCascadeLinkPosts") {
-    override val id = EntId.long()
-    val tags by manyToMany<NoCascadeLinkTag>()
-        .throughLink<NoCascadeLinkPostTag>(NoCascadeLinkPostTag::post, NoCascadeLinkPostTag::tag)
-}
-private class NoCascadeLinkTag : EntSchema("no_cascade_link_tags", clientName = "noCascadeLinkTags") {
-    override val id = EntId.long()
-}
-private class NoCascadeLinkPostTag : EntSchema("no_cascade_link_post_tags", clientName = "noCascadeLinkPostTags") {
-    override val id = EntId.long()
-    val post by belongsTo<NoCascadeLinkPost>("post_id").onDelete(OnDelete.RESTRICT)
-    val tag by belongsTo<NoCascadeLinkTag>("tag_id").onDelete(OnDelete.CASCADE)
-    val pair = index("idx_no_cascade_link_post_tags_post_tag", post.fk, tag.fk).unique()
-}
-
-// Junction without the required unique composite index (violates ThroughLinkJunctionUniquePairIndexRule).
-private class NoIndexLinkPost : EntSchema("no_index_link_posts", clientName = "noIndexLinkPosts") {
-    override val id = EntId.long()
-    val tags by manyToMany<NoIndexLinkTag>()
-        .throughLink<NoIndexLinkPostTag>(NoIndexLinkPostTag::post, NoIndexLinkPostTag::tag)
-}
-private class NoIndexLinkTag : EntSchema("no_index_link_tags", clientName = "noIndexLinkTags") {
-    override val id = EntId.long()
-}
-private class NoIndexLinkPostTag : EntSchema("no_index_link_post_tags", clientName = "noIndexLinkPostTags") {
-    override val id = EntId.long()
-    val post by belongsTo<NoIndexLinkPost>("post_id").onDelete(OnDelete.CASCADE)
-    val tag by belongsTo<NoIndexLinkTag>("tag_id").onDelete(OnDelete.CASCADE)
-}
-
-// Junction with a partial unique index (violates ThroughLinkJunctionUniquePairIndexRule).
-private class PartialIdxLinkPost : EntSchema("partial_idx_link_posts", clientName = "partialIdxLinkPosts") {
-    override val id = EntId.long()
-    val tags by manyToMany<PartialIdxLinkTag>()
-        .throughLink<PartialIdxLinkPostTag>(PartialIdxLinkPostTag::post, PartialIdxLinkPostTag::tag)
-}
-private class PartialIdxLinkTag : EntSchema("partial_idx_link_tags", clientName = "partialIdxLinkTags") {
-    override val id = EntId.long()
-}
-private class PartialIdxLinkPostTag : EntSchema("partial_idx_link_post_tags", clientName = "partialIdxLinkPostTags") {
-    override val id = EntId.long()
-    val post by belongsTo<PartialIdxLinkPost>("post_id").onDelete(OnDelete.CASCADE)
-    val tag by belongsTo<PartialIdxLinkTag>("tag_id").onDelete(OnDelete.CASCADE)
-    val pair = index("idx_partial_link_post_tags_post_tag", post.fk, tag.fk).unique().where("post_id > 0")
-}
-
-// Junction with the unique index in the wrong order (violates ThroughLinkJunctionUniquePairIndexRule).
-private class ReverseOrderIdxLinkPost : EntSchema("rev_idx_link_posts", clientName = "reverseOrderIdxLinkPosts") {
-    override val id = EntId.long()
-    val tags by manyToMany<ReverseOrderIdxLinkTag>()
-        .throughLink<ReverseOrderIdxLinkPostTag>(ReverseOrderIdxLinkPostTag::post, ReverseOrderIdxLinkPostTag::tag)
-}
-private class ReverseOrderIdxLinkTag : EntSchema("rev_idx_link_tags", clientName = "reverseOrderIdxLinkTags") {
-    override val id = EntId.long()
-}
-private class ReverseOrderIdxLinkPostTag : EntSchema("rev_idx_link_post_tags", clientName = "reverseOrderIdxLinkPostTags") {
-    override val id = EntId.long()
-    val post by belongsTo<ReverseOrderIdxLinkPost>("post_id").onDelete(OnDelete.CASCADE)
-    val tag by belongsTo<ReverseOrderIdxLinkTag>("tag_id").onDelete(OnDelete.CASCADE)
-    // (tag_id, post_id) instead of (post_id, tag_id).
-    val pair = index("idx_rev_link_post_tags_tag_post", tag.fk, post.fk).unique()
-}
-
-// Junction with a third belongsTo beyond sourceEdge/targetEdge
-// (violates ThroughLinkJunctionTwoEdgesRule — adds an FK column the helpers would not populate).
-// Mirrors a multi-tenant link table where the schema author tried to
-// attach a `tenant` edge to the junction.
-private class TenantLink : EntSchema("tenant_link_orgs", clientName = "tenantLinks") {
-    override val id = EntId.long()
-}
-private class TenantedLinkPost : EntSchema("tenanted_link_posts", clientName = "tenantedLinkPosts") {
-    override val id = EntId.long()
-    val tags by manyToMany<TenantedLinkTag>()
-        .throughLink<TenantedLinkPostTag>(TenantedLinkPostTag::post, TenantedLinkPostTag::tag)
-}
-private class TenantedLinkTag : EntSchema("tenanted_link_tags", clientName = "tenantedLinkTags") {
-    override val id = EntId.long()
-}
-private class TenantedLinkPostTag : EntSchema("tenanted_link_post_tags", clientName = "tenantedLinkPostTags") {
-    override val id = EntId.long()
-    val post by belongsTo<TenantedLinkPost>("post_id").onDelete(OnDelete.CASCADE)
-    val tag by belongsTo<TenantedLinkTag>("tag_id").onDelete(OnDelete.CASCADE)
-    val tenant by belongsTo<TenantLink>("tenant_id").onDelete(OnDelete.CASCADE)
-    val pair = index("idx_tenanted_link_post_tags_post_tag", post.fk, tag.fk).unique()
-}
-
-// Same shape but with `.field(handle)` on the extra belongsTo, to prove
-// the check catches the field-backed case where `scalarFields()`
-// silently filters out the third FK's backing column.
-private class FieldBackedTenantedLinkPost : EntSchema("fb_tenanted_link_posts", clientName = "fieldBackedTenantedLinkPosts") {
-    override val id = EntId.long()
-    val tags by manyToMany<FieldBackedTenantedLinkTag>()
-        .throughLink<FieldBackedTenantedLinkPostTag>(
-            FieldBackedTenantedLinkPostTag::post, FieldBackedTenantedLinkPostTag::tag,
-        )
-}
-private class FieldBackedTenantedLinkTag : EntSchema("fb_tenanted_link_tags", clientName = "fieldBackedTenantedLinkTags") {
-    override val id = EntId.long()
-}
-private class FieldBackedTenantedLinkPostTag : EntSchema("fb_tenanted_link_post_tags", clientName = "fieldBackedTenantedLinkPostTags") {
-    override val id = EntId.long()
-    val postIdCol by long("post_id_col")
-    val tagIdCol by long("tag_id_col")
-    val tenantIdCol by long("tenant_id_col")
-    val post by belongsTo<FieldBackedTenantedLinkPost>("post_id_col")
-        .field(postIdCol).onDelete(OnDelete.CASCADE)
-    val tag by belongsTo<FieldBackedTenantedLinkTag>("tag_id_col")
-        .field(tagIdCol).onDelete(OnDelete.CASCADE)
-    val tenant by belongsTo<TenantLink>("tenant_id_col")
-        .field(tenantIdCol).onDelete(OnDelete.CASCADE)
-    val pair = index("idx_fb_tenanted_link_post_tags_post_tag", post.fk, tag.fk).unique()
-}
-
-// Junction whose source belongsTo declares `.uniqueIndex()` (violates ThroughLinkJunctionNoUniqueEdgeRule).
-private class UniqueEdgeLinkPost : EntSchema("uniq_edge_link_posts", clientName = "uniqueEdgeLinkPosts") {
-    override val id = EntId.long()
-    val tags by manyToMany<UniqueEdgeLinkTag>()
-        .throughLink<UniqueEdgeLinkPostTag>(UniqueEdgeLinkPostTag::post, UniqueEdgeLinkPostTag::tag)
-}
-private class UniqueEdgeLinkTag : EntSchema("uniq_edge_link_tags", clientName = "uniqueEdgeLinkTags") {
-    override val id = EntId.long()
-}
-private class UniqueEdgeLinkPostTag : EntSchema("uniq_edge_link_post_tags", clientName = "uniqueEdgeLinkPostTags") {
-    override val id = EntId.long()
-    val post by belongsTo<UniqueEdgeLinkPost>("post_id").uniqueIndex().onDelete(OnDelete.CASCADE)
-    val tag by belongsTo<UniqueEdgeLinkTag>("tag_id").onDelete(OnDelete.CASCADE)
-    val pair = index("idx_uniq_edge_link_post_tags_post_tag", post.fk, tag.fk).unique()
-}
-
-// Junction with an extra unique single-column index on a junction FK
-// (violates ThroughLinkJunctionNoSingleColumnUniqueIndexRule). The required composite is also
-// present, so ThroughLinkJunctionUniquePairIndexRule passes.
-private class UniqueSingleIdxLinkPost : EntSchema("uniq_single_idx_link_posts", clientName = "uniqueSingleIdxLinkPosts") {
-    override val id = EntId.long()
-    val tags by manyToMany<UniqueSingleIdxLinkTag>()
-        .throughLink<UniqueSingleIdxLinkPostTag>(UniqueSingleIdxLinkPostTag::post, UniqueSingleIdxLinkPostTag::tag)
-}
-private class UniqueSingleIdxLinkTag : EntSchema("uniq_single_idx_link_tags", clientName = "uniqueSingleIdxLinkTags") {
-    override val id = EntId.long()
-}
-private class UniqueSingleIdxLinkPostTag : EntSchema("uniq_single_idx_link_post_tags", clientName = "uniqueSingleIdxLinkPostTags") {
-    override val id = EntId.long()
-    val post by belongsTo<UniqueSingleIdxLinkPost>("post_id").onDelete(OnDelete.CASCADE)
-    val tag by belongsTo<UniqueSingleIdxLinkTag>("tag_id").onDelete(OnDelete.CASCADE)
-    val pair = index("idx_uniq_single_idx_link_post_tags_post_tag", post.fk, tag.fk).unique()
-    val byPost = index("idx_uniq_single_idx_link_post_tags_post", post.fk).unique()
-}
-
-// Junction with EXPLICIT id strategy (violates ThroughLinkJunctionGeneratedIdRule).
-private class ExplicitIdLinkPost : EntSchema("explicit_id_link_posts", clientName = "explicitIdLinkPosts") {
-    override val id = EntId.long()
-    val tags by manyToMany<ExplicitIdLinkTag>()
-        .throughLink<ExplicitIdLinkPostTag>(ExplicitIdLinkPostTag::post, ExplicitIdLinkPostTag::tag)
-}
-private class ExplicitIdLinkTag : EntSchema("explicit_id_link_tags", clientName = "explicitIdLinkTags") {
-    override val id = EntId.long()
-}
-private class ExplicitIdLinkPostTag : EntSchema("explicit_id_link_post_tags", clientName = "explicitIdLinkPostTags") {
-    override val id = EntId.string() // explicit caller-provided id
-    val post by belongsTo<ExplicitIdLinkPost>("post_id").onDelete(OnDelete.CASCADE)
-    val tag by belongsTo<ExplicitIdLinkTag>("tag_id").onDelete(OnDelete.CASCADE)
-    val pair = index("idx_explicit_id_link_post_tags_post_tag", post.fk, tag.fk).unique()
 }
 
 class EdgeCodegenTest {
@@ -1762,18 +1542,6 @@ class EdgeCodegenTest {
     }
 
     @Test
-    fun `pair-swapped throughLink missing the other-side leading index is rejected`() {
-        val err = assertFailsWith<IllegalStateException> {
-            EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(listOf(
-                NoLeadUser(),
-                NoLeadGroup(),
-                NoLeadMembership(),
-            ))
-        }
-        assertContains(err.message!!, "no non-partial index leading with")
-    }
-
-    @Test
     fun `mixed throughLink and throughEntity on same canonical identity is rejected`() {
         val err = assertFailsWith<IllegalStateException> {
             EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(listOf(
@@ -1867,7 +1635,8 @@ class EdgeCodegenTest {
 
 
 
-    // ---------- throughLink junction-shape rules ----------
+    // ---------- throughLink junction ----------
+    // Each junction rule has its own test class in entkt.codegen.validation.
 
     @Test
     fun `helper-eligible throughLink junction passes validation`() {
@@ -1876,150 +1645,6 @@ class EdgeCodegenTest {
             LinkTag(),
             LinkPostTag(),
         ))
-    }
-
-    @Test
-    fun `throughLink junction with payload column is rejected`() {
-        val err = assertFailsWith<IllegalStateException> {
-            EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(listOf(
-                PayloadLinkPost(),
-                PayloadLinkTag(),
-                PayloadLinkPostTag(),
-            ))
-        }
-        assertContains(err.message!!, "payload field")
-        assertContains(err.message!!, "'nickname'")
-    }
-
-    @Test
-    fun `throughLink junction with nullable belongsTo is rejected`() {
-        val err = assertFailsWith<IllegalStateException> {
-            EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(listOf(
-                NullableLinkPost(),
-                NullableLinkTag(),
-                NullableLinkPostTag(),
-            ))
-        }
-        assertContains(err.message!!, "is nullable")
-        assertContains(err.message!!, "throughLink requires both junction belongsTo edges to be non-null")
-    }
-
-    @Test
-    fun `throughLink junction without explicit OnDelete CASCADE is rejected`() {
-        val err = assertFailsWith<IllegalStateException> {
-            EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(listOf(
-                NoCascadeLinkPost(),
-                NoCascadeLinkTag(),
-                NoCascadeLinkPostTag(),
-            ))
-        }
-        assertContains(err.message!!, "onDelete=")
-        assertContains(err.message!!, "OnDelete.CASCADE")
-    }
-
-    @Test
-    fun `throughLink junction without unique composite index is rejected`() {
-        val err = assertFailsWith<IllegalStateException> {
-            EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(listOf(
-                NoIndexLinkPost(),
-                NoIndexLinkTag(),
-                NoIndexLinkPostTag(),
-            ))
-        }
-        assertContains(err.message!!, "missing a non-partial unique composite index")
-        assertContains(err.message!!, "(post_id, tag_id)")
-    }
-
-    @Test
-    fun `throughLink junction with partial unique index is rejected`() {
-        val err = assertFailsWith<IllegalStateException> {
-            EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(listOf(
-                PartialIdxLinkPost(),
-                PartialIdxLinkTag(),
-                PartialIdxLinkPostTag(),
-            ))
-        }
-        assertContains(err.message!!, "missing a non-partial unique composite index")
-    }
-
-    @Test
-    fun `throughLink junction accepts a reverse-order unique pair index`() {
-        // The unique pair index matches unordered, so (tag_id, post_id)
-        // is accepted for a lone declaration just like (post_id, tag_id).
-        EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(listOf(
-            ReverseOrderIdxLinkPost(),
-            ReverseOrderIdxLinkTag(),
-            ReverseOrderIdxLinkPostTag(),
-        ))
-    }
-
-    @Test
-    fun `throughLink junction with extra synthesized-FK belongsTo is rejected`() {
-        val err = assertFailsWith<IllegalStateException> {
-            EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(listOf(
-                TenantLink(),
-                TenantedLinkPost(),
-                TenantedLinkTag(),
-                TenantedLinkPostTag(),
-            ))
-        }
-        assertContains(err.message!!, "extra belongsTo edge")
-        assertContains(err.message!!, "'tenant'")
-        assertContains(err.message!!, "tenant_id")
-    }
-
-    @Test
-    fun `throughLink junction with extra field-backed belongsTo is rejected`() {
-        val err = assertFailsWith<IllegalStateException> {
-            EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(listOf(
-                TenantLink(),
-                FieldBackedTenantedLinkPost(),
-                FieldBackedTenantedLinkTag(),
-                FieldBackedTenantedLinkPostTag(),
-            ))
-        }
-        assertContains(err.message!!, "extra belongsTo edge")
-        assertContains(err.message!!, "'tenant'")
-        assertContains(err.message!!, "tenant_id_col")
-    }
-
-    @Test
-    fun `throughLink junction with unique() belongsTo is rejected`() {
-        val err = assertFailsWith<IllegalStateException> {
-            EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(listOf(
-                UniqueEdgeLinkPost(),
-                UniqueEdgeLinkTag(),
-                UniqueEdgeLinkPostTag(),
-            ))
-        }
-        assertContains(err.message!!, "declares `.uniqueIndex()`")
-        assertContains(err.message!!, "1:1")
-        assertContains(err.message!!, "'post'")
-    }
-
-    @Test
-    fun `throughLink junction with extra unique single-column FK index is rejected`() {
-        val err = assertFailsWith<IllegalStateException> {
-            EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(listOf(
-                UniqueSingleIdxLinkPost(),
-                UniqueSingleIdxLinkTag(),
-                UniqueSingleIdxLinkPostTag(),
-            ))
-        }
-        assertContains(err.message!!, "unique single-column index")
-        assertContains(err.message!!, "post_id")
-    }
-
-    @Test
-    fun `throughLink junction with EXPLICIT id strategy is rejected`() {
-        val err = assertFailsWith<IllegalStateException> {
-            EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(listOf(
-                ExplicitIdLinkPost(),
-                ExplicitIdLinkTag(),
-                ExplicitIdLinkPostTag(),
-            ))
-        }
-        assertContains(err.message!!, "junction id strategy is EXPLICIT")
     }
 
     // ---------- Ambiguous junction disambiguation ----------
