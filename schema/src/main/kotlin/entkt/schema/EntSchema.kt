@@ -346,8 +346,7 @@ abstract class EntSchema(
 
     /**
      * Declare a relationship whose foreign key column uses [columnName] exactly as written.
-     * [constraintName] overrides the default `fk_<table>_<column>`. For PostgreSQL, EntKt
-     * shortens constraint names longer than 63 UTF-8 bytes with a hash suffix.
+     * [constraintName] overrides the default foreign key name, `fk_<table>_<column>`.
      */
     protected inline fun <reified Target : EntSchema> belongsTo(
         columnName: String,
