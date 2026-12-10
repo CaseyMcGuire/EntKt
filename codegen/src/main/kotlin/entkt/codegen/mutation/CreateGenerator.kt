@@ -542,11 +542,9 @@ internal class CreateGenerator(
                 )
             }
             field.type == FieldType.ENUM -> {
-                require(value is Enum<*>) {
-                    "Typed enum field '${field.apiName}' must use an enum constant as its default, not a String"
-                }
+                val enumConstant = value as Enum<*>
                 val enumType = field.resolvedTypeName()
-                CodeBlock.of("%T.%L", enumType, value.name)
+                CodeBlock.of("%T.%L", enumType, enumConstant.name)
             }
             else -> primitiveLiteralCodeBlock(value)
         }
