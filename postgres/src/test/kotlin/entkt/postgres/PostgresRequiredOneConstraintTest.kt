@@ -119,9 +119,9 @@ class PostgresRequiredOneConstraintTest {
     fun `user and required children can be created in one transaction`() {
         val driver = registeredDriver()
         createUser(driver)
-        assertNotNull(driver.byId(users.tableName, 1L))
-        assertNotNull(driver.byId(profiles.tableName, 1L))
-        assertNotNull(driver.byId(settings.tableName, 1L))
+        assertNotNull(driver.findRowById(users.tableName, 1L))
+        assertNotNull(driver.findRowById(profiles.tableName, 1L))
+        assertNotNull(driver.findRowById(settings.tableName, 1L))
     }
 
     @Test
@@ -135,8 +135,8 @@ class PostgresRequiredOneConstraintTest {
         }
         assertTrue(blockCompleted, "the presence check must be deferred until commit")
         assertConstraintRejection(result)
-        assertNull(driver.byId(users.tableName, 1L))
-        assertNull(driver.byId(profiles.tableName, 1L))
+        assertNull(driver.findRowById(users.tableName, 1L))
+        assertNull(driver.findRowById(profiles.tableName, 1L))
     }
 
     @Test
@@ -144,7 +144,7 @@ class PostgresRequiredOneConstraintTest {
         val driver = registeredDriver()
         val error = assertFailsWith<PSQLException> { driver.insert(users.tableName, mapOf("id" to 1L)) }
         assertEquals("23503", error.sqlState)
-        assertNull(driver.byId(users.tableName, 1L))
+        assertNull(driver.findRowById(users.tableName, 1L))
     }
 
     @Test
@@ -152,7 +152,7 @@ class PostgresRequiredOneConstraintTest {
         val driver = registeredDriver()
         createUser(driver)
         assertConstraintRejection(driver.withTransaction { tx -> tx.delete(profiles.tableName, 1L) })
-        assertNotNull(driver.byId(profiles.tableName, 1L))
+        assertNotNull(driver.findRowById(profiles.tableName, 1L))
     }
 
     @Test
@@ -163,8 +163,8 @@ class PostgresRequiredOneConstraintTest {
             tx.delete(profiles.tableName, 1L)
             tx.insert(profiles.tableName, mapOf("id" to 2L, "owner_id" to 1L))
         })
-        assertNull(driver.byId(profiles.tableName, 1L))
-        assertEquals(1L, driver.byId(profiles.tableName, 2L)?.get("owner_id"))
+        assertNull(driver.findRowById(profiles.tableName, 1L))
+        assertEquals(1L, driver.findRowById(profiles.tableName, 2L)?.get("owner_id"))
     }
 
     @Test
@@ -176,8 +176,8 @@ class PostgresRequiredOneConstraintTest {
             tx.delete(profiles.tableName, 1L)
             tx.update(profiles.tableName, 2L, mapOf("owner_id" to 1L))
         })
-        assertEquals(1L, driver.byId(profiles.tableName, 1L)?.get("owner_id"))
-        assertEquals(2L, driver.byId(profiles.tableName, 2L)?.get("owner_id"))
+        assertEquals(1L, driver.findRowById(profiles.tableName, 1L)?.get("owner_id"))
+        assertEquals(2L, driver.findRowById(profiles.tableName, 2L)?.get("owner_id"))
     }
 
     @Test
@@ -185,9 +185,9 @@ class PostgresRequiredOneConstraintTest {
         val driver = registeredDriver()
         createUser(driver)
         assertTrue(driver.delete(users.tableName, 1L))
-        assertNull(driver.byId(users.tableName, 1L))
-        assertNull(driver.byId(profiles.tableName, 1L))
-        assertNull(driver.byId(settings.tableName, 1L))
+        assertNull(driver.findRowById(users.tableName, 1L))
+        assertNull(driver.findRowById(profiles.tableName, 1L))
+        assertNull(driver.findRowById(settings.tableName, 1L))
     }
 
     @Test

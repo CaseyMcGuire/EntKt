@@ -229,7 +229,7 @@ class CreateManyMutationOperation<
             client = ruleClient,
             candidates = candidates,
         )
-        val firstDenial = evaluation.firstDeniedOrNull()
+        val firstDenial = evaluation.findFirstDeniedOutcome()
         if (firstDenial == null) {
             return
         }
@@ -357,7 +357,7 @@ class CreateManyMutationOperation<
             "LOAD privacy returned ${evaluations.size} decisions for " +
                 "${created.size} created entities"
         }
-        val denied = evaluations.firstDeniedOrNull() ?: return null
+        val denied = evaluations.findFirstDeniedOutcome() ?: return null
         return PrivacyDenial(
             entityType = entity.entityName,
             entityKey = EntityKey("id", denied.subject.id),

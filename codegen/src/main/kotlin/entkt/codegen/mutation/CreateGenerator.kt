@@ -26,7 +26,7 @@ import entkt.codegen.kotlinpoet.property
 import entkt.codegen.kotlinpoet.setter
 import entkt.codegen.kotlinpoet.statement
 import entkt.codegen.metadata.EdgeFk
-import entkt.codegen.metadata.computeEdgeFks
+import entkt.codegen.metadata.buildBelongsToForeignKeyMetadata
 import entkt.codegen.metadata.idStrategyName
 import entkt.codegen.metadata.resolvedTypeName
 import entkt.codegen.metadata.scalarFields
@@ -154,7 +154,7 @@ internal class CreateGenerator(
         // API name and assignment token come from the relationship. Don't
         // double-emit them as scalar fields.
         val allFields = scalarFields(schema)
-        val edgeFks = computeEdgeFks(schema)
+        val edgeFks = buildBelongsToForeignKeyMetadata(schema)
 
         val entityClass = ClassName(packageName, entityName)
         val idStrategy = idStrategyName(schema)
@@ -268,7 +268,7 @@ internal class CreateGenerator(
         val entityName = schema.entityName
         val stateClass = ClassName(packageName, "${entityName}BeforeCreateState")
         val allFields = scalarFields(schema)
-        val edgeFks = computeEdgeFks(schema)
+        val edgeFks = buildBelongsToForeignKeyMetadata(schema)
         return function(
             "requiredInputViolations",
             returnType = List::class.asClassName().parameterizedBy(MUTATION_VALIDATION_VIOLATION),
@@ -314,7 +314,7 @@ internal class CreateGenerator(
         val stateClass = ClassName(packageName, "${entityName}BeforeCreateState")
         val candidateClass = ClassName(packageName, "${entityName}WriteCandidate")
         val allFields = scalarFields(schema)
-        val edgeFks = computeEdgeFks(schema)
+        val edgeFks = buildBelongsToForeignKeyMetadata(schema)
         return function(
             "resolve",
             returnType = PREPARED_CREATE.parameterizedBy(candidateClass),

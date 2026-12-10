@@ -51,7 +51,7 @@ private val GROUPABLE_FIELD_TYPES =
  *
  * Deliberately NOT called by: `insertMany` and `deleteManyByIds`, which
  * chunk physical statements under the limit by construction; the
- * single-row operations (`insert`, `update`, `byId`, `delete`, row
+ * single-row operations (`insert`, `update`, `findRowById`, `delete`, row
  * locks), whose parameter count is bounded by the schema's column count
  * (PostgreSQL caps tables at 1,600 columns).
  */
@@ -187,7 +187,7 @@ internal class PostgresOperations(
         val cols = values.keys.filter { it != schema.idColumnName }
         if (cols.isEmpty()) {
             // Nothing to update; just return the existing row (or null).
-            return byId(conn, table, id)
+            return findRowById(conn, table, id)
         }
         val setClause = cols.joinToString(", ") { "${quote(it)} = ?" }
         val sql = "UPDATE ${quote(table)} SET $setClause WHERE ${quote(schema.idColumnName)} = ? RETURNING *"
@@ -203,7 +203,7 @@ internal class PostgresOperations(
         }
     }
 
-    fun byId(conn: Connection, table: String, id: Any): Map<String, Any?>? {
+    fun findRowById(conn: Connection, table: String, id: Any): Map<String, Any?>? {
         val schema = schemaFor(table)
         val sql = "SELECT * FROM ${quote(table)} WHERE ${quote(schema.idColumnName)} = ?"
         return conn.prepareStatement(sql).useQuietClose { stmt ->
@@ -1090,7 +1090,7 @@ internal class PostgresOperations(
             stmt.executeQuery().useQuietClose { }
         }
         // Then read the row inside the held lock.
-        return byId(conn, table, id)
+        return findRowById(conn, table, id)
     }
 
     /**

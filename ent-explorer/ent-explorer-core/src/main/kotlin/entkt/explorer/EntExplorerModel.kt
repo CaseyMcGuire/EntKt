@@ -48,7 +48,7 @@ interface EntExplorerEntity<Viewer : Any, C : Any> {
      * Throws [EntExplorerBadRequestException] for filters/orders the entity
      * cannot translate — before any query executes.
      */
-    fun list(
+    fun fetchRowPage(
         client: C,
         viewerContext: ViewerContext<Viewer>,
         request: EntExplorerListRequest,
@@ -60,7 +60,7 @@ interface EntExplorerEntity<Viewer : Any, C : Any> {
      * behavior in all three cases, so the explorer discloses nothing about
      * existence.
      */
-    fun get(client: C, viewerContext: ViewerContext<Viewer>, id: String): EntExplorerRow?
+    fun findRowById(client: C, viewerContext: ViewerContext<Viewer>, id: String): EntExplorerRow?
 }
 
 /** Display/filter metadata for one column, derived from the schema at codegen time. */

@@ -13,7 +13,7 @@ import entkt.codegen.kotlinpoet.kotlinFile
 import entkt.codegen.kotlinpoet.parameter
 import entkt.codegen.kotlinpoet.primaryConstructor
 import entkt.codegen.kotlinpoet.property
-import entkt.codegen.metadata.computeEdgeFks
+import entkt.codegen.metadata.buildBelongsToForeignKeyMetadata
 import entkt.codegen.metadata.scalarFields
 import entkt.codegen.metadata.viewerContextType
 import entkt.schema.EntSchema
@@ -42,7 +42,7 @@ internal class CreateConverterGenerator(
         val beforeSaveStateClass = ClassName(packageName, "${entityName}BeforeSaveState")
         val beforeCreateStateClass = ClassName(packageName, "${entityName}BeforeCreateState")
         val fields = scalarFields(schema)
-        val edgeFks = computeEdgeFks(schema)
+        val edgeFks = buildBelongsToForeignKeyMetadata(schema)
         val mutableFields = fields.filterNot { it.immutable }
         val mutableEdgeFks = edgeFks.filterNot { it.immutable }
         val converterType = CREATE_MUTATION_HOOK_STATE_CONVERTER.parameterizedBy(

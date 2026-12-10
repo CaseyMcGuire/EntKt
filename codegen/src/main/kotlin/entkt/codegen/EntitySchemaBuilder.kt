@@ -1,11 +1,11 @@
 package entkt.codegen
 
 import entkt.codegen.metadata.EdgeJoin
-import entkt.codegen.metadata.columnMetadataFor
+import entkt.codegen.metadata.buildColumnDescriptors
 import entkt.codegen.metadata.idStrategyName
 import entkt.codegen.metadata.indexableColumnMap
-import entkt.codegen.metadata.resolveEdgeJoin
-import entkt.codegen.metadata.resolveM2MEdgeJoin
+import entkt.codegen.metadata.resolveDirectJoin
+import entkt.codegen.metadata.resolveJunctionJoin
 import entkt.codegen.metadata.requiredOneConstraintsFor
 import entkt.codegen.validation.SchemaValidator
 import entkt.runtime.driver.ColumnMetadata
@@ -172,7 +172,7 @@ fun buildEntitySchemas(schemas: List<EntSchema>): List<EntitySchema> {
 
 internal fun buildEntitySchema(schema: EntSchema): EntitySchema {
     val table = schema.tableName
-    val columns = columnMetadataFor(schema)
+    val columns = buildColumnDescriptors(schema)
     val schemaIndexes = schema.indexes()
     val idxColMap = indexableColumnMap(schema)
 
@@ -215,9 +215,9 @@ private fun buildEdgeMap(schema: EntSchema): Map<String, EdgeMetadata> {
     val map = mutableMapOf<String, EdgeMetadata>()
     for (edge in schema.edges()) {
         val join = if (edge.kind is entkt.schema.EdgeKind.ManyToMany) {
-            resolveM2MEdgeJoin(edge)
+            resolveJunctionJoin(edge)
         } else {
-            resolveEdgeJoin(edge, schema)
+            resolveDirectJoin(edge, schema)
         } ?: continue
         val existing = map.put(edge.name, buildEdgeMetadata(edge, join))
         if (existing != null) {

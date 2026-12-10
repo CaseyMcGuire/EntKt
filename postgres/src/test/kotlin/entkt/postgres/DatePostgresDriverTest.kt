@@ -59,7 +59,7 @@ class DatePostgresDriverTest {
             for (row in listOf(defaulted, explicit)) {
                 assertEquals(date, row["required_on"], "required value for $date")
                 assertEquals(date, row["optional_on"], "nullable value for $date")
-                assertEquals(row, driver.byId("date_default_records", row.getValue("id")!!))
+                assertEquals(row, driver.findRowById("date_default_records", row.getValue("id")!!))
             }
 
             val desired = NormalizedSchema.fromEntitySchemas(listOf(schema(date)), PostgresTypeMapper())
@@ -82,6 +82,6 @@ class DatePostgresDriverTest {
         assertEquals(date, omitted["optional_on"])
         assertEquals(date, explicitNull["required_on"])
         assertNull(explicitNull["optional_on"])
-        assertEquals(explicitNull, driver.byId("date_default_records", explicitNull.getValue("id")!!))
+        assertEquals(explicitNull, driver.findRowById("date_default_records", explicitNull.getValue("id")!!))
     }
 }

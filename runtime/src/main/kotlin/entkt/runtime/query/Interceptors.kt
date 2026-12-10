@@ -77,7 +77,7 @@ interface InterceptScope<E : Any> {
      * eager / edge-predicate). [max] must be `>= 0`; zero is
      * allowed (caller asks for zero rows).
      */
-    fun requireLimitAtMost(max: Int)
+    fun capLimitAt(max: Int)
 
     /**
      * Sets a default limit when none is in place. No-op if a limit
@@ -93,7 +93,7 @@ interface InterceptScope<E : Any> {
      * Framework sets `EntQueryRejectedException.code = "max_limit_exceeded"`
      * on rejections triggered here.
      */
-    fun rejectIfLimitGreaterThan(max: Int, reason: () -> String)
+    fun rejectIfLimitMissingOrAbove(max: Int, reason: () -> String)
 
     /** Attaches diagnostic metadata visible to later interceptors. */
     fun addAnnotation(key: String, value: String)
@@ -119,9 +119,9 @@ interface GlobalInterceptScope {
     /** Read-only erased view of the current query state. */
     val shape: UntypedQueryShape
 
-    fun requireLimitAtMost(max: Int)
+    fun capLimitAt(max: Int)
     fun setDefaultLimitIfAbsent(default: Int)
-    fun rejectIfLimitGreaterThan(max: Int, reason: () -> String)
+    fun rejectIfLimitMissingOrAbove(max: Int, reason: () -> String)
     fun addAnnotation(key: String, value: String)
     fun reject(reason: String, code: String? = null): Nothing
 }

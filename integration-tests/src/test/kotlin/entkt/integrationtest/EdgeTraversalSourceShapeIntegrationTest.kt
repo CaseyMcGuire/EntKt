@@ -278,7 +278,7 @@ class EdgeTraversalSourceShapeIntegrationTest : PostgresTestBase() {
                 // ungated clamp would also cap the target read).
                 global(
                     GlobalQueryInterceptor { scope, ctx ->
-                        if (ctx.operation == ReadOperation.EDGE_TRAVERSAL) scope.requireLimitAtMost(1)
+                        if (ctx.operation == ReadOperation.EDGE_TRAVERSAL) scope.capLimitAt(1)
                     },
                     name = "clamp-traversal-source",
                 )
@@ -291,7 +291,7 @@ class EdgeTraversalSourceShapeIntegrationTest : PostgresTestBase() {
             limit(3)
         }.queryArticles { limit(50) }.all(testViewerContext).getOrThrow().map { it.title }.sorted()
 
-        assertEquals(listOf("alice-1", "alice-2"), titles, "requireLimitAtMost(1) must clamp the traversal source to one user")
+        assertEquals(listOf("alice-1", "alice-2"), titles, "capLimitAt(1) must clamp the traversal source to one user")
     }
 
     @Test

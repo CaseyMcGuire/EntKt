@@ -26,7 +26,7 @@ import entkt.codegen.kotlinpoet.parameter
 import entkt.codegen.kotlinpoet.primaryConstructor
 import entkt.codegen.kotlinpoet.property
 import entkt.codegen.kotlinpoet.statement
-import entkt.codegen.metadata.computeEdgeFks
+import entkt.codegen.metadata.buildBelongsToForeignKeyMetadata
 import entkt.codegen.metadata.entityPrivacyConfigType
 import entkt.codegen.metadata.entityValidationConfigType
 import entkt.codegen.metadata.idStrategyName
@@ -184,7 +184,7 @@ internal class RepoGenerator(
         val requiredFields = scalarFields(schema)
             .filter { !it.nullable && it.default == null }
             .map { parameter(it.apiName, it.resolvedTypeName()) } +
-            computeEdgeFks(schema)
+            buildBelongsToForeignKeyMetadata(schema)
                 .filter { it.required && it.default == null }
                 .map { parameter(it.propertyName, it.idType.toTypeName()) }
 

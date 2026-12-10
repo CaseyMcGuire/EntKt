@@ -97,7 +97,7 @@ class ReadRuntimeNameCollisionCompileTest {
                     val record = Record(2L)
                     val document = Document(3L)
                     check(client.evaluate(ItemDescriptor, viewer, listOf(item)).allowedSubjects() == listOf(item))
-                    val denied = client.evaluate(RecordDescriptor, viewer, listOf(record)).firstDeniedOrNull()
+                    val denied = client.evaluate(RecordDescriptor, viewer, listOf(record)).findFirstDeniedOutcome()
                     check(denied?.subject === record && denied.reason == "record denied")
                     check(client.evaluate(DocumentDescriptor, viewer, listOf(document)).allowedSubjects() == listOf(document))
                     check(calls == listOf("item:1", "record:2", "document:3"))

@@ -127,7 +127,7 @@ class RelationshipLockingTest {
         override fun registeredIdColumn(table: String): String = "id"
         override fun insert(table: String, values: Map<String, Any?>): Map<String, Any?> = emptyMap()
         override fun update(table: String, id: Any, values: Map<String, Any?>): Map<String, Any?>? = null
-        override fun byId(table: String, id: Any): Map<String, Any?>? = null
+        override fun findRowById(table: String, id: Any): Map<String, Any?>? = null
         override fun query(
             table: String,
             predicates: List<entkt.query.Predicate<*>>,

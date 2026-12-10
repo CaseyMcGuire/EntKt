@@ -96,7 +96,7 @@ internal fun assignedFieldName(propertyName: String): String = "_${propertyName}
  * and field-backed alike. Other edge kinds keep their FK on the
  * opposite side or in a junction table.
  */
-fun computeEdgeFks(schema: EntSchema): List<EdgeFk> {
+fun buildBelongsToForeignKeyMetadata(schema: EntSchema): List<EdgeFk> {
     // Look up backing fields by name so field-backed FKs can carry the
     // backing field's `.default(...)` value into the EdgeFk metadata.
     // Implicit edges have no DSL surface for defaults.
@@ -153,7 +153,7 @@ fun computeEdgeFks(schema: EntSchema): List<EdgeFk> {
 /**
  * Scalar fields excluding any column that backs a
  * `belongsTo(...).field(handle)` edge. The backing column is emitted
- * via [computeEdgeFks] instead so it picks up relationship-FK
+ * via [buildBelongsToForeignKeyMetadata] instead so it picks up relationship-FK
  * semantics (non-null type on required FKs, throw-on-unassigned getter,
  * setter null-reject, dirty tracking, patch lowering).
  */

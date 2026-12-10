@@ -18,7 +18,7 @@ interface DatabaseDriver {
 
     fun insert(table: String, values: Map<String, Any?>): Map<String, Any?>
     fun update(table: String, id: Any, values: Map<String, Any?>): Map<String, Any?>?
-    fun byId(table: String, id: Any): Map<String, Any?>?
+    fun findRowById(table: String, id: Any): Map<String, Any?>?
     fun delete(table: String, id: Any): Boolean
 
     fun query(
@@ -259,7 +259,7 @@ lock semantics:
 
 | Capability | Purpose | When generated saves call it |
 |---|---|---|
-| `supportsReadRowForUpdate` / `readRowForUpdate(table, id)` | True owner-row lock that blocks concurrent `UPDATE`/`DELETE` of the same row | `update(id, consistency = UpdateConsistency.Pessimistic) { ... }` — replaces the default `byId` current-row read |
+| `supportsReadRowForUpdate` / `readRowForUpdate(table, id)` | True owner-row lock that blocks concurrent `UPDATE`/`DELETE` of the same row | `update(id, consistency = UpdateConsistency.Pessimistic) { ... }` — replaces the default `findRowById` current-row read |
 | `supportsOwnerEdgeSerialization` / `serializeOwnerEdgeAndRead(table, id)` | Cooperative serialization token (e.g. advisory lock) that pairs with a current-row read | Reserved for link-table M2M edge writes (deferred) |
 
 Both flags advertise **driver-family** support, not instance-level

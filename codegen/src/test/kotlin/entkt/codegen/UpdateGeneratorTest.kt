@@ -344,7 +344,7 @@ class UpdateGeneratorTest {
             "Expected hook-cleared check and effective patch construction\n$output"
         }
         // The TOP empty-check is at index 0-ish; we want the SECOND occurrence
-        // (after the byId load + hook loop) to come before the effective patch
+        // (after the findRowById load + hook loop) to come before the effective patch
         // construction. Find it via the canonical preceding marker.
         // _buildEdgeChanges call sits between _buildRequestedPatch
         // and the post-hook empty check.
@@ -377,7 +377,7 @@ class UpdateGeneratorTest {
                 "fun execute(",
                 "fun save(",
                 "fun saveAndLoad(",
-                "driver.byId(",
+                "driver.findRowById(",
                 "driver.readRowForUpdate(",
                 "driver.serializeOwnerEdgeAndRead(",
                 "driver.update(",
@@ -1212,7 +1212,7 @@ class UpdateGeneratorTest {
     // ---------- link-table M2M junction reads + EdgeChanges ----------
 
     @Test
-    fun `_buildEdgeChanges reads junction state per edge and delegates to runtime computeEdgeChanges`() {
+    fun `_buildEdgeChanges reads junction state per edge and delegates to runtime calculateEdgeChanges`() {
         val (post, _, _) = makeLinkM2MSchemas()
         val output = generator.generate(post).toString()
             .replace("\\s+".toRegex(), " ")
@@ -1239,11 +1239,11 @@ class UpdateGeneratorTest {
         }
 
         // The aggregator call delegates per-edge to runtime
-        // computeEdgeChanges(pendingEdges.tags, _current_tags).
+        // calculateEdgeChanges(pendingEdges.tags, _current_tags).
         assert(output.contains(
-            "return M2MPostEdgeChangesView( tags = computeEdgeChanges(pendingEdges.tags, _current_tags), )",
+            "return M2MPostEdgeChangesView( tags = calculateEdgeChanges(pendingEdges.tags, _current_tags), )",
         )) {
-            "Expected aggregator to delegate per-edge to runtime computeEdgeChanges\n$output"
+            "Expected aggregator to delegate per-edge to runtime calculateEdgeChanges\n$output"
         }
     }
 
@@ -1254,7 +1254,7 @@ class UpdateGeneratorTest {
         val output = generator.generate(user).toString()
             .replace("\\s+".toRegex(), " ")
 
-        // No junction reads, no computeEdgeChanges calls, just an empty view.
+        // No junction reads, no calculateEdgeChanges calls, just an empty view.
         assert(output.contains("private fun _buildEdgeChanges(id: Any, pendingEdges: UserPendingEdgeOps): UserEdgeChangesView")) {
             "Helper must still be emitted for uniform shape\n$output"
         }
@@ -1262,8 +1262,8 @@ class UpdateGeneratorTest {
                output.contains("_buildEdgeChanges(id: Any, pendingEdges: UserPendingEdgeOps): UserEdgeChangesView = UserEdgeChangesView()")) {
             "Empty path should short-circuit to no-arg view constructor\n$output"
         }
-        assert(!output.contains("computeEdgeChanges")) {
-            "No-M2M helper must not reference runtime computeEdgeChanges\n$output"
+        assert(!output.contains("calculateEdgeChanges")) {
+            "No-M2M helper must not reference runtime calculateEdgeChanges\n$output"
         }
         assert(!output.contains("driver.query")) {
             "No-M2M helper must not emit junction reads\n$output"

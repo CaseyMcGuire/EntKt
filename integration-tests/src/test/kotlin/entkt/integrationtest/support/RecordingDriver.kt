@@ -48,9 +48,9 @@ class RecordingDriver private constructor(
         return delegate.update(table, id, values)
     }
 
-    override fun byId(table: String, id: Any): Map<String, Any?>? {
-        calls += "byId:$table"
-        return delegate.byId(table, id)
+    override fun findRowById(table: String, id: Any): Map<String, Any?>? {
+        calls += "findRowById:$table"
+        return delegate.findRowById(table, id)
     }
 
     override fun query(

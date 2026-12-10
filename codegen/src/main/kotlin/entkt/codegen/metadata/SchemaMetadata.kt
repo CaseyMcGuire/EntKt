@@ -86,7 +86,7 @@ internal fun indexableColumnMap(schema: EntSchema): Map<String, String> {
     // Add the primary key column so an index can include it.
     val idColumn = schema.id.fieldName
     base[idColumn] = idColumn
-    for (fk in computeEdgeFks(schema)) {
+    for (fk in buildBelongsToForeignKeyMetadata(schema)) {
         base[fk.columnName] = fk.columnName
     }
     return base
@@ -136,14 +136,14 @@ internal data class ColumnDescriptor(
  * constant so SQL drivers can enumerate them — type and all — without
  * reflection.
  */
-internal fun columnMetadataFor(schema: EntSchema): List<ColumnDescriptor> {
+internal fun buildColumnDescriptors(schema: EntSchema): List<ColumnDescriptor> {
     val fields = schema.fields()
     // Column metadata is storage-oriented: backing FK columns come from
     // the declared field (which carries the comment and default)
     // with edge metadata layered on via `explicitFieldEdges`. Drop
     // field-backed entries from the FK list here so the same column
     // isn't emitted twice.
-    val edgeFks = computeEdgeFks(schema).filterNot { it.isFieldBacked }
+    val edgeFks = buildBelongsToForeignKeyMetadata(schema).filterNot { it.isFieldBacked }
 
     // Edges with .field(handle) re-use a declared field as their FK
     // column. Build a lookup so the declared field picks up the FK
@@ -232,12 +232,12 @@ private data class ExplicitFieldEdge(
  * - **BelongsTo**: the FK sits on this row, in the exact declared column.
  * - **HasMany / HasOne**: the FK sits on the target row, in the column of the
  *   `belongsTo` that names this edge as its inverse.
- * - **ManyToMany**: handled by [resolveM2MEdgeJoin]; returns null here.
+ * - **ManyToMany**: handled by [resolveJunctionJoin]; returns null here.
  *
  * Also returns null for a `hasMany` or `hasOne` that no single `belongsTo` names, which
  * validation reports.
  */
-internal fun resolveEdgeJoin(
+internal fun resolveDirectJoin(
     edge: Edge,
     source: EntSchema,
 ): EdgeJoin.Direct? {
@@ -260,7 +260,7 @@ internal fun requiredOneConstraintsFor(schema: EntSchema): List<RequiredOneConst
     schema.edges().mapNotNull { edge ->
         val kind = edge.kind
         if (kind !is EdgeKind.HasOne || !kind.required) return@mapNotNull null
-        val join = resolveEdgeJoin(edge, schema) ?: return@mapNotNull null
+        val join = resolveDirectJoin(edge, schema) ?: return@mapNotNull null
         RequiredOneConstraint(edge.name, edge.target.tableName, join.targetColumn)
     }
 
@@ -268,7 +268,7 @@ internal fun requiredOneConstraintsFor(schema: EntSchema): List<RequiredOneConst
  * Resolve a many-to-many edge's join through its junction table. The junction declares a
  * `belongsTo` edge to each side, and `through.sourceEdge` / `through.targetEdge` name them.
  */
-internal fun resolveM2MEdgeJoin(edge: Edge): EdgeJoin.Junction? {
+internal fun resolveJunctionJoin(edge: Edge): EdgeJoin.Junction? {
     val m2m = edge.kind as? EdgeKind.ManyToMany ?: return null
     val through = m2m.through
     val junctionEdges = through.junction.edges()
@@ -302,7 +302,7 @@ internal fun entitySchemaCodeBlock(
     jsonMapper: String = JsonMapperIds.KOTLINX,
 ): CodeBlock {
     val table = schema.tableName
-    val columns = columnMetadataFor(schema)
+    val columns = buildColumnDescriptors(schema)
     // Note: ColumnMetadata.defaultValue is intentionally omitted from this
     // runtime literal — it is consumed only on the migration path (which
     // builds ColumnMetadata via buildEntitySchemas, not this literal), and
@@ -388,9 +388,9 @@ internal fun entitySchemaCodeBlock(
     val edgeEntries = schema.edges()
         .mapNotNull { edge ->
             val join = if (edge.kind is EdgeKind.ManyToMany) {
-                resolveM2MEdgeJoin(edge)
+                resolveJunctionJoin(edge)
             } else {
-                resolveEdgeJoin(edge, schema)
+                resolveDirectJoin(edge, schema)
             } ?: return@mapNotNull null
             EdgeEntry(edge.name, edge.target.tableName, join, edge.comment)
         }

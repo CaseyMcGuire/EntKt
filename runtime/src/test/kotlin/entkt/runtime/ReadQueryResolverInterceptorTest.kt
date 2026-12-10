@@ -341,9 +341,9 @@ class ReadQueryResolverInterceptorTest {
     // ---- Limit mutators ----
 
     @Test
-    fun `requireLimitAtMost only narrows`() {
+    fun `capLimitAt only narrows`() {
         var observed: Int? = null
-        val cap = QueryInterceptor<TestViewer, Post> { scope, _ -> scope.requireLimitAtMost(30) }
+        val cap = QueryInterceptor<TestViewer, Post> { scope, _ -> scope.capLimitAt(30) }
         val tail = QueryInterceptor<TestViewer, Post> { scope, _ -> observed = scope.shape.limit }
         applyInterceptors(
             builder = builder(callerLimit = 50),
@@ -356,9 +356,9 @@ class ReadQueryResolverInterceptorTest {
     }
 
     @Test
-    fun `requireLimitAtMost cannot raise a smaller existing limit`() {
+    fun `capLimitAt cannot raise a smaller existing limit`() {
         var observed: Int? = null
-        val raiser = QueryInterceptor<TestViewer, Post> { scope, _ -> scope.requireLimitAtMost(100) }
+        val raiser = QueryInterceptor<TestViewer, Post> { scope, _ -> scope.capLimitAt(100) }
         val tail = QueryInterceptor<TestViewer, Post> { scope, _ -> observed = scope.shape.limit }
         applyInterceptors(
             builder = builder(callerLimit = 10),
@@ -387,9 +387,9 @@ class ReadQueryResolverInterceptorTest {
 
     @Test
     fun `limit mutators reject negative arguments`() {
-        val cap = QueryInterceptor<TestViewer, Post> { scope, _ -> scope.requireLimitAtMost(-1) }
+        val cap = QueryInterceptor<TestViewer, Post> { scope, _ -> scope.capLimitAt(-1) }
         val def = QueryInterceptor<TestViewer, Post> { scope, _ -> scope.setDefaultLimitIfAbsent(-1) }
-        val rej = QueryInterceptor<TestViewer, Post> { scope, _ -> scope.rejectIfLimitGreaterThan(-1) { "x" } }
+        val rej = QueryInterceptor<TestViewer, Post> { scope, _ -> scope.rejectIfLimitMissingOrAbove(-1) { "x" } }
         for (interceptor in listOf(cap, def, rej)) {
             assertFailsWith<IllegalArgumentException> {
                 applyInterceptors(
@@ -404,9 +404,9 @@ class ReadQueryResolverInterceptorTest {
     }
 
     @Test
-    fun `rejectIfLimitGreaterThan rejects when unbounded and passes when within max`() {
+    fun `rejectIfLimitMissingOrAbove rejects when unbounded and passes when within max`() {
         val rejecter = QueryInterceptor<TestViewer, Post> { scope, _ ->
-            scope.rejectIfLimitGreaterThan(50) { "max 50" }
+            scope.rejectIfLimitMissingOrAbove(50) { "max 50" }
         }
         // Unbounded → reject with code max_limit_exceeded.
         val ex = assertFailsWith<EntQueryRejectedException> {
@@ -569,7 +569,7 @@ class ReadQueryResolverInterceptorTest {
         val pX = Predicate.Leaf<Post>("x", Op.EQ, 3)
         val interceptor = QueryInterceptor<TestViewer, Post> { scope, _ ->
             scope.addPredicate(pX)
-            scope.requireLimitAtMost(50)
+            scope.capLimitAt(50)
             scope.addAnnotation("k", "v")
         }
         val frozen = applyInterceptors(

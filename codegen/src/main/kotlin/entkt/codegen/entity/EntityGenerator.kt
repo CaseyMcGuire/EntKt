@@ -28,7 +28,7 @@ import entkt.codegen.kotlinpoet.property
 import entkt.codegen.kotlinpoet.statement
 import entkt.codegen.metadata.ENTITY_SCHEMA
 import entkt.codegen.metadata.EdgeFk
-import entkt.codegen.metadata.computeEdgeFks
+import entkt.codegen.metadata.buildBelongsToForeignKeyMetadata
 import entkt.codegen.metadata.entitySchemaCodeBlock
 import entkt.codegen.metadata.kotlinxJsonSerializerOptIns
 import entkt.codegen.metadata.resolvedTypeName
@@ -63,7 +63,7 @@ internal class EntityGenerator(
         // nullability and unique flags drive the generated property, not
         // the scalar field declaration.
         val allFields = scalarFields(schema)
-        val edgeFks = computeEdgeFks(schema)
+        val edgeFks = buildBelongsToForeignKeyMetadata(schema)
 
         val entityClass = ClassName(packageName, className)
         val columnRefs = buildList {
@@ -144,7 +144,7 @@ internal class EntityGenerator(
         schema: EntSchema,
     ): FunSpec {
         val allFields = scalarFields(schema)
-        val edgeFks = computeEdgeFks(schema)
+        val edgeFks = buildBelongsToForeignKeyMetadata(schema)
         val idType = schema.id.type.toTypeName()
 
         val body = codeBlock {

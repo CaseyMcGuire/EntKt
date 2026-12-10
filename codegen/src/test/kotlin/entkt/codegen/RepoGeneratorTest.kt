@@ -163,7 +163,7 @@ class RepoGeneratorTest {
         assert(output.contains("protected override fun newQuery(): CarQuery = CarQuery(driver, client)")) {
             "The base should construct each query with this repository's driver and client\n$output"
         }
-        assert(!output.contains("readOne(") && !output.contains("driver.byId(") &&
+        assert(!output.contains("readOne(") && !output.contains("driver.findRowById(") &&
             !output.contains("ReadResult.Success") && !output.contains("loadDenialOrNull")) {
             "Read execution, result mapping, and LOAD enforcement belong to runtime\n$output"
         }
@@ -486,7 +486,7 @@ class RepoGeneratorTest {
         for ((entityName, schema) in listOf("Car" to car, "Session" to session)) {
             val output = generator.generate(schema).toString()
             for (runtimeOwned in listOf(
-                "driver.byId(",
+                "driver.findRowById(",
                 "driver.query(",
                 "driver.insert(",
                 "driver.insertMany(",

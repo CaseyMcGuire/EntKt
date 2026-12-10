@@ -300,7 +300,7 @@ class MutationRuleInputTest {
         override fun insertMany(table: String, values: List<Map<String, Any?>>): List<Map<String, Any?>> =
             values.map { insert(table, it) }
 
-        override fun byId(table: String, id: Any): Map<String, Any?>? = rows[id]
+        override fun findRowById(table: String, id: Any): Map<String, Any?>? = rows[id]
 
         override fun update(table: String, id: Any, values: Map<String, Any?>): Map<String, Any?> =
             (rows.getValue(id) + values).also { rows[id] = it }

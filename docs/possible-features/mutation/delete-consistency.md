@@ -9,7 +9,7 @@ optimistic delete preconditions remain unimplemented.
 ## Implemented Baseline
 
 Scalar `deleteById(viewerContext, id)` reloads the current row through
-`DatabaseDriver.byId`, then evaluates DELETE privacy, validation, and
+`DatabaseDriver.findRowById`, then evaluates DELETE privacy, validation, and
 before-delete hooks before issuing the ID-based delete. Authorization uses
 the current stored row; the reload does not lock it through persistence.
 
@@ -66,7 +66,7 @@ today.
 
 1. Preflight the active transaction and `supportsReadRowForUpdate` before
    observable lifecycle work, matching update preflight order.
-2. Reload the row through `readRowForUpdate` instead of `byId`.
+2. Reload the row through `readRowForUpdate` instead of `findRowById`.
 3. Evaluate privacy, validation, and hooks against the locked row.
 4. Hold the lock through the delete and the surrounding transaction boundary.
 

@@ -26,7 +26,7 @@ import kotlin.test.assertTrue
  * before the owner-row load, hooks, privacy, validation, or driver
  * writes; the actual lock-and-read lands the owner row through
  * `DatabaseDriver.readRowForUpdate(...)` rather than the `ReadCurrent`
- * `byId(...)` path.
+ * `findRowById(...)` path.
  *
  * An unsatisfied preflight no longer throws out of the terminal: it is
  * `Failed(EntUnexpectedMutationException(NotPersisted, cause =

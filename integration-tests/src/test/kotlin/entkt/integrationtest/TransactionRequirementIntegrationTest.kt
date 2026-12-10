@@ -147,9 +147,9 @@ class TransactionRequirementIntegrationTest : PostgresTestBase() {
     }
 
     @Test
-    fun `RequiredForAllWrites fails deleteById for a missing id (preflight runs before the byId read)`() {
+    fun `RequiredForAllWrites fails deleteById for a missing id (preflight runs before the findRowById read)`() {
         // Without the preflight ordering, a missing-id deleteById would
-        // return Success(false) outside a transaction because the byId
+        // return Success(false) outside a transaction because the findRowById
         // read finds no row before any per-entity check could fire.
         val driver = freshDriver()
         val strict = EntClient(driver) {

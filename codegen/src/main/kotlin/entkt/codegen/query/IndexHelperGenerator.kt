@@ -25,8 +25,8 @@ import entkt.codegen.kotlinpoet.parameter
 import entkt.codegen.kotlinpoet.primaryConstructor
 import entkt.codegen.kotlinpoet.property
 import entkt.codegen.kotlinpoet.statement
-import entkt.codegen.metadata.columnMetadataFor
-import entkt.codegen.metadata.computeEdgeFks
+import entkt.codegen.metadata.buildBelongsToForeignKeyMetadata
+import entkt.codegen.metadata.buildColumnDescriptors
 import entkt.codegen.metadata.resolvedTypeName
 import entkt.codegen.metadata.scalarFields
 import entkt.codegen.metadata.toTypeName
@@ -139,7 +139,7 @@ private fun isEqualityEligible(type: FieldType, storage: ColumnStorage?): Boolea
 /**
  * Resolve every indexable column on [schema] to a [ResolvedIndexColumn],
  * keyed by physical column name. Built from `id` + [scalarFields] +
- * [computeEdgeFks] so the keys and generated property names line up 1:1
+ * [buildBelongsToForeignKeyMetadata] so the keys and generated property names line up 1:1
  * with the entity companion column refs (and so field-backed FK columns
  * use their declaration name, never the column).
  */
@@ -167,7 +167,7 @@ internal fun resolveIndexColumns(schema: EntSchema): Map<String, ResolvedIndexCo
         )
     }
 
-    for (fk in computeEdgeFks(schema)) {
+    for (fk in buildBelongsToForeignKeyMetadata(schema)) {
         map[fk.columnName] = ResolvedIndexColumn(
             columnName = fk.columnName,
             propertyName = fk.propertyName,
@@ -218,7 +218,7 @@ internal fun eligibleResolvedIndexes(schema: EntSchema): List<ResolvedIndex> {
     }
 
     val table = schema.tableName
-    for (col in columnMetadataFor(schema)) {
+    for (col in buildColumnDescriptors(schema)) {
         if (!col.unique || col.primaryKey) continue
         val rc = cols[col.name] ?: continue
         if (!rc.equalityEligible) continue

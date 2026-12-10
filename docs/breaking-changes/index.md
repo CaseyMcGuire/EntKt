@@ -29,6 +29,22 @@ above it.
 
 ## Unreleased
 
+- **Use explicit names for interceptor limits and row lookups** (`runtime`, `ent-explorer-core`, `codegen`)
+  In typed and global query interceptors, replace `requireLimitAtMost(max)` with
+  `capLimitAt(max)` and `rejectIfLimitGreaterThan(max)` with
+  `rejectIfLimitMissingOrAbove(max)`. The latter rejects an unbounded query as well as
+  one above the maximum on read shapes that support limits.
+  Rename `DatabaseDriver.byId` and `EntExplorerEntity.get` to `findRowById`.
+  Rename `EntExplorerEntity.list` to `fetchRowPage`.
+  _To migrate_, update custom driver and Explorer adapter overrides and their callers,
+  then regenerate the Explorer adapters.
+
+- **Rename foreign key, edge change, and privacy helpers** (`codegen`, `runtime`)
+  Replace `computeEdgeFks` with `buildBelongsToForeignKeyMetadata`,
+  `computeEdgeChanges` with `calculateEdgeChanges`, and
+  `PrivacyEvaluation.firstDeniedOrNull` with `findFirstDeniedOutcome`.
+  Regenerate update mutations to pick up the new helper name.
+
 - **Seal `FieldHandle`** (`schema`)
   `FieldHandle` is a sealed interface, so only entkt's own field builders
   implement it. An edge's `.field(...)` therefore always names a field its

@@ -69,7 +69,7 @@ class EntExplorerTest {
 
         var throwOnList: RuntimeException? = null
 
-        override fun list(
+        override fun fetchRowPage(
             client: FakeClient,
             viewerContext: ViewerContext<FakeViewer>,
             request: EntExplorerListRequest,
@@ -84,7 +84,7 @@ class EntExplorerTest {
             )
         }
 
-        override fun get(
+        override fun findRowById(
             client: FakeClient,
             viewerContext: ViewerContext<FakeViewer>,
             id: String,
@@ -414,7 +414,7 @@ class EntExplorerReviewContractTest {
             EntExplorerColumn("owner_id", entkt.schema.FieldType.STRING, nullable = false, unique = false, sensitive = !fkFilterable, filterable = fkFilterable, orderable = fkFilterable),
         )
 
-        override fun list(
+        override fun fetchRowPage(
             client: FakeClient,
             viewerContext: ViewerContext<FakeViewer>,
             request: EntExplorerListRequest,
@@ -423,7 +423,7 @@ class EntExplorerReviewContractTest {
             return result
         }
 
-        override fun get(
+        override fun findRowById(
             client: FakeClient,
             viewerContext: ViewerContext<FakeViewer>,
             id: String,

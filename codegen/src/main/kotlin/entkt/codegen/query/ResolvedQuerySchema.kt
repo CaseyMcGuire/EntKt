@@ -6,10 +6,10 @@ import entkt.codegen.generatedStem
 import com.squareup.kotlinpoet.ClassName
 import entkt.codegen.metadata.EdgeFk
 import entkt.codegen.metadata.EdgeJoin
-import entkt.codegen.metadata.computeEdgeFks
+import entkt.codegen.metadata.buildBelongsToForeignKeyMetadata
 import entkt.codegen.metadata.findInverseEdge
-import entkt.codegen.metadata.resolveEdgeJoin
-import entkt.codegen.metadata.resolveM2MEdgeJoin
+import entkt.codegen.metadata.resolveDirectJoin
+import entkt.codegen.metadata.resolveJunctionJoin
 import entkt.schema.Edge
 import entkt.schema.EdgeKind
 import entkt.schema.EntSchema
@@ -125,9 +125,9 @@ internal fun resolveQuerySchema(
             findInverseEdge(edge, schema)
         }
         val join = if (edge.kind is EdgeKind.ManyToMany) {
-            resolveM2MEdgeJoin(edge)
+            resolveJunctionJoin(edge)
         } else {
-            resolveEdgeJoin(edge, schema)
+            resolveDirectJoin(edge, schema)
         }
         val junctionName = if (edge.kind is EdgeKind.ManyToMany && join != null) {
             (edge.kind as EdgeKind.ManyToMany).through.junction.entityName
@@ -154,7 +154,7 @@ internal fun resolveQuerySchema(
             junctionDescriptorClass = junctionName?.let {
                 ClassName(packageName, "${it}Descriptor")
             },
-            targetEdgeFks = computeEdgeFks(edge.target),
+            targetEdgeFks = buildBelongsToForeignKeyMetadata(edge.target),
         )
     }
     return ResolvedQuerySchema(
@@ -164,6 +164,6 @@ internal fun resolveQuerySchema(
         entityDescriptorClass = ClassName(packageName, "${entityName}Descriptor"),
         queryClass = surface.queryClass(packageName, entityName),
         edges = edges,
-        edgeFks = computeEdgeFks(schema),
+        edgeFks = buildBelongsToForeignKeyMetadata(schema),
     )
 }

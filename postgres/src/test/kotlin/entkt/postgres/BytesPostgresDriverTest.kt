@@ -40,17 +40,17 @@ class BytesPostgresDriverTest {
 
         assertEquals(full, created["payload"])
         assertNull(created["thumbnail"])
-        assertEquals(created, driver.byId(table, id))
+        assertEquals(created, driver.findRowById(table, id))
 
         val updated = driver.update(table, id, mapOf("payload" to empty, "thumbnail" to full))
         assertEquals(empty, updated?.get("payload"))
         assertEquals(full, updated?.get("thumbnail"))
-        assertEquals(updated, driver.byId(table, id))
+        assertEquals(updated, driver.findRowById(table, id))
 
         val cleared = driver.update(table, id, mapOf("thumbnail" to null))
         assertEquals(empty, cleared?.get("payload"))
         assertNull(cleared?.get("thumbnail"))
-        assertEquals(cleared, driver.byId(table, id))
+        assertEquals(cleared, driver.findRowById(table, id))
     }
 
     @Test

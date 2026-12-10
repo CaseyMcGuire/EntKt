@@ -87,8 +87,8 @@ internal class PostgresTransactionalDriver(
         checkOpen(); return ops.update(conn, table, id, values)
     }
 
-    override fun byId(table: String, id: Any): Map<String, Any?>? {
-        checkOpen(); return ops.byId(conn, table, id)
+    override fun findRowById(table: String, id: Any): Map<String, Any?>? {
+        checkOpen(); return ops.findRowById(conn, table, id)
     }
 
     override fun requireBindCapacity(minimumParameters: Long, table: String) =

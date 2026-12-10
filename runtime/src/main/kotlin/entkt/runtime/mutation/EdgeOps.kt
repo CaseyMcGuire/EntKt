@@ -48,7 +48,7 @@ public fun <T> immutableSetSnapshotForInternalUse(values: Iterable<T>): Set<T> =
  * The data class itself does NOT enforce these invariants in its
  * constructor — instances are immutable value carriers and any caller
  * (including a test) can construct an inconsistent value. Downstream
- * consumers that operate on trusted generated input (`computeEdgeChanges`)
+ * consumers that operate on trusted generated input (`calculateEdgeChanges`)
  * assert the invariants explicitly.
  */
 public data class PendingEdgeOps<ID>(
@@ -99,7 +99,7 @@ public data class PendingEdgeOps<ID>(
  *
  * Same invariant-enforcement note as [PendingEdgeOps]: the data class
  * doesn't validate its constructor; trusted-input consumers
- * ([computeEdgeChanges]) assert the invariants explicitly.
+ * ([calculateEdgeChanges]) assert the invariants explicitly.
  */
 public data class EdgeChanges<ID>(
     val requestedSet: Set<ID>? = null,
@@ -174,7 +174,7 @@ public fun <ID> snapshotEdgeChangesForInternalUse(changes: EdgeChanges<ID>): Edg
  * their op logs private. The guards make the public utility safe for
  * direct callers that construct `PendingEdgeOps` manually.
  */
-public fun <ID> computeEdgeChanges(
+public fun <ID> calculateEdgeChanges(
     pending: PendingEdgeOps<ID>,
     current: Set<ID>,
 ): EdgeChanges<ID> {

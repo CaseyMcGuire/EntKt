@@ -86,8 +86,8 @@ class PgVectorPostgresDriverTest {
         val v = PgVector.of(floatArrayOf(1f, 2f, 3f))
         val row = driver.insert("vec_items", mapOf("name" to "a", "embedding" to v))
         assertEquals(v, row["embedding"], "insert RETURNING * decodes the vector")
-        val back = driver.byId("vec_items", row["id"]!!)!!
-        assertEquals(v, back["embedding"], "byId decodes the vector")
+        val back = driver.findRowById("vec_items", row["id"]!!)!!
+        assertEquals(v, back["embedding"], "findRowById decodes the vector")
     }
 
     @Test
@@ -95,7 +95,7 @@ class PgVectorPostgresDriverTest {
         val driver = fresh()
         val row = driver.insert("vec_items", mapOf("name" to "a", "embedding" to null))
         assertNull(row["embedding"])
-        assertNull(driver.byId("vec_items", row["id"]!!)!!["embedding"])
+        assertNull(driver.findRowById("vec_items", row["id"]!!)!!["embedding"])
     }
 
     @Test

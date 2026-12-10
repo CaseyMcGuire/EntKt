@@ -6,7 +6,7 @@ import com.squareup.kotlinpoet.TypeSpec
 import com.tschuchort.compiletesting.JvmCompilationResult
 import com.tschuchort.compiletesting.KotlinCompilation
 import com.tschuchort.compiletesting.SourceFile
-import entkt.codegen.metadata.computeEdgeFks
+import entkt.codegen.metadata.buildBelongsToForeignKeyMetadata
 import entkt.schema.EntId
 import entkt.schema.EntSchema
 import entkt.schema.OnDelete
@@ -44,7 +44,7 @@ class ImmutableBelongsToCompileTest {
     fun `edge or backing field immutability restricts every generated update surface`() {
         val schemas = schemas()
         val record = schemas.filterIsInstance<Record>().single()
-        val fks = computeEdgeFks(record).associateBy { it.propertyName }
+        val fks = buildBelongsToForeignKeyMetadata(record).associateBy { it.propertyName }
         for (name in immutableProperties) {
             assertTrue(fks.getValue(name).immutable, name)
         }
