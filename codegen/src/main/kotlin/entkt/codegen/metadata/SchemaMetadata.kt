@@ -466,21 +466,3 @@ internal data class EdgeEntry(
     val join: EdgeJoin,
     val comment: String? = null,
 )
-
-/**
- * Canonical relationship identity of an M2M edge — the junction schema
- * paired with the unordered set of junction-edge property names. Two
- * edges with the same canonical identity describe the same relationship
- * (possibly in opposite orientations); used at codegen-validation time
- * to detect duplicate / pair-swapped declarations.
- */
-internal fun canonicalM2MIdentity(edge: Edge): Triple<EntSchema, String, String>? {
-    val m2m = edge.kind as? EdgeKind.ManyToMany ?: return null
-    val through = m2m.through
-    val (lo, hi) = if (through.sourceEdge <= through.targetEdge) {
-        through.sourceEdge to through.targetEdge
-    } else {
-        through.targetEdge to through.sourceEdge
-    }
-    return Triple(through.junction, lo, hi)
-}
