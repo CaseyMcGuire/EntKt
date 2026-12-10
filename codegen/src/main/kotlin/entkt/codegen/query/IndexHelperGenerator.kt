@@ -452,13 +452,9 @@ internal class IndexHelperGenerator(
                 initializer("client")
             }
 
-            // Root (empty-prefix) first-stage methods live directly on the
-            // namespace class; the root has no query()/terminals.
             addFunctions(emitter.stageMethods(root))
             for (index in namedIndexes) addFunction(emitter.namedAccessor(index))
 
-            // Every deeper stage class + range terminal is nested flat under
-            // the namespace class.
             for (child in root.children) emitter.emitStageClass(child.node, this)
             for (rangeCol in root.rangeColumns) {
                 emitter.emitRangeTerminal(root.prefix, rangeCol, this)
@@ -507,15 +503,10 @@ internal class IndexHelperGenerator(
         private fun rangeStageClass(prefix: List<ResolvedIndexColumn>, col: ResolvedIndexColumn): ClassName =
             indexesClass.nestedClass(rangeStageName(prefix, col))
 
-        /**
-         * Statements that build `q`, a fresh query seeded with the bound
-         * prefix predicates through the runtime's immutable-query helper.
-         */
         private fun seedStatements(builder: FunSpec.Builder) {
             builder.addStatement("val q = %T(driver, client).whereAllForInternalUse(predicates)", queryClass)
         }
 
-        /** The equality + range stage methods for [node] (used on the root class and on every stage class). */
         fun stageMethods(node: IndexPrefixNode): List<FunSpec> {
             val funs = mutableListOf<FunSpec>()
             for (child in node.children) {
@@ -593,12 +584,6 @@ internal class IndexHelperGenerator(
                 statement("return q.%L(viewerContext)", call)
             }
 
-        // The completed unique-index helper exposes one canonical
-        // terminal: `find(): ReadResult<Entity?>` delegating to the
-        // canonical firstOrNull(). Nullable-throwing/visible/error
-        // handling are result projections (getOrThrow, visibleOrNull),
-        // not additional database terminals; `query()` remains for
-        // further composition.
         private fun uniqueTerminals(): List<FunSpec> = listOf(
             terminal("find", READ_RESULT.parameterizedBy(nullableEntity), "firstOrNull"),
         )
@@ -626,7 +611,6 @@ internal class IndexHelperGenerator(
             },
         )
 
-        /** Build the state and query entry shared by equality and range stages. */
         private fun stageType(name: String, configure: TypeSpec.Builder.() -> Unit = {}): TypeSpec =
             classType(name) {
                 primaryConstructor(stageConstructor())

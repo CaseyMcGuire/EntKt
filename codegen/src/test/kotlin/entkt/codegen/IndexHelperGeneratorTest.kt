@@ -32,8 +32,6 @@ private fun classBody(flat: String, name: String): String {
 private fun countOccurrences(haystack: String, needle: String): Int =
     haystack.split(needle).size - 1
 
-// ── Fixtures ──────────────────────────────────────────────────────────
-
 private class IdxAuthor : EntSchema("authors", clientName = "idxAuthors") {
     override val id = EntId.long()
     val name by string("name")
@@ -173,8 +171,6 @@ private class IdxPrefixCollision : EntSchema("pc", clientName = "idxPrefixCollis
     val i2 = index("idx_pc_2", a, bC)
 }
 
-// An ordered column named `query` as a non-leading indexed column: its
-// range overload `query { }` clashes with the stage's `query { }` terminal.
 private class IdxQueryColumn : EntSchema("qc", clientName = "idxQueryColumns") {
     override val id = EntId.long()
     val authorId by long("author_id")
@@ -182,24 +178,18 @@ private class IdxQueryColumn : EntSchema("qc", clientName = "idxQueryColumns") {
     val i = index("idx_qc", authorId, query)
 }
 
-// A column whose property name is the reserved `value`, so the generated
-// equality parameter is suffixed to `valueValue`.
 private class IdxValueColumn : EntSchema("vc", clientName = "idxValueColumns") {
     override val id = EntId.long()
     val value by long("value_col")
     val i = index("idx_vc", value)
 }
 
-// Composite index whose prefix column is nullable: helper parameters must
-// still be non-null at every stage.
 private class IdxNullableComposite : EntSchema("ncomp", clientName = "idxNullableComposites") {
     override val id = EntId.long()
     val tenantId by long("tenant_id").nullable()
     val name by string("name")
     val byTenantName = index("idx_ncomp_tenant_name", tenantId, name)
 }
-
-// ── Tests ─────────────────────────────────────────────────────────────
 
 class IndexHelperGeneratorTest {
 
@@ -227,8 +217,6 @@ class IndexHelperGeneratorTest {
     fun `generates the indexes namespace class and delegates to the query builder`() {
         val out = postOutput()
         assertTrue("public class IdxPostIndexes internal constructor(" in out, out)
-        // Delegates through PostQuery, seeding the prefix via where(); never
-        // touches the driver directly.
         assertTrue("val q = IdxPostQuery(driver, client)" in out, out)
         assertTrue(".whereAllForInternalUse(predicates)" in out, out)
         assertTrue("driver.query" !in out, out)
@@ -267,19 +255,11 @@ class IndexHelperGeneratorTest {
     fun `unique single-column index generates a find terminal delegating to firstOrNull`() {
         val s = IdxEmailUser(); EntSchema.resolveEdges(listOf(s))
         val out = gen.generate(s)!!.toString().flat()
-        // Non-null param even though the helper reads by value.
         assertTrue("fun email(email: String)" in out, out)
         val email = classBody(out, "Email")
-        // The completed unique stage exposes exactly find(context) + query().
-        // find() seeds the bound prefix and delegates to the canonical
-        // first-row terminal, so its ReadResult carries the same
-        // privacy/interceptor behavior as any query.
         assertTrue("fun find(viewerContext: ViewerContext<AppViewer>): ReadResult<IdxEmailUser?>" in email, email)
         assertTrue("return q.firstOrNull(viewerContext)" in email, email)
         assertTrue("fun query(" in email, email)
-        // The orNull/visibleOrNull/orError/orThrow quartet collapsed into
-        // find(); transformations happen on the ReadResult, not through
-        // per-terminal variants.
         for (legacy in listOf("fun orNull", "fun visibleOrNull", "fun orError", "fun orThrow")) {
             assertTrue(legacy !in email, email)
         }
@@ -289,22 +269,17 @@ class IndexHelperGeneratorTest {
     fun `unique composite generates find only at the full unique stage`() {
         val s = IdxFriendship(); EntSchema.resolveEdges(listOf(s))
         val out = gen.generate(s)!!.toString().flat()
-        // Exactly one stage (the full pair) exposes the unique terminal.
         assertEquals(1, countOccurrences(out, "fun find(viewerContext: ViewerContext<AppViewer>)"), out)
-        // The prefix stage exists, exposes query(), but no terminal.
         val prefix = classBody(out, "RequesterId")
         assertTrue("fun recipientId(recipientId: Long)" in prefix, prefix)
         assertTrue("fun query(" in prefix, prefix)
         assertTrue("fun find(" !in prefix, prefix)
-        // The full stage exposes the terminal.
         val full = classBody(out, "RequesterIdRecipientId")
         assertTrue("fun find(viewerContext: ViewerContext<AppViewer>): ReadResult<IdxFriendship?>" in full, full)
     }
 
     @Test
     fun `range-bound stages never expose unique terminals`() {
-        // requesterId/recipientId are ordered, so a range overload exists,
-        // but its terminal stage offers only query().
         val s = IdxFriendship(); EntSchema.resolveEdges(listOf(s))
         val out = gen.generate(s)!!.toString().flat()
         val rangeStage = classBody(out, "RequesterIdRecipientIdRange")
@@ -319,7 +294,6 @@ class IndexHelperGeneratorTest {
         assertTrue("class AuthorIdCreatedAt internal" in out, out)
         assertTrue("class AuthorIdCreatedAtSequence internal" in out, out)
         assertTrue("class AuthorIdStatus internal" in out, out)
-        // No stage skips the leading author_id column.
         assertTrue("class CreatedAt internal" !in out, out)
         assertTrue("class Sequence internal" !in out, out)
         assertTrue("class Status internal" !in out, out)
@@ -328,7 +302,6 @@ class IndexHelperGeneratorTest {
     @Test
     fun `shared prefixes from multiple indexes merge into one staged prefix`() {
         val out = postOutput()
-        // One shared first stage, even though three indexes lead with author_id.
         assertEquals(1, countOccurrences(out, "class AuthorId internal"), out)
         val authorId = classBody(out, "AuthorId")
         assertTrue("fun createdAt(createdAt: Instant)" in authorId, authorId)
@@ -341,7 +314,6 @@ class IndexHelperGeneratorTest {
         assertTrue("fun createdAt(block: IndexRangeBuilder<IdxPost, Instant>" in out, out)
         assertTrue("fun sequence(block: IndexRangeBuilder<IdxPost, Long>" in out, out)
         assertTrue("fun status(block: IndexRangeBuilder<IdxPost, String>" in out, out)
-        // The empty-prefix lead column is ordered, so the root has a range too.
         assertTrue("fun authorId(block: IndexRangeBuilder<IdxPost, Long>" in out, out)
     }
 
@@ -382,7 +354,6 @@ class IndexHelperGeneratorTest {
         val out = postOutput()
         assertTrue("fun authorId(" in out, out)
         assertTrue("fun createdAt(" in out, out)
-        // Physical column names never leak into the generated helper surface.
         assertTrue("author_id" !in out, out)
         assertTrue("created_at" !in out, out)
     }
@@ -408,7 +379,6 @@ class IndexHelperGeneratorTest {
     fun `nullable composite prefix generates non-null helper parameters`() {
         val s = IdxNullableComposite(); EntSchema.resolveEdges(listOf(s))
         val out = gen.generate(s)!!.toString().flat()
-        // The nullable prefix column and the deeper column are both non-null params.
         assertTrue("fun tenantId(tenantId: Long)" in out, out)
         assertTrue("fun name(name: String)" in out, out)
         assertTrue("Long?" !in out, out)
@@ -461,7 +431,6 @@ class IndexHelperGeneratorTest {
         // `value` is a soft keyword, so the method name is backtick-escaped,
         // but the value parameter is suffixed rather than escaped.
         assertTrue("fun `value`(valueValue: Long)" in out, out)
-        // Schema-printer path matches the actual generated parameter name.
         assertEquals(
             listOf("indexes.value(valueValue).query()"),
             indexHelperPathsByName(s).getValue("idx_vc"),
