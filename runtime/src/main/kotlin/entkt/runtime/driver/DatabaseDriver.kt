@@ -147,7 +147,6 @@ interface DatabaseDriver {
         }
     }
 
-    /** Whether this driver can store typed JSON columns. */
     fun supportsTypedJson(): Boolean = false
 
     /**
@@ -334,10 +333,6 @@ interface DatabaseDriver {
      */
     fun exists(table: String, predicates: List<Predicate<*>>): Boolean
 
-    /**
-     * Whether this driver can compute a single min, max, sum, average, or count,
-     * optionally grouped by one column.
-     */
     fun supportsAggregates(): Boolean = false
 
     /**

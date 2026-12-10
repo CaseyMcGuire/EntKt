@@ -164,7 +164,6 @@ private class IdxNoIndex : EntSchema("plain", clientName = "idxNoIndexes") {
     val name by string("name")
 }
 
-// Equality on createdAtRange and a range on createdAt both generate AuthorIdCreatedAtRange.
 private class IdxRangeNameCollision : EntSchema("rnc", clientName = "idxRangeNameCollisions") {
     override val id = EntId.long()
     val authorId by long("author_id")
@@ -174,7 +173,6 @@ private class IdxRangeNameCollision : EntSchema("rnc", clientName = "idxRangeNam
     val i2 = index("idx_rnc_created_range", authorId, createdAtRange)
 }
 
-// The property names (aB, c) and (a, bC) both generate ABC.
 private class IdxPrefixCollision : EntSchema("pc", clientName = "idxPrefixCollisions") {
     override val id = EntId.long()
     val aB by long("a_b")

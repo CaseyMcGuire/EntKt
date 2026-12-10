@@ -7,7 +7,6 @@ import entkt.query.OrderField
 import entkt.query.Predicate
 import entkt.runtime.query.EagerWindowStrategy
 
-/** Where each parent's offset and limit are applied during a direct to-many eager read. */
 public enum class DirectToManyWindowCapability {
     /** [DatabaseDriver.queryDirectToMany] applies per-parent windows in storage. */
     NATIVE,
@@ -20,19 +19,14 @@ public enum class DirectToManyWindowCapability {
 }
 
 /**
- * Fetch the ordered target rows for [sourceKeys] through [targetForeignKey],
- * with a separate [window] for each parent.
- *
  * The target read interceptors see the relationship constraint once, before this
  * query is constructed. The driver applies it together with [targetPredicates].
  */
 @EntktInternal
 public data class DirectToManyQuery(
-    /** Storage table of the target entity. */
     val targetTable: String,
     /** Parent keys in encounter order. Repeated keys match the same target rows only once. */
     val sourceKeys: List<Any>,
-    /** The target-side FK column the relationship matches on. */
     val targetForeignKey: String,
     /** The frozen predicates contributed by the caller and the target read interceptors. */
     val targetPredicates: List<Predicate<*>>,
@@ -41,7 +35,6 @@ public data class DirectToManyQuery(
      * order omits the primary key, the runtime appends it in ascending order to break ties.
      */
     val effectiveOrder: List<OrderField<*>>,
-    /** The per-parent window to apply. */
     val window: PerParentWindow,
 )
 
@@ -71,13 +64,6 @@ public data class RelatedRow(
     val targetRow: Map<String, Any?>,
 )
 
-/**
- * Rows in [DirectToManyQuery.effectiveOrder] and the strategy used to fetch them.
- *
- * [EagerWindowStrategy.STORAGE_NATIVE] means the driver applied each parent's window.
- * [EagerWindowStrategy.IN_MEMORY_EMULATED] returns all matching rows for the caller
- * to group and window. Drivers omit internal ranking columns from [RelatedRow.targetRow].
- */
 @EntktInternal
 public data class RelatedRows(
     val rows: List<RelatedRow>,

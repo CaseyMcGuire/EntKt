@@ -20,7 +20,5 @@ enum class FieldType {
      * `entkt.postgres.vector.postgresVector(name, dimensions)` extension.
      */
     PGVECTOR,
-
-    /** A typed JSON field encoded by the configured mapper. */
     JSON,
 }

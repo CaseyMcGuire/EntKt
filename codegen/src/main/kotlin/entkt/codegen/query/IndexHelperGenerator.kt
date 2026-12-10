@@ -269,17 +269,13 @@ private fun checkNamedAccessorCollisions(root: IndexPrefixNode, indexes: List<Re
     }
 }
 
-/** `PascalCase` join of a prefix's property names, e.g. [authorId, createdAt] → "AuthorIdCreatedAt". */
 internal fun indexStageSimpleName(prefix: List<ResolvedIndexColumn>): String =
     prefix.joinToString("") { it.propertyName.replaceFirstChar { c -> c.uppercase() } }
 
-/** The nested class name of a range-block terminal, e.g. [authorId] + createdAt → "AuthorIdCreatedAtRange". */
 internal fun indexRangeStageSimpleName(prefix: List<ResolvedIndexColumn>, col: ResolvedIndexColumn): String =
     indexStageSimpleName(prefix + col) + "Range"
 
 /**
- * Reject stage names that would bind two different index paths to the same generated class.
- *
  * The Kotlin property names `(aB, c)` and `(a, bC)` both produce `ABC`.
  * With the same prefix, an equality stage for `createdAtRange` also collides
  * with the range stage for `createdAt`.

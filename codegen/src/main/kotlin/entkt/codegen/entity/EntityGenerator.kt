@@ -475,7 +475,6 @@ internal fun columnClassFor(type: FieldType, nullable: Boolean, entityClass: Cla
             else ClassName("entkt.query", "Column")
             cls.parameterizedBy(entityClass, type.toTypeName())
         }
-        // Vector columns inherit eq and neq from Column. Extensions provide distance ordering.
         FieldType.PGVECTOR -> {
             val cls = if (nullable) ClassName("entkt.query", "NullableColumn")
             else ClassName("entkt.query", "Column")
