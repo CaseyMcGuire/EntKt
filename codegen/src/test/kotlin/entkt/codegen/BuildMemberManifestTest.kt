@@ -37,15 +37,10 @@ class BuildMemberManifestTest {
         val name by string("name")
     }
 
-    private fun resolveEdges(vararg schemas: EntSchema) {
-        val byClass = schemas.associate { it::class to it }
-        schemas.forEach { it.resolveEdges(byClass) }
-    }
-
     @Test
     fun `minimal schema populates every V1 artifact with the expected fixed members`() {
         val schema = Notebook()
-        resolveEdges(schema)
+        EntSchema.resolveEdges(listOf(schema))
 
         val manifest = buildMemberManifest(schema)
         val entries = manifest.snapshot()
@@ -142,7 +137,7 @@ class BuildMemberManifestTest {
     fun `schema with immutable field and FK exposes them correctly across artifacts`() {
         val author = Author()
         val article = Article()
-        resolveEdges(author, article)
+        EntSchema.resolveEdges(listOf(author, article))
 
         val manifest = buildMemberManifest(article)
         val byArtifact = manifest.snapshot().groupBy { it.artifact }

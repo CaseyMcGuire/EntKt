@@ -23,7 +23,7 @@ class DateFieldTest {
     @Test
     fun `date fields preserve fixed defaults and common modifiers`() {
         val event = Event()
-        event.resolveEdges(mapOf(Event::class to event))
+        EntSchema.resolveEdges(listOf(event))
         val fields = event.fields().associateBy { it.name }
 
         val startsOn = fields.getValue("starts_on")

@@ -29,6 +29,14 @@ above it.
 
 ## Unreleased
 
+- **Resolve the edges of a list of schemas in one call** (`schema`)
+  `EntSchema.resolveEdges(schemas)` takes the schemas and resolves every
+  edge among them. The per-schema `schema.resolveEdges(registry)` is removed,
+  so callers no longer build a map of class to schema. An edge read too
+  early now says to call `EntSchema.resolveEdges(schemas)`.
+  _Migration:_ replace the map and the loop over schemas with
+  `EntSchema.resolveEdges(listOf(...))`.
+
 - **Rename `EntSchema.finalize` to `resolveEdges`** (`schema`)
   The method no longer makes anything final. It resolves each edge's target
   against the schemas it is given, and can be called again. The error for

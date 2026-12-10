@@ -17,11 +17,6 @@ import kotlin.test.assertIs
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
-private fun resolveEdges(vararg schemas: EntSchema) {
-    val registry = schemas.associateBy { it::class }
-    schemas.forEach { it.resolveEdges(registry) }
-}
-
 // M2M test schemas for resolving a junction against the validated schemas
 private class M2mGroupSchema : EntSchema("groups", clientName = "m2mGroupSchemas") {
     override val id = EntId.int()
@@ -95,7 +90,7 @@ class EntGeneratorTest {
     fun `generates schema and client classes in separate files`() {
         val car = Car()
         val user = User()
-        resolveEdges(car, user)
+        EntSchema.resolveEdges(listOf(car, user))
         val schemas = listOf(
             car,
             user,
@@ -143,7 +138,7 @@ class EntGeneratorTest {
     fun `generated files only document rule inputs and required creation when schemas have no comments`() {
         val car = Car()
         val user = User()
-        resolveEdges(car, user)
+        EntSchema.resolveEdges(listOf(car, user))
         val commentStart = Regex("(?m)^\\s*(?://|/\\*)")
 
         val commentedFiles = generator.generate(listOf(car, user))
@@ -164,7 +159,7 @@ class EntGeneratorTest {
     fun `schema name colliding with a derived artifact name is rejected`() {
         val base = Account()
         val suffixed = AccountCreateDraft()
-        resolveEdges(base, suffixed)
+        EntSchema.resolveEdges(listOf(base, suffixed))
         val error = assertFailsWith<IllegalStateException> {
             generator.generate(
                 listOf(
@@ -180,7 +175,7 @@ class EntGeneratorTest {
     fun `schema name colliding with an entity descriptor is rejected`() {
         val base = Account()
         val descriptorNamedEntity = AccountDescriptor()
-        resolveEdges(base, descriptorNamedEntity)
+        EntSchema.resolveEdges(listOf(base, descriptorNamedEntity))
 
         val error = assertFailsWith<IllegalStateException> {
             generator.generate(
@@ -198,7 +193,7 @@ class EntGeneratorTest {
     fun `schema names colliding with read-only query artifacts are rejected`() {
         for (suffixed in listOf(AccountReadQuery(), AccountReadIndexes())) {
             val base = Account()
-            resolveEdges(base, suffixed)
+            EntSchema.resolveEdges(listOf(base, suffixed))
 
             val error = assertFailsWith<IllegalStateException> {
                 generator.generate(listOf(base, suffixed))
@@ -212,7 +207,7 @@ class EntGeneratorTest {
     fun `schema name colliding with a generated write candidate is rejected`() {
         val post = Post()
         val candidateNamedEntity = PostWriteCandidate()
-        resolveEdges(post, candidateNamedEntity)
+        EntSchema.resolveEdges(listOf(post, candidateNamedEntity))
 
         val error = assertFailsWith<IllegalStateException> {
             generator.generate(
@@ -239,7 +234,7 @@ class EntGeneratorTest {
             listOf(DupClientA(), DupClientB()),
             listOf(ReservedClientName()),
         )) {
-            inputs.forEach { resolveEdges(it) }
+            inputs.forEach { EntSchema.resolveEdges(listOf(it)) }
             val inspectorResult = assertIs<SchemaValidationResult.Invalid>(SchemaInspector.validate(inputs))
             val inspectorErrors = inspectorResult.reasons
             val generatorError = assertFailsWith<IllegalStateException> {
@@ -334,7 +329,7 @@ class EntGeneratorTest {
     fun `generated code is bound to the configured viewer type`() {
         val car = Car()
         val user = User()
-        resolveEdges(car, user)
+        EntSchema.resolveEdges(listOf(car, user))
 
         val files = EntGenerator("com.example.ent", "com.acme.identity.Principal")
             .generate(listOf(car, user))
@@ -357,7 +352,7 @@ class EntGeneratorTest {
     fun `all generated files have correct package`() {
         val car = Car()
         val user = User()
-        resolveEdges(car, user)
+        EntSchema.resolveEdges(listOf(car, user))
         val schemas = listOf(
             car,
             user,

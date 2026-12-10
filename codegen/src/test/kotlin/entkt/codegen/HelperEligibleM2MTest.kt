@@ -78,11 +78,6 @@ private class HeDocLabel : EntSchema("he_doc_labels", clientName = "heDocLabels"
     val pair = index("idx_he_doc_labels_doc_label", doc.fk, label.fk).unique()
 }
 
-private fun resolveEdges(vararg schemas: EntSchema) {
-    val registry = schemas.associateBy { it::class }
-    schemas.forEach { it.resolveEdges(registry) }
-}
-
 class HelperEligibleM2MTest {
 
     @Test
@@ -90,7 +85,7 @@ class HelperEligibleM2MTest {
         val post = HePost()
         val tag = HeTag()
         val pt = HePostTag()
-        resolveEdges(post, tag, pt)
+        EntSchema.resolveEdges(listOf(post, tag, pt))
 
         val eligible = helperEligibleM2MEdges(post)
         assertEquals(1, eligible.size, "expected one helper-eligible edge")
@@ -114,7 +109,7 @@ class HelperEligibleM2MTest {
         val team = HeTeam()
         val member = HeMember()
         val membership = HeMembership()
-        resolveEdges(team, member, membership)
+        EntSchema.resolveEdges(listOf(team, member, membership))
 
         val eligible = helperEligibleM2MEdges(team)
         assertEquals(emptyList(), eligible, "throughEntity M2M edges must not appear in helper-eligible set")
@@ -126,7 +121,7 @@ class HelperEligibleM2MTest {
         val label = HeLabel()
         val docTag = HeDocTag()
         val docLabel = HeDocLabel()
-        resolveEdges(doc, label, docTag, docLabel)
+        EntSchema.resolveEdges(listOf(doc, label, docTag, docLabel))
 
         val eligible = helperEligibleM2MEdges(doc)
         assertEquals(2, eligible.size, "expected two helper-eligible edges on HeDoc")
@@ -150,7 +145,7 @@ class HelperEligibleM2MTest {
     @Test
     fun `schema with no M2M edges returns empty list`() {
         val target = HeTag()
-        resolveEdges(target)
+        EntSchema.resolveEdges(listOf(target))
         assertEquals(emptyList(), helperEligibleM2MEdges(target))
     }
 
@@ -159,7 +154,7 @@ class HelperEligibleM2MTest {
         val post = SnakePost()
         val label = SnakeLabel()
         val pl = SnakePostLabel()
-        resolveEdges(post, label, pl)
+        EntSchema.resolveEdges(listOf(post, label, pl))
 
         val eligible = helperEligibleM2MEdges(post).single()
         assertEquals("tags", eligible.edgeName, "edgeName is the declaration name used for metadata lookup")

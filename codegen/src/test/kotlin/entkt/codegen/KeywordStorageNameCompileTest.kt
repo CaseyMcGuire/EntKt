@@ -49,12 +49,7 @@ class KeywordStorageNameCompileTest {
     private fun generate(): List<com.squareup.kotlinpoet.FileSpec> {
         val item = KeywordItem()
         val schema = KeywordStorage()
-        val registry = mapOf<kotlin.reflect.KClass<out EntSchema>, EntSchema>(
-            item::class to item,
-            schema::class to schema,
-        )
-        item.resolveEdges(registry)
-        schema.resolveEdges(registry)
+        EntSchema.resolveEdges(listOf(item, schema))
         return EntGenerator("com.example.ent", TEST_VIEWER_TYPE)
             .generate(listOf(item, schema))
     }

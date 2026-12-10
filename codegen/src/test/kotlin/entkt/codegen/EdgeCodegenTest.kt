@@ -383,11 +383,6 @@ private class NullableEdgeNonNullFieldChild : EntSchema("nullable_edge_nonnull_f
     val owner by belongsTo<NullabilityMismatchParent>("owner_id").field(ownerId).nullable()
 }
 
-private fun resolveEdges(vararg schemas: EntSchema) {
-    val registry = schemas.associateBy { it::class }
-    schemas.forEach { it.resolveEdges(registry) }
-}
-
 // ---------- Test schemas for M2M shapes that generate ----------
 
 // Cross-schema pair-swap with throughEntity is allowed (this is the
@@ -503,7 +498,7 @@ class EdgeCodegenTest {
         val projectAssignment = ProjectAssignment()
 
         val all: List<EntSchema> = listOf(owner, pet, requiredPet, team, teamMember, person, friendship, project, projectAssignment)
-        resolveEdges(*all.toTypedArray())
+        EntSchema.resolveEdges(all)
 
         return all.associateBy { it.entityName }
     }
@@ -661,7 +656,7 @@ class EdgeCodegenTest {
     fun `field-backed FK comment propagates as KDoc on entity Create Update and Mutation`() {
         val parent = CommentedFkParent()
         val child = CommentedFkChild()
-        resolveEdges(parent, child)
+        EntSchema.resolveEdges(listOf(parent, child))
 
         val entityOutput = EntityGenerator("com.example.ent").generate(child).toString()
         assert(entityOutput.contains("FK to the owning user")) {
@@ -688,7 +683,7 @@ class EdgeCodegenTest {
     fun `implicit FK comment propagates from edge to KDoc`() {
         val parent = CommentedFkParent()
         val child = ImplicitCommentedFkChild()
-        resolveEdges(parent, child)
+        EntSchema.resolveEdges(listOf(parent, child))
 
         val entityOutput = EntityGenerator("com.example.ent")
             .generate(child).toString()
@@ -701,7 +696,7 @@ class EdgeCodegenTest {
     fun `entity toString redacts sensitive field-backed FK values`() {
         val parent = SensitiveFkParent()
         val child = SensitiveFkChild()
-        resolveEdges(parent, child)
+        EntSchema.resolveEdges(listOf(parent, child))
         val output = EntityGenerator("com.example.ent")
             .generate(child).toString()
 
@@ -723,7 +718,7 @@ class EdgeCodegenTest {
     fun `immutable field-backed FK is writable on Create but absent from Update`() {
         val parent = ImmutableFkParent()
         val child = ImmutableFkChild()
-        resolveEdges(parent, child)
+        EntSchema.resolveEdges(listOf(parent, child))
 
         val createOutput = CreateGenerator("com.example.ent")
             .generate(child).toString()
@@ -759,7 +754,7 @@ class EdgeCodegenTest {
     fun `immutable field-backed FK appears only in create hook state`() {
         val parent = ImmutableFkParent()
         val child = ImmutableFkChild()
-        resolveEdges(parent, child)
+        EntSchema.resolveEdges(listOf(parent, child))
 
         val privacyOutput = PrivacyGenerator("com.example.ent", TEST_VIEWER)
             .generate(child).toString()
@@ -779,7 +774,7 @@ class EdgeCodegenTest {
     fun `codegen rejects required edge backed by nullable field`() {
         val parent = NullabilityMismatchParent()
         val child = RequiredEdgeNullableFieldChild()
-        resolveEdges(parent, child)
+        EntSchema.resolveEdges(listOf(parent, child))
         val err = assertFailsWith<IllegalStateException> {
             columnMetadataFor(child)
         }
@@ -791,7 +786,7 @@ class EdgeCodegenTest {
     fun `codegen rejects nullable edge backed by non-null field`() {
         val parent = NullabilityMismatchParent()
         val child = NullableEdgeNonNullFieldChild()
-        resolveEdges(parent, child)
+        EntSchema.resolveEdges(listOf(parent, child))
         val err = assertFailsWith<IllegalStateException> {
             columnMetadataFor(child)
         }
@@ -859,7 +854,7 @@ class EdgeCodegenTest {
     fun `create applies default to required field-backed FK when unset`() {
         val parent = DefaultedFkParent()
         val child = RequiredFkWithDefaultChild()
-        resolveEdges(parent, child)
+        EntSchema.resolveEdges(listOf(parent, child))
         val output = createResolution(child)
             .replace("\\s+".toRegex(), " ")
 
@@ -875,7 +870,7 @@ class EdgeCodegenTest {
     fun `create applies explicit-null-wins for nullable field-backed FK with default`() {
         val parent = DefaultedFkParent()
         val child = NullableFkWithDefaultChild()
-        resolveEdges(parent, child)
+        EntSchema.resolveEdges(listOf(parent, child))
         val draftOutput = CreateGenerator("com.example.ent")
             .generate(child).toString()
             .replace("\\s+".toRegex(), " ")
@@ -1171,7 +1166,7 @@ class EdgeCodegenTest {
     fun `ambiguous ref aliases on target fail at codegen time`() {
         val user = AmbigUserSchema()
         val post = AmbigPostSchema()
-        resolveEdges(user, post)
+        EntSchema.resolveEdges(listOf(user, post))
         val error = assertFailsWith<IllegalStateException> {
             QueryGenerator("com.example.ent", TEST_VIEWER).generate(user)
         }
@@ -1388,7 +1383,7 @@ class EdgeCodegenTest {
     fun `self-referential M2M with same source and target edge fails when edges are resolved`() {
         val person = SameEdgePersonSchema()
         val junction = SameEdgeJunctionSchema()
-        val error = runCatching { resolveEdges(person, junction) }.exceptionOrNull()
+        val error = runCatching { EntSchema.resolveEdges(listOf(person, junction)) }.exceptionOrNull()
         assert(error != null) { "Should fail to resolve when sourceEdge and targetEdge are the same junction property" }
         assert(error!!.message!!.contains("sourceEdge and targetEdge are the same junction property")) {
             "Error should call out same junction property: ${error.message}"
@@ -1455,7 +1450,7 @@ class EdgeCodegenTest {
         val biUser = BiUser()
         val biGroup = BiGroup()
         val biMembership = BiMembership()
-        resolveEdges(biUser, biGroup, biMembership)
+        EntSchema.resolveEdges(listOf(biUser, biGroup, biMembership))
 
         val userOutput = EntityGenerator("com.example.ent")
             .generate(biUser).toString()
@@ -1477,7 +1472,7 @@ class EdgeCodegenTest {
         // SCHEMA.edgeNameToEdgeMetadata; no `follow_users_*` reverse name shows up.
         val user = FollowUser()
         val follow = Follow()
-        resolveEdges(user, follow)
+        EntSchema.resolveEdges(listOf(user, follow))
 
         val output = EntityGenerator("com.example.ent")
             .generate(user).toString()
@@ -1580,7 +1575,7 @@ class EdgeCodegenTest {
     fun `onDelete propagates through explicit field edges`() {
         val parent = FkParentSchema()
         val child = FkChildCascadeSchema()
-        resolveEdges(parent, child)
+        EntSchema.resolveEdges(listOf(parent, child))
         val columns = columnMetadataFor(child)
         val fkCol = columns.firstOrNull { it.name == "owner_id" }
 
@@ -1594,7 +1589,7 @@ class EdgeCodegenTest {
     fun `unique propagates through explicit field edges`() {
         val parent = FkParentSchema()
         val child = FkChildUniqueSchema()
-        resolveEdges(parent, child)
+        EntSchema.resolveEdges(listOf(parent, child))
         val columns = columnMetadataFor(child)
         val fkCol = columns.firstOrNull { it.name == "owner_id" }
 
@@ -1606,7 +1601,7 @@ class EdgeCodegenTest {
     fun `SET_NULL rejected on non-nullable explicit field`() {
         val parent = FkParentSchema()
         val child = FkChildSetNullSchema()
-        resolveEdges(parent, child)
+        EntSchema.resolveEdges(listOf(parent, child))
         assertFailsWith<IllegalStateException> {
             columnMetadataFor(child)
         }
@@ -1618,7 +1613,7 @@ class EdgeCodegenTest {
     fun `onUpdate propagates to the FK column`() {
         val parent = FkParentSchema()
         val child = FkChildOnUpdateSchema()
-        resolveEdges(parent, child)
+        EntSchema.resolveEdges(listOf(parent, child))
         val fkCol = columnMetadataFor(child).single { it.name == "owner_id" }
 
         assertEquals(OnUpdate.CASCADE, fkCol.onUpdate)
@@ -1628,7 +1623,7 @@ class EdgeCodegenTest {
     fun `onUpdate propagates through explicit field edges`() {
         val parent = FkParentSchema()
         val child = FkChildFieldBackedOnUpdateSchema()
-        resolveEdges(parent, child)
+        EntSchema.resolveEdges(listOf(parent, child))
         val fkCol = columnMetadataFor(child).single { it.name == "owner_id" }
 
         assertEquals(OnUpdate.CASCADE, fkCol.onUpdate)
@@ -1638,7 +1633,7 @@ class EdgeCodegenTest {
     fun `a column with no declared onUpdate carries none`() {
         val parent = FkParentSchema()
         val child = FkChildCascadeSchema()
-        resolveEdges(parent, child)
+        EntSchema.resolveEdges(listOf(parent, child))
         val fkCol = columnMetadataFor(child).single { it.name == "owner_id" }
 
         assertEquals(null, fkCol.onUpdate)
@@ -1648,7 +1643,7 @@ class EdgeCodegenTest {
     fun `onUpdate SET_NULL rejected on non-nullable explicit field`() {
         val parent = FkParentSchema()
         val child = FkChildOnUpdateSetNullSchema()
-        resolveEdges(parent, child)
+        EntSchema.resolveEdges(listOf(parent, child))
         assertFailsWith<IllegalStateException> {
             columnMetadataFor(child)
         }
@@ -1656,7 +1651,7 @@ class EdgeCodegenTest {
 
     /** The generated entity source for [child], with runs of whitespace collapsed so line wrapping cannot matter. */
     private fun generatedEntitySource(parent: EntSchema, child: EntSchema): String {
-        resolveEdges(parent, child)
+        EntSchema.resolveEdges(listOf(parent, child))
         val source = EntityGenerator("com.example.ent").generate(child).toString()
         return source.replace(Regex("\\s+"), " ")
     }
@@ -1688,7 +1683,7 @@ class EdgeCodegenTest {
     fun `a declared constraint name propagates to the FK column`() {
         val parent = FkParentSchema()
         val child = FkChildConstraintNameSchema()
-        resolveEdges(parent, child)
+        EntSchema.resolveEdges(listOf(parent, child))
         val fkCol = columnMetadataFor(child).single { it.name == "owner_id" }
 
         assertEquals("fk_child_owner", fkCol.constraintName)
@@ -1698,7 +1693,7 @@ class EdgeCodegenTest {
     fun `a declared constraint name propagates through explicit field edges`() {
         val parent = FkParentSchema()
         val child = FkChildFieldBackedConstraintNameSchema()
-        resolveEdges(parent, child)
+        EntSchema.resolveEdges(listOf(parent, child))
         val fkCol = columnMetadataFor(child).single { it.name == "owner_id" }
 
         assertEquals("fk_child_owner", fkCol.constraintName)
@@ -1708,7 +1703,7 @@ class EdgeCodegenTest {
     fun `a column with no declared constraint name carries none`() {
         val parent = FkParentSchema()
         val child = FkChildCascadeSchema()
-        resolveEdges(parent, child)
+        EntSchema.resolveEdges(listOf(parent, child))
         val fkCol = columnMetadataFor(child).single { it.name == "owner_id" }
 
         assertEquals(null, fkCol.constraintName)
@@ -1736,7 +1731,7 @@ class EdgeCodegenTest {
     fun `explicit field edge rejected when field type mismatches target id`() {
         val parent = FkChildTypeMismatchParent()
         val child = FkChildTypeMismatchSchema()
-        resolveEdges(parent, child)
+        EntSchema.resolveEdges(listOf(parent, child))
         val ex = assertFailsWith<IllegalStateException> {
             columnMetadataFor(child)
         }
@@ -1752,7 +1747,7 @@ class EdgeCodegenTest {
         val parent = HasManyParentSchema()
         val child = HasManyChildSchema()
         val ex = assertFailsWith<IllegalStateException> {
-            resolveEdges(parent, child)
+            EntSchema.resolveEdges(listOf(parent, child))
         }
         assert(ex.message!!.contains("hasMany")) {
             "Error should mention hasMany cardinality mismatch\n${ex.message}"
@@ -1764,7 +1759,7 @@ class EdgeCodegenTest {
         val parent = HasOneParentNonUniqueSchema()
         val child = HasOneChildNonUniqueSchema()
         val ex = assertFailsWith<IllegalStateException> {
-            resolveEdges(parent, child)
+            EntSchema.resolveEdges(listOf(parent, child))
         }
         assert(ex.message!!.contains("unique")) {
             "Error should mention unique requirement\n${ex.message}"
@@ -1775,7 +1770,7 @@ class EdgeCodegenTest {
     fun `hasOne edge succeeds when inverse belongsTo has unique`() {
         val parent = HasOneParentSchema()
         val child = HasOneChildSchema()
-        resolveEdges(parent, child)
+        EntSchema.resolveEdges(listOf(parent, child))
         val join = resolveEdgeJoin(parent.edges().first(), parent)
         assertNotNull(join)
         assertEquals("id", join.sourceColumn)
@@ -1788,7 +1783,7 @@ class EdgeCodegenTest {
     fun `hasOne Edges property is EdgeState of nullable entity not list`() {
         val parent = HasOneEdgesParentSchema()
         val profile = ProfileSchema2()
-        resolveEdges(parent, profile)
+        EntSchema.resolveEdges(listOf(parent, profile))
         val output = EntityGenerator("com.example.ent")
             .generate(parent).toString()
 

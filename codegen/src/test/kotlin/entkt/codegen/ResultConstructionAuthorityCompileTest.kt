@@ -174,12 +174,7 @@ class ResultConstructionAuthorityCompileTest {
         // against the real runtime proves generated construction works.
         val car = Car()
         val user = User()
-        val registry = mapOf<kotlin.reflect.KClass<out EntSchema>, EntSchema>(
-            car::class to car,
-            user::class to user,
-        )
-        car.resolveEdges(registry)
-        user.resolveEdges(registry)
+        EntSchema.resolveEdges(listOf(car, user))
         val sources = EntGenerator("com.example.ent", TEST_VIEWER_TYPE)
             .generate(listOf(car, user))
             .toCompileTestSources()

@@ -37,8 +37,7 @@ class ImmutableBelongsToCompileTest {
     private val immutableProperties = listOf("ownerId", "reviewerId", "writer", "fixedId")
 
     private fun schemas(): List<EntSchema> = listOf(Owner(), Record()).also { schemas ->
-        val registry = schemas.associateBy { it::class }
-        schemas.forEach { it.resolveEdges(registry) }
+        EntSchema.resolveEdges(schemas)
     }
 
     @Test

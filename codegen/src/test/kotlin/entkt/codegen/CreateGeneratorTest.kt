@@ -37,18 +37,13 @@ class ValidatedEntity : EntSchema("validated_entities", clientName = "validatedE
     val code by string("code")
 }
 
-private fun resolveEdges(vararg schemas: EntSchema) {
-    val registry = schemas.associateBy { it::class }
-    schemas.forEach { it.resolveEdges(registry) }
-}
-
 class CreateGeneratorTest {
     private val generator = CreateGenerator("com.example.ent")
 
     @Test
     fun `generates a state-only create draft with assignment tracking`() {
         val car = Car()
-        resolveEdges(car, User())
+        EntSchema.resolveEdges(listOf(car, User()))
 
         val output = generator.generate(car).toString()
 
@@ -63,7 +58,7 @@ class CreateGeneratorTest {
     @Test
     fun `draft does not own clients lifecycle configuration or save terminals`() {
         val car = Car()
-        resolveEdges(car, User())
+        EntSchema.resolveEdges(listOf(car, User()))
 
         val output = generator.generate(car).toString()
 
@@ -77,7 +72,7 @@ class CreateGeneratorTest {
     @Test
     fun `required inputs remain checked but policy field rules are not generated`() {
         val schema = ValidatedEntity()
-        resolveEdges(schema)
+        EntSchema.resolveEdges(listOf(schema))
 
         val requiredInputValidation = requiredInputViolations(schema)
             .replace("\\s+".toRegex(), " ")
@@ -107,7 +102,7 @@ class CreateGeneratorTest {
     @Test
     fun `defaults distinguish an omitted field from explicit null`() {
         val user = User()
-        resolveEdges(user, Car())
+        EntSchema.resolveEdges(listOf(user, Car()))
 
         val output = resolve(user)
             .replace("\\s+".toRegex(), " ")
@@ -125,7 +120,7 @@ class CreateGeneratorTest {
     fun `time and enum defaults retain their typed expressions`() {
         val event = CreateEvent()
         val enumSchema = DefaultedCreateEnum()
-        resolveEdges(event, enumSchema)
+        EntSchema.resolveEdges(listOf(event, enumSchema))
 
         val eventOutput = resolve(event)
         val enumOutput = resolve(enumSchema)
@@ -138,7 +133,7 @@ class CreateGeneratorTest {
     @Test
     fun `explicit ids live on the draft and enter the storage row`() {
         val session = Session()
-        resolveEdges(session)
+        EntSchema.resolveEdges(listOf(session))
 
         val draft = generator.generate(session).toString()
         val resolver = resolve(session)

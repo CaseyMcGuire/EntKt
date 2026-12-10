@@ -25,15 +25,10 @@ private class IdIndexMessage : EntSchema("id_index_messages", clientName = "idIn
  */
 class IdIndexTest {
 
-    private fun resolveEdges(vararg schemas: EntSchema) {
-        val registry = schemas.associateBy { it::class }
-        schemas.forEach { it.resolveEdges(registry) }
-    }
-
     @Test
     fun `an index can include the id at any position`() {
         val message = IdIndexMessage()
-        resolveEdges(message, IdIndexChat())
+        EntSchema.resolveEdges(listOf(message, IdIndexChat()))
         assertEquals(emptyList(), message.findDeclarationProblems())
 
         val columnsByName = message.indexes().associate { it.name to it.fields }
@@ -96,7 +91,7 @@ class IdIndexTest {
             override val id = EntId.long()
             val byId = index("idx_id_index_alone_unique", id).unique()
         }
-        resolveEdges(plain, unique)
+        EntSchema.resolveEdges(listOf(plain, unique))
 
         for (schema in listOf(plain, unique)) {
             val error = assertFailsWith<IllegalArgumentException> { schema.indexes() }
@@ -111,7 +106,7 @@ class IdIndexTest {
             val processedAt by instant("processed_at").nullable()
             val pending = index("idx_id_index_partial_pending", id).where("processed_at IS NULL")
         }
-        resolveEdges(schema)
+        EntSchema.resolveEdges(listOf(schema))
 
         val index = schema.indexes().single()
 

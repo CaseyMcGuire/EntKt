@@ -313,8 +313,7 @@ class WriteCandidateCompileTest {
     @Test
     fun `generated candidates implement the marker including id-only and colliding entity names`() {
         val schemas = listOf(Widget(), WriteCandidate())
-        val registry = schemas.associateBy { it::class }
-        schemas.forEach { it.resolveEdges(registry) }
+        EntSchema.resolveEdges(schemas)
         val generated = EntGenerator("com.example.ent", TEST_VIEWER_TYPE)
             .generate(schemas)
             .toCompileTestSources()
@@ -342,8 +341,7 @@ class WriteCandidateCompileTest {
     @Test
     fun `generated rule inputs match their runtime types including colliding entity names`() {
         val schemas = listOf(Widget(), UpdateRuleInput(), DeleteRuleInput())
-        val registry = schemas.associateBy { it::class }
-        schemas.forEach { it.resolveEdges(registry) }
+        EntSchema.resolveEdges(schemas)
         val generated = EntGenerator("com.example.ent", TEST_VIEWER_TYPE)
             .generate(schemas)
             .toCompileTestSources()

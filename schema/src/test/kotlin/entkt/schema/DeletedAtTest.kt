@@ -20,7 +20,7 @@ private class PlainMemo : EntSchema("plain_memos", clientName = "plainMemos") {
 class DeletedAtTest {
 
     private fun withResolvedEdges(schema: EntSchema): EntSchema {
-        schema.resolveEdges(mapOf(schema::class to schema))
+        EntSchema.resolveEdges(listOf(schema))
         return schema
     }
 

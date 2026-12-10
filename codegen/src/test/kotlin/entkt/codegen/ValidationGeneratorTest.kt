@@ -14,11 +14,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-private fun resolveEdges(vararg schemas: EntSchema) {
-    val registry = schemas.associateBy { it::class }
-    schemas.forEach { it.resolveEdges(registry) }
-}
-
 class ValidationGeneratorTest {
 
     private val generator = ValidationGenerator("com.example.ent")
@@ -26,7 +21,7 @@ class ValidationGeneratorTest {
     @Test
     fun `generates only the validation scope`() {
         val user = User()
-        resolveEdges(user, Car())
+        EntSchema.resolveEdges(listOf(user, Car()))
         val file = generator.generate(user)
 
         assertEquals(emptyList(), file.members.filterIsInstance<TypeAliasSpec>().map { it.name })
@@ -36,7 +31,7 @@ class ValidationGeneratorTest {
     @Test
     fun `does not generate load typealias`() {
         val user = User()
-        resolveEdges(user, Car())
+        EntSchema.resolveEdges(listOf(user, Car()))
         val output = generator.generate(user).toString()
 
         assert(!output.contains("LoadValidationRule")) {
@@ -50,7 +45,7 @@ class ValidationGeneratorTest {
     @Test
     fun `no per-entity validation config type is generated`() {
         val user = User()
-        resolveEdges(user, Car())
+        EntSchema.resolveEdges(listOf(user, Car()))
         val file = generator.generate(user)
 
         val declaredNames = file.members.filterIsInstance<TypeSpec>().map { it.name } +
@@ -61,7 +56,7 @@ class ValidationGeneratorTest {
     @Test
     fun `ValidationConfig does not have deleteDerivesFromCreate`() {
         val user = User()
-        resolveEdges(user, Car())
+        EntSchema.resolveEdges(listOf(user, Car()))
         val output = generator.generate(user).toString()
 
         assert(!output.contains("deleteDerivesFromCreate")) {
@@ -72,7 +67,7 @@ class ValidationGeneratorTest {
     @Test
     fun `validation scope only binds the client and lifecycle items and passes config to the runtime base`() {
         val user = User()
-        resolveEdges(user, Car())
+        EntSchema.resolveEdges(listOf(user, Car()))
         val scope = generator.generate(user).members.filterIsInstance<TypeSpec>()
             .single { it.name == "UserValidationScope" }
 
@@ -105,7 +100,7 @@ class ValidationGeneratorTest {
     @Test
     fun `ValidationScope has no load method`() {
         val user = User()
-        resolveEdges(user, Car())
+        EntSchema.resolveEdges(listOf(user, Car()))
         val output = generator.generate(user).toString()
 
         // Check there's no load method on the ValidationScope
@@ -117,7 +112,7 @@ class ValidationGeneratorTest {
     @Test
     fun `does not generate WriteCandidate`() {
         val user = User()
-        resolveEdges(user, Car())
+        EntSchema.resolveEdges(listOf(user, Car()))
         val output = generator.generate(user).toString()
 
         assert(!output.contains("WriteCandidate(")) {
@@ -131,7 +126,7 @@ class ValidationGeneratorTest {
     @Test
     fun `does not generate PolicyScope`() {
         val user = User()
-        resolveEdges(user, Car())
+        EntSchema.resolveEdges(listOf(user, Car()))
         val output = generator.generate(user).toString()
 
         assert(!output.contains("PolicyScope")) {

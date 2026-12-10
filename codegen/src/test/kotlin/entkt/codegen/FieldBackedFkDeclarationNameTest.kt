@@ -24,11 +24,6 @@ class FieldBackedFkDeclarationNameTest {
         override val id = EntId.long()
     }
 
-    private fun resolveEdges(vararg schemas: EntSchema) {
-        val byClass = schemas.associate { it::class to it }
-        schemas.forEach { it.resolveEdges(byClass) }
-    }
-
     private fun validate(vararg pairs: Pair<String, EntSchema>): List<String> =
         when (val result = SchemaInspector.validate(pairs.map { it.second })) {
             SchemaValidationResult.Valid -> emptyList()
@@ -51,7 +46,7 @@ class FieldBackedFkDeclarationNameTest {
         }
         val target = Target()
         val post = Post()
-        resolveEdges(target, post)
+        EntSchema.resolveEdges(listOf(target, post))
 
         val fks = computeEdgeFks(post)
         val fk = fks.single { it.edgeName == "author" }
@@ -68,7 +63,7 @@ class FieldBackedFkDeclarationNameTest {
         }
         val target = Target()
         val post = Post()
-        resolveEdges(target, post)
+        EntSchema.resolveEdges(listOf(target, post))
 
         val fk = computeEdgeFks(post).single { it.edgeName == "author" }
         // No declaration-name capture path applies — implicit FKs
@@ -90,7 +85,7 @@ class FieldBackedFkDeclarationNameTest {
         }
         val target = Target()
         val post = Post()
-        resolveEdges(target, post)
+        EntSchema.resolveEdges(listOf(target, post))
 
         val fk = computeEdgeFks(post).single { it.edgeName == "author" }
         assertEquals("authorId", fk.propertyName, "val authorId + column author_id keeps `authorId` as the FK API")
@@ -108,7 +103,7 @@ class FieldBackedFkDeclarationNameTest {
         }
         val target = Target()
         val post = Post()
-        resolveEdges(target, post)
+        EntSchema.resolveEdges(listOf(target, post))
 
         val fk = computeEdgeFks(post).single { it.edgeName == "author" }
         assertEquals("maybeWriter", fk.propertyName)

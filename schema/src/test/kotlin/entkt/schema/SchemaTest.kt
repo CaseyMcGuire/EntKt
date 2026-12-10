@@ -1,6 +1,5 @@
 package entkt.schema
 
-import kotlin.reflect.KClass
 import kotlin.reflect.full.declaredFunctions
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -186,13 +185,6 @@ private class SamePropOwner : EntSchema("same_prop_owner", clientName = "samePro
         .throughEntity<SamePropJunction>(SamePropJunction::only, SamePropJunction::only)
 }
 
-// Helper to build a schema graph with resolved edges
-private fun buildRegistry(vararg schemas: EntSchema): Map<KClass<out EntSchema>, EntSchema> {
-    val registry = schemas.associateBy { it::class }
-    schemas.forEach { it.resolveEdges(registry) }
-    return registry
-}
-
 class SchemaTest {
 
     // Shared schema instances, resolved once
@@ -204,7 +196,7 @@ class SchemaTest {
     private val company = Company()
 
     init {
-        buildRegistry(car, user, group, userGroup, task, company)
+        EntSchema.resolveEdges(listOf(car, user, group, userGroup, task, company))
     }
 
     @Test
@@ -220,7 +212,7 @@ class SchemaTest {
                 val name by string("name")
             }
 
-            buildRegistry(schema)
+            EntSchema.resolveEdges(listOf(schema))
 
             assertEquals(comment, schema.comment)
             assertEquals(listOf("name"), schema.fields().map { it.name })
@@ -362,7 +354,7 @@ class SchemaTest {
     @Test
     fun `init include preserves declaration order at the call site`() {
         val note = NoteWithInitMixin()
-        buildRegistry(note)
+        EntSchema.resolveEdges(listOf(note))
 
         val fields = note.fields()
         assertEquals(listOf("created_at", "updated_at", "body"), fields.map { it.name })
@@ -432,7 +424,7 @@ class SchemaTest {
         }
         val ownerSchema = Owner()
         val petSchema = Pet()
-        buildRegistry(ownerSchema, petSchema)
+        EntSchema.resolveEdges(listOf(ownerSchema, petSchema))
 
         val edge = petSchema.edges()[0]
         val kind = edge.kind as EdgeKind.BelongsTo
@@ -449,7 +441,7 @@ class SchemaTest {
         }
         val ownerSchema = Owner()
         val petSchema = Pet()
-        buildRegistry(ownerSchema, petSchema)
+        EntSchema.resolveEdges(listOf(ownerSchema, petSchema))
 
         assertFailsWith<IllegalStateException> {
             petSchema.edges()
@@ -465,7 +457,7 @@ class SchemaTest {
         }
         val ownerSchema = Owner()
         val petSchema = Pet()
-        buildRegistry(ownerSchema, petSchema)
+        EntSchema.resolveEdges(listOf(ownerSchema, petSchema))
 
         val edge = petSchema.edges()[0]
         val kind = edge.kind as EdgeKind.BelongsTo
@@ -481,7 +473,7 @@ class SchemaTest {
         }
         val ownerSchema = Owner()
         val petSchema = Pet()
-        buildRegistry(ownerSchema, petSchema)
+        EntSchema.resolveEdges(listOf(ownerSchema, petSchema))
 
         val edge = petSchema.edges()[0]
         val kind = edge.kind as EdgeKind.BelongsTo
@@ -497,7 +489,7 @@ class SchemaTest {
         }
         val ownerSchema = Owner()
         val petSchema = Pet()
-        buildRegistry(ownerSchema, petSchema)
+        EntSchema.resolveEdges(listOf(ownerSchema, petSchema))
 
         val edge = petSchema.edges()[0]
         val kind = edge.kind as EdgeKind.BelongsTo
@@ -514,7 +506,7 @@ class SchemaTest {
         }
         val ownerSchema = Owner()
         val petSchema = Pet()
-        buildRegistry(ownerSchema, petSchema)
+        EntSchema.resolveEdges(listOf(ownerSchema, petSchema))
 
         val error = assertFailsWith<IllegalStateException> {
             petSchema.edges()
@@ -531,7 +523,7 @@ class SchemaTest {
         }
         val ownerSchema = Owner()
         val petSchema = Pet()
-        buildRegistry(ownerSchema, petSchema)
+        EntSchema.resolveEdges(listOf(ownerSchema, petSchema))
 
         val edge = petSchema.edges()[0]
         val kind = edge.kind as EdgeKind.BelongsTo
@@ -547,7 +539,7 @@ class SchemaTest {
         }
         val ownerSchema = Owner()
         val petSchema = Pet()
-        buildRegistry(ownerSchema, petSchema)
+        EntSchema.resolveEdges(listOf(ownerSchema, petSchema))
 
         val edge = petSchema.edges()[0]
         val kind = edge.kind as EdgeKind.BelongsTo
@@ -563,7 +555,7 @@ class SchemaTest {
         }
         val ownerSchema = Owner()
         val petSchema = Pet()
-        buildRegistry(ownerSchema, petSchema)
+        EntSchema.resolveEdges(listOf(ownerSchema, petSchema))
 
         val edge = petSchema.edges()[0]
         val kind = edge.kind as EdgeKind.BelongsTo
@@ -588,7 +580,7 @@ class SchemaTest {
         for (name in existingDatabaseNames) {
             val ownerSchema = Owner()
             val petSchema = Pet(name)
-            buildRegistry(ownerSchema, petSchema)
+            EntSchema.resolveEdges(listOf(ownerSchema, petSchema))
 
             val kind = petSchema.edges()[0].kind as EdgeKind.BelongsTo
             assertEquals(name, kind.constraintName)
@@ -629,7 +621,7 @@ class SchemaTest {
         }
         val owner = Owner()
         val error = assertFailsWith<IllegalStateException> {
-            owner.resolveEdges(mapOf(Owner::class to owner, Group::class to Group()))
+            EntSchema.resolveEdges(listOf(owner, Group()))
         }
         assertContains(error.message!!, "must declare a write model")
     }
@@ -677,7 +669,7 @@ class SchemaTest {
             val b = index("idx_b", email)
         }
         val schema = Duped()
-        buildRegistry(schema)
+        EntSchema.resolveEdges(listOf(schema))
         assertFailsWith<IllegalArgumentException> {
             schema.indexes()
         }
@@ -692,7 +684,7 @@ class SchemaTest {
             val b = index("idx_b", email).unique()
         }
         val schema = Allowed()
-        buildRegistry(schema)
+        EntSchema.resolveEdges(listOf(schema))
         assertEquals(2, schema.indexes().size)
     }
 
@@ -705,7 +697,7 @@ class SchemaTest {
             val b = index("idx_b", email).where("deleted_at IS NULL")
         }
         val schema = Allowed()
-        buildRegistry(schema)
+        EntSchema.resolveEdges(listOf(schema))
         assertEquals(2, schema.indexes().size)
     }
 
@@ -717,7 +709,7 @@ class SchemaTest {
             val idx = index("idx_email", email).unique()
         }
         val schema = Duped()
-        buildRegistry(schema)
+        EntSchema.resolveEdges(listOf(schema))
         assertFailsWith<IllegalArgumentException> {
             schema.indexes()
         }
@@ -731,7 +723,7 @@ class SchemaTest {
             val idx = index("idx_email", email) // not unique — different shape
         }
         val schema = Allowed()
-        buildRegistry(schema)
+        EntSchema.resolveEdges(listOf(schema))
         assertEquals(1, schema.indexes().size)
     }
 
@@ -755,26 +747,16 @@ class SchemaTest {
     }
 
     @Test
-    fun `resolveEdges resolves each edge against the registry it is given`() {
+    fun `resolveEdges resolves each edge against the schemas it is given`() {
         val owner = User()
         val firstCar = Car()
         val secondCar = Car()
 
-        buildRegistry(owner, firstCar)
+        EntSchema.resolveEdges(listOf(owner, firstCar))
         assertSame(firstCar, owner.edges().single().target)
 
-        buildRegistry(owner, secondCar)
+        EntSchema.resolveEdges(listOf(owner, secondCar))
         assertSame(secondCar, owner.edges().single().target)
-    }
-
-    @Test
-    fun `resolveEdges resolves the edges of a list of schemas among themselves`() {
-        val owner = User()
-        val ownedCar = Car()
-
-        EntSchema.resolveEdges(listOf(owner, ownedCar))
-
-        assertSame(ownedCar, owner.edges().single().target)
     }
 
     @Test
@@ -793,7 +775,7 @@ class SchemaTest {
     @Test
     fun `computed getter inverse is rejected when edges are resolved`() {
         val err = assertFailsWith<IllegalStateException> {
-            buildRegistry(ComputedGetterTarget(), ComputedGetterSource())
+            EntSchema.resolveEdges(listOf(ComputedGetterTarget(), ComputedGetterSource()))
         }
         assertContains(err.message!!, "computed getter")
     }
@@ -808,7 +790,7 @@ class SchemaTest {
     @Test
     fun `computed getter through is rejected when edges are resolved`() {
         val err = assertFailsWith<IllegalStateException> {
-            buildRegistry(M2mSide(), ComputedGetterJunction(), ComputedGetterOwner())
+            EntSchema.resolveEdges(listOf(M2mSide(), ComputedGetterJunction(), ComputedGetterOwner()))
         }
         assertContains(err.message!!, "computed getter")
     }
@@ -816,7 +798,7 @@ class SchemaTest {
     @Test
     fun `manyToMany rejects same junction property as both source and target`() {
         val err = assertFailsWith<IllegalStateException> {
-            buildRegistry(M2mTargetA(), SamePropJunction(), SamePropOwner())
+            EntSchema.resolveEdges(listOf(M2mTargetA(), SamePropJunction(), SamePropOwner()))
         }
         assertContains(err.message!!, "sourceEdge and targetEdge are the same junction property")
     }
@@ -824,7 +806,7 @@ class SchemaTest {
     @Test
     fun `manyToMany rejects sourceEdge that does not target the declaring schema`() {
         val err = assertFailsWith<IllegalStateException> {
-            buildRegistry(M2mTargetA(), M2mTargetB(), BadSourceJunction(), WrongSourceTargetOwner())
+            EntSchema.resolveEdges(listOf(M2mTargetA(), M2mTargetB(), BadSourceJunction(), WrongSourceTargetOwner()))
         }
         assertContains(err.message!!, "sourceEdge")
         assertContains(err.message!!, "not the declaring schema")
@@ -833,7 +815,7 @@ class SchemaTest {
     @Test
     fun `manyToMany rejects targetEdge that does not target the M2M target`() {
         val err = assertFailsWith<IllegalStateException> {
-            buildRegistry(M2mTargetA(), M2mTargetB(), BadTargetJunction(), WrongTargetTargetOwner())
+            EntSchema.resolveEdges(listOf(M2mTargetA(), M2mTargetB(), BadTargetJunction(), WrongTargetTargetOwner()))
         }
         assertContains(err.message!!, "not the M2M target")
     }

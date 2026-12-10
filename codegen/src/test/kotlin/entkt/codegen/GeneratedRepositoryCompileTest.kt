@@ -19,8 +19,7 @@ class GeneratedRepositoryCompileTest {
         body: String,
         schemas: List<EntSchema> = listOf(Car(), User(), Session()),
     ): JvmCompilationResult {
-        val registry = schemas.associateBy { it::class }
-        schemas.forEach { it.resolveEdges(registry) }
+        EntSchema.resolveEdges(schemas)
         val generated = EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(schemas)
 
         val application = SourceFile.kotlin(

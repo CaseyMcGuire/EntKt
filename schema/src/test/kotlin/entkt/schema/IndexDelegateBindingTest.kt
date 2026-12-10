@@ -8,11 +8,6 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class IndexDelegateBindingTest {
-    private fun resolveEdges(vararg schemas: EntSchema) {
-        val registry = schemas.associateBy { it::class }
-        schemas.forEach { it.resolveEdges(registry) }
-    }
-
     @Test
     fun `by captures the API name without changing the storage definition`() {
         class Record : EntSchema("records", clientName = "records") {
@@ -30,7 +25,7 @@ class IndexDelegateBindingTest {
         assertTrue(index.unique)
         assertSame(schema.byTenantAndPosition, schema.byTenantAndPosition)
         assertEquals(emptyList(), schema.findDeclarationProblems())
-        resolveEdges(schema)
+        EntSchema.resolveEdges(listOf(schema))
         assertEquals(index, schema.indexes().single())
     }
 
@@ -44,7 +39,7 @@ class IndexDelegateBindingTest {
         }
 
         val schema = Record()
-        resolveEdges(schema)
+        EntSchema.resolveEdges(listOf(schema))
         assertTrue(schema.indexes().all { it.declarationName == null })
         assertEquals("active = true", schema.byActiveStatus.build().where)
     }
@@ -62,7 +57,7 @@ class IndexDelegateBindingTest {
         }
 
         val child = Child()
-        resolveEdges(Parent(), child)
+        EntSchema.resolveEdges(listOf(Parent(), child))
         assertEquals(listOf("parent_id", "position"), child.indexes().single().fields)
         assertEquals("byParentAndPosition", child.indexes().single().declarationName)
     }
