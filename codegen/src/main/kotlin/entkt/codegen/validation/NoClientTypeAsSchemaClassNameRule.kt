@@ -12,7 +12,10 @@ internal object NoClientTypeAsSchemaClassNameRule : SchemaValidationRule.PerSche
             return SchemaValidationResult.Valid
         }
         return SchemaValidationResult.Invalid(
-            listOf("Schema name '${schema.entityName}' collides with a reserved generated client capability type"),
+            listOf(
+                "Schema '${schema.entityName}': the schema class name collides with a reserved generated client " +
+                    "capability type",
+            ),
         )
     }
 }

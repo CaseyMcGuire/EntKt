@@ -23,8 +23,8 @@ internal object NoClientMemberAsClientNameRule : SchemaValidationRule.PerSchema 
         }
         return SchemaValidationResult.Invalid(
             listOf(
-                "schema '${schema.entityName}' declares clientName = '${schema.clientName}', which collides " +
-                    "with a fixed member of the generated client. Choose another clientName.",
+                "Schema '${schema.entityName}': clientName = '${schema.clientName}' collides with a fixed member " +
+                    "of the generated client. Choose another clientName.",
             ),
         )
     }

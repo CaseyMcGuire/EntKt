@@ -35,7 +35,8 @@ class NoClientTypeAsSchemaClassNameRuleTest {
         assertIs<SchemaValidationResult.Invalid>(result)
         assertContains(
             result.reasons.single(),
-            "Schema name 'EntTransactionClient' collides with a reserved generated client capability type",
+            "Schema 'EntTransactionClient': the schema class name collides with a reserved generated client " +
+                "capability type",
         )
     }
 
@@ -46,7 +47,8 @@ class NoClientTypeAsSchemaClassNameRuleTest {
         assertIs<SchemaValidationResult.Invalid>(result)
         assertContains(
             result.reasons.single(),
-            "Schema name 'EntClientScope' collides with a reserved generated client capability type",
+            "Schema 'EntClientScope': the schema class name collides with a reserved generated client " +
+                "capability type",
         )
     }
 }

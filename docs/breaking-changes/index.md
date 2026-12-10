@@ -29,12 +29,18 @@ above it.
 
 ## Unreleased
 
-- **Name the schema the same way in two validation reasons** (`codegen`)
+- **Name the schema the same way in five validation reasons** (`codegen`)
   A constraint name that two constraints share, and a table or column name
-  over 63 bytes, were reported as `Post: ...`. Both now start
-  `Schema 'Post': ...`, like the reasons around them.
-  _Migration:_ code that matches either reason on its start matches the new
-  one.
+  over 63 bytes, were reported as `Post: ...`. A `clientName` that is a
+  member of the generated client, and a schema class named after a Kotlin
+  declaration, were reported as `schema 'Post' ...`, and a schema class
+  named after a reserved client type as `Schema name 'Post' ...`. All five
+  now start `Schema 'Post': ...`, like the reasons around them. After it,
+  the last three read `clientName = 'driver' collides with ...`,
+  `the schema class is named after ...` and
+  `the schema class name collides with ...`.
+  _Migration:_ code that matches one of these reasons on its text matches
+  the new text.
 
 - **Seal the edge handle interfaces and `EdgeBuilderBase`** (`schema`)
   `BelongsToHandle`, `HasManyHandle`, `HasOneHandle` and `ManyToManyHandle`

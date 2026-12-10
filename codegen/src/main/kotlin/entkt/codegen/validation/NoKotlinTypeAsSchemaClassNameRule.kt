@@ -26,10 +26,10 @@ internal object NoKotlinTypeAsSchemaClassNameRule : SchemaValidationRule.PerSche
         }
         return SchemaValidationResult.Invalid(
             listOf(
-                "schema '${schema.entityName}' is named after the Kotlin declaration '${schema.entityName}', which " +
-                    "generated sources in the same package reference through default imports; the " +
-                    "entity class would shadow it and make the generated code uncompilable. Rename " +
-                    "the schema class.",
+                "Schema '${schema.entityName}': the schema class is named after the Kotlin declaration " +
+                    "'${schema.entityName}', which generated sources in the same package reference through " +
+                    "default imports; the entity class would shadow it and make the generated code " +
+                    "uncompilable. Rename the schema class.",
             ),
         )
     }

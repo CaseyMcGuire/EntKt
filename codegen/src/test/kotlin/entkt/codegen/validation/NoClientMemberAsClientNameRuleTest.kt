@@ -28,8 +28,7 @@ class NoClientMemberAsClientNameRuleTest {
         assertIs<SchemaValidationResult.Invalid>(result)
         assertContains(
             result.reasons.single(),
-            "schema 'Vehicle' declares clientName = 'driver', which collides " +
-                "with a fixed member of the generated client",
+            "Schema 'Vehicle': clientName = 'driver' collides with a fixed member of the generated client",
         )
     }
 }

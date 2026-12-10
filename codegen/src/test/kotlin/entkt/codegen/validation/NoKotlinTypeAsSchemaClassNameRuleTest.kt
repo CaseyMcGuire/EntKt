@@ -39,11 +39,15 @@ class NoKotlinTypeAsSchemaClassNameRuleTest {
     @Test
     fun `a schema class named after a Kotlin declaration is reported`() {
         for (schema in listOf(Int(), MutableSet(), Regex())) {
+            val schemaClassName = schema::class.simpleName
             val result = NoKotlinTypeAsSchemaClassNameRule.validate(schema)
 
             assertIs<SchemaValidationResult.Invalid>(result)
             val reason = result.reasons.single()
-            assertContains(reason, "is named after the Kotlin declaration '${schema::class.simpleName}'")
+            assertContains(
+                reason,
+                "Schema '$schemaClassName': the schema class is named after the Kotlin declaration '$schemaClassName'",
+            )
             assertContains(reason, "Rename the schema class")
         }
     }
