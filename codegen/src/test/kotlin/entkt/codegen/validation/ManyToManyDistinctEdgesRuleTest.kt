@@ -23,9 +23,6 @@ class ManyToManyDistinctEdgesRuleTest {
         override val id = EntId.long()
         val person by belongsTo<Person>("person_id")
         val friend by belongsTo<Person>("friend_id")
-
-        /** The same edge as [person] under a second property, so edge resolution sees two properties. */
-        internal val samePerson = person
     }
 
     @Test
@@ -37,7 +34,7 @@ class ManyToManyDistinctEdgesRuleTest {
 
     @Test
     fun `a relationship that names one junction edge twice is reported`() {
-        val result = validate(Person(Friendship::samePerson))
+        val result = validate(Person(Friendship::person))
 
         assertIs<SchemaValidationResult.Invalid>(result)
         assertContains(

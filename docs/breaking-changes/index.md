@@ -29,6 +29,37 @@ above it.
 
 ## Unreleased
 
+- **Seal the edge handle interfaces** (`schema`)
+  `BelongsToHandle`, `HasManyHandle`, `HasOneHandle` and `ManyToManyHandle`
+  are sealed interfaces, so a property given to `.inverse(...)`,
+  `throughLink(...)` or `throughEntity(...)` always holds an edge that entkt
+  built. Edge resolution no longer has checks for a handle written by hand.
+  A class that extends `EdgeBuilderBase` outside entkt no longer compiles
+  either, because the class gained an internal abstract member.
+  _Migration:_ code that implemented a handle by hand declares the edge with
+  the DSL, for example `val posts by hasMany<Post>()`, and passes that
+  property.
+
+- **Report edges that cannot be resolved from validation** (`schema`, `codegen`)
+  `EntSchema.resolveEdges(schemas)` no longer checks what it resolves. The
+  new `EntSchema.findEdgeResolutionProblems(schemas)` lists every edge whose
+  target or junction is not among the schemas, every `manyToMany` without
+  `throughLink` or `throughEntity`, and every `.inverse(...)`, `throughLink`
+  or `throughEntity` property that declares an edge when read or returns an
+  edge of another schema. Validation calls it first and reports all of them,
+  where it used to stop at the first. The checks on what a resolved edge
+  names are validation rules: an inverse edge that targets another schema or
+  disagrees with the `belongsTo` about `.uniqueIndex()`, junction edges that
+  target the wrong schemas, and one junction edge named as both source and
+  target. The reasons keep their wording and gain a `Schema '<name>':`
+  prefix, except that one junction edge named twice is reported as
+  "resolved to the same junction edge". `EdgeBuilderBase.resolve` takes
+  only the map of class to schema.
+  _Migration:_ code that called `resolveEdges` to check a set of schemas
+  calls `findEdgeResolutionProblems(schemas)` and treats a non-empty list as
+  a failure, or goes through `SchemaInspector.validate`. `resolveEdges`
+  given a list with a schema missing fails with a `NoSuchElementException`.
+
 - **Seal `IndexableColumn`** (`schema`)
   `IndexableColumn` is a sealed interface, so an index can only name a
   field, a foreign key column (`edge.fk`) or the schema's `id`. Validation

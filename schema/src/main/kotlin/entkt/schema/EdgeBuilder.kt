@@ -4,29 +4,6 @@ import kotlin.reflect.KClass
 import kotlin.reflect.KProperty
 import kotlin.reflect.KProperty1
 
-/**
- * Call [prop].get([target]) while guarding against computed-getter
- * properties that register new declarations as a side effect, which
- * shows as a change in [EntSchema.declarationCount].
- */
-private fun <T : EntSchema> resolvePropertySafely(
-    prop: KProperty1<T, *>,
-    target: T,
-    edgeName: String,
-    context: String,
-): Any? {
-    val countBefore = target.declarationCount
-    val result = prop.get(target)
-    if (target.declarationCount != countBefore) {
-        error(
-            "Edge '$edgeName': $context reference '${prop.name}' on " +
-                "${target::class.simpleName} is a computed getter that created new " +
-                "declarations — use a field-backed val instead",
-        )
-    }
-    return result
-}
-
 abstract class EdgeBuilderBase(private val storageName: String? = null) {
     /** Relationship identifier, taken verbatim from its delegated Kotlin property. */
     val edgeName: String
@@ -82,8 +59,57 @@ abstract class EdgeBuilderBase(private val storageName: String? = null) {
         )
     }
 
-    abstract fun resolve(registry: Map<KClass<out EntSchema>, EntSchema>, owner: KClass<out EntSchema>)
+    /** One line for each reason [resolve] could not resolve this edge among [classToSchema]. */
+    internal abstract fun findResolutionProblems(
+        schemaName: String,
+        classToSchema: Map<KClass<out EntSchema>, EntSchema>,
+    ): List<String>
+
+    /** Points this edge at its target in [classToSchema], and at the edges it names there. */
+    abstract fun resolve(classToSchema: Map<KClass<out EntSchema>, EntSchema>)
     abstract fun build(): Edge
+
+    /** The problem when [schemaClass], which this edge names in the given [role], is not in [classToSchema]. */
+    protected fun findMissingSchemaProblem(
+        schemaName: String,
+        role: String,
+        schemaClass: KClass<out EntSchema>,
+        classToSchema: Map<KClass<out EntSchema>, EntSchema>,
+    ): String? {
+        if (schemaClass in classToSchema) {
+            return null
+        }
+
+        return "Schema '$schemaName': edge '$diagnosticName': $role schema ${schemaClass.simpleName} " +
+            "not found in registry"
+    }
+
+    /**
+     * The problem with reading [property] on [schema] to find the edge this one names as its
+     * [referenceName]: it must return an edge that [schema] declares, and declare none itself.
+     */
+    protected fun <T : EntSchema> findReferenceProblem(
+        schemaName: String,
+        referenceName: String,
+        property: KProperty1<T, *>,
+        schema: T,
+    ): String? {
+        val referenceDescription = "Schema '$schemaName': edge '$diagnosticName': $referenceName reference " +
+            "'${property.name}' on ${schema::class.simpleName}"
+
+        val declarationCountBefore = schema.declarationCount
+        val referencedEdge = property.get(schema) as EdgeBuilderBase
+        if (schema.declarationCount != declarationCountBefore) {
+            return "$referenceDescription is a computed getter that created new declarations — " +
+                "use a field-backed val instead"
+        }
+        if (referencedEdge.declarationOwner !== schema) {
+            return "$referenceDescription returns an edge that belongs to another schema — " +
+                "pass the property that declares the edge on ${schema::class.simpleName}"
+        }
+
+        return null
+    }
 }
 
 /**
@@ -176,51 +202,31 @@ class BelongsToBuilder<Target : EntSchema> internal constructor(
 
     operator fun getValue(thisRef: Any?, property: KProperty<*>): BelongsToBuilder<Target> = this
 
-    override fun resolve(registry: Map<KClass<out EntSchema>, EntSchema>, owner: KClass<out EntSchema>) {
-        resolvedTarget = registry[targetClass]
-            ?: error("Edge '$edgeName': target schema ${targetClass.simpleName} not found in registry")
-
-        inverseRef?.let { prop ->
-            @Suppress("UNCHECKED_CAST")
-            val targetInstance = resolvedTarget as Target
-            val handle = resolvePropertySafely(prop, targetInstance, edgeName, "inverse()")
-            val inverseBuilder = handle as? EdgeBuilderBase
-                ?: error("Edge '$edgeName': inverse() reference does not resolve to an edge declaration")
-
-            // Validate that the inverse edge targets back to the owning schema
-            val inverseTargetClass = when (inverseBuilder) {
-                is HasManyBuilder<*> -> inverseBuilder.targetClass
-                is HasOneBuilder<*> -> inverseBuilder.targetClass
-                else -> error(
-                    "Edge '$edgeName': inverse() must reference a hasMany or hasOne edge, " +
-                        "got ${inverseBuilder::class.simpleName}"
-                )
-            }
-            if (inverseTargetClass != owner) {
-                error(
-                    "Edge '$edgeName': inverse edge '${inverseBuilder.edgeName}' targets " +
-                        "${(inverseTargetClass as KClass<*>).simpleName}, not the owning schema " +
-                        "${owner.simpleName}"
-                )
-            }
-
-            // Validate cardinality agreement between belongsTo and its inverse
-            if (inverseBuilder is HasOneBuilder<*> && !hasUniqueIndex) {
-                error(
-                    "Edge '$edgeName': inverse edge '${inverseBuilder.edgeName}' is hasOne, " +
-                        "so this belongsTo must have .uniqueIndex()"
-                )
-            }
-            if (inverseBuilder is HasManyBuilder<*> && hasUniqueIndex) {
-                error(
-                    "Edge '$edgeName': belongsTo has .uniqueIndex() but inverse edge " +
-                        "'${inverseBuilder.edgeName}' is hasMany — use hasOne on the inverse " +
-                        "or remove .uniqueIndex() from the belongsTo"
-                )
-            }
-
-            resolvedRef = inverseBuilder.edgeName
+    override fun findResolutionProblems(
+        schemaName: String,
+        classToSchema: Map<KClass<out EntSchema>, EntSchema>,
+    ): List<String> {
+        val missingTargetProblem = findMissingSchemaProblem(schemaName, "target", targetClass, classToSchema)
+        if (missingTargetProblem != null) {
+            return listOf(missingTargetProblem)
         }
+
+        val inverseProperty = inverseRef ?: return emptyList()
+        @Suppress("UNCHECKED_CAST")
+        val target = classToSchema.getValue(targetClass) as Target
+        val inverseProblem = findReferenceProblem(schemaName, "inverse()", inverseProperty, target)
+
+        return listOfNotNull(inverseProblem)
+    }
+
+    override fun resolve(classToSchema: Map<KClass<out EntSchema>, EntSchema>) {
+        @Suppress("UNCHECKED_CAST")
+        val target = classToSchema.getValue(targetClass) as Target
+        resolvedTarget = target
+
+        val inverseProperty = inverseRef ?: return
+        val inverseEdge = inverseProperty.get(target) as EdgeBuilderBase
+        resolvedRef = inverseEdge.edgeName
     }
 
     override fun build(): Edge {
@@ -261,9 +267,13 @@ class HasManyBuilder<Target : EntSchema> internal constructor(
 
     operator fun getValue(thisRef: Any?, property: KProperty<*>): HasManyBuilder<Target> = this
 
-    override fun resolve(registry: Map<KClass<out EntSchema>, EntSchema>, owner: KClass<out EntSchema>) {
-        resolvedTarget = registry[targetClass]
-            ?: error("Edge '$edgeName': target schema ${targetClass.simpleName} not found in registry")
+    override fun findResolutionProblems(
+        schemaName: String,
+        classToSchema: Map<KClass<out EntSchema>, EntSchema>,
+    ): List<String> = listOfNotNull(findMissingSchemaProblem(schemaName, "target", targetClass, classToSchema))
+
+    override fun resolve(classToSchema: Map<KClass<out EntSchema>, EntSchema>) {
+        resolvedTarget = classToSchema.getValue(targetClass)
     }
 
     override fun build(): Edge {
@@ -302,9 +312,13 @@ class HasOneBuilder<Target : EntSchema> internal constructor(
 
     operator fun getValue(thisRef: Any?, property: KProperty<*>): HasOneBuilder<Target> = this
 
-    override fun resolve(registry: Map<KClass<out EntSchema>, EntSchema>, owner: KClass<out EntSchema>) {
-        resolvedTarget = registry[targetClass]
-            ?: error("Edge '$edgeName': target schema ${targetClass.simpleName} not found in registry")
+    override fun findResolutionProblems(
+        schemaName: String,
+        classToSchema: Map<KClass<out EntSchema>, EntSchema>,
+    ): List<String> = listOfNotNull(findMissingSchemaProblem(schemaName, "target", targetClass, classToSchema))
+
+    override fun resolve(classToSchema: Map<KClass<out EntSchema>, EntSchema>) {
+        resolvedTarget = classToSchema.getValue(targetClass)
     }
 
     override fun build(): Edge {
@@ -338,8 +352,8 @@ class ManyToManyBuilder<Target : EntSchema> internal constructor(
     @PublishedApi internal val targetClass: KClass<Target>,
 ) : ManyToManyHandle<Target>, EdgeBuilderBase() {
     private var junctionClass: KClass<out EntSchema>? = null
-    private var junctionSourceProp: KProperty1<out EntSchema, *>? = null
-    private var junctionTargetProp: KProperty1<out EntSchema, *>? = null
+    private var junctionSourceProp: KProperty1<EntSchema, *>? = null
+    private var junctionTargetProp: KProperty1<EntSchema, *>? = null
     private var mode: ManyToManyMode? = null
     private var comment: String? = null
 
@@ -380,8 +394,10 @@ class ManyToManyBuilder<Target : EntSchema> internal constructor(
             "manyToMany edge '$diagnosticName' has both throughLink() and throughEntity() — pick one"
         }
         this.junctionClass = junctionClass
-        this.junctionSourceProp = sourceEdge
-        this.junctionTargetProp = targetEdge
+        @Suppress("UNCHECKED_CAST")
+        this.junctionSourceProp = sourceEdge as KProperty1<EntSchema, *>
+        @Suppress("UNCHECKED_CAST")
+        this.junctionTargetProp = targetEdge as KProperty1<EntSchema, *>
         this.mode = mode
     }
 
@@ -394,84 +410,69 @@ class ManyToManyBuilder<Target : EntSchema> internal constructor(
 
     operator fun getValue(thisRef: Any?, property: KProperty<*>): ManyToManyBuilder<Target> = this
 
-    override fun resolve(registry: Map<KClass<out EntSchema>, EntSchema>, owner: KClass<out EntSchema>) {
-        resolvedTarget = registry[targetClass]
-            ?: error("Edge '$edgeName': target schema ${targetClass.simpleName} not found in registry")
+    override fun findResolutionProblems(
+        schemaName: String,
+        classToSchema: Map<KClass<out EntSchema>, EntSchema>,
+    ): List<String> {
+        val problems = mutableListOf<String>()
 
-        val jc = junctionClass
-            ?: error(
-                "manyToMany edge '$edgeName' must declare a write model — call either " +
-                    "throughLink<Junction>(sourceEdge, targetEdge) (pure relationship storage) or " +
+        val missingTargetProblem = findMissingSchemaProblem(schemaName, "target", targetClass, classToSchema)
+        if (missingTargetProblem != null) {
+            problems.add(missingTargetProblem)
+        }
+
+        val junctionClass = junctionClass
+        if (junctionClass == null) {
+            problems.add(
+                "Schema '$schemaName': manyToMany edge '$diagnosticName' must declare a write model — call " +
+                    "either throughLink<Junction>(sourceEdge, targetEdge) (pure relationship storage) or " +
                     "throughEntity<Junction>(sourceEdge, targetEdge) (junction is a domain entity)",
             )
-        val junctionInstance = registry[jc]
-            ?: error("Edge '$edgeName': junction schema ${jc.simpleName} not found in registry")
-        val resolvedMode = mode
-            ?: error("manyToMany edge '$edgeName' is missing a write model — internal state error")
-
-        @Suppress("UNCHECKED_CAST")
-        val srcProp = junctionSourceProp!! as KProperty1<EntSchema, *>
-        @Suppress("UNCHECKED_CAST")
-        val tgtProp = junctionTargetProp!! as KProperty1<EntSchema, *>
-
-        if (srcProp == tgtProp) {
-            error(
-                "manyToMany edge '$edgeName': sourceEdge and targetEdge are the same junction " +
-                    "property '${srcProp.name}' on ${jc.simpleName} — pass two distinct belongsTo " +
-                    "refs (one pointing at the declaring schema, one at the M2M target).",
-            )
+            return problems
         }
 
-        val srcHandle = resolvePropertySafely(srcProp, junctionInstance, edgeName, "sourceEdge")
-        val tgtHandle = resolvePropertySafely(tgtProp, junctionInstance, edgeName, "targetEdge")
-
-        val srcBuilder = srcHandle as? BelongsToBuilder<*>
-            ?: error("Edge '$edgeName': sourceEdge '${srcProp.name}' does not resolve to a belongsTo edge")
-        val tgtBuilder = tgtHandle as? BelongsToBuilder<*>
-            ?: error("Edge '$edgeName': targetEdge '${tgtProp.name}' does not resolve to a belongsTo edge")
-
-        val ownerInstance = registry[owner]
-            ?: error("Edge '$edgeName': declaring schema ${owner.simpleName} not found in registry")
-        val targetInstance = resolvedTarget!!
-
-        // The junction's sourceEdge must point back at the declaring schema, and
-        // the targetEdge at the M2M target — otherwise the relationship is
-        // miswired and would resolve to FK columns on the wrong side at codegen.
-        if (registry[srcBuilder.targetClass] !== ownerInstance) {
-            error(
-                "manyToMany edge '$edgeName': sourceEdge '${srcBuilder.edgeName}' on " +
-                    "${jc.simpleName} targets ${srcBuilder.targetClass.simpleName}, not the declaring " +
-                    "schema ${owner.simpleName} — pass the junction belongsTo that points back at the " +
-                    "schema declaring this manyToMany.",
-            )
-        }
-        if (registry[tgtBuilder.targetClass] !== targetInstance) {
-            error(
-                "manyToMany edge '$edgeName': targetEdge '${tgtBuilder.edgeName}' on " +
-                    "${jc.simpleName} targets ${tgtBuilder.targetClass.simpleName}, not the M2M target " +
-                    "${targetClass.simpleName} — pass the junction belongsTo that points at the " +
-                    "manyToMany<Target> type parameter.",
-            )
+        val missingJunctionProblem = findMissingSchemaProblem(schemaName, "junction", junctionClass, classToSchema)
+        if (missingJunctionProblem != null) {
+            problems.add(missingJunctionProblem)
+            return problems
         }
 
-        resolvedThrough = when (resolvedMode) {
-            ManyToManyMode.LINK -> ManyToManyThrough.LinkTable(junctionInstance, srcBuilder.edgeName, tgtBuilder.edgeName)
-            ManyToManyMode.ENTITY -> ManyToManyThrough.ThroughEntity(junctionInstance, srcBuilder.edgeName, tgtBuilder.edgeName)
+        val junction = classToSchema.getValue(junctionClass)
+        val sourceEdgeProblem = findReferenceProblem(schemaName, "sourceEdge", junctionSourceProp!!, junction)
+        if (sourceEdgeProblem != null) {
+            problems.add(sourceEdgeProblem)
+        }
+        val targetEdgeProblem = findReferenceProblem(schemaName, "targetEdge", junctionTargetProp!!, junction)
+        if (targetEdgeProblem != null) {
+            problems.add(targetEdgeProblem)
+        }
+
+        return problems
+    }
+
+    override fun resolve(classToSchema: Map<KClass<out EntSchema>, EntSchema>) {
+        val junction = classToSchema.getValue(junctionClass!!)
+        val sourceEdge = junctionSourceProp!!.get(junction) as EdgeBuilderBase
+        val targetEdge = junctionTargetProp!!.get(junction) as EdgeBuilderBase
+
+        resolvedTarget = classToSchema.getValue(targetClass)
+        resolvedThrough = when (mode!!) {
+            ManyToManyMode.LINK -> ManyToManyThrough.LinkTable(junction, sourceEdge.edgeName, targetEdge.edgeName)
+            ManyToManyMode.ENTITY -> ManyToManyThrough.ThroughEntity(junction, sourceEdge.edgeName, targetEdge.edgeName)
         }
     }
 
     override fun build(): Edge {
         val target = resolvedTarget
-            ?: error("Edge '$edgeName' has not been resolved — call EntSchema.resolveEdges(schemas) first")
-        val t = resolvedThrough
-            ?: error(
-                "manyToMany edge '$edgeName' must declare a write model — call either " +
-                    "throughLink<Junction>(...) or throughEntity<Junction>(...)",
-            )
+        val through = resolvedThrough
+        if (target == null || through == null) {
+            error("Edge '$edgeName' has not been resolved — call EntSchema.resolveEdges(schemas) first")
+        }
+
         return Edge(
             name = edgeName,
             target = target,
-            kind = EdgeKind.ManyToMany(t),
+            kind = EdgeKind.ManyToMany(through),
             comment = comment,
             declarationName = declarationName,
         )

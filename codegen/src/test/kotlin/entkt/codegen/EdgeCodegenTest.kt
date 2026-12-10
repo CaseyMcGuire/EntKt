@@ -19,7 +19,6 @@ import kotlin.reflect.KClass
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 
 class Owner : EntSchema("owners", clientName = "owners") {
@@ -103,23 +102,6 @@ class ProjectAssignment : EntSchema("project_assignments", clientName = "project
     val reviewer by belongsTo<Pet>("reviewer_id").field(reviewerId)
 }
 
-// ---------- Test schemas for self-ref M2M "same edge" tests ----------
-
-private class SameEdgeJunctionSchema : EntSchema("friendships", clientName = "sameEdgeJunctionSchemas") {
-    override val id = EntId.int()
-    val personId by int("person_id")
-    val friendId by int("friend_id")
-    val person by belongsTo<SameEdgePersonSchema>("person_id").field(personId)
-    val friend by belongsTo<SameEdgePersonSchema>("friend_id").field(friendId)
-}
-
-private class SameEdgePersonSchema : EntSchema("persons", clientName = "sameEdgePersonSchemas") {
-    override val id = EntId.int()
-    val name by string("name")
-    val friends by manyToMany<SameEdgePersonSchema>()
-        .throughEntity<SameEdgeJunctionSchema>(SameEdgeJunctionSchema::person, SameEdgeJunctionSchema::person)
-}
-
 // ---------- Test schemas for onDelete / .field() tests ----------
 
 private class FkParentSchema : EntSchema("parents", clientName = "fkParentSchemas") {
@@ -169,30 +151,6 @@ private class FkChildFieldBackedConstraintNameSchema :
 }
 
 // ---------- HasMany / HasOne cardinality test schemas ----------
-
-private class HasManyChildSchema : EntSchema("children", clientName = "hasManyChildSchemas") {
-    override val id = EntId.int()
-    val name by string("name")
-    val parent by belongsTo<HasManyParentSchema>("parent_id").uniqueIndex().inverse(HasManyParentSchema::children)
-}
-
-private class HasManyParentSchema : EntSchema("parents", clientName = "hasManyParentSchemas") {
-    override val id = EntId.int()
-    val name by string("name")
-    val children by hasMany<HasManyChildSchema>()
-}
-
-private class HasOneChildNonUniqueSchema : EntSchema("children", clientName = "hasOneChildNonUniqueSchemas") {
-    override val id = EntId.int()
-    val name by string("name")
-    val parent by belongsTo<HasOneParentNonUniqueSchema>("parent_id").inverse(HasOneParentNonUniqueSchema::child) // missing .uniqueIndex()
-}
-
-private class HasOneParentNonUniqueSchema : EntSchema("parents", clientName = "hasOneParentNonUniqueSchemas") {
-    override val id = EntId.int()
-    val name by string("name")
-    val child by hasOne<HasOneChildNonUniqueSchema>()
-}
 
 private class HasOneChildSchema : EntSchema("children", clientName = "hasOneChildSchemas") {
     override val id = EntId.int()
@@ -1263,19 +1221,8 @@ class EdgeCodegenTest {
         )
     }
 
-    @Test
-    fun `self-referential M2M with same source and target edge fails when edges are resolved`() {
-        val person = SameEdgePersonSchema()
-        val junction = SameEdgeJunctionSchema()
-        val error = runCatching { EntSchema.resolveEdges(listOf(person, junction)) }.exceptionOrNull()
-        assert(error != null) { "Should fail to resolve when sourceEdge and targetEdge are the same junction property" }
-        assert(error!!.message!!.contains("sourceEdge and targetEdge are the same junction property")) {
-            "Error should call out same junction property: ${error.message}"
-        }
-    }
-
     // ---------- M2M shapes that generate ----------
-    // The two many-to-many rules have their own test classes in entkt.codegen.validation.
+    // The many-to-many rules have their own test classes in entkt.codegen.validation.
 
     @Test
     fun `cross-schema pair-swapped throughEntity is allowed`() {
@@ -1537,30 +1484,6 @@ class EdgeCodegenTest {
     }
 
     // ---------- HasOne / HasMany cardinality validation ----------
-
-    @Test
-    fun `hasMany rejects inverse belongsTo with unique`() {
-        val parent = HasManyParentSchema()
-        val child = HasManyChildSchema()
-        val ex = assertFailsWith<IllegalStateException> {
-            EntSchema.resolveEdges(listOf(parent, child))
-        }
-        assert(ex.message!!.contains("hasMany")) {
-            "Error should mention hasMany cardinality mismatch\n${ex.message}"
-        }
-    }
-
-    @Test
-    fun `hasOne edge requires inverse belongsTo to have unique`() {
-        val parent = HasOneParentNonUniqueSchema()
-        val child = HasOneChildNonUniqueSchema()
-        val ex = assertFailsWith<IllegalStateException> {
-            EntSchema.resolveEdges(listOf(parent, child))
-        }
-        assert(ex.message!!.contains("unique")) {
-            "Error should mention unique requirement\n${ex.message}"
-        }
-    }
 
     @Test
     fun `hasOne edge succeeds when inverse belongsTo has unique`() {

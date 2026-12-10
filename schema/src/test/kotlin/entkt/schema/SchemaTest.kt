@@ -122,69 +122,6 @@ private class ComputedGetterSource : EntSchema("sources", clientName = "computed
     val target by belongsTo<ComputedGetterTarget>("target_id").inverse(ComputedGetterTarget::items)
 }
 
-private class M2mSide : EntSchema("sides", clientName = "m2mSides") {
-    override val id = EntId.int()
-}
-
-private class ComputedGetterJunction : EntSchema("junctions", clientName = "computedGetterJunctions") {
-    override val id = EntId.int()
-    val left get() = belongsTo<M2mSide>("left_id")
-    val right by belongsTo<M2mSide>("right_id")
-}
-
-private class ComputedGetterOwner : EntSchema("owners", clientName = "computedGetterOwners") {
-    override val id = EntId.int()
-    val sides by manyToMany<M2mSide>()
-        .throughEntity<ComputedGetterJunction>(ComputedGetterJunction::left, ComputedGetterJunction::right)
-}
-
-// Fixtures for ref-resolution validation in ManyToManyBuilder.resolve().
-private class M2mTargetA : EntSchema("a", clientName = "m2mTargetAs") {
-    override val id = EntId.int()
-}
-private class M2mTargetB : EntSchema("b", clientName = "m2mTargetBs") {
-    override val id = EntId.int()
-}
-
-// Junction whose two belongsTo edges both point at M2mTargetA.
-// Using either as sourceEdge from a non-A declaring schema triggers
-// the "not the declaring schema" check.
-private class BadSourceJunction : EntSchema("bad_source_junction", clientName = "badSourceJunctions") {
-    override val id = EntId.int()
-    val first by belongsTo<M2mTargetA>("first_id")
-    val second by belongsTo<M2mTargetA>("second_id")
-}
-private class WrongSourceTargetOwner : EntSchema("wst_owner", clientName = "wrongSourceTargetOwners") {
-    override val id = EntId.int()
-    val bs by manyToMany<M2mTargetB>()
-        .throughEntity<BadSourceJunction>(BadSourceJunction::first, BadSourceJunction::second)
-}
-
-// Junction where sourceEdge correctly targets the declaring schema
-// but targetEdge points at M2mTargetA — mismatched with the M2M's
-// declared <M2mTargetB>. Exercises the "not the M2M target" check
-// after the source-side check passes.
-private class WrongTargetTargetOwner : EntSchema("wtt_owner", clientName = "wrongTargetTargetOwners") {
-    override val id = EntId.int()
-    val bs by manyToMany<M2mTargetB>()
-        .throughEntity<BadTargetJunction>(BadTargetJunction::owner, BadTargetJunction::wrongTarget)
-}
-private class BadTargetJunction : EntSchema("bad_target_junction", clientName = "badTargetJunctions") {
-    override val id = EntId.int()
-    val owner by belongsTo<WrongTargetTargetOwner>("owner_id")
-    val wrongTarget by belongsTo<M2mTargetA>("wrong_target_id")
-}
-
-private class SamePropJunction : EntSchema("same_prop_junction", clientName = "samePropJunctions") {
-    override val id = EntId.int()
-    val only by belongsTo<M2mTargetA>("only_id")
-}
-private class SamePropOwner : EntSchema("same_prop_owner", clientName = "samePropOwners") {
-    override val id = EntId.int()
-    val xs by manyToMany<M2mTargetA>()
-        .throughEntity<SamePropJunction>(SamePropJunction::only, SamePropJunction::only)
-}
-
 class SchemaTest {
 
     // Shared schema instances, resolved once
@@ -579,19 +516,6 @@ class SchemaTest {
     }
 
     @Test
-    fun `manyToMany requires through`() {
-        class Owner : EntSchema("owners", clientName = "owners") {
-            override val id = EntId.long()
-            val groups by manyToMany<Group>()
-        }
-        val owner = Owner()
-        val error = assertFailsWith<IllegalStateException> {
-            EntSchema.resolveEdges(listOf(owner, Group()))
-        }
-        assertContains(error.message!!, "must declare a write model")
-    }
-
-    @Test
     fun `typed enum default accepts constant from correct enum class`() {
         val field = EnumFieldBuilder<TaskStatus>("priority").apply {
             setEnumClass(TaskStatus::class)
@@ -627,51 +551,10 @@ class SchemaTest {
     }
 
     @Test
-    fun `computed getter inverse is rejected when edges are resolved`() {
-        val err = assertFailsWith<IllegalStateException> {
-            EntSchema.resolveEdges(listOf(ComputedGetterTarget(), ComputedGetterSource()))
-        }
-        assertContains(err.message!!, "computed getter")
-    }
-
-    @Test
     fun `computed getter declaration is reported as a declaration problem`() {
         val problem = ComputedGetterTarget().findDeclarationProblems().single()
         assertContains(problem, "'items'")
         assertContains(problem, "never bound")
-    }
-
-    @Test
-    fun `computed getter through is rejected when edges are resolved`() {
-        val err = assertFailsWith<IllegalStateException> {
-            EntSchema.resolveEdges(listOf(M2mSide(), ComputedGetterJunction(), ComputedGetterOwner()))
-        }
-        assertContains(err.message!!, "computed getter")
-    }
-
-    @Test
-    fun `manyToMany rejects same junction property as both source and target`() {
-        val err = assertFailsWith<IllegalStateException> {
-            EntSchema.resolveEdges(listOf(M2mTargetA(), SamePropJunction(), SamePropOwner()))
-        }
-        assertContains(err.message!!, "sourceEdge and targetEdge are the same junction property")
-    }
-
-    @Test
-    fun `manyToMany rejects sourceEdge that does not target the declaring schema`() {
-        val err = assertFailsWith<IllegalStateException> {
-            EntSchema.resolveEdges(listOf(M2mTargetA(), M2mTargetB(), BadSourceJunction(), WrongSourceTargetOwner()))
-        }
-        assertContains(err.message!!, "sourceEdge")
-        assertContains(err.message!!, "not the declaring schema")
-    }
-
-    @Test
-    fun `manyToMany rejects targetEdge that does not target the M2M target`() {
-        val err = assertFailsWith<IllegalStateException> {
-            EntSchema.resolveEdges(listOf(M2mTargetA(), M2mTargetB(), BadTargetJunction(), WrongTargetTargetOwner()))
-        }
-        assertContains(err.message!!, "not the M2M target")
     }
 
     @Test

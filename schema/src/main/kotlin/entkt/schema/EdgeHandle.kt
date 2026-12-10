@@ -7,9 +7,11 @@ package entkt.schema
  *
  * Edge builder classes implement these interfaces, making the builder
  * itself the public handle stored by schema properties.
+ *
+ * Sealed, so every handle is an edge that a schema declared.
  */
 
-interface BelongsToHandle<Target : EntSchema>
-interface HasManyHandle<Target : EntSchema>
-interface HasOneHandle<Target : EntSchema>
-interface ManyToManyHandle<Target : EntSchema>
+sealed interface BelongsToHandle<Target : EntSchema>
+sealed interface HasManyHandle<Target : EntSchema>
+sealed interface HasOneHandle<Target : EntSchema>
+sealed interface ManyToManyHandle<Target : EntSchema>

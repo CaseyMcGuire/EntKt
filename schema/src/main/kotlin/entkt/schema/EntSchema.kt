@@ -118,17 +118,35 @@ abstract class EntSchema(
             }
         }
 
+        /** One line for each reason [resolveEdges] could not resolve an edge of [schemas] among them. */
+        fun findEdgeResolutionProblems(schemas: List<EntSchema>): List<String> {
+            val classToSchema = schemas.associateBy { it::class }
+            val problems = mutableListOf<String>()
+
+            for (schema in schemas) {
+                val schemaName = schema::class.simpleName ?: "<anonymous>"
+                // A property that declares an edge when read would grow the list while this walks it.
+                val edges = schema.edgeBuilders.toList()
+                for (edge in edges) {
+                    problems.addAll(edge.findResolutionProblems(schemaName, classToSchema))
+                }
+            }
+
+            return problems
+        }
+
         /**
          * Resolves every edge of [schemas] to its target among them, along with the inverse and
          * junction edges it names. It must run before [edges] is read, and running it again
-         * resolves against the list given then.
+         * resolves against the list given then. It expects [findEdgeResolutionProblems] to find
+         * nothing for [schemas].
          */
         fun resolveEdges(schemas: List<EntSchema>) {
             val classToSchema = schemas.associateBy { it::class }
 
             for (schema in schemas) {
                 for (edge in schema.edgeBuilders) {
-                    edge.resolve(classToSchema, schema::class)
+                    edge.resolve(classToSchema)
                 }
             }
         }

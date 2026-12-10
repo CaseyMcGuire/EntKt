@@ -10,6 +10,7 @@ object SchemaValidator {
         NamedSchemaClassRule,
         UniqueSchemaClassRule,
         FieldEdgeAndIndexDeclarationRule,
+        ResolvableEdgeRule,
     )
 
     internal val rules: List<SchemaValidationRule> = listOf(
@@ -31,7 +32,10 @@ object SchemaValidator {
         NoDuplicateIndexRule,
         RequiredInverseEdgeRule,
         SingleInverseEdgeRule,
+        InverseEdgeTargetRule,
+        InverseEdgeUniquenessRule,
         ManyToManyDistinctEdgesRule,
+        ManyToManyJunctionEdgeTargetRule,
         ManyToManyWriteModelRule,
         ManyToManyOrientationRule,
         ThroughLinkJunctionTwoEdgesRule,
@@ -61,15 +65,15 @@ object SchemaValidator {
 
     /** Applies every rule to [schemas] and returns every reason they are not valid. */
     fun validate(schemas: List<EntSchema>): SchemaValidationResult {
-        // Each step needs the ones before it to pass, so validation stops at the first that fails.
+        // Resolving edges and the rules after it need these to hold, so validation stops here when they do not.
         val resultBeforeResolvingEdges = applyRules(rulesBeforeResolvingEdges, schemas)
         if (resultBeforeResolvingEdges is SchemaValidationResult.Invalid) {
             return resultBeforeResolvingEdges
         }
-        val edgeResolutionResult = resolveEdges(schemas)
-        if (edgeResolutionResult is SchemaValidationResult.Invalid) {
-            return edgeResolutionResult
-        }
+
+        // Resolving changes the schemas, so it is a step of its own and not a rule.
+        EntSchema.resolveEdges(schemas)
+
         return applyRules(rules, schemas)
     }
 
@@ -106,19 +110,5 @@ object SchemaValidator {
         }
         // A cause can be reported more than once in the same words.
         return SchemaValidationResult.fromReasons(reasons.distinct())
-    }
-
-    /**
-     * Points each schema's edges at their targets among [schemas].
-     * It changes the schemas, so it is a step of its own and not a rule.
-     */
-    private fun resolveEdges(schemas: List<EntSchema>): SchemaValidationResult {
-        try {
-            EntSchema.resolveEdges(schemas)
-        } catch (e: Exception) {
-            return SchemaValidationResult.Invalid(listOf(e.message ?: e.toString()))
-        }
-
-        return SchemaValidationResult.Valid
     }
 }

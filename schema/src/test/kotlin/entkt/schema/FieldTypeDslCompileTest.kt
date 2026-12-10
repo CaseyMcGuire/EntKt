@@ -126,6 +126,24 @@ class FieldTypeDslCompileTest {
     }
 
     @Test
+    fun `an edge handle cannot be implemented outside entkt`() {
+        for (handle in listOf("BelongsToHandle", "HasManyHandle", "HasOneHandle", "ManyToManyHandle")) {
+            val result = compile(
+                """
+                class Owner : EntSchema("owners", clientName = "owners") {
+                    override val id = EntId.long()
+                }
+
+                object HandMadeEdge : $handle<Owner>
+                """.trimIndent(),
+            )
+
+            assertEquals(KotlinCompilation.ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
+            assertTrue(result.messages.contains("sealed"), result.messages)
+        }
+    }
+
+    @Test
     fun `date does not expose clock based defaults`() {
         for (method in listOf("defaultNow", "updateDefaultNow")) {
             val result = compile(
