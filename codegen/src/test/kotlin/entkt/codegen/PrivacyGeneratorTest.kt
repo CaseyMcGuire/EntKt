@@ -17,11 +17,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-private fun resolveEdges(vararg schemas: EntSchema) {
-    val registry = schemas.associateBy { it::class }
-    schemas.forEach { it.resolveEdges(registry) }
-}
-
 class PrivacyGeneratorTest {
 
     private val generator = PrivacyGenerator("com.example.ent", TEST_VIEWER)
@@ -29,7 +24,7 @@ class PrivacyGeneratorTest {
     @Test
     fun `generates no type aliases for rules`() {
         val user = User()
-        resolveEdges(user, Car())
+        EntSchema.resolveEdges(listOf(user, Car()))
         val file = generator.generate(user)
 
         assertEquals(emptyList(), file.members.filterIsInstance<TypeAliasSpec>().map { it.name })
@@ -38,7 +33,7 @@ class PrivacyGeneratorTest {
     @Test
     fun `LOAD rules use the entity directly without a generated wrapper`() {
         val user = User()
-        resolveEdges(user, Car())
+        EntSchema.resolveEdges(listOf(user, Car()))
         val output = generator.generate(user).toString()
 
         assertFalse(
@@ -54,7 +49,7 @@ class PrivacyGeneratorTest {
     @Test
     fun `generates WriteCandidate with all schema fields except id`() {
         val user = User()
-        resolveEdges(user, Car())
+        EntSchema.resolveEdges(listOf(user, Car()))
         val output = generator.generate(user).toString()
 
         assertContains(output, "data class UserWriteCandidate")
@@ -71,7 +66,7 @@ class PrivacyGeneratorTest {
     @Test
     fun `the write candidate tells rule authors to treat it as read-only`() {
         val user = User()
-        resolveEdges(user, Car())
+        EntSchema.resolveEdges(listOf(user, Car()))
         val candidate = generator.generate(user).members.filterIsInstance<TypeSpec>()
             .single { it.name == "UserWriteCandidate" }
 
@@ -85,7 +80,7 @@ class PrivacyGeneratorTest {
     @Test
     fun `no per-entity privacy config type is generated`() {
         val user = User()
-        resolveEdges(user, Car())
+        EntSchema.resolveEdges(listOf(user, Car()))
         val file = generator.generate(user)
 
         val declaredNames = file.members.filterIsInstance<TypeSpec>().map { it.name } +
@@ -96,7 +91,7 @@ class PrivacyGeneratorTest {
     @Test
     fun `privacy scope only binds the viewer, the client and lifecycle items and passes config to the runtime base`() {
         val user = User()
-        resolveEdges(user, Car())
+        EntSchema.resolveEdges(listOf(user, Car()))
         val scope = generator.generate(user).members.filterIsInstance<TypeSpec>()
             .single { it.name == "UserPrivacyScope" }
 
@@ -136,7 +131,7 @@ class PrivacyGeneratorTest {
             override val id = EntId.int()
         }
         val idOnly = Empty()
-        resolveEdges(idOnly)
+        EntSchema.resolveEdges(listOf(idOnly))
         val output = generator.generate(idOnly).toString()
 
         assertContains(output, "class EmptyWriteCandidate")
@@ -154,7 +149,7 @@ class PrivacyGeneratorTest {
     @Test
     fun `generates PolicyScope with privacy block`() {
         val user = User()
-        resolveEdges(user, Car())
+        EntSchema.resolveEdges(listOf(user, Car()))
         val output = generator.generate(user).toString()
 
         assertContains(output, "class UserPolicyScope")
@@ -164,7 +159,7 @@ class PrivacyGeneratorTest {
     @Test
     fun `generates PolicyScope with validation block`() {
         val user = User()
-        resolveEdges(user, Car())
+        EntSchema.resolveEdges(listOf(user, Car()))
         val output = generator.generate(user).toString()
 
         assertContains(output, "fun validation(block: UserValidationScope.() -> Unit)")
@@ -173,7 +168,7 @@ class PrivacyGeneratorTest {
     @Test
     fun `PolicyScope constructor takes both privacy and validation config`() {
         val user = User()
-        resolveEdges(user, Car())
+        EntSchema.resolveEdges(listOf(user, Car()))
         val output = generator.generate(user).toString().replace("\\s+".toRegex(), " ")
 
         assertContains(
@@ -193,7 +188,7 @@ class PrivacyGeneratorTest {
     @Test
     fun `emits empty PendingEdgeOps aggregator for schemas without helper-eligible edges`() {
         val user = User()
-        resolveEdges(user, Car())
+        EntSchema.resolveEdges(listOf(user, Car()))
         val output = generator.generate(user).toString()
             .replace("\\s+".toRegex(), " ")
 
@@ -224,7 +219,7 @@ class PrivacyGeneratorTest {
     @Test
     fun `beforeUpdate state gains a pendingEdges field`() {
         val user = User()
-        resolveEdges(user, Car())
+        EntSchema.resolveEdges(listOf(user, Car()))
         val output = MutationGenerator("com.example.ent", TEST_VIEWER).generate(user)
             .single { it.name == "UserBeforeUpdateState" }.toString()
             .replace("\\s+".toRegex(), " ")
@@ -237,7 +232,7 @@ class PrivacyGeneratorTest {
     @Test
     fun `beforeSave state implements its lifecycle marker`() {
         val user = User()
-        resolveEdges(user, Car())
+        EntSchema.resolveEdges(listOf(user, Car()))
         val output = MutationGenerator("com.example.ent", TEST_VIEWER).generate(user)
             .single { it.name == "UserBeforeSaveState" }.toString()
 
@@ -258,7 +253,7 @@ class PrivacyGeneratorTest {
     @Test
     fun `emits empty EdgeChangesView for schemas without helper-eligible edges`() {
         val user = User()
-        resolveEdges(user, Car())
+        EntSchema.resolveEdges(listOf(user, Car()))
         val output = generator.generate(user).toString()
             .replace("\\s+".toRegex(), " ")
 
@@ -307,7 +302,7 @@ private fun makeLinkM2MOutput(): String {
     val post = PrivM2MPost()
     val tag = PrivM2MTag()
     val postTag = PrivM2MPostTagJunction()
-    resolveEdges(post, tag, postTag)
+    EntSchema.resolveEdges(listOf(post, tag, postTag))
     return PrivacyGenerator("com.example.ent", TEST_VIEWER)
         .generate(post)
         .toString()
@@ -318,7 +313,7 @@ private fun makeLinkM2MHookStateOutput(): String {
     val post = PrivM2MPost()
     val tag = PrivM2MTag()
     val postTag = PrivM2MPostTagJunction()
-    resolveEdges(post, tag, postTag)
+    EntSchema.resolveEdges(listOf(post, tag, postTag))
     return MutationGenerator("com.example.ent", TEST_VIEWER)
         .generate(post)
         .single { it.name == "PrivM2MPostBeforeUpdateState" }

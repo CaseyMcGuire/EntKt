@@ -15,7 +15,7 @@ private class BinaryRecord : EntSchema("binary_records", clientName = "binaryRec
 class BytesCodegenTest {
     private val files: Map<String, String> by lazy {
         val schema = BinaryRecord()
-        schema.resolveEdges(mapOf(BinaryRecord::class to schema))
+        EntSchema.resolveEdges(listOf(schema))
         EntGenerator("com.example.ent", TEST_VIEWER_TYPE, generateEntExplorer = true)
             .generate(listOf(schema))
             .associate { it.name to it.toString().replace(Regex("\\s+"), " ") }

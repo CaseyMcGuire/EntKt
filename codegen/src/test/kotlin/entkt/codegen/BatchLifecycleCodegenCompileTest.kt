@@ -38,12 +38,7 @@ class BatchLifecycleCodegenCompileTest {
     private fun generatedSources(): List<SourceFile> {
         val car = Car()
         val user = User()
-        val registry = mapOf<kotlin.reflect.KClass<out EntSchema>, EntSchema>(
-            car::class to car,
-            user::class to user,
-        )
-        car.resolveEdges(registry)
-        user.resolveEdges(registry)
+        EntSchema.resolveEdges(listOf(car, user))
         return EntGenerator("com.example.ent", TEST_VIEWER_TYPE)
             .generate(listOf(car, user))
             .toCompileTestSources()
@@ -206,8 +201,7 @@ class BatchLifecycleCodegenCompileTest {
             TransformingHook(),
             BatchTransformingHook(),
         )
-        val registry = schemas.associateBy { it::class }
-        schemas.forEach { it.resolveEdges(registry) }
+        EntSchema.resolveEdges(schemas)
         val generated = EntGenerator("com.example.ent", TEST_VIEWER_TYPE)
             .generate(schemas)
             .toCompileTestSources()
@@ -258,7 +252,7 @@ class BatchLifecycleCodegenCompileTest {
     @Test
     fun `entity named List does not shadow generated collection constructors`() {
         val widget = Widget()
-        widget.resolveEdges(mapOf(widget::class to widget))
+        EntSchema.resolveEdges(listOf(widget))
         val generated = EntGenerator("com.example.ent", TEST_VIEWER_TYPE)
             .generate(listOf(widget))
             .toCompileTestSources() + SourceFile.kotlin(

@@ -19,11 +19,6 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.serialization.Serializable
 
-private fun resolveEdges(vararg schemas: EntSchema) {
-    val registry = schemas.associateBy { it::class }
-    schemas.forEach { it.resolveEdges(registry) }
-}
-
 /** Collapse generated whitespace so single-line substring matching works. */
 private fun String.flat(): String = replace("\\s+".toRegex(), " ")
 
@@ -61,7 +56,7 @@ private class IdxPost : EntSchema("posts", clientName = "idxPosts") {
 private fun postOutput(): String {
     val post = IdxPost()
     val author = IdxAuthor()
-    resolveEdges(post, author)
+    EntSchema.resolveEdges(listOf(post, author))
     return IndexHelperGenerator("com.example.ent", TEST_VIEWER)
         .generate(post)!!
         .toString().flat()
@@ -228,7 +223,7 @@ class IndexHelperGeneratorTest {
     @Test
     fun `repo with eligible indexes exposes an indexes namespace`() {
         val post = IdxPost(); val author = IdxAuthor()
-        resolveEdges(post, author)
+        EntSchema.resolveEdges(listOf(post, author))
         val repoOut = repo.generate(post).toString().flat()
         assertTrue("val indexes: IdxPostIndexes" in repoOut, repoOut)
         assertTrue("IdxPostIndexes(driver, client)" in repoOut, repoOut)
@@ -236,7 +231,7 @@ class IndexHelperGeneratorTest {
 
     @Test
     fun `repo without eligible indexes has no indexes namespace and no file`() {
-        val s = IdxNoIndex(); resolveEdges(s)
+        val s = IdxNoIndex(); EntSchema.resolveEdges(listOf(s))
         val repoOut = repo.generate(s).toString()
         assertTrue("public val indexes:" !in repoOut, repoOut)
         assertNull(gen.generate(s), "no eligible index → no Indexes file")
@@ -256,21 +251,21 @@ class IndexHelperGeneratorTest {
 
     @Test
     fun `native non-btree (pgvector hnsw) indexes generate no helpers`() {
-        val s = IdxVec(); resolveEdges(s)
+        val s = IdxVec(); EntSchema.resolveEdges(listOf(s))
         assertTrue(eligibleResolvedIndexes(s).isEmpty())
         assertNull(gen.generate(s))
     }
 
     @Test
     fun `plain index over a native pgvector column generates no helpers`() {
-        val s = IdxPlainVec(); resolveEdges(s)
+        val s = IdxPlainVec(); EntSchema.resolveEdges(listOf(s))
         assertTrue(eligibleResolvedIndexes(s).isEmpty())
         assertNull(gen.generate(s))
     }
 
     @Test
     fun `bytes column generates no equality helper stage`() {
-        val s = IdxBytes(); resolveEdges(s)
+        val s = IdxBytes(); EntSchema.resolveEdges(listOf(s))
         assertTrue(eligibleResolvedIndexes(s).isEmpty())
         assertNull(gen.generate(s))
     }
@@ -280,20 +275,20 @@ class IndexHelperGeneratorTest {
         // Typed JSON is rejected by the schema layer, so it never reaches
         // helper generation — a JSON column produces no equality helper.
         assertFailsWith<IllegalStateException> {
-            val s = IdxJson(); resolveEdges(s); gen.generate(s)
+            val s = IdxJson(); EntSchema.resolveEdges(listOf(s)); gen.generate(s)
         }
     }
 
     @Test
     fun `partial raw-SQL indexes are skipped`() {
-        val s = IdxPartial(); resolveEdges(s)
+        val s = IdxPartial(); EntSchema.resolveEdges(listOf(s))
         assertTrue(eligibleResolvedIndexes(s).isEmpty())
         assertNull(gen.generate(s))
     }
 
     @Test
     fun `unique single-column index generates a find terminal delegating to firstOrNull`() {
-        val s = IdxEmailUser(); resolveEdges(s)
+        val s = IdxEmailUser(); EntSchema.resolveEdges(listOf(s))
         val out = gen.generate(s)!!.toString().flat()
         // Non-null param even though the helper reads by value.
         assertTrue("fun email(email: String)" in out, out)
@@ -315,7 +310,7 @@ class IndexHelperGeneratorTest {
 
     @Test
     fun `unique composite generates find only at the full unique stage`() {
-        val s = IdxFriendship(); resolveEdges(s)
+        val s = IdxFriendship(); EntSchema.resolveEdges(listOf(s))
         val out = gen.generate(s)!!.toString().flat()
         // Exactly one stage (the full pair) exposes the unique terminal.
         assertEquals(1, countOccurrences(out, "fun find(viewerContext: ViewerContext<AppViewer>)"), out)
@@ -333,7 +328,7 @@ class IndexHelperGeneratorTest {
     fun `range-bound stages never expose unique terminals`() {
         // requesterId/recipientId are ordered, so a range overload exists,
         // but its terminal stage offers only query().
-        val s = IdxFriendship(); resolveEdges(s)
+        val s = IdxFriendship(); EntSchema.resolveEdges(listOf(s))
         val out = gen.generate(s)!!.toString().flat()
         val rangeStage = classBody(out, "RequesterIdRecipientIdRange")
         assertTrue("fun query(" in rangeStage, rangeStage)
@@ -382,7 +377,7 @@ class IndexHelperGeneratorTest {
 
     @Test
     fun `a uuid field at the start of an index generates a range-block stage`() {
-        val s = IdxUuidField(); resolveEdges(s)
+        val s = IdxUuidField(); EntSchema.resolveEdges(listOf(s))
         val out = gen.generate(s)!!.toString().flat()
         assertTrue("fun externalId(externalId: UUID)" in out, out)
         assertTrue("fun externalId(block: IndexRangeBuilder<IdxUuidField, UUID>" in out, out)
@@ -390,7 +385,7 @@ class IndexHelperGeneratorTest {
 
     @Test
     fun `unordered indexed columns do not generate range-block stages`() {
-        val s = IdxFlags(); resolveEdges(s)
+        val s = IdxFlags(); EntSchema.resolveEdges(listOf(s))
         val out = gen.generate(s)!!.toString().flat()
         assertTrue("fun active(active: Boolean)" in out, out)
         assertTrue("fun active(block:" !in out, out)
@@ -418,7 +413,7 @@ class IndexHelperGeneratorTest {
     @Test
     fun `field-backed FK uses the captured declaration name`() {
         val post = IdxFbPost(); val author = IdxFbAuthor()
-        resolveEdges(post, author)
+        EntSchema.resolveEdges(listOf(post, author))
         val out = gen.generate(post)!!.toString().flat()
         assertTrue("fun writer(writer: Long)" in out, out)
         assertTrue("authorId" !in out, out)
@@ -426,7 +421,7 @@ class IndexHelperGeneratorTest {
 
     @Test
     fun `nullable non-unique index generates a non-null helper parameter`() {
-        val s = IdxNullable(); resolveEdges(s)
+        val s = IdxNullable(); EntSchema.resolveEdges(listOf(s))
         val out = gen.generate(s)!!.toString().flat()
         assertTrue("fun nickname(nickname: String)" in out, out)
         assertTrue("nickname: String?" !in out, out)
@@ -434,7 +429,7 @@ class IndexHelperGeneratorTest {
 
     @Test
     fun `nullable composite prefix generates non-null helper parameters`() {
-        val s = IdxNullableComposite(); resolveEdges(s)
+        val s = IdxNullableComposite(); EntSchema.resolveEdges(listOf(s))
         val out = gen.generate(s)!!.toString().flat()
         // The nullable prefix column and the deeper column are both non-null params.
         assertTrue("fun tenantId(tenantId: Long)" in out, out)
@@ -445,7 +440,7 @@ class IndexHelperGeneratorTest {
 
     @Test
     fun `nullable unique index does not generate a find terminal in V1`() {
-        val s = IdxNullableUnique(); resolveEdges(s)
+        val s = IdxNullableUnique(); EntSchema.resolveEdges(listOf(s))
         val out = gen.generate(s)!!.toString().flat()
         assertTrue("fun nickname(nickname: String)" in out, out)
         assertEquals(0, countOccurrences(out, "fun find()"), out)
@@ -454,7 +449,7 @@ class IndexHelperGeneratorTest {
 
     @Test
     fun `stage method name collisions are detected with a clear error`() {
-        val s = IdxCollision(); val target = IdxCollisionTarget(); resolveEdges(s, target)
+        val s = IdxCollision(); val target = IdxCollisionTarget(); EntSchema.resolveEdges(listOf(s, target))
         val ex = assertFailsWith<IllegalStateException> {
             gen.generate(s)
         }
@@ -463,28 +458,28 @@ class IndexHelperGeneratorTest {
 
     @Test
     fun `equality stage and range terminal name collision is detected`() {
-        val s = IdxRangeNameCollision(); resolveEdges(s)
+        val s = IdxRangeNameCollision(); EntSchema.resolveEdges(listOf(s))
         val ex = assertFailsWith<IllegalStateException> { gen.generate(s) }
         assertTrue(ex.message?.contains("collision") == true, ex.message ?: "")
     }
 
     @Test
     fun `cross-prefix stage class name collision is detected`() {
-        val s = IdxPrefixCollision(); resolveEdges(s)
+        val s = IdxPrefixCollision(); EntSchema.resolveEdges(listOf(s))
         val ex = assertFailsWith<IllegalStateException> { gen.generate(s) }
         assertTrue(ex.message?.contains("collision") == true, ex.message ?: "")
     }
 
     @Test
     fun `ordered column named query collides with the query entrypoint`() {
-        val s = IdxQueryColumn(); resolveEdges(s)
+        val s = IdxQueryColumn(); EntSchema.resolveEdges(listOf(s))
         val ex = assertFailsWith<IllegalStateException> { gen.generate(s) }
         assertTrue(ex.message?.contains("builder entrypoint") == true, ex.message ?: "")
     }
 
     @Test
     fun `reserved-name column uses a suffixed value parameter in code and printed paths`() {
-        val s = IdxValueColumn(); resolveEdges(s)
+        val s = IdxValueColumn(); EntSchema.resolveEdges(listOf(s))
         val out = gen.generate(s)!!.toString().flat()
         // `value` is a soft keyword, so the method name is backtick-escaped,
         // but the value parameter is suffixed rather than escaped.
@@ -521,7 +516,7 @@ class IndexHelperGeneratorTest {
     @Test
     fun `schema printer advertises generated helper paths`() {
         val post = IdxPost(); val author = IdxAuthor()
-        resolveEdges(post, author)
+        EntSchema.resolveEdges(listOf(post, author))
         val paths = indexHelperPathsByName(post)
         val created = paths.getValue("idx_posts_author_created")
         assertEquals(

@@ -225,7 +225,7 @@ class BelongsToBuilder<Target : EntSchema> internal constructor(
 
     override fun build(): Edge {
         val target = resolvedTarget
-            ?: error("Edge '$edgeName' has not been resolved — call schema.resolveEdges() first")
+            ?: error("Edge '$edgeName' has not been resolved — call EntSchema.resolveEdges(schemas) first")
         if (onDelete == OnDelete.SET_NULL && required) {
             error(
                 "onDelete SET_NULL is incompatible with required edges — " +
@@ -280,7 +280,7 @@ class HasManyBuilder<Target : EntSchema> internal constructor(
 
     override fun build(): Edge {
         val target = resolvedTarget
-            ?: error("Edge '$edgeName' has not been resolved — call schema.resolveEdges() first")
+            ?: error("Edge '$edgeName' has not been resolved — call EntSchema.resolveEdges(schemas) first")
         return Edge(
             name = edgeName,
             target = target,
@@ -321,7 +321,7 @@ class HasOneBuilder<Target : EntSchema> internal constructor(
 
     override fun build(): Edge {
         val target = resolvedTarget
-            ?: error("Edge '$edgeName' has not been resolved — call schema.resolveEdges() first")
+            ?: error("Edge '$edgeName' has not been resolved — call EntSchema.resolveEdges(schemas) first")
         return Edge(
             name = edgeName,
             target = target,
@@ -474,7 +474,7 @@ class ManyToManyBuilder<Target : EntSchema> internal constructor(
 
     override fun build(): Edge {
         val target = resolvedTarget
-            ?: error("Edge '$edgeName' has not been resolved — call schema.resolveEdges() first")
+            ?: error("Edge '$edgeName' has not been resolved — call EntSchema.resolveEdges(schemas) first")
         val t = resolvedThrough
             ?: error(
                 "manyToMany edge '$edgeName' must declare a write model — call either " +

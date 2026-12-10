@@ -7,6 +7,7 @@ import com.tschuchort.compiletesting.KotlinCompilation
 import com.tschuchort.compiletesting.SourceFile
 import entkt.codegen.fixtures.Car
 import entkt.codegen.fixtures.User
+import entkt.schema.EntSchema
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -14,8 +15,7 @@ import kotlin.test.assertTrue
 class ImmutableQueryCompileTest {
     private fun compile(body: String, internal: Boolean = false): JvmCompilationResult {
         val schemas = listOf(Car(), User())
-        val registry = schemas.associateBy { it::class }
-        schemas.forEach { it.resolveEdges(registry) }
+        EntSchema.resolveEdges(schemas)
         val generated = EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(schemas)
         val optIn = if (internal) "@file:OptIn(entkt.query.EntktInternal::class)" else ""
         val application = SourceFile.kotlin(

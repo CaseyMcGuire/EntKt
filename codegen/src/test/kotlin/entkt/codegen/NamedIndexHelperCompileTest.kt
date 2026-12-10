@@ -60,8 +60,7 @@ class NamedIndexHelperCompileTest {
 
     private fun compile(vararg application: SourceFile): JvmCompilationResult {
         val schemas = listOf(Problem(), TestCase())
-        val registry = schemas.associateBy { it::class }
-        schemas.forEach { it.resolveEdges(registry) }
+        EntSchema.resolveEdges(schemas)
         val generated = EntGenerator("com.example.ent", TEST_VIEWER_TYPE)
             .generate(schemas).toCompileTestSources()
         return compileSources(generated + application)

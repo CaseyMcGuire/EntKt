@@ -17,7 +17,7 @@ private class CalendarEvent : EntSchema("calendar_events", clientName = "calenda
 class DateCodegenTest {
     private val files: Map<String, String> by lazy {
         val schema = CalendarEvent()
-        schema.resolveEdges(mapOf(CalendarEvent::class to schema))
+        EntSchema.resolveEdges(listOf(schema))
         EntGenerator("com.example.ent", TEST_VIEWER_TYPE, generateEntExplorer = true)
             .generate(listOf(schema))
             .associate { it.name to it.toString().replace(Regex("\\s+"), " ") }

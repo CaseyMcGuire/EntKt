@@ -57,12 +57,7 @@ class DelegateBindingTest {
         val article = Article2()
         val profile = Profile2()
         val junction = Junction2()
-        val registry = mapOf<kotlin.reflect.KClass<out EntSchema>, EntSchema>(
-            Article2::class to article,
-            Profile2::class to profile,
-            Junction2::class to junction,
-        )
-        registry.values.forEach { it.resolveEdges(registry) }
+        EntSchema.resolveEdges(listOf(article, profile, junction))
 
         assertEquals("writer", edgeByName(article, "writer").declarationName)
         assertEquals("relatedStories", edgeByName(article, "relatedStories").declarationName)
@@ -311,11 +306,7 @@ class DelegateBindingTest {
         val target = Target()
         val post = Post()
         assertEquals(emptyList(), post.findDeclarationProblems())
-        val registry = mapOf<kotlin.reflect.KClass<out EntSchema>, EntSchema>(
-            Target::class to target,
-            Post::class to post,
-        )
-        registry.values.forEach { it.resolveEdges(registry) }
+        EntSchema.resolveEdges(listOf(target, post))
         assertEquals("writer", edgeByName(post, "writer").declarationName)
     }
 
@@ -430,9 +421,7 @@ class DelegateBindingTest {
         // rather than letting the mixin exemption carry it past the
         // schema's own "declared here" check.
         val err = assertFailsWith<IllegalStateException> {
-            EdgeSmugglingHost().resolveEdges(
-                mapOf(EdgeSmugglingHost::class to EdgeSmugglingHost() as EntSchema),
-            )
+            EntSchema.resolveEdges(listOf(EdgeSmugglingHost()))
         }
         assertContains(err.message!!, "edge")
     }

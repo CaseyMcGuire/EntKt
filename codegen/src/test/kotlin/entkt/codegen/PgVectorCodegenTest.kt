@@ -9,11 +9,6 @@ import entkt.schema.EntSchema
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
-private fun resolveEdges(vararg schemas: EntSchema) {
-    val registry = schemas.associateBy { it::class }
-    schemas.forEach { it.resolveEdges(registry) }
-}
-
 private class VecArticle : EntSchema("articles", clientName = "vecArticles") {
     override val id = EntId.long()
     val title by string("title")
@@ -25,7 +20,7 @@ class PgVectorCodegenTest {
 
     private fun gen(): Map<String, String> {
         val s = VecArticle()
-        resolveEdges(s)
+        EntSchema.resolveEdges(listOf(s))
         return EntGenerator("com.example.ent", TEST_VIEWER_TYPE)
             .generate(listOf(s))
             .associate { it.name to it.toString().replace("\\s+".toRegex(), " ") }

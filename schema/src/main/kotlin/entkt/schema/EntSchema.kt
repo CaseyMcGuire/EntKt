@@ -118,12 +118,18 @@ abstract class EntSchema(
             }
         }
 
-        /** Resolves every edge of [schemas] to its target among them. */
+        /**
+         * Resolves every edge of [schemas] to its target among them, along with the inverse and
+         * junction edges it names. It must run before [edges] is read, and running it again
+         * resolves against the list given then.
+         */
         fun resolveEdges(schemas: List<EntSchema>) {
             val classToSchema = schemas.associateBy { it::class }
 
             for (schema in schemas) {
-                schema.resolveEdges(classToSchema)
+                for (edge in schema.edgeBuilders) {
+                    edge.resolve(classToSchema, schema::class)
+                }
             }
         }
     }
@@ -526,20 +532,6 @@ abstract class EntSchema(
 
     internal fun <M : EntMixin> includeForMixin(factory: (EntMixin.Scope) -> M): M =
         include(factory)
-
-    // ── Edge resolution ────────────────────────────────────────────
-
-    /**
-     * Resolve symbolic cross-schema references (KClass targets, KProperty1
-     * inverse and through refs) against the canonical schema registry.
-     * Must be called after all schemas are collected and before [edges]
-     * is accessed. Each call resolves against the registry it is given.
-     */
-    fun resolveEdges(registry: Map<KClass<out EntSchema>, EntSchema>) {
-        for (edge in edgeBuilders) {
-            edge.resolve(registry, this::class)
-        }
-    }
 
     // ── Declaration checks ─────────────────────────────────────────
 

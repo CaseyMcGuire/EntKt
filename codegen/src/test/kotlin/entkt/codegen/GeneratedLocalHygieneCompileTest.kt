@@ -53,12 +53,7 @@ class GeneratedLocalHygieneCompileTest {
     private fun compile(): JvmCompilationResult {
         val target = HygieneTarget()
         val schema = Hygiene()
-        val registry = mapOf<kotlin.reflect.KClass<out EntSchema>, EntSchema>(
-            target::class to target,
-            schema::class to schema,
-        )
-        target.resolveEdges(registry)
-        schema.resolveEdges(registry)
+        EntSchema.resolveEdges(listOf(target, schema))
         val sources = EntGenerator("com.example.ent", TEST_VIEWER_TYPE)
             .generate(listOf(target, schema))
             .toCompileTestSources()

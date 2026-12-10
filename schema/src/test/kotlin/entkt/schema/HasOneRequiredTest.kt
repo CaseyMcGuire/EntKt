@@ -22,8 +22,7 @@ class HasOneRequiredTest {
     private fun owner(): Owner {
         val owner = Owner()
         val schemas = listOf(owner, Profile())
-        val registry = schemas.associateBy { it::class }
-        schemas.forEach { it.resolveEdges(registry) }
+        EntSchema.resolveEdges(schemas)
         return owner
     }
 

@@ -67,8 +67,7 @@ class JsonCompileFailTest {
         schema: EntSchema,
         jsonMapper: String = entkt.runtime.driver.JsonMapperIds.KOTLINX,
     ): List<SourceFile> {
-        val registry = mapOf<kotlin.reflect.KClass<out EntSchema>, EntSchema>(schema::class to schema)
-        schema.resolveEdges(registry)
+        EntSchema.resolveEdges(listOf(schema))
         return EntGenerator("com.example.ent", TEST_VIEWER_TYPE, jsonMapper)
             .generate(listOf(schema))
             .toCompileTestSources()

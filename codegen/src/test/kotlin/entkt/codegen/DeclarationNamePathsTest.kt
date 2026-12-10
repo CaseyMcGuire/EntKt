@@ -34,12 +34,7 @@ class DeclarationNamePathsTest {
     private fun fixture(): Pair<PathUser, PathDirectory> {
         val user = PathUser()
         val dir = PathDirectory()
-        val registry = mapOf<kotlin.reflect.KClass<out EntSchema>, EntSchema>(
-            user::class to user,
-            dir::class to dir,
-        )
-        user.resolveEdges(registry)
-        dir.resolveEdges(registry)
+        EntSchema.resolveEdges(listOf(user, dir))
         return user to dir
     }
 

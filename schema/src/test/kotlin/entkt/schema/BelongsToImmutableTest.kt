@@ -25,8 +25,7 @@ class BelongsToImmutableTest {
     private fun record(): Record {
         val record = Record()
         val schemas = listOf(Owner(), record)
-        val registry = schemas.associateBy { it::class }
-        schemas.forEach { it.resolveEdges(registry) }
+        EntSchema.resolveEdges(schemas)
         return record
     }
 
