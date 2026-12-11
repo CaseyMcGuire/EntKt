@@ -8,6 +8,7 @@ import com.squareup.kotlinpoet.KModifier
 import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
 import com.squareup.kotlinpoet.TypeSpec
 import entkt.codegen.entityName
+import entkt.codegen.kotlinpoet.MUST_USE_RETURN_VALUES
 import entkt.codegen.kotlinpoet.annotation
 import entkt.codegen.kotlinpoet.classType
 import entkt.codegen.kotlinpoet.codeBlock
@@ -111,6 +112,7 @@ internal class ReadClientGenerator(
         val idType = schema.id.type.toTypeName()
 
         return classType("${entityName}ReadRepo") {
+            addAnnotation(MUST_USE_RETURN_VALUES)
             addSuperinterface(readSurfaceClass)
             primaryConstructor {
                 addAnnotation(ENTKT_INTERNAL)

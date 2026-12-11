@@ -11,6 +11,9 @@ import com.squareup.kotlinpoet.TypeName
 import com.squareup.kotlinpoet.TypeAliasSpec
 import com.squareup.kotlinpoet.TypeSpec
 
+/** Kotlin's annotation that makes the compiler report a dropped value from the marked class's functions. */
+internal val MUST_USE_RETURN_VALUES = ClassName("kotlin", "MustUseReturnValues")
+
 /** Build a Kotlin file while keeping KotlinPoet's builder available as the DSL receiver. */
 internal inline fun kotlinFile(
     packageName: String,

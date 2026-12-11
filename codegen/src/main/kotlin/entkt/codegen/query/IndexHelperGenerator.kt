@@ -15,6 +15,7 @@ import com.squareup.kotlinpoet.TypeSpec
 import com.squareup.kotlinpoet.UNIT
 import entkt.codegen.columnName
 import entkt.codegen.entityName
+import entkt.codegen.kotlinpoet.MUST_USE_RETURN_VALUES
 import entkt.codegen.kotlinpoet.annotation
 import entkt.codegen.kotlinpoet.classType
 import entkt.codegen.kotlinpoet.constructor
@@ -367,6 +368,7 @@ internal class IndexHelperGenerator(
         val emitter = Emitter(entityClass, queryClass, indexesClass, clientClass)
 
         val indexesType = classType(indexesClass) {
+            addAnnotation(MUST_USE_RETURN_VALUES)
             primaryConstructor {
                 addModifiers(KModifier.INTERNAL)
                 parameter("driver", DRIVER)

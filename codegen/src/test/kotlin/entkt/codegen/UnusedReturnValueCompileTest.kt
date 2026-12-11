@@ -15,7 +15,7 @@ class UnusedReturnValueCompileTest {
 
     private class Account : EntSchema("accounts", clientName = "accounts") {
         override val id = EntId.long()
-        val name by string("name")
+        val name by string("name").uniqueIndex()
         val labels by json<List<String>>("labels").nullable()
     }
 
@@ -154,6 +154,7 @@ class UnusedReturnValueCompileTest {
                 val pending = client.accounts.create { name = "Ann" }
                 pending.configure { name = "Bo" }
                 pending.save(viewer).getOrThrow()
+                client.sessions.query { loadAccount() }.all(viewer).getOrThrow()
                 return client.accounts.query {
                     where(Account.name eq "Bo")
                     orderBy(Account.name.asc())
@@ -164,6 +165,68 @@ class UnusedReturnValueCompileTest {
         )
 
         assertEquals(emptyList(), findUnusedReturnValueFunctionNames(result))
+    }
+
+    @Test
+    fun `a dropped transaction result is reported`() {
+        val result = compile(
+            """
+            fun dropped(client: EntClient, viewer: ViewerContext<AppViewer>) {
+                client.withTransaction { tx ->
+                    tx.accounts.create { name = "Ann" }.save(viewer).orRollback()
+                }
+            }
+            """.trimIndent(),
+        )
+
+        assertEquals(listOf("withTransaction"), findUnusedReturnValueFunctionNames(result))
+    }
+
+    @Test
+    fun `a mutation that is built from required values and never saved is reported`() {
+        val result = compile(
+            """
+            fun neverSaved(client: EntClient) {
+                client.accounts.create(name = "Ann")
+                client.sessions.create(id = "session-1", accountId = 1L)
+            }
+            """.trimIndent(),
+        )
+
+        assertEquals(listOf("create", "create"), findUnusedReturnValueFunctionNames(result))
+    }
+
+    @Test
+    fun `a dropped read through the read-only client or an index helper is reported`() {
+        val result = compile(
+            """
+            fun dropped(client: EntClient, readClient: ReadOnlyEntClient, viewer: ViewerContext<AppViewer>) {
+                readClient.accounts.findById(viewer, 1L)
+                client.accounts.indexes.name("Ann").find(viewer)
+            }
+            """.trimIndent(),
+        )
+
+        assertEquals(listOf("findById", "find"), findUnusedReturnValueFunctionNames(result))
+    }
+
+    @Test
+    fun `a generated query call whose new query is dropped is reported`() {
+        val result = compile(
+            """
+            fun unchanged(client: EntClient, readClient: ReadOnlyEntClient) {
+                client.accounts.query { where(Account.name eq "Ann") }
+                readClient.accounts.query { where(Account.name eq "Ann") }
+                val query = client.accounts.query()
+                query.configure { limit(1) }
+                query.forUpdate()
+                client.accounts.indexes.name("Ann")
+            }
+            """.trimIndent(),
+        )
+
+        val expectedFunctionNames = listOf("query", "query", "configure", "forUpdate", "name")
+        assertEquals(expectedFunctionNames, findUnusedReturnValueFunctionNames(result))
     }
 
     @Test

@@ -9,6 +9,7 @@ import com.squareup.kotlinpoet.LambdaTypeName
 import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
 import com.squareup.kotlinpoet.UNIT
 import entkt.codegen.entityName
+import entkt.codegen.kotlinpoet.MUST_USE_RETURN_VALUES
 import entkt.codegen.kotlinpoet.annotation
 import entkt.codegen.kotlinpoet.classType
 import entkt.codegen.kotlinpoet.constructor
@@ -40,6 +41,7 @@ internal class QueryGenerator(
         val descriptionType = ENTITY_QUERY.parameterizedBy(resolved.entityClass)
         val type = classType(queryClass) {
             addAnnotation(ClassName("entkt.schema", "EntktDsl"))
+            addAnnotation(MUST_USE_RETURN_VALUES)
             superclass(ENTITY_QUERY_BUILDER.parameterizedBy(viewer, resolved.entityClass, queryClass))
             primaryConstructor {
                 addModifiers(KModifier.INTERNAL)

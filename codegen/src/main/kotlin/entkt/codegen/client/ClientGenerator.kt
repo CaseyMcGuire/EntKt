@@ -18,6 +18,7 @@ import com.squareup.kotlinpoet.TypeVariableName
 import com.squareup.kotlinpoet.UNIT
 import com.squareup.kotlinpoet.asClassName
 import entkt.codegen.entityName
+import entkt.codegen.kotlinpoet.MUST_USE_RETURN_VALUES
 import entkt.codegen.kotlinpoet.annotation
 import entkt.codegen.kotlinpoet.classType
 import entkt.codegen.kotlinpoet.codeBlock
@@ -126,6 +127,7 @@ internal class ClientGenerator(
         )
 
         val typeSpec = classType("EntClient") {
+            addAnnotation(MUST_USE_RETURN_VALUES)
             // EntClient satisfies the generated read-runtime contract, so
             // repos construct queries exactly as before the contract
             // existed — the query constructors' `EntReadRuntime?` accepts

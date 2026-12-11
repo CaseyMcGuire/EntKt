@@ -16,6 +16,7 @@ import com.squareup.kotlinpoet.TypeVariableName
 import com.squareup.kotlinpoet.UNIT
 import entkt.codegen.apiName
 import entkt.codegen.entityName
+import entkt.codegen.kotlinpoet.MUST_USE_RETURN_VALUES
 import entkt.codegen.kotlinpoet.annotation
 import entkt.codegen.kotlinpoet.classType
 import entkt.codegen.kotlinpoet.codeBlock
@@ -88,6 +89,7 @@ internal class RepoGenerator(
         )
 
         val typeSpec = classType(className) {
+            addAnnotation(MUST_USE_RETURN_VALUES)
             superclass(repositoryBase)
             addSuperclassConstructorParameter(codeBlock {
                 // Supertype arguments use six spaces; expressions add their own nested indentation.
