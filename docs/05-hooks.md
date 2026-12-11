@@ -318,7 +318,7 @@ val client = EntClient(driver) {
 client.withTransaction { tx ->
     // The beforeSave hook fires here too -- no re-registration needed
     tx.users.create { name = "Alice"; email = "a@b.com" }.save(viewerContext).orRollback()
-}
+}.getOrThrow()
 ```
 
 ## Multiple Hooks
@@ -358,7 +358,7 @@ client.users.createMany(
 ).getOrThrow()
 // beforeSave(all), beforeCreate(all), insertMany, afterCreate(all)
 
-client.users.deleteMany(viewerContext, User.active eq false)
+client.users.deleteMany(viewerContext, User.active eq false).getOrThrow()
 // select candidates, beforeDelete(all), ID-scoped delete, afterDelete(actual removals)
 ```
 

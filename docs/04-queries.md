@@ -196,6 +196,7 @@ client.posts.indexes
         limit(20)
     }
     .all(viewerContext)
+    .getOrThrow()
 ```
 
 ### Range blocks
@@ -212,6 +213,7 @@ client.posts.indexes
     .createdAt { gte(since); lt(until) }
     .query { orderBy(Post.createdAt.desc()) }
     .all(viewerContext)
+    .getOrThrow()
 ```
 
 An index that includes the schema's `id`, such as
@@ -224,6 +226,7 @@ client.posts.indexes
     .id { lt(cursor) }
     .query { orderBy(Post.id.desc()); limit(50) }
     .all(viewerContext)
+    .getOrThrow()
 ```
 
 ### The unique terminal
@@ -393,7 +396,7 @@ client.conversations.query {
     orderBy(Conversation.updatedAt.desc())
     orderBy(Conversation.id.desc())
     limit(50)
-}.all(viewerContext)
+}.all(viewerContext).getOrThrow()
 ```
 
 ### Vector distance ordering (pgvector)
@@ -544,7 +547,7 @@ traversed. For example:
 client.users.query {
     orderBy(User.createdAt.desc())
     limit(10)
-}.queryPosts().all(viewerContext)
+}.queryPosts().all(viewerContext).getOrThrow()
 ```
 
 means "posts whose author is one of the 10 most-recently-created
@@ -630,7 +633,7 @@ class User : EntSchema("people", clientName = "users") {
 client.users.query {
     loadAuthoredPosts()   // not loadPosts, loadPostEdges, or loadUser
     loadReviewedPosts { orderBy(Post.createdAt.desc()) }
-}.all(viewerContext)
+}.all(viewerContext).getOrThrow()
 ```
 
 `val directories by hasMany<Directory>()` generates `loadDirectories()`
@@ -719,6 +722,7 @@ client.users.query { loadPosts() }.queryPosts()   // throws
 client.users.query { where(User.active eq true) }
     .queryPosts { loadComments() }                // fine
     .all(viewerContext)
+    .getOrThrow()
 ```
 
 ### Eager Privacy and `filterVisible()`
@@ -1110,6 +1114,10 @@ transaction rolls back. A mutation failure produced through the `tx`
 client marks the scope rollback-only even if its result is ignored, so
 a normally returning block still rolls back and reports the first
 recorded failure. If the block throws, the transaction rolls back.
+The compiler warns about a read or mutation in the block whose result is
+dropped, which is what a missing `orRollback()` looks like, and about a
+`withTransaction` whose own result is dropped; see
+[Dropped Results](operation-lifecycle.md#dropped-results).
 `TransactionResult` is `Success(value)` or
 `Failed(exception, transactionState)` with `transactionState` either
 `NotCommitted` (the transaction did not commit) or `OutcomeUnknown`;

@@ -29,6 +29,21 @@ above it.
 
 ## Unreleased
 
+- **Report dropped results at compile time** (`schema`, `runtime`, `codegen`)
+  EntKt's API is marked for Kotlin's unused return value checker, which is
+  on by default in Kotlin 2.5. The compiler now warns about a read, save,
+  delete or `withTransaction` whose result is dropped, a `create` or
+  `update` that is never saved, a query call such as `query.limit(10)`
+  whose new query is dropped, a predicate or ordering written without
+  `where(...)` or `orderBy(...)`, and a `Deny(...)` or `Invalid(...)` that
+  a rule builds and does not return. Nothing changes at run time. A build
+  that treats warnings as errors stops compiling where it drops one of
+  these values.
+  _Migration:_ use the value, for example with `.getOrThrow()` or, inside a
+  transaction, `.orRollback()`. To drop it on purpose, write
+  `val _ = ...`. See
+  [Dropped Results](../operation-lifecycle.md#dropped-results).
+
 - **Build with Kotlin 2.5.0** (all modules)
   Every published module is compiled with Kotlin 2.5.0, up from 2.3.20. A
   Kotlin compiler reads libraries built for the next language version and

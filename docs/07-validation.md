@@ -135,7 +135,9 @@ Each rule returns one of two decisions:
 
 Unlike privacy rules, there is no `Continue` — every rule runs
 regardless of prior results. All violations are collected and reported
-together.
+together. A decision only counts when the rule returns it: the compiler
+warns about an `Invalid(...)` that is built and not returned; see
+[Dropped Results](operation-lifecycle.md#dropped-results).
 
 ```kotlin
 sealed interface ValidationDecision {

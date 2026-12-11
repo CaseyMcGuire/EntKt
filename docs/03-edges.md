@@ -224,7 +224,7 @@ client.withTransaction { tx ->
         tags.add(tagA.id)        // stage a single new link
         tags.remove(oldTag.id)   // stage a delete
     }.save(viewerContext).orRollback()
-}
+}.getOrThrow()
 ```
 
 The full API on each helper-eligible edge:

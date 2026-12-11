@@ -289,6 +289,44 @@ hooks transactional. There is deliberately no generated lifecycle-aware
 `updateMany()`; the low-level driver method of that name skips generated hooks,
 privacy, and validation.
 
+## Dropped Results
+
+A result that nobody looks at hides its failure, so EntKt marks its API for
+Kotlin's unused return value checker. The compiler warns when one of these
+values is dropped:
+
+```kotlin
+client.users.update(userId) { age = 31 }.save(viewerContext)
+// warning: Unused return value of 'save'.
+
+client.users.update(userId) { age = 31 }.save(viewerContext).getOrThrow()
+// no warning
+```
+
+It reports:
+
+- a read, save or delete whose result is dropped, including one inside a
+  transaction that should have ended in `.orRollback()`;
+- a `withTransaction { ... }` whose result is dropped;
+- a `create(...)` or `update(...)` that is never saved;
+- a call on a query, such as `query.limit(10)`, whose new query is dropped;
+- a predicate or ordering written without `where(...)` or `orderBy(...)`;
+- a `Deny(...)` or `Invalid(...)` that a privacy or validation rule builds and
+  does not return.
+
+It does not report a dropped value from `getOrThrow()` or `orRollback()`. It
+also stays quiet for calls that change their receiver: `configure { ... }` and
+the calls inside a `query { ... }` block.
+
+To drop a value on purpose, assign it to `_`:
+
+```kotlin
+val _ = client.users.deleteById(viewerContext, userId)
+```
+
+The checker is on by default in Kotlin 2.5. On Kotlin 2.4 it runs only with
+the `-Xreturn-value-checker=check` compiler option.
+
 ## Learn More
 
 - [Hooks](05-hooks.md) documents each hook state and the values it exposes.

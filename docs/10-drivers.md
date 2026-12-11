@@ -553,7 +553,7 @@ client.withTransaction { tx ->
     tx.posts.create { title = "Hello"; authorId = alice.id }.save(viewerContext).orRollback()
     // Commits if the block completes without a recorded mutation failure;
     // rolls back on orRollback() or an exception
-}
+}.getOrThrow()
 ```
 
 The client-level `withTransaction` returns `TransactionResult<T>`

@@ -286,7 +286,9 @@ reads and `MutationResult<T>` for writes use `Success` / `Failed`;
 with a `ReadResult<T>` for each selected root in `Completed`. Match these with
 `when` or use the strict `.getOrThrow()` projection, which throws on failure
 or any denied root. See [Queries](04-queries.md) and
-[Privacy](06-privacy.md) for the full contract.
+[Privacy](06-privacy.md) for the full contract. The compiler warns when a
+result is dropped; see
+[Dropped Results](operation-lifecycle.md#dropped-results).
 
 For a full working example wired up with Postgres, Flyway-applied
 migrations, and lifecycle hooks, see [`:example-spring`](../example-spring/README.md)

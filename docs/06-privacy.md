@@ -151,6 +151,10 @@ Each rule returns one of three decisions:
 | `Continue` | Defer to the next rule |
 | `Deny(reason)` | Stop evaluation, reject with a reason |
 
+A decision only counts when the rule returns it. The compiler warns about a
+`Deny(...)` that is built and not returned; see
+[Dropped Results](operation-lifecycle.md#dropped-results).
+
 ### PrivacyRule
 
 A rule receives phase-shared context separately from one generated item.
@@ -486,8 +490,10 @@ val viewerContext = ViewerContext.AsViewer(AppViewer(userId = getCurrentUserId()
 
 client.posts.query { where(Post.published eq true) }
     .all(viewerContext)
+    .getOrThrow()
 client.posts.create { title = "Hello" }
     .save(viewerContext)
+    .getOrThrow()
 ```
 
 There is no default, provider, thread-local lookup, or client-scoping API, and
@@ -875,7 +881,7 @@ may execute terminals for different viewers:
 ```kotlin
 client.withTransaction { tx ->
     tx.users.create { name = "Alice"; email = "a@b.com" }.save(viewerContext).orRollback()
-}
+}.getOrThrow()
 ```
 
 ## Delete Privacy Behavior
