@@ -3,6 +3,7 @@
 package entkt.codegen
 
 import com.squareup.kotlinpoet.ClassName
+import com.squareup.kotlinpoet.FileSpec
 import com.tschuchort.compiletesting.JvmCompilationResult
 import com.tschuchort.compiletesting.KotlinCompilation
 import com.tschuchort.compiletesting.SourceFile
@@ -26,6 +27,10 @@ internal val testViewerSource: SourceFile = SourceFile.kotlin(
     data class AppViewer(val userId: UUID?)
     """.trimIndent(),
 )
+
+/** The generated files as sources the compile tests can compile. */
+internal fun List<FileSpec>.toCompileTestSources(): List<SourceFile> =
+    map { fileSpec -> SourceFile.kotlin("${fileSpec.name}.kt", fileSpec.toString()) }
 
 /** Compiles [sources] together with [testViewerSource], the viewer type generated code is bound to. */
 internal fun compileSources(sources: List<SourceFile>): JvmCompilationResult =

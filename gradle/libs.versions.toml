@@ -7,7 +7,7 @@ kotlinpoet = "1.18.1"
 # compile-fail tests to assert the typed query DSL rejects
 # wrong-entity predicates / unauthorized @EntktInternal
 # constructor calls at compile time.
-kotlin-compile-testing = "0.5.1"
+kotlin-compile-testing = "0.16.0"
 kotlinx-serialization = "1.9.0"
 # Jackson databind + kotlin module for the opt-in JacksonJsonCodec (:jackson).
 jackson = "2.18.2"

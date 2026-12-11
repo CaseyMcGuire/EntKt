@@ -258,8 +258,10 @@ class RequiredCreateCompileTest {
 
         assertEquals(KotlinCompilation.ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
         val errors = result.messages.lineSequence().filter { it.startsWith("e:") }.toList()
-        assertEquals(4, errors.size, result.messages)
+        assertEquals(6, errors.size, result.messages)
         assertEquals(2, errors.count { it.contains("None of the following candidates is applicable") }, result.messages)
+        assertEquals(1, errors.count { it.contains("No parameter with name 'id' found") }, result.messages)
+        assertEquals(1, errors.count { it.contains("No value passed for parameter 'id'") }, result.messages)
         assertEquals(2, errors.count { it.contains("Argument type mismatch") }, result.messages)
         assertTrue(result.messages.contains("create(id: String, token: String,"), result.messages)
     }
