@@ -78,6 +78,23 @@ class PrivacyGeneratorTest {
     }
 
     @Test
+    fun `redacting an immutable field preserves array display and leaves the patch formatter alone`() {
+        class Credential : EntSchema("credentials", clientName = "credentials") {
+            override val id = EntId.long()
+            val token by string("token").sensitive().immutable()
+            val bytes by json<ByteArray>("bytes").nullable()
+        }
+        val schema = Credential()
+        EntSchema.resolveEdges(listOf(schema))
+        val types = generator.generate(schema).members.filterIsInstance<TypeSpec>().associateBy { it.name }
+
+        val candidate = types.getValue("CredentialWriteCandidate").funSpecs.single { it.name == "toString" }
+        assertContains(candidate.body.toString(), "token=<redacted by EntKt>")
+        assertContains(candidate.body.toString(), "bytes=\${bytes.contentToString()}")
+        assertFalse(types.getValue("CredentialUpdatePatch").funSpecs.any { it.name == "toString" })
+    }
+
+    @Test
     fun `no per-entity privacy config type is generated`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))

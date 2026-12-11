@@ -197,7 +197,7 @@ class EntExplorerIntegrationTest : PostgresTestBase() {
         val explorer = explorer(plain, testBypassContext("explorer-integration-test"))
         val detail = get(explorer, "/_ent/entities/users/${author.id}")
         assertEquals(200, detail.status)
-        assertTrue("***" in detail.body, "sensitive cell renders redacted")
+        assertTrue("&lt;redacted by EntKt&gt;" in detail.body, "sensitive cell renders redacted")
         assertFalse("super-secret-token" in detail.body, "the value must never reach HTML")
 
         val list = get(explorer, "/_ent/entities/users")

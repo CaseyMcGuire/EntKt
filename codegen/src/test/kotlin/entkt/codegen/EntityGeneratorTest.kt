@@ -497,7 +497,7 @@ class EntityGeneratorTest {
         assert(output.contains("override fun toString(): String")) {
             "Should generate explicit toString override\n$output"
         }
-        assert(output.contains("password=***")) {
+        assert(output.contains("password=<redacted by EntKt>")) {
             "Sensitive field should be redacted\n$output"
         }
         assert(output.contains("\$name")) {

@@ -31,6 +31,7 @@ import entkt.codegen.metadata.toTypeName
 import entkt.codegen.mutation.RULE_INPUT_KDOC
 import entkt.schema.EntSchema
 import entkt.schema.Field
+import kotlin.reflect.jvm.jvmErasure
 
 private val ENTITY_POLICY = ClassName("entkt.runtime.privacy", "EntityPolicy")
 private val ENTITY_PRIVACY_SCOPE = ClassName("entkt.runtime.privacy", "EntityPrivacyScope")
@@ -77,6 +78,10 @@ internal class PrivacyGenerator(
         // relationship, not the scalar field declaration.
         val fields = scalarFields(schema)
         val edgeFks = computeEdgeFks(schema)
+        val sensitivePropertyNames = findSensitivePropertyNames(fields, edgeFks)
+        // Kotlin's data-class toString displays JVM arrays by content.
+        val arrayPropertyNames = fields.filter { it.jsonType?.jvmErasure?.java?.isArray == true }
+            .mapTo(mutableSetOf()) { it.apiName }
 
         // Helper-eligible link-table M2M edges. Each
         // contributes a typed `PendingEdgeOps<ID>` field on the per-entity
@@ -90,11 +95,14 @@ internal class PrivacyGenerator(
         val deleteInput = ClassName(packageName, "${entityName}DeleteRuleInput")
 
         return kotlinFile(packageName, "${entityName}Privacy") {
-        // WriteCandidate
-            addType(buildWriteCandidate(candidateClass, entityClass, fields, edgeFks))
-
-        // UpdatePatch
-            addType(buildUpdatePatch(patchClass, fields, edgeFks))
+            addType(
+                buildWriteCandidate(candidateClass, entityClass, fields, edgeFks)
+                    .withRedactedToString(sensitivePropertyNames, arrayPropertyNames),
+            )
+            addType(
+                buildUpdatePatch(patchClass, fields, edgeFks)
+                    .withRedactedToString(sensitivePropertyNames),
+            )
 
         // PendingEdgeOps aggregator. One typed
         // `PendingEdgeOps<TargetIdType>` per helper-eligible M2M edge,

@@ -57,13 +57,7 @@ data class EdgeFk(
      * backing field enables this restriction.
      */
     val immutable: Boolean = false,
-    /**
-     * `true` when the backing field is `.sensitive()`. The generated
-     * entity `toString()` redacts the FK value as `***` for sensitive
-     * field-backed FKs, matching the existing scalar-field behavior.
-     * Implicit FKs have no DSL surface for `.sensitive()` so this is
-     * always `false` for them.
-     */
+    /** Whether the backing field is marked `.sensitive()`. */
     val sensitive: Boolean = false,
     /**
      * KDoc applied to every generated FK property (entity, create/update

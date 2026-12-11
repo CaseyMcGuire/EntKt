@@ -218,7 +218,7 @@ These are available on all field types:
 |----------|--------|
 | `.nullable()` | Field is nullable; generated as a Kotlin `T?` |
 | `.immutable()` | Omitted from update-draft setters |
-| `.sensitive()` | Excluded from string representations |
+| `.sensitive()` | Displays as `<redacted by EntKt>` in entity, write candidate, and update patch string representations |
 | `.comment(text)` | Documentation comment |
 
 ### Type-Specific Modifiers
