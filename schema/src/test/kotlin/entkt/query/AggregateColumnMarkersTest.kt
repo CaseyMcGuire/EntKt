@@ -42,14 +42,14 @@ class AggregateColumnMarkersTest {
     fun `a bool scalar is groupable but not comparable`() {
         val b = GroupableScalarColumn<Any, Boolean>("active")
         assertTrue(b is GroupableColumn<*, *>)
-        assertFalse(b is ComparableColumn<*, *>)  // no min/max/sum/avg by type
+        assertFalse(ComparableColumn::class.isInstance(b))  // no min/max/sum/avg by type
     }
 
     @Test
     fun `enum column is groupable, not comparable, and decodes its stored name`() {
         val status = EnumColumn<Any, Status>("status") { Status.valueOf(it) }
         assertTrue(status is GroupableColumn<*, *>)
-        assertFalse(status is ComparableColumn<*, *>)   // enums excluded from min/max
+        assertFalse(ComparableColumn::class.isInstance(status))   // enums excluded from min/max
         assertEquals(Status.OPEN, status.decodeKey("OPEN"))
         assertEquals(null, status.decodeKey(null))
     }

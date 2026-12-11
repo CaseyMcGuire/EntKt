@@ -34,7 +34,7 @@ pluginManagement {
 ```kotlin
 // build.gradle.kts
 plugins {
-    kotlin("jvm") version "2.3.20"
+    kotlin("jvm") version "2.5.0"
     id("io.entkt") version "0.1.0-alpha.8"
 }
 

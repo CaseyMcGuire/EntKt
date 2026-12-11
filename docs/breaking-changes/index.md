@@ -29,6 +29,14 @@ above it.
 
 ## Unreleased
 
+- **Build with Kotlin 2.5.0** (all modules)
+  Every published module is compiled with Kotlin 2.5.0, up from 2.3.20. A
+  Kotlin compiler reads libraries built for the next language version and
+  no further, so a project that uses entkt needs Kotlin 2.4.0 or newer. On
+  Kotlin 2.3 the build fails with "Module was compiled with an incompatible
+  version of Kotlin".
+  _Migration:_ build with Kotlin 2.4.0 or newer.
+
 - **Rename `EntGenerator.generate` to `generateFileSpecs`** (`codegen`)
   The method still validates the schemas and returns one KotlinPoet
   `FileSpec` for each generated file, which the caller writes. Only its

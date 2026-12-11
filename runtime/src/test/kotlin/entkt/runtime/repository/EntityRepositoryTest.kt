@@ -290,8 +290,8 @@ class EntityRepositoryTest {
         assertTrue(names.none {
             it in setOf("getRuleClient", "getSelf", "getMutationExecutor", "getReadQueryExecutor", "withTransaction")
         })
-        assertFalse(repo is entkt.runtime.mutation.CreateMutationRepository<*, *, *>)
-        assertFalse(repo is entkt.runtime.mutation.UpdateMutationRepository<*, *, *>)
+        assertFalse(entkt.runtime.mutation.CreateMutationRepository::class.isInstance(repo))
+        assertFalse(entkt.runtime.mutation.UpdateMutationRepository::class.isInstance(repo))
     }
 
     @Test

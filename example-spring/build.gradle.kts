@@ -2,7 +2,7 @@ plugins {
     alias(libs.plugins.kotlin.jvm)
     id("org.springframework.boot") version "3.4.4"
     id("io.spring.dependency-management") version "1.1.7"
-    kotlin("plugin.spring") version "2.0.21"
+    alias(libs.plugins.kotlin.spring)
 }
 
 repositories {

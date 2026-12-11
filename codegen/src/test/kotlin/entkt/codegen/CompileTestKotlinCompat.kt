@@ -6,7 +6,7 @@ import com.tschuchort.compiletesting.SourceFile
 /**
  * Kotlin-version compatibility shim for the kctfork compile tests.
  *
- * The project compiles generated output with Kotlin 2.3.x, where a
+ * The project compiles generated output with Kotlin 2.5.x, where a
  * function-level `return` inside an expression body
  * (`fun f(): T = try { ... return x ... }`) is legal. The in-process
  * compile-testing harness (kctfork 0.5.1) bundles

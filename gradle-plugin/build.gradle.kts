@@ -60,4 +60,6 @@ tasks.named<ProcessResources>("processResources") {
 
 tasks.named<Test>("test") {
     useJUnitPlatform()
+    // Each test project applies the Kotlin plugin at this build's version.
+    systemProperty("entkt.kotlinVersion", libs.versions.kotlin.asProvider().get())
 }

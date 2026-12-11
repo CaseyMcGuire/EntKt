@@ -8,10 +8,12 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class EntktPluginTest {
+    // The build passes in its own Kotlin version, which each test project applies.
+    // `KotlinVersion.CURRENT` is the version Gradle embeds, because Gradle's classpath comes first here.
+    private val kotlinVersion: String = System.getProperty("entkt.kotlinVersion")
 
     @Test
     fun `generateEntkt task produces entity files`() {
-        val kotlinVersion = KotlinVersion.CURRENT.let { "${it.major}.${it.minor}.${it.patch}" }
         val projectDir = File.createTempFile("entkt-test", "").apply {
             delete()
             mkdirs()
@@ -264,7 +266,6 @@ class EntktPluginTest {
 
     @Test
     fun `jsonMapper setting flows through the plugin to generated jackson metadata`() {
-        val kotlinVersion = KotlinVersion.CURRENT.let { "${it.major}.${it.minor}.${it.patch}" }
         val projectDir = File.createTempFile("entkt-test-jackson", "").apply {
             delete()
             mkdirs()
@@ -378,7 +379,6 @@ class EntktPluginTest {
 
     @Test
     fun `generateEntkt fails with a message naming viewerType when it is not set`() {
-        val kotlinVersion = KotlinVersion.CURRENT.let { "${it.major}.${it.minor}.${it.patch}" }
         val projectDir = File.createTempFile("entkt-test-viewer-type", "").apply {
             delete()
             mkdirs()
