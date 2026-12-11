@@ -31,7 +31,6 @@ import entkt.codegen.metadata.toTypeName
 import entkt.codegen.mutation.RULE_INPUT_KDOC
 import entkt.schema.EntSchema
 import entkt.schema.Field
-import kotlin.reflect.jvm.jvmErasure
 
 private val ENTITY_POLICY = ClassName("entkt.runtime.privacy", "EntityPolicy")
 private val ENTITY_PRIVACY_SCOPE = ClassName("entkt.runtime.privacy", "EntityPrivacyScope")
@@ -78,9 +77,6 @@ internal class PrivacyGenerator(
         // relationship, not the scalar field declaration.
         val fields = scalarFields(schema)
         val edgeFks = computeEdgeFks(schema)
-        // Kotlin's data-class toString displays JVM arrays by content.
-        val arrayPropertyNames = fields.filter { it.jsonType?.jvmErasure?.java?.isArray == true }
-            .mapTo(mutableSetOf()) { it.apiName }
 
         // Helper-eligible link-table M2M edges. Each
         // contributes a typed `PendingEdgeOps<ID>` field on the per-entity
@@ -96,7 +92,7 @@ internal class PrivacyGenerator(
         return kotlinFile(packageName, "${entityName}Privacy") {
             addType(
                 buildWriteCandidate(candidateClass, entityClass, fields, edgeFks)
-                    .redactSensitiveFieldsInToString(schema, arrayPropertyNames),
+                    .redactSensitiveFieldsInToString(schema),
             )
             addType(
                 buildUpdatePatch(patchClass, fields, edgeFks)
