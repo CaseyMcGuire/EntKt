@@ -18,26 +18,25 @@ import entkt.query.EntktInternal
  * constructed, so later changes to a retained configuration scope cannot
  * affect an existing client.
  */
+@OptIn(EntktInternal::class)
 class ActionHookRegistry<T> @EntktInternal constructor() {
-    private val registrations = mutableListOf<BatchActionHook<T>>()
-
     /** The registered hooks in registration order. */
     @EntktInternal
     val hooks: List<BatchActionHook<T>>
-        get() = registrations
+        field = mutableListOf()
 
     /** Register one scalar hook at the end of this lifecycle phase. */
     operator fun invoke(hook: (T) -> Unit) {
-        registrations += ActionHook(hook)
+        hooks += ActionHook(hook)
     }
 
     /** Register one explicitly batch-aware hook at the end of this lifecycle phase. */
     operator fun invoke(hook: BatchActionHook<T>) {
-        registrations += hook
+        hooks += hook
     }
 
     /** Append the hooks registered in [source], keeping their order. */
     internal fun addAll(source: ActionHookRegistry<T>) {
-        registrations.addAll(source.registrations)
+        hooks.addAll(source.hooks)
     }
 }
