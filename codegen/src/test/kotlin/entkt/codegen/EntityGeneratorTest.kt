@@ -1,5 +1,6 @@
 package entkt.codegen
 
+import com.squareup.kotlinpoet.TypeSpec
 import entkt.codegen.entity.EntityGenerator
 import entkt.codegen.fixtures.Car
 import entkt.codegen.fixtures.Ticket
@@ -13,6 +14,7 @@ import entkt.schema.FieldType
 import java.util.UUID
 import kotlin.reflect.KClass
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 
 // Test helper schemas for edge tests that need named file-level classes
@@ -497,7 +499,7 @@ class EntityGeneratorTest {
         assert(output.contains("override fun toString(): String")) {
             "Should generate explicit toString override\n$output"
         }
-        assert(output.contains("password=***")) {
+        assert(output.contains("password=<redacted by EntKt>")) {
             "Sensitive field should be redacted\n$output"
         }
         assert(output.contains("\$name")) {
@@ -506,6 +508,29 @@ class EntityGeneratorTest {
         assert(!output.contains("\$password")) {
             "Sensitive field should not be interpolated\n$output"
         }
+    }
+
+    @Test
+    fun `redacted toString displays array fields by content and preserves patch wrappers`() {
+        class Packet : EntSchema("packets", clientName = "packets") {
+            override val id = EntId.long()
+            val secret by json<ByteArray>("secret").sensitive()
+            val bytes by json<ByteArray>("bytes").nullable()
+            val labels by json<Array<String>>("labels").nullable()
+        }
+
+        val files = EntGenerator("com.example.ent", TEST_VIEWER_TYPE)
+            .generateFileSpecs(listOf(Packet()))
+            .associateBy { it.name }
+        val entity = files.getValue("Packet").toString()
+        assertContains(entity, "secret=<redacted by EntKt>")
+        assertContains(entity, "bytes=\${bytes.contentToString()}")
+        assertContains(entity, "labels=\${labels.contentToString()}")
+
+        val patch = files.getValue("PacketPrivacy").members
+            .filterIsInstance<TypeSpec>()
+            .single { it.name == "PacketUpdatePatch" }
+        assertContains(patch.toString(), "bytes=\$bytes")
     }
 
     @Test

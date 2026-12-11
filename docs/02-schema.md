@@ -218,7 +218,7 @@ These are available on all field types:
 |----------|--------|
 | `.nullable()` | Field is nullable; generated as a Kotlin `T?` |
 | `.immutable()` | Omitted from update-draft setters |
-| `.sensitive()` | Excluded from string representations |
+| `.sensitive()` | Entities and write candidates display `<redacted by EntKt>`. Update patches display `Unset` for an unassigned field and `Set(value=<redacted by EntKt>)` for any assigned value, including null. |
 | `.comment(text)` | Documentation comment |
 
 ### Type-Specific Modifiers

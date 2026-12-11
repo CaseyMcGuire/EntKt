@@ -60,4 +60,9 @@ data class ColumnMetadata(
      * configured [JsonColumnCodec], which reads this metadata.
      */
     val jsonMetadata: JsonColumnMetadata? = null,
-)
+) {
+    companion object {
+        /** Display text for a value whose column is marked [ColumnMetadata.isSensitive]. */
+        const val REDACTED_VALUE = "<redacted by EntKt>"
+    }
+}

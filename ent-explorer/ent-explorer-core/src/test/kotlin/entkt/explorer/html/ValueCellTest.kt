@@ -15,7 +15,7 @@ class ValueCellTest {
 
     @Test
     fun `redacted, null, absent, and plain values render distinctly`() {
-        assertTrue("""<span class="redacted">***</span>""" in render(EntExplorerValue.redacted("c")))
+        assertTrue("""<span class="redacted">&lt;redacted by EntKt&gt;</span>""" in render(EntExplorerValue.redacted("c")))
         assertTrue("""<span class="null">null</span>""" in render(EntExplorerValue.of("c", null)))
         assertTrue("""<span class="muted">-</span>""" in render(null))
         assertTrue(">hello<" in render(EntExplorerValue.of("c", "hello")))

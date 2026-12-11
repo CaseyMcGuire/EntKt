@@ -25,7 +25,6 @@ import entkt.codegen.kotlinpoet.kotlinFile
 import entkt.codegen.kotlinpoet.parameter
 import entkt.codegen.kotlinpoet.primaryConstructor
 import entkt.codegen.kotlinpoet.property
-import entkt.codegen.kotlinpoet.statement
 import entkt.codegen.metadata.ENTITY_SCHEMA
 import entkt.codegen.metadata.EdgeFk
 import entkt.codegen.metadata.computeEdgeFks
@@ -101,7 +100,6 @@ internal class EntityGenerator(
                 property("edges", edgesClassName) { initializer("edges") }
                 addType(edgesClass)
             }
-            buildToString(className, schema, edgeFks, edgesClass != null)?.let(::addFunction)
             companionObject {
                 addProperty(tableProperty)
                 addProperty(schemaProperty)
@@ -109,7 +107,7 @@ internal class EntityGenerator(
                 addProperties(edgeRefs)
                 addFunction(fromRowFn)
             }
-        }
+        }.redactSensitiveFieldsInToString(schema)
 
         val serializerOptIns = if (jsonMapper == JsonMapperIds.KOTLINX) {
             allFields.asSequence()
@@ -253,43 +251,6 @@ internal class EntityGenerator(
         return property(fk.propertyName, typeName) {
             initializer(fk.propertyName)
             fk.comment?.let { addKdoc("%L", it) }
-        }
-    }
-
-    /**
-     * Generate an explicit `toString()` that redacts sensitive fields.
-     * Returns null when no fields are sensitive — Kotlin's data class
-     * toString is fine in that case.
-     */
-    private fun buildToString(
-        className: String,
-        schema: EntSchema,
-        edgeFks: List<EdgeFk>,
-        hasEdges: Boolean,
-    ): FunSpec? {
-        val allFields = scalarFields(schema)
-        // Generate a custom toString if *any* scalar field or
-        // field-backed FK carries `.sensitive()`. Implicit FKs can't be
-        // sensitive (no DSL surface for it).
-        if (allFields.none { it.sensitive } && edgeFks.none { it.sensitive }) return null
-
-        val parts = mutableListOf<String>()
-        parts.add("id=\$id")
-        for (field in allFields) {
-            val prop = field.apiName
-            parts.add(if (field.sensitive) "$prop=***" else "$prop=\$$prop")
-        }
-        for (fk in edgeFks) {
-            parts.add(if (fk.sensitive) "${fk.propertyName}=***" else "${fk.propertyName}=\$${fk.propertyName}")
-        }
-        if (hasEdges) {
-            parts.add("edges=\$edges")
-        }
-
-        val template = "$className(${parts.joinToString(", ")})"
-        return function("toString", String::class.asTypeName()) {
-            addModifiers(KModifier.OVERRIDE)
-            statement("return %P", template)
         }
     }
 

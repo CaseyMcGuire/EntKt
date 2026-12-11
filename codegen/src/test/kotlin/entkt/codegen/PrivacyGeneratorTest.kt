@@ -5,10 +5,13 @@ import com.squareup.kotlinpoet.KModifier
 import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
 import com.squareup.kotlinpoet.TypeAliasSpec
 import com.squareup.kotlinpoet.TypeSpec
+import entkt.codegen.entity.EntityGenerator
 import entkt.codegen.entity.PrivacyGenerator
 import entkt.codegen.fixtures.Car
 import entkt.codegen.fixtures.User
 import entkt.codegen.mutation.MutationGenerator
+import entkt.runtime.driver.JsonMapperIds
+import entkt.runtime.mutation.FieldPatch
 import entkt.schema.EntId
 import entkt.schema.EntSchema
 import kotlin.test.Test
@@ -75,6 +78,39 @@ class PrivacyGeneratorTest {
                 "Treat all properties and nested values as read-only.\n",
             candidate.kdoc.toString(),
         )
+    }
+
+    @Test
+    fun `redacting an immutable field preserves array display and leaves the patch formatter alone`() {
+        class Credential : EntSchema("credentials", clientName = "credentials") {
+            override val id = EntId.long()
+            val token by string("token").sensitive().immutable()
+            val bytes by json<ByteArray>("bytes").nullable()
+        }
+        val schema = Credential()
+        EntSchema.resolveEdges(listOf(schema))
+        val types = generator.generate(schema).members.filterIsInstance<TypeSpec>().associateBy { it.name }
+
+        val candidate = types.getValue("CredentialWriteCandidate").funSpecs.single { it.name == "toString" }
+        assertContains(candidate.body.toString(), "token=<redacted by EntKt>")
+        assertContains(candidate.body.toString(), "bytes=\${bytes.contentToString()}")
+        assertFalse(types.getValue("CredentialUpdatePatch").funSpecs.any { it.name == "toString" })
+    }
+
+    @Test
+    fun `a sensitive FieldPatch stored as JSON only exposes the outer update assignment`() {
+        class AuditEntry : EntSchema("audit_entries", clientName = "auditEntries") {
+            override val id = EntId.long()
+            val change by json<FieldPatch<String>>("change").nullable().sensitive()
+        }
+        val schema = AuditEntry()
+        EntSchema.resolveEdges(listOf(schema))
+        val entity = EntityGenerator("com.example.ent", jsonMapper = JsonMapperIds.JACKSON).generate(schema)
+        val privacy = generator.generate(schema).toString()
+
+        assertContains(entity.toString(), "change=<redacted by EntKt>")
+        assertContains(privacy, "change=<redacted by EntKt>")
+        assertContains(privacy, "change=\${change.toRedactedString()}")
     }
 
     @Test

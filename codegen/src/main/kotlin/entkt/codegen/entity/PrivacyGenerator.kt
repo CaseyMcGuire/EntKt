@@ -90,11 +90,14 @@ internal class PrivacyGenerator(
         val deleteInput = ClassName(packageName, "${entityName}DeleteRuleInput")
 
         return kotlinFile(packageName, "${entityName}Privacy") {
-        // WriteCandidate
-            addType(buildWriteCandidate(candidateClass, entityClass, fields, edgeFks))
-
-        // UpdatePatch
-            addType(buildUpdatePatch(patchClass, fields, edgeFks))
+            addType(
+                buildWriteCandidate(candidateClass, entityClass, fields, edgeFks)
+                    .redactSensitiveFieldsInToString(schema),
+            )
+            addType(
+                buildUpdatePatch(patchClass, fields, edgeFks)
+                    .redactSensitiveFieldsInToString(schema),
+            )
 
         // PendingEdgeOps aggregator. One typed
         // `PendingEdgeOps<TargetIdType>` per helper-eligible M2M edge,

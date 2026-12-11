@@ -326,12 +326,12 @@ class EntExplorerTest {
     // ---------- redaction ----------
 
     @Test
-    fun `sensitive cells render as stars and never their value`() {
+    fun `sensitive cells render the redaction marker`() {
         val entity = FakeEntity("user", "User")
         entity.listResult = listOf(entity.row("1", "casey", 30))
         val explorer = explorer(entity)
         val body = explorer.handle(get("/_ent/entities/user")).body
-        assertTrue("***" in body)
+        assertTrue("&lt;redacted by EntKt&gt;" in body)
     }
 
     @Test

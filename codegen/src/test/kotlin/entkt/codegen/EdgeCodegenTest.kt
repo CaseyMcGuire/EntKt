@@ -1,5 +1,6 @@
 package entkt.codegen
 
+import com.squareup.kotlinpoet.TypeSpec
 import entkt.codegen.entity.EntityGenerator
 import entkt.codegen.entity.PrivacyGenerator
 import entkt.codegen.metadata.columnMetadataFor
@@ -237,10 +238,6 @@ private class SensitiveFkParent : EntSchema("sensitive_parents", clientName = "s
     override val id = EntId.long()
 }
 
-/**
- * Backing field is `.sensitive()`. The generated entity `toString()`
- * must redact the FK as `***` instead of printing the value.
- */
 private class SensitiveFkChild : EntSchema("sensitive_children", clientName = "sensitiveFkChilds") {
     override val id = EntId.int()
     val name by string("name")
@@ -576,25 +573,21 @@ class EdgeCodegenTest {
     }
 
     @Test
-    fun `entity toString redacts sensitive field-backed FK values`() {
+    fun `entity and mutation rule inputs redact sensitive field-backed FK values`() {
         val parent = SensitiveFkParent()
         val child = SensitiveFkChild()
         EntSchema.resolveEdges(listOf(parent, child))
-        val output = EntityGenerator("com.example.ent")
-            .generate(child).toString()
+        val entity = EntityGenerator("com.example.ent").generate(child)
+        val privacy = PrivacyGenerator("com.example.ent", TEST_VIEWER).generate(child)
+        val types = (entity.members + privacy.members).filterIsInstance<TypeSpec>().associateBy { it.name }
 
-        // A custom toString must be emitted (since at least one field
-        // or FK is sensitive). The FK value must be `***`, not the
-        // raw `${ownerId}`.
-        assert(output.contains("override fun toString()")) {
-            "EntityGenerator should emit a custom toString when any field/FK is sensitive\n$output"
+        for (name in listOf("SensitiveFkChild", "SensitiveFkChildWriteCandidate")) {
+            val toString = types.getValue(name).funSpecs.single { it.name == "toString" }
+            assertContains(toString.body.toString(), "ownerId=<redacted by EntKt>")
         }
-        assert(output.contains("ownerId=***")) {
-            "Sensitive field-backed FK should be redacted as `ownerId=***` in toString\n$output"
-        }
-        assert(!output.contains("ownerId=\${ownerId}") && !output.contains("ownerId=\$ownerId")) {
-            "Sensitive FK must not leak via the unredacted interpolation\n$output"
-        }
+        val privacySource = privacy.toString()
+        assertContains(privacySource, "import entkt.runtime.mutation.toRedactedString")
+        assertContains(privacySource, "ownerId=\${ownerId.toRedactedString()}")
     }
 
     @Test

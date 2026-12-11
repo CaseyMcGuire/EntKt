@@ -1,5 +1,7 @@
 package entkt.runtime.mutation
 
+import entkt.runtime.driver.ColumnMetadata
+
 /**
  * A tri-state assignment for one field or FK in generated mutation state.
  *
@@ -30,4 +32,10 @@ sealed interface FieldPatch<out T> {
 fun <T> FieldPatch<T>.orElse(fallback: T): T = when (this) {
     is FieldPatch.Set -> value
     FieldPatch.Unset -> fallback
+}
+
+/** Displays the assignment state while masking every [FieldPatch.Set] value, including null. */
+fun FieldPatch<*>.toRedactedString(): String = when (this) {
+    FieldPatch.Unset -> "Unset"
+    is FieldPatch.Set<*> -> "Set(value=${ColumnMetadata.REDACTED_VALUE})"
 }

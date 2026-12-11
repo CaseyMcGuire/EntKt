@@ -139,9 +139,9 @@ is `.sensitive()` / `redaction { extra(...) }` — see below.
   default context: the application must supply the provider.
 - **Read-only.** Non-GET requests are 405, and the explorer exposes no create,
   update, delete, or arbitrary-query API.
-- **Sensitive fields stay sensitive.** `.sensitive()` columns are visible as
-  fields but render as `***`; the generated adapters never materialize the
-  value (null-ness included), and sensitive columns are not filterable or
+- **Sensitive fields.** The explorer displays `<redacted by EntKt>` for every
+  `.sensitive()` value, including null. The generated adapters never materialize
+  the value, and sensitive columns are not filterable or
   orderable. `redaction { extra(table, column) }` adds legacy columns to the
   same rules; nothing can remove a schema-declared redaction.
 - **Exclusion, not inclusion.** All generated entities are viewable by
