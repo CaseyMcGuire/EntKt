@@ -69,7 +69,7 @@ class JsonCompileFailTest {
     ): List<SourceFile> {
         EntSchema.resolveEdges(listOf(schema))
         return EntGenerator("com.example.ent", TEST_VIEWER_TYPE, jsonMapper)
-            .generate(listOf(schema))
+            .generateFileSpecs(listOf(schema))
             .toCompileTestSources()
     }
 

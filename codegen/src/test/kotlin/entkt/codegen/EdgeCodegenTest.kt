@@ -1225,7 +1225,7 @@ class EdgeCodegenTest {
     fun `cross-schema pair-swapped throughEntity is allowed`() {
         // BiUser declares (user, group); BiGroup declares (group, user) — same
         // canonical identity, pair-swapped orientations. Both should be accepted.
-        EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(listOf(
+        EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generateFileSpecs(listOf(
             BiUser(),
             BiGroup(),
             BiMembership(),
@@ -1236,7 +1236,7 @@ class EdgeCodegenTest {
     fun `self-referential pair-swapped throughEntity is allowed`() {
         // FollowUser.following uses (follower, followed); FollowUser.followers
         // uses (followed, follower) — pair-swapped, same canonical identity.
-        EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(listOf(
+        EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generateFileSpecs(listOf(
             FollowUser(),
             Follow(),
         ))
@@ -1247,7 +1247,7 @@ class EdgeCodegenTest {
         // Pair-swapped throughLink declarations are the two endpoints
         // of one symmetric link table. With the unique pair index + a
         // leading-column index per side, this validates and generates.
-        EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(listOf(
+        EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generateFileSpecs(listOf(
             LinkUser(),
             LinkGroup(),
             LinkMembership(),
@@ -1258,7 +1258,7 @@ class EdgeCodegenTest {
     fun `multi-relationship junction with distinct canonical identities is allowed`() {
         // MultiRelProject declares two manyToMany via MultiRelAssignment but
         // with distinct edge pairs ({project, assignee} vs {project, reviewer}).
-        EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(listOf(
+        EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generateFileSpecs(listOf(
             MultiRelProject(),
             MultiRelPet(),
             MultiRelAssignment(),
@@ -1326,7 +1326,7 @@ class EdgeCodegenTest {
 
     @Test
     fun `helper-eligible throughLink junction passes validation`() {
-        EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(listOf(
+        EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generateFileSpecs(listOf(
             LinkPost(),
             LinkTag(),
             LinkPostTag(),

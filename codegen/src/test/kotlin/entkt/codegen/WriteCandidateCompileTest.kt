@@ -315,7 +315,7 @@ class WriteCandidateCompileTest {
         val schemas = listOf(Widget(), WriteCandidate())
         EntSchema.resolveEdges(schemas)
         val generated = EntGenerator("com.example.ent", TEST_VIEWER_TYPE)
-            .generate(schemas)
+            .generateFileSpecs(schemas)
             .toCompileTestSources()
         val result = compileSources(
             generated + SourceFile.kotlin(
@@ -343,7 +343,7 @@ class WriteCandidateCompileTest {
         val schemas = listOf(Widget(), UpdateRuleInput(), DeleteRuleInput())
         EntSchema.resolveEdges(schemas)
         val generated = EntGenerator("com.example.ent", TEST_VIEWER_TYPE)
-            .generate(schemas)
+            .generateFileSpecs(schemas)
             .toCompileTestSources()
         val result = compileSources(
             generated + SourceFile.kotlin(

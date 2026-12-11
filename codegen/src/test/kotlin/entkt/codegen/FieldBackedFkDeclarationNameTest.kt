@@ -254,13 +254,13 @@ class FieldBackedFkDeclarationNameTest {
     }
 
     // ──────────────────────────────────────────────────────────────
-    // Defense in depth: EntGenerator.generate(...) is a direct codegen
+    // Defense in depth: EntGenerator.generateFileSpecs(...) is a direct codegen
     // entry point. It validates the schemas it is handed, so binding
     // validation applies even with no SchemaInspector pass ahead of it.
     // ──────────────────────────────────────────────────────────────
 
     @Test
-    fun `EntGenerator generate rejects an unbound field-backed FK directly`() {
+    fun `EntGenerator generateFileSpecs rejects an unbound field-backed FK directly`() {
         class Post : EntSchema("posts", clientName = "posts") {
             override val id = EntId.long()
             private val hidden = long("author_id")
@@ -269,7 +269,7 @@ class FieldBackedFkDeclarationNameTest {
         }
 
         val ex = kotlin.test.assertFailsWith<IllegalStateException> {
-            EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(
+            EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generateFileSpecs(
                 listOf(Target(), Post()),
             )
         }

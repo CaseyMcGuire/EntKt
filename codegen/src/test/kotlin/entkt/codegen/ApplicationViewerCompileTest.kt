@@ -18,7 +18,7 @@ class ApplicationViewerCompileTest {
         viewerType: String = TEST_VIEWER_TYPE,
     ): JvmCompilationResult {
         val generated = EntGenerator("com.example.ent", viewerType)
-            .generate(listOf(Car(), User()))
+            .generateFileSpecs(listOf(Car(), User()))
             .toCompileTestSources()
         return compileSources(generated + application)
     }

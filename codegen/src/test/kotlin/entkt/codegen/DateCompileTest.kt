@@ -23,7 +23,7 @@ class DateCompileTest {
     private fun compile(body: String): JvmCompilationResult {
         val schema = DateRecord()
         EntSchema.resolveEdges(listOf(schema))
-        val generated = EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(listOf(schema))
+        val generated = EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generateFileSpecs(listOf(schema))
         val application = SourceFile.kotlin(
             "DateApiProbe.kt",
             """

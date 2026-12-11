@@ -95,7 +95,7 @@ class EntGeneratorTest {
             car,
             user,
         )
-        val files = generator.generate(schemas)
+        val files = generator.generateFileSpecs(schemas)
 
         // Per schema: entity, descriptor, one descriptor per edge, three
         // hook-state files, create draft, create/delete converters, update, full/read queries, query scope, repo, privacy, validation,
@@ -141,7 +141,7 @@ class EntGeneratorTest {
         EntSchema.resolveEdges(listOf(car, user))
         val commentStart = Regex("(?m)^\\s*(?://|/\\*)")
 
-        val commentedFiles = generator.generate(listOf(car, user))
+        val commentedFiles = generator.generateFileSpecs(listOf(car, user))
             .filter { commentStart.containsMatchIn(it.toString()) }
             .map { it.name }
 
@@ -161,7 +161,7 @@ class EntGeneratorTest {
         val suffixed = AccountCreateDraft()
         EntSchema.resolveEdges(listOf(base, suffixed))
         val error = assertFailsWith<IllegalStateException> {
-            generator.generate(
+            generator.generateFileSpecs(
                 listOf(
                     base,
                     suffixed,
@@ -178,7 +178,7 @@ class EntGeneratorTest {
         EntSchema.resolveEdges(listOf(base, descriptorNamedEntity))
 
         val error = assertFailsWith<IllegalStateException> {
-            generator.generate(
+            generator.generateFileSpecs(
                 listOf(
                     base,
                     descriptorNamedEntity,
@@ -196,7 +196,7 @@ class EntGeneratorTest {
             EntSchema.resolveEdges(listOf(base, suffixed))
 
             val error = assertFailsWith<IllegalStateException> {
-                generator.generate(listOf(base, suffixed))
+                generator.generateFileSpecs(listOf(base, suffixed))
             }
 
             assertContains(error.message!!, "${suffixed::class.simpleName}.kt")
@@ -210,7 +210,7 @@ class EntGeneratorTest {
         EntSchema.resolveEdges(listOf(post, candidateNamedEntity))
 
         val error = assertFailsWith<IllegalStateException> {
-            generator.generate(
+            generator.generateFileSpecs(
                 listOf(
                     post,
                     candidateNamedEntity,
@@ -238,7 +238,7 @@ class EntGeneratorTest {
             val inspectorResult = assertIs<SchemaValidationResult.Invalid>(SchemaInspector.validate(inputs))
             val inspectorErrors = inspectorResult.reasons
             val generatorError = assertFailsWith<IllegalStateException> {
-                EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(inputs)
+                EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generateFileSpecs(inputs)
             }.message!!
 
             assertTrue(
@@ -254,23 +254,23 @@ class EntGeneratorTest {
     }
 
     @Test
-    fun `generate rejects a table name that validate rejects`() {
+    fun `generateFileSpecs rejects a table name that validate rejects`() {
         class LongTable : EntSchema(
             "this_table_name_is_deliberately_far_too_long_to_survive_the_postgres_identifier_limit",
             clientName = "longTables",
         ) { override val id = EntId.int() }
 
         val error = assertFailsWith<IllegalStateException> {
-            generator.generate(listOf(LongTable()))
+            generator.generateFileSpecs(listOf(LongTable()))
         }
 
         assertContains(error.message!!, "truncates")
     }
 
     @Test
-    fun `generate lists every validation error in one message`() {
+    fun `generateFileSpecs lists every validation error in one message`() {
         val error = assertFailsWith<IllegalStateException> {
-            generator.generate(listOf(DupClientA(), DupClientB(), EntClientScope()))
+            generator.generateFileSpecs(listOf(DupClientA(), DupClientB(), EntClientScope()))
         }
 
         assertContains(error.message!!, "Schema validation failed")
@@ -332,7 +332,7 @@ class EntGeneratorTest {
         EntSchema.resolveEdges(listOf(car, user))
 
         val files = EntGenerator("com.example.ent", "com.acme.identity.Principal")
-            .generate(listOf(car, user))
+            .generateFileSpecs(listOf(car, user))
         val sources = files.associate { file -> file.name to file.toString() }
 
         val repository = sources.getValue("UserRepo")
@@ -357,7 +357,7 @@ class EntGeneratorTest {
             car,
             user,
         )
-        val files = generator.generate(schemas)
+        val files = generator.generateFileSpecs(schemas)
 
         files.forEach { file ->
             assertEquals("com.example.ent", file.packageName)

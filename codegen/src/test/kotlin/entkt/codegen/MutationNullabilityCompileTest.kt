@@ -39,7 +39,7 @@ class MutationNullabilityCompileTest {
     private fun compile(body: String) = run {
         val schemas = listOf(Owner(), Record())
         EntSchema.resolveEdges(schemas)
-        val generated = EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(schemas)
+        val generated = EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generateFileSpecs(schemas)
         compileSources(
             generated.toCompileTestSources() + SourceFile.kotlin(
                 "MutationNullability.kt",

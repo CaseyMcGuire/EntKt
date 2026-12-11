@@ -31,7 +31,7 @@ class CreateConverterCompileTest {
     fun `final hook state preserves explicit IDs immutable fields and unset versus null defaults`() {
         val schemas = listOf(Owner(), Record())
         EntSchema.resolveEdges(schemas)
-        val generated = EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(schemas)
+        val generated = EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generateFileSpecs(schemas)
         val probe = SourceFile.kotlin(
             "CreatePreparationProbe.kt",
             """

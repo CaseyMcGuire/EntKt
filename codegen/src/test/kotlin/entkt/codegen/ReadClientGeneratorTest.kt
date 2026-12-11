@@ -25,7 +25,7 @@ class ReadClientGeneratorTest {
         val user = User()
         EntSchema.resolveEdges(listOf(car, user))
         return EntGenerator("com.example.ent", TEST_VIEWER_TYPE)
-            .generate(listOf(car, user))
+            .generateFileSpecs(listOf(car, user))
     }
 
     private fun readClientOutput(): String =

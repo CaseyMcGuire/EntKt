@@ -65,7 +65,7 @@ class JsonCodegenTest {
     ): Map<String, String> {
         EntSchema.resolveEdges(listOf(schema))
         return EntGenerator("com.example.ent", TEST_VIEWER_TYPE, jsonMapper)
-            .generate(listOf(schema))
+            .generateFileSpecs(listOf(schema))
             .associate { it.name to it.toString().replace("\\s+".toRegex(), " ") }
     }
 

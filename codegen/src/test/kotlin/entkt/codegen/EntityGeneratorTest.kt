@@ -640,7 +640,7 @@ class SensitiveColumnMetadataTest {
         val s = Vault()
         EntSchema.resolveEdges(listOf(s))
         val entity = EntGenerator("com.example.ent", TEST_VIEWER_TYPE)
-            .generate(listOf(s))
+            .generateFileSpecs(listOf(s))
             .first { it.name == "Vault" }
             .toString()
             .replace("\\s+".toRegex(), " ")

@@ -15,7 +15,7 @@ import kotlin.test.assertEquals
 class ContextPrivacyRuleCompileTest {
     private fun compile(vararg application: SourceFile): JvmCompilationResult {
         val generated = EntGenerator("com.example.ent", TEST_VIEWER_TYPE)
-            .generate(listOf(Car(), User()))
+            .generateFileSpecs(listOf(Car(), User()))
             .toCompileTestSources()
         return compileSources(generated + application)
     }
@@ -221,7 +221,7 @@ class ContextPrivacyRuleCompileTest {
     @Test
     fun `an entity named ContextPrivacyRule does not collide with the runtime contract`() {
         val generated = EntGenerator("com.example.ent", TEST_VIEWER_TYPE)
-            .generate(listOf(ContextPrivacyRule()))
+            .generateFileSpecs(listOf(ContextPrivacyRule()))
             .toCompileTestSources()
         val result = compileSources(generated)
 

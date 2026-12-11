@@ -29,6 +29,13 @@ above it.
 
 ## Unreleased
 
+- **Rename `EntGenerator.generate` to `generateFileSpecs`** (`codegen`)
+  The method still validates the schemas and returns one KotlinPoet
+  `FileSpec` for each generated file, which the caller writes. Only its
+  name changed.
+  _Migration:_ replace `generator.generate(schemas)` with
+  `generator.generateFileSpecs(schemas)`.
+
 - **Name the schema the same way in five validation reasons** (`codegen`)
   A constraint name that two constraints share, and a table or column name
   over 63 bytes, were reported as `Post: ...`. A `clientName` that is a

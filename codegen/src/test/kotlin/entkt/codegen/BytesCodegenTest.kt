@@ -17,7 +17,7 @@ class BytesCodegenTest {
         val schema = BinaryRecord()
         EntSchema.resolveEdges(listOf(schema))
         EntGenerator("com.example.ent", TEST_VIEWER_TYPE, generateEntExplorer = true)
-            .generate(listOf(schema))
+            .generateFileSpecs(listOf(schema))
             .associate { it.name to it.toString().replace(Regex("\\s+"), " ") }
     }
 

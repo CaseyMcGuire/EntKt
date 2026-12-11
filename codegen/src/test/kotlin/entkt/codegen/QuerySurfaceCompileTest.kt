@@ -31,7 +31,7 @@ class QuerySurfaceCompileTest {
         val schemas = listOf(Car(), User(), Group(), Membership())
         EntSchema.resolveEdges(schemas)
         val generated = EntGenerator("com.example.ent", TEST_VIEWER_TYPE)
-            .generate(schemas).toCompileTestSources()
+            .generateFileSpecs(schemas).toCompileTestSources()
         return compileSources(generated + sources)
     }
 

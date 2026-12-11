@@ -115,7 +115,7 @@ class CreateHookStateCompileTest {
         val schemas = listOf(Widget(), EmptyWidget(), BeforeCreateHookState())
         EntSchema.resolveEdges(schemas)
         val generated = EntGenerator("com.example.ent", TEST_VIEWER_TYPE)
-            .generate(schemas)
+            .generateFileSpecs(schemas)
             .toCompileTestSources()
 
         val result = compileSources(

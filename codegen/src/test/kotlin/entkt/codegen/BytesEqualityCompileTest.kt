@@ -38,7 +38,7 @@ class BytesEqualityCompileTest {
     fun `an entity named Bytes does not shadow the binary value type`() {
         val schema = BinaryNameFixture.Bytes()
         EntSchema.resolveEdges(listOf(schema))
-        val generated = EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(listOf(schema))
+        val generated = EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generateFileSpecs(listOf(schema))
         val result = compileSources(generated.toCompileTestSources())
 
         assertEquals(KotlinCompilation.ExitCode.OK, result.exitCode, result.messages)
@@ -48,7 +48,7 @@ class BytesEqualityCompileTest {
         val schema = Attachment()
         EntSchema.resolveEdges(listOf(schema))
         val sources = EntGenerator("com.example.ent", TEST_VIEWER_TYPE)
-            .generate(listOf(schema))
+            .generateFileSpecs(listOf(schema))
             .toCompileTestSources()
         val probe = SourceFile.kotlin(
             "BinaryValueProbe.kt",

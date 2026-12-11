@@ -27,7 +27,7 @@ class ForeignKeyConstraintNameCompileTest {
     @Test
     fun `a constraint name with quotes and a dollar sign compiles into the generated schema unchanged`() {
         val inputs = listOf(Owner(), Pet())
-        val generated = EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(inputs)
+        val generated = EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generateFileSpecs(inputs)
         val application = SourceFile.kotlin(
             "Application.kt",
             """

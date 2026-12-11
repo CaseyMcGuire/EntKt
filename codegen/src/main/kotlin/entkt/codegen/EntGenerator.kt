@@ -76,19 +76,19 @@ class EntGenerator(
     private val readClientGenerator = ReadClientGenerator(packageName, viewer)
     private val clientGenerator = ClientGenerator(packageName, viewer)
 
-    fun generate(schemas: List<EntSchema>): List<FileSpec> {
+    fun generateFileSpecs(schemas: List<EntSchema>): List<FileSpec> {
         SchemaValidator.validateOrThrow(schemas)
-        val entityFiles = schemas.flatMap { schema -> generateEntityFiles(schema) }
-        val files = entityFiles + generateClientFiles(schemas) + generateExplorerFiles(schemas)
+        val entityFileSpecs = schemas.flatMap { schema -> generateEntityFileSpecs(schema) }
+        val fileSpecs = entityFileSpecs + generateClientFileSpecs(schemas) + generateExplorerFileSpecs(schemas)
 
         // A schema name can collide with a name generated for another schema, which only the
         // generated files show.
-        requireUniqueFileNames(files)
-        requireUniqueTopLevelTypeNames(files)
-        return files
+        requireUniqueFileNames(fileSpecs)
+        requireUniqueTopLevelTypeNames(fileSpecs)
+        return fileSpecs
     }
 
-    private fun generateEntityFiles(schema: EntSchema): List<FileSpec> {
+    private fun generateEntityFileSpecs(schema: EntSchema): List<FileSpec> {
         return buildList {
             add(entityGenerator.generate(schema))
             addAll(mutationGenerator.generate(schema))
@@ -110,12 +110,12 @@ class EntGenerator(
         }
     }
 
-    private fun generateClientFiles(schemas: List<EntSchema>): List<FileSpec> {
-        val readFiles = listOf(readRuntimeGenerator.generate(schemas), readClientGenerator.generate(schemas))
-        return readFiles + clientGenerator.generate(schemas)
+    private fun generateClientFileSpecs(schemas: List<EntSchema>): List<FileSpec> {
+        val readFileSpecs = listOf(readRuntimeGenerator.generate(schemas), readClientGenerator.generate(schemas))
+        return readFileSpecs + clientGenerator.generate(schemas)
     }
 
-    private fun generateExplorerFiles(schemas: List<EntSchema>): List<FileSpec> {
+    private fun generateExplorerFileSpecs(schemas: List<EntSchema>): List<FileSpec> {
         if (!generateEntExplorer) {
             return emptyList()
         }
@@ -159,8 +159,8 @@ class EntGenerator(
     }
 
     /** Two files with one name would overwrite each other when they are written. */
-    private fun requireUniqueFileNames(files: List<FileSpec>) {
-        val fileCollisions = files
+    private fun requireUniqueFileNames(fileSpecs: List<FileSpec>) {
+        val fileCollisions = fileSpecs
             .groupBy { it.packageName to it.name }
             .filterValues { it.size > 1 }
         if (fileCollisions.isNotEmpty()) {
@@ -179,12 +179,12 @@ class EntGenerator(
     }
 
     /** A file can declare a type that is not named after it, such as `PostWriteCandidate` in `PostPrivacy.kt`. */
-    private fun requireUniqueTopLevelTypeNames(files: List<FileSpec>) {
-        val topLevelTypes = files.flatMap { file ->
-            file.members.mapNotNull { member ->
+    private fun requireUniqueTopLevelTypeNames(fileSpecs: List<FileSpec>) {
+        val topLevelTypes = fileSpecs.flatMap { fileSpec ->
+            fileSpec.members.mapNotNull { member ->
                 when (member) {
-                    is TypeSpec -> member.name?.let { Triple(it, file.name, "type") }
-                    is TypeAliasSpec -> Triple(member.name, file.name, "typealias")
+                    is TypeSpec -> member.name?.let { Triple(it, fileSpec.name, "type") }
+                    is TypeAliasSpec -> Triple(member.name, fileSpec.name, "typealias")
                     else -> null
                 }
             }

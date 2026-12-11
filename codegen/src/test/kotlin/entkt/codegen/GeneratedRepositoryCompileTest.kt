@@ -20,7 +20,7 @@ class GeneratedRepositoryCompileTest {
         schemas: List<EntSchema> = listOf(Car(), User(), Session()),
     ): JvmCompilationResult {
         EntSchema.resolveEdges(schemas)
-        val generated = EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(schemas)
+        val generated = EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generateFileSpecs(schemas)
 
         val application = SourceFile.kotlin(
             "Application.kt",

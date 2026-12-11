@@ -40,7 +40,7 @@ class BatchLifecycleCodegenCompileTest {
         val user = User()
         EntSchema.resolveEdges(listOf(car, user))
         return EntGenerator("com.example.ent", TEST_VIEWER_TYPE)
-            .generate(listOf(car, user))
+            .generateFileSpecs(listOf(car, user))
             .toCompileTestSources()
     }
 
@@ -203,7 +203,7 @@ class BatchLifecycleCodegenCompileTest {
         )
         EntSchema.resolveEdges(schemas)
         val generated = EntGenerator("com.example.ent", TEST_VIEWER_TYPE)
-            .generate(schemas)
+            .generateFileSpecs(schemas)
             .toCompileTestSources()
 
         val result = compileSources(generated)
@@ -254,7 +254,7 @@ class BatchLifecycleCodegenCompileTest {
         val widget = Widget()
         EntSchema.resolveEdges(listOf(widget))
         val generated = EntGenerator("com.example.ent", TEST_VIEWER_TYPE)
-            .generate(listOf(widget))
+            .generateFileSpecs(listOf(widget))
             .toCompileTestSources() + SourceFile.kotlin(
             "List.kt",
             """
@@ -277,7 +277,7 @@ class BatchLifecycleCodegenCompileTest {
     fun `generated all batches LOAD privacy in row order and captures malformed cardinality`() {
         val widget = Widget()
         val generated = EntGenerator("com.example.ent", TEST_VIEWER_TYPE)
-            .generate(listOf(widget))
+            .generateFileSpecs(listOf(widget))
             .toCompileTestSources()
         val probe = SourceFile.kotlin(
             "BatchLifecycleRuntimeProbe.kt",

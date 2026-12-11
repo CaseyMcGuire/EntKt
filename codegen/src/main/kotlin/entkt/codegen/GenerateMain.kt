@@ -85,9 +85,9 @@ fun main(args: Array<String>) {
     outputDir.toFile().deleteRecursively()
     outputDir.toFile().mkdirs()
 
-    val files = generator.generate(schemas)
-    files.forEach { it.writeTo(outputDir) }
+    val fileSpecs = generator.generateFileSpecs(schemas)
+    fileSpecs.forEach { it.writeTo(outputDir) }
 
-    println("Generated ${files.size} files for ${schemas.size} schemas")
+    println("Generated ${fileSpecs.size} files for ${schemas.size} schemas")
     println("Output directory: ${outputDir.toAbsolutePath()}")
 }

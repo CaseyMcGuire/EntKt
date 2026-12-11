@@ -16,7 +16,7 @@ class ImmutableQueryCompileTest {
     private fun compile(body: String, internal: Boolean = false): JvmCompilationResult {
         val schemas = listOf(Car(), User())
         EntSchema.resolveEdges(schemas)
-        val generated = EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(schemas)
+        val generated = EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generateFileSpecs(schemas)
         val optIn = if (internal) "@file:OptIn(entkt.query.EntktInternal::class)" else ""
         val application = SourceFile.kotlin(
             "Application.kt",

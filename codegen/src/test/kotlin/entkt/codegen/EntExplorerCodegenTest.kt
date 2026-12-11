@@ -46,7 +46,7 @@ class EntExplorerCodegenTest {
         val all = listOfNotNull<EntSchema>(user, post, extra)
         EntSchema.resolveEdges(all)
         return EntGenerator("com.example.ent", TEST_VIEWER_TYPE, generateEntExplorer = generateEntExplorer)
-            .generate(all)
+            .generateFileSpecs(all)
             .associate {
                 val source = it.toString()
                 it.name to if (normalizeWhitespace) source.replace("\\s+".toRegex(), " ") else source

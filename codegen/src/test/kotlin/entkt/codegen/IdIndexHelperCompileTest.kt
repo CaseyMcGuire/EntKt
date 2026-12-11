@@ -86,7 +86,7 @@ class IdIndexHelperCompileTest {
         val schemas = listOf(Chat(), Message(), Token())
         EntSchema.resolveEdges(schemas)
         val generated = EntGenerator("com.example.ent", TEST_VIEWER_TYPE)
-            .generate(schemas).toCompileTestSources()
+            .generateFileSpecs(schemas).toCompileTestSources()
 
         val result = compileSources(generated + probe)
 

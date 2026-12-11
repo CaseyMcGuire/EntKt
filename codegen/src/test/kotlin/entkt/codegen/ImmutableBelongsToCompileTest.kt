@@ -52,7 +52,7 @@ class ImmutableBelongsToCompileTest {
         assertEquals("writer_id", fks.getValue("writer").columnName)
         assertEquals(42L, fks.getValue("writer").default)
 
-        val types = EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(schemas)
+        val types = EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generateFileSpecs(schemas)
             .flatMap { it.members.filterIsInstance<TypeSpec>() }
             .associateBy { it.name }
         for (name in immutableProperties) {
@@ -69,7 +69,7 @@ class ImmutableBelongsToCompileTest {
 
     private fun compile(body: String): JvmCompilationResult {
         val generated = EntGenerator("com.example.ent", TEST_VIEWER_TYPE)
-            .generate(schemas()).toCompileTestSources()
+            .generateFileSpecs(schemas()).toCompileTestSources()
         val application = SourceFile.kotlin(
             "Application.kt",
             """
@@ -179,7 +179,7 @@ class ImmutableBelongsToCompileTest {
     fun `immutable junction endpoints require throughEntity just like immutable backing fields`() {
         for (immutableSource in listOf(true, false)) {
             val error = assertFailsWith<IllegalStateException> {
-                EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(
+                EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generateFileSpecs(
                     listOf(LinkOwner(throughLink = true), LinkTarget(), Link(immutableSource)),
                 )
             }
@@ -187,7 +187,7 @@ class ImmutableBelongsToCompileTest {
             assertContains(error.message!!, "is `.immutable()`")
             assertContains(error.message!!, "use throughEntity")
 
-            EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(
+            EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generateFileSpecs(
                 listOf(LinkOwner(throughLink = false), LinkTarget(), Link(immutableSource)),
             )
         }

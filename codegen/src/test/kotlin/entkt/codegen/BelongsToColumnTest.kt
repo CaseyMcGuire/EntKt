@@ -96,7 +96,7 @@ class BelongsToColumnTest {
 
     @Test
     fun `generated reads writes and named index helpers preserve Kotlin ID names with literal columns`() {
-        val generated = EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generate(schemas())
+        val generated = EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generateFileSpecs(schemas())
         val application = SourceFile.kotlin(
             "Application.kt",
             """

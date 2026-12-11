@@ -176,7 +176,7 @@ class ResultConstructionAuthorityCompileTest {
         val user = User()
         EntSchema.resolveEdges(listOf(car, user))
         val sources = EntGenerator("com.example.ent", TEST_VIEWER_TYPE)
-            .generate(listOf(car, user))
+            .generateFileSpecs(listOf(car, user))
             .toCompileTestSources()
         val result = compileSources(sources)
         assertEquals(

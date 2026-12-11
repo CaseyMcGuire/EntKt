@@ -55,7 +55,7 @@ class GeneratedLocalHygieneCompileTest {
         val schema = Hygiene()
         EntSchema.resolveEdges(listOf(target, schema))
         val sources = EntGenerator("com.example.ent", TEST_VIEWER_TYPE)
-            .generate(listOf(target, schema))
+            .generateFileSpecs(listOf(target, schema))
             .toCompileTestSources()
         return compileSources(sources)
     }

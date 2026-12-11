@@ -29,7 +29,7 @@ class ReadRuntimeNameCollisionCompileTest {
     @Test
     fun `a schema named after the dispatcher's type parameter still compiles`() {
         val generated = EntGenerator("com.example.ent", TEST_VIEWER_TYPE)
-            .generate(listOf(Entity()))
+            .generateFileSpecs(listOf(Entity()))
             .toCompileTestSources()
 
         val result = compileSources(generated)
@@ -41,7 +41,7 @@ class ReadRuntimeNameCollisionCompileTest {
     fun `client names matching dispatcher parameters compile and reach their own privacy rules`() {
         val schemas = listOf(Item(), Record(), Document())
         val generated = EntGenerator("com.example.ent", TEST_VIEWER_TYPE)
-            .generate(schemas)
+            .generateFileSpecs(schemas)
             .toCompileTestSources()
         val probe = SourceFile.kotlin(
             "ReadRuntimeNameCollisionProbe.kt",

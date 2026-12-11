@@ -62,7 +62,7 @@ class NamedIndexHelperCompileTest {
         val schemas = listOf(Problem(), TestCase())
         EntSchema.resolveEdges(schemas)
         val generated = EntGenerator("com.example.ent", TEST_VIEWER_TYPE)
-            .generate(schemas).toCompileTestSources()
+            .generateFileSpecs(schemas).toCompileTestSources()
         return compileSources(generated + application)
     }
 

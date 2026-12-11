@@ -51,7 +51,7 @@ class KeywordStorageNameCompileTest {
         val schema = KeywordStorage()
         EntSchema.resolveEdges(listOf(item, schema))
         return EntGenerator("com.example.ent", TEST_VIEWER_TYPE)
-            .generate(listOf(item, schema))
+            .generateFileSpecs(listOf(item, schema))
     }
 
     @Test

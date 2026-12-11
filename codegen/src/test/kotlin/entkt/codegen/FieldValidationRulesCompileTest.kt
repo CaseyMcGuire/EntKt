@@ -13,7 +13,7 @@ import kotlin.test.assertEquals
 class FieldValidationRulesCompileTest {
     private fun compile(rules: String): JvmCompilationResult {
         val generated = EntGenerator("com.example.ent", TEST_VIEWER_TYPE)
-            .generate(listOf(Car(), User()))
+            .generateFileSpecs(listOf(Car(), User()))
             .toCompileTestSources()
         val policy = SourceFile.kotlin(
             "UserPolicy.kt",

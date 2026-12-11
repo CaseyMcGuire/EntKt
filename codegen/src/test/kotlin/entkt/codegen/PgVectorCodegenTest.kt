@@ -22,7 +22,7 @@ class PgVectorCodegenTest {
         val s = VecArticle()
         EntSchema.resolveEdges(listOf(s))
         return EntGenerator("com.example.ent", TEST_VIEWER_TYPE)
-            .generate(listOf(s))
+            .generateFileSpecs(listOf(s))
             .associate { it.name to it.toString().replace("\\s+".toRegex(), " ") }
     }
 

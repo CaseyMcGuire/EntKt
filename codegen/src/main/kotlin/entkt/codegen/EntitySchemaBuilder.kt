@@ -24,7 +24,7 @@ import kotlin.reflect.full.createInstance
  * Scan the given classpath entries for [EntSchema] subclasses and
  * instantiate them, but do **not** validate them or resolve their edges.
  * Pass the returned schemas to [SchemaInspector.validate],
- * [EntGenerator.generate] or [buildEntitySchemas], which do both,
+ * [EntGenerator.generateFileSpecs] or [buildEntitySchemas], which do both,
  * before accessing edges.
  *
  * @throws SchemaCollectionException when the classpath cannot be scanned
