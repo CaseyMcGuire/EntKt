@@ -581,10 +581,13 @@ class EdgeCodegenTest {
         val privacy = PrivacyGenerator("com.example.ent", TEST_VIEWER).generate(child)
         val types = (entity.members + privacy.members).filterIsInstance<TypeSpec>().associateBy { it.name }
 
-        for (name in listOf("SensitiveFkChild", "SensitiveFkChildWriteCandidate", "SensitiveFkChildUpdatePatch")) {
+        for (name in listOf("SensitiveFkChild", "SensitiveFkChildWriteCandidate")) {
             val toString = types.getValue(name).funSpecs.single { it.name == "toString" }
             assertContains(toString.body.toString(), "ownerId=<redacted by EntKt>")
         }
+        val privacySource = privacy.toString()
+        assertContains(privacySource, "import entkt.runtime.mutation.toRedactedString")
+        assertContains(privacySource, "ownerId=\${ownerId.toRedactedString()}")
     }
 
     @Test

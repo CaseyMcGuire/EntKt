@@ -96,11 +96,11 @@ internal class PrivacyGenerator(
         return kotlinFile(packageName, "${entityName}Privacy") {
             addType(
                 buildWriteCandidate(candidateClass, entityClass, fields, edgeFks)
-                    .withRedactedToString(schema, arrayPropertyNames),
+                    .redactSensitiveFieldsInToString(schema, arrayPropertyNames),
             )
             addType(
                 buildUpdatePatch(patchClass, fields, edgeFks)
-                    .withRedactedToString(schema),
+                    .redactSensitiveFieldsInToString(schema),
             )
 
         // PendingEdgeOps aggregator. One typed

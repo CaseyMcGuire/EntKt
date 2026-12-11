@@ -17,20 +17,28 @@ class SensitiveFieldRedactionTest {
         val candidate = UserWriteCandidate(user.name, user.email, token)
         val patch = UserUpdatePatch(name = FieldPatch.Set(user.name), apiToken = FieldPatch.Set(token))
 
-        for (text in listOf(user.toString(), candidate.toString(), patch.toString())) {
+        for (text in listOf(user.toString(), candidate.toString())) {
             assertContains(text, "apiToken=<redacted by EntKt>")
             assertFalse(token in text)
         }
         assertContains(candidate.toString(), "name=Ada")
-        assertContains(patch.toString(), "name=Set(value=Ada)")
+        val patchText = patch.toString()
+        assertContains(patchText, "apiToken=Set(value=<redacted by EntKt>)")
+        assertContains(patchText, "name=Set(value=Ada)")
+        assertFalse(token in patchText)
     }
 
     @Test
-    fun `sensitive patches have the same display when unset or explicitly cleared`() {
+    fun `sensitive patches show whether a value was assigned and mask explicit nulls`() {
         val unset = UserUpdatePatch()
         val cleared = UserUpdatePatch(apiToken = FieldPatch.Set(null))
+        val token = "x"
+        val assigned = UserUpdatePatch(apiToken = FieldPatch.Set(token))
 
-        assertContains(unset.toString(), "apiToken=<redacted by EntKt>")
-        assertEquals(unset.toString(), cleared.toString())
+        assertContains(unset.toString(), "apiToken=Unset")
+        val assignedText = assigned.toString()
+        assertContains(assignedText, "apiToken=Set(value=<redacted by EntKt>)")
+        assertEquals(assignedText, cleared.toString())
+        assertFalse(token in assignedText)
     }
 }
