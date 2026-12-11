@@ -47,6 +47,7 @@ import entkt.runtime.rule.EntRuleClient
  * [Self] preserves the repository's CREATE capabilities when selecting its transaction-bound twin.
  * The two ID-specific bases supply it so generated repositories do not need a recursive type argument.
  */
+@MustUseReturnValues
 abstract class EntityRepository<
     Viewer : Any,
     Entity : EntEntity<ID>,

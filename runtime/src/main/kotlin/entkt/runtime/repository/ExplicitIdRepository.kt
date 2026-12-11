@@ -22,6 +22,7 @@ import entkt.runtime.query.EntityQueryBuilder
 import entkt.runtime.rule.EntRuleClient
 
 /** CREATE entry point for caller-assigned IDs; intentionally has no no-ID create or batch terminal. */
+@MustUseReturnValues
 abstract class ExplicitIdRepository<
     Viewer : Any,
     Entity : EntEntity<ID>,

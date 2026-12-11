@@ -17,6 +17,7 @@ import entkt.runtime.result.ReadCollectionResult
  * and selected-edge reads follow the normal read pipeline. A denial
  * does not release acquired locks. Native database pagination and locking semantics apply.
  */
+@MustUseReturnValues
 class ForUpdateQuery<Viewer : Any, Entity : EntEntity<*>> private constructor(
     private val query: EntityQuery<Entity>,
     private val executor: ReadQueryExecutor<Viewer, Entity>?,

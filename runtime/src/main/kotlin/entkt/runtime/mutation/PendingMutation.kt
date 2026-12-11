@@ -16,6 +16,7 @@ import entkt.runtime.result.MutationWriteState
  * Pending describes this object's pre-terminal lifecycle; it does not mean
  * [MutationWriteState.TransactionPending], which describes a write inside an unresolved transaction.
  */
+@MustUseReturnValues
 abstract class PendingMutation<
     Viewer : Any,
     Draft : MutationDraft<Entity>,
@@ -27,6 +28,7 @@ abstract class PendingMutation<
     private var consumed = false
 
     /** Apply additional changes before this mutation is consumed. */
+    @IgnorableReturnValue
     fun configure(block: Draft.() -> Unit): PendingMutation<Viewer, Draft, Entity> {
         throwIfAlreadyConsumed("configure")
         draft.block()

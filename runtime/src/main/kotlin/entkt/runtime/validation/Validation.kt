@@ -37,6 +37,7 @@ class ValidationRuleContext<out Client : EntRuleClient>(
  * [Invalid] results into an `EntValidationException` carried by
  * `MutationResult.Failed`.
  */
+@MustUseReturnValues
 sealed interface ValidationDecision {
     data object Valid : ValidationDecision
     data class Invalid(

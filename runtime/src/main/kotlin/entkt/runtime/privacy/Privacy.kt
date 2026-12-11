@@ -88,6 +88,7 @@ enum class PrivacyOperation {
  * - [Continue] — defer to the next rule in the list.
  * - [Deny] — stop evaluation and reject the operation.
  */
+@MustUseReturnValues
 sealed interface PrivacyDecision {
     data object Allow : PrivacyDecision
     data object Continue : PrivacyDecision

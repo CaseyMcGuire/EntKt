@@ -169,7 +169,7 @@ class WithTransactionIntegrationTest : PostgresTestBase() {
             tx.users.create { name = "Kept"; email = "kept@example.com" }
                 .saveAndLoad(viewerContext).orRollback()
             // Validation failure (missing email), result ignored.
-            tx.users.create { name = "Broken" }.save(viewerContext)
+            val _ = tx.users.create { name = "Broken" }.save(viewerContext)
             "block completed normally"
         }
 
@@ -339,7 +339,7 @@ class WithTransactionIntegrationTest : PostgresTestBase() {
         val client = freshClient()
 
         val result: TransactionResult<String> = client.withTransaction { tx ->
-            tx.users.create { name = "Broken" }.save(viewerContext)
+            val _ = tx.users.create { name = "Broken" }.save(viewerContext)
             "the block value"
         }
 

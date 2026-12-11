@@ -791,7 +791,7 @@ class CreateManyIntegrationTest : PostgresTestBase() {
                         // Deliberately inspect-and-handle the read failure rather
                         // than throwing it. PostgreSQL still marks the transaction
                         // aborted, so the owned boundary confirms rollback.
-                        context.client.users.query {
+                        val _ = context.client.users.query {
                             where(Predicate.Leaf<User>("missing_column", Op.EQ, 1))
                         }.firstOrNull(context.viewerContext)
                         batch.decideEach { PrivacyDecision.Deny("LOAD dependency unavailable") }

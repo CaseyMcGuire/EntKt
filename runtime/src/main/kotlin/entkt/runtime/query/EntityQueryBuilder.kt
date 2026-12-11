@@ -21,6 +21,7 @@ import entkt.runtime.result.ReadCollectionResult
  * instead. Query values may share their owned configuration, but their bound execution host
  * retains its transaction-lifetime and concurrency restrictions.
  */
+@MustUseReturnValues
 abstract class EntityQueryBuilder<
     Viewer : Any,
     Entity : EntEntity<*>,

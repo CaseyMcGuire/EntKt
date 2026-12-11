@@ -80,7 +80,7 @@ class ForUpdateQueryIntegrationTest : PostgresTestBase() {
             escaped = lock
             ids.clear()
             assertNotNull(scope).limit(0)
-            query.limit(0)
+            val _ = query.limit(0)
             assertEquals(listOf("withTransaction"), recording.calls)
             assertEquals(first.id, lock.firstOrNull(testViewerContext).getOrThrow()?.id)
             assertEquals(listOf(first.id), lock.all(testViewerContext).getOrThrow().map { it.id })

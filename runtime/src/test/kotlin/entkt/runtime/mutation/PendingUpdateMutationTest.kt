@@ -120,7 +120,7 @@ class PendingUpdateMutationTest {
             ),
             repository = RecordingRepository(),
         )
-        mutation.save(viewerContext)
+        val _ = mutation.save(viewerContext)
 
         val configureFailure = assertFailsWith<EntMutationAlreadyConsumedException> {
             mutation.configure { title = "too late" }

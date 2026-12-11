@@ -1,4 +1,5 @@
 @file:OptIn(EntktInternal::class)
+@file:MustUseReturnValues
 
 package entkt.query
 

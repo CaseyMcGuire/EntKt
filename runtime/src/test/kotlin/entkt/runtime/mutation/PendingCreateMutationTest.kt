@@ -78,7 +78,7 @@ class PendingCreateMutationTest {
     @Test
     fun `configuration and terminals fail after the mutation is consumed`() {
         val mutation = PendingCreateMutation(Draft("saved"), RecordingRepository())
-        mutation.save(viewerContext)
+        val _ = mutation.save(viewerContext)
 
         val configureFailure = assertFailsWith<EntMutationAlreadyConsumedException> {
             mutation.configure { title = "too late" }
