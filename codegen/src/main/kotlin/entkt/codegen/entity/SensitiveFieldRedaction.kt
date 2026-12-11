@@ -6,27 +6,16 @@ import com.squareup.kotlinpoet.TypeSpec
 import entkt.codegen.apiName
 import entkt.codegen.kotlinpoet.function
 import entkt.codegen.kotlinpoet.statement
-import entkt.codegen.metadata.EdgeFk
 import entkt.runtime.driver.ColumnMetadata
-import entkt.schema.Field
-
-internal fun findSensitivePropertyNames(fields: List<Field>, edgeFks: List<EdgeFk>): Set<String> = buildSet {
-    for (field in fields) {
-        if (field.sensitive) {
-            add(field.apiName)
-        }
-    }
-    for (fk in edgeFks) {
-        if (fk.sensitive) {
-            add(fk.propertyName)
-        }
-    }
-}
+import entkt.schema.EntSchema
 
 internal fun TypeSpec.withRedactedToString(
-    sensitivePropertyNames: Set<String>,
+    schema: EntSchema,
     arrayPropertyNames: Set<String> = emptySet(),
 ): TypeSpec {
+    val sensitivePropertyNames = schema.fields()
+        .filter { it.sensitive }
+        .mapTo(mutableSetOf()) { it.apiName }
     val parameters = primaryConstructor?.parameters.orEmpty()
     if (parameters.none { it.name in sensitivePropertyNames }) {
         return this

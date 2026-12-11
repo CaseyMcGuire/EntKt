@@ -78,7 +78,6 @@ internal class PrivacyGenerator(
         // relationship, not the scalar field declaration.
         val fields = scalarFields(schema)
         val edgeFks = computeEdgeFks(schema)
-        val sensitivePropertyNames = findSensitivePropertyNames(fields, edgeFks)
         // Kotlin's data-class toString displays JVM arrays by content.
         val arrayPropertyNames = fields.filter { it.jsonType?.jvmErasure?.java?.isArray == true }
             .mapTo(mutableSetOf()) { it.apiName }
@@ -97,11 +96,11 @@ internal class PrivacyGenerator(
         return kotlinFile(packageName, "${entityName}Privacy") {
             addType(
                 buildWriteCandidate(candidateClass, entityClass, fields, edgeFks)
-                    .withRedactedToString(sensitivePropertyNames, arrayPropertyNames),
+                    .withRedactedToString(schema, arrayPropertyNames),
             )
             addType(
                 buildUpdatePatch(patchClass, fields, edgeFks)
-                    .withRedactedToString(sensitivePropertyNames),
+                    .withRedactedToString(schema),
             )
 
         // PendingEdgeOps aggregator. One typed

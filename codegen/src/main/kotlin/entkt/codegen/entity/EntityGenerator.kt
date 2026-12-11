@@ -107,7 +107,7 @@ internal class EntityGenerator(
                 addProperties(edgeRefs)
                 addFunction(fromRowFn)
             }
-        }
+        }.withRedactedToString(schema)
 
         val serializerOptIns = if (jsonMapper == JsonMapperIds.KOTLINX) {
             allFields.asSequence()
@@ -125,7 +125,7 @@ internal class EntityGenerator(
                 addMember("%T::class", ENTKT_INTERNAL)
                 serializerOptIns.forEach { addMember("%T::class", it) }
             })
-            addType(typeSpec.withRedactedToString(findSensitivePropertyNames(allFields, edgeFks)))
+            addType(typeSpec)
         }
     }
 
