@@ -312,7 +312,9 @@ It reports:
 - a call on a query, such as `query.limit(10)`, whose new query is dropped;
 - a predicate or ordering written without `where(...)` or `orderBy(...)`;
 - a `Deny(...)` or `Invalid(...)` that a privacy or validation rule builds and
-  does not return.
+  does not return;
+- a `SchemaInspector.validate(...)` or `detectSchemaDrift(...)` whose result is
+  dropped.
 
 It does not report a dropped value from `getOrThrow()` or `orRollback()`. It
 also stays quiet for calls that change their receiver: `configure { ... }` and

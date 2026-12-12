@@ -19,6 +19,7 @@ import entkt.schema.OnUpdate
  * relational shape of a schema graph without requiring a live database
  * or running codegen.
  */
+@MustUseReturnValues
 object SchemaInspector {
 
     /** Validate the schema graph. See [SchemaValidator.validate]. */

@@ -120,7 +120,7 @@ class FlywayMigrationWorkflowTest {
         val dir = createTempDir()
         try {
             val e = assertFailsWith<IllegalArgumentException> {
-                createWorkflow().detectSchemaDrift(listOf(longTable), dir)
+                val _ = createWorkflow().detectSchemaDrift(listOf(longTable), dir)
             }
             assertTrue("truncates" in (e.message ?: ""), "actionable message; was: ${e.message}")
             assertFailsWith<IllegalArgumentException> {

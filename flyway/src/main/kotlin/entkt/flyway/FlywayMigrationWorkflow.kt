@@ -29,6 +29,7 @@ import javax.sql.DataSource
  * introspected and diffed. The container is destroyed when the
  * workflow completes.
  */
+@MustUseReturnValues
 class FlywayMigrationWorkflow(
     private val config: ShadowDockerConfig = ShadowDockerConfig(),
     /**
@@ -73,6 +74,7 @@ class FlywayMigrationWorkflow(
      *   the newly generated file) and asserts no drift remains. If
      *   verification fails, the generated file is deleted.
      */
+    @IgnorableReturnValue
     fun generateNextMigrationFile(
         schemas: List<EntitySchema>,
         migrationsDir: Path,

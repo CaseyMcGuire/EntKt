@@ -306,6 +306,19 @@ class UnusedReturnValueCompileTest {
         assertEquals(emptyList(), findUnusedReturnValueFunctionNames(result))
     }
 
+    @Test
+    fun `a dropped schema validation result is reported`() {
+        val result = compile(
+            """
+            fun validated(schemas: List<entkt.schema.EntSchema>) {
+                entkt.codegen.SchemaInspector.validate(schemas)
+            }
+            """.trimIndent(),
+        )
+
+        assertEquals(listOf("validate"), findUnusedReturnValueFunctionNames(result))
+    }
+
     /** Compiles [declarations] as application code beside the code generated for [Account] and [Session]. */
     private fun compile(declarations: String): JvmCompilationResult {
         val schemas = listOf(Account(), Session())
