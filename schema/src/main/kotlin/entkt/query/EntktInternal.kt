@@ -49,6 +49,11 @@ package entkt.query
  *   constructors): mints the stable contextless readers owned by a generated
  *   client; generated client initialization is the supported construction
  *   path.
+ * - **Interfaces that generated code implements** (the `EntEntity` id
+ *   interfaces, `WriteCandidate`, the mutation drafts, the hook state
+ *   markers, `UpdateRuleInput`, `UpdatePendingEdges`, `EntRuleClient`): the
+ *   runtime takes every implementation to be generated code. Naming one of
+ *   these types is open; implementing it needs the opt-in.
  *
  * If extension code genuinely needs one of these, add
  * `@OptIn(EntktInternal::class)` (or `@file:OptIn`) and own the

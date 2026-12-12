@@ -57,6 +57,8 @@ internal class LifecycleRuleInputGenerator(
         marker: TypeName,
         vararg members: Pair<String, TypeName>,
     ): FileSpec = kotlinFile(packageName, inputClass.simpleName) {
+        // The rule input class implements a marker that requires the opt-in.
+        addAnnotation(entktInternalFileOptIn())
         addType(
             classType(inputClass) {
                 addModifiers(KModifier.DATA)

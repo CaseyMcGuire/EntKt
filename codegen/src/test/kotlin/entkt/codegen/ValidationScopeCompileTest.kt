@@ -23,6 +23,8 @@ class ValidationScopeCompileTest {
             .toCompileTestSources() + SourceFile.kotlin(
             "ValidationInputs.kt",
             """
+            @file:OptIn(entkt.query.EntktInternal::class)
+
             package com.example.ent
 
             import entkt.runtime.rule.EntRuleClient

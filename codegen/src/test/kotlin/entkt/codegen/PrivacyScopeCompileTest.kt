@@ -25,6 +25,8 @@ class PrivacyScopeCompileTest {
         ).toCompileTestSources() + SourceFile.kotlin(
             "PrivacyInputs.kt",
             """
+            @file:OptIn(entkt.query.EntktInternal::class)
+
             package com.example.ent
 
             import entkt.runtime.entity.EntEntity

@@ -1,5 +1,6 @@
 package entkt.runtime.mutation
 
+import entkt.query.EntktInternal
 import entkt.runtime.entity.EntEntity
 
 /**
@@ -10,4 +11,5 @@ import entkt.runtime.entity.EntEntity
  * marker is enough to type it. Compare [DeleteRuleInput], which the runtime reads and which needs no
  * per-entity types.
  */
+@SubclassOptInRequired(EntktInternal::class)
 interface UpdateRuleInput<Entity : EntEntity<*>>

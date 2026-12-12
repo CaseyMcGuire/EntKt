@@ -26,6 +26,7 @@ import entkt.codegen.metadata.resolvedTypeName
 import entkt.codegen.metadata.scalarFields
 import entkt.codegen.metadata.toTypeName
 import entkt.codegen.mutation.RULE_INPUT_KDOC
+import entkt.codegen.mutation.entktInternalFileOptIn
 import entkt.schema.EntSchema
 import entkt.schema.Field
 
@@ -87,6 +88,9 @@ internal class PrivacyGenerator(
         val deleteInput = ClassName(packageName, "${entityName}DeleteRuleInput")
 
         return kotlinFile(packageName, "${entityName}Privacy") {
+            // The write candidate and pending edge classes implement interfaces that require the opt-in.
+            addAnnotation(entktInternalFileOptIn())
+
             addType(
                 buildWriteCandidate(candidateClass, entityClass, fields, edgeFks)
                     .redactSensitiveFieldsInToString(schema),

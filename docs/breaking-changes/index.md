@@ -29,6 +29,18 @@ above it.
 
 ## Unreleased
 
+- **Require an opt-in to implement the interfaces that generated code implements** (`runtime`, `codegen`)
+  Fourteen runtime interfaces now carry
+  `@SubclassOptInRequired(EntktInternal::class)`: `EntEntity.IntId`,
+  `LongId`, `UuidId` and `StringId`, `WriteCandidate`, `UpdatePendingEdges`,
+  `MutationDraft`, `CreateMutationDraft`, `UpdateMutationDraft`,
+  `EntRuleClient`, `BeforeSaveHookState`, `BeforeCreateHookState`,
+  `BeforeUpdateHookState` and `UpdateRuleInput`. Only generated code is
+  meant to implement them, and generated files declare the opt-in. Naming
+  one of these types, as a parameter or a type argument, needs nothing.
+  _Migration:_ code that implemented one of them by hand, such as a test
+  double, adds `@OptIn(EntktInternal::class)`.
+
 - **Report dropped results at compile time** (`schema`, `runtime`, `codegen`, `flyway`)
   EntKt's API is marked for Kotlin's unused return value checker, which is
   on by default in Kotlin 2.5. The compiler now warns about a read, save,
