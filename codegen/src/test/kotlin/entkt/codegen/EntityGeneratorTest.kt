@@ -6,13 +6,9 @@ import entkt.codegen.fixtures.Car
 import entkt.codegen.fixtures.Ticket
 import entkt.codegen.fixtures.User
 import entkt.runtime.entity.EntEntity
-import entkt.schema.Edge
-import entkt.schema.EdgeKind
 import entkt.schema.EntId
 import entkt.schema.EntSchema
 import entkt.schema.FieldType
-import java.util.UUID
-import kotlin.reflect.KClass
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals

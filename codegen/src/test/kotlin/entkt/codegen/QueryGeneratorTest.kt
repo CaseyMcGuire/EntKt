@@ -7,7 +7,6 @@ import entkt.codegen.query.EntityDescriptorGenerator
 import entkt.codegen.query.QueryGenerator
 import entkt.codegen.query.QueryScopeGenerator
 import entkt.schema.EntSchema
-import kotlin.reflect.KClass
 import kotlin.test.Test
 
 class QueryGeneratorTest {

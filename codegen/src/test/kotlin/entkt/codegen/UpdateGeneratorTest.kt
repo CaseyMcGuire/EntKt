@@ -7,7 +7,6 @@ import entkt.codegen.mutation.UpdateGenerator
 import entkt.codegen.client.RepoGenerator
 import entkt.schema.EntId
 import entkt.schema.EntSchema
-import kotlin.reflect.KClass
 import kotlin.test.Test
 
 private class UpdateDefaultEntity : EntSchema("update_default_entities", clientName = "updateDefaultEntities") {

@@ -7,7 +7,6 @@ import entkt.codegen.validation.SchemaValidator
 import entkt.schema.EdgeKind
 import entkt.schema.EntId
 import entkt.schema.EntSchema
-import kotlin.reflect.KClass
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals

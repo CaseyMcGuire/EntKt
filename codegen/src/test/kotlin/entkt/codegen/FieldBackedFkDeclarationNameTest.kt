@@ -7,9 +7,7 @@ import entkt.schema.EntId
 import entkt.schema.EntSchema
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlin.test.fail
 
 /**
  * End-to-end coverage for declaration-name capture's field-backed FK declaration-name

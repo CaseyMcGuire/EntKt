@@ -5,7 +5,6 @@ import entkt.codegen.fixtures.Car
 import entkt.codegen.fixtures.User
 import entkt.schema.EntId
 import entkt.schema.EntSchema
-import kotlin.reflect.KClass
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
