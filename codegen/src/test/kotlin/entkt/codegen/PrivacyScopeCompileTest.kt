@@ -20,8 +20,8 @@ class PrivacyScopeCompileTest {
     private fun generatedSources(): List<SourceFile> {
         val schema = Entity()
         return listOf(
-            PrivacyGenerator("com.example.ent", TEST_VIEWER).generate(schema),
-            ValidationGenerator("com.example.ent").generate(schema),
+            PrivacyGenerator("com.example.ent", TEST_VIEWER).generateFileSpec(schema),
+            ValidationGenerator("com.example.ent").generateFileSpec(schema),
         ).toCompileTestSources() + SourceFile.kotlin(
             "PrivacyInputs.kt",
             """

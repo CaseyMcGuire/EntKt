@@ -147,7 +147,7 @@ internal class CreateGenerator(
     private val packageName: String,
 ) {
 
-    fun generate(schema: EntSchema): FileSpec {
+    fun generateFileSpec(schema: EntSchema): FileSpec {
         val entityName = schema.entityName
         val className = "${entityName}CreateDraft"
         // Backing FK columns are emitted via `edgeFks` so their generated

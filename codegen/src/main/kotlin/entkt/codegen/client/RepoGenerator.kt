@@ -68,7 +68,7 @@ internal class RepoGenerator(
     private val viewer: ClassName,
 ) {
 
-    fun generate(schema: EntSchema): FileSpec {
+    fun generateFileSpec(schema: EntSchema): FileSpec {
         val entityName = schema.entityName
         val className = "${entityName}Repo"
         val entityClass = ClassName(packageName, entityName)

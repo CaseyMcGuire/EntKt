@@ -33,7 +33,7 @@ internal class CreateConverterGenerator(
     private val viewerContext = viewerContextType(viewer)
     private val clientScopeClass = ClassName(packageName, "EntClientScope")
 
-    fun generate(schema: EntSchema): FileSpec {
+    fun generateFileSpec(schema: EntSchema): FileSpec {
         val entityName = schema.entityName
         val className = "${entityName}CreateConverter"
         val createDraftClass = ClassName(packageName, "${entityName}CreateDraft")

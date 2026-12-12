@@ -53,7 +53,7 @@ internal class EntityGenerator(
     private val jsonMapper: String = entkt.runtime.driver.JsonMapperIds.KOTLINX,
 ) {
 
-    fun generate(schema: EntSchema): FileSpec {
+    fun generateFileSpec(schema: EntSchema): FileSpec {
         val entityName = schema.entityName
         val className = entityName
         val idField = buildIdProperty(schema)

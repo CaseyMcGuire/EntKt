@@ -53,7 +53,7 @@ internal class PrivacyGenerator(
     private val viewer: ClassName,
 ) {
 
-    fun generate(schema: EntSchema): FileSpec {
+    fun generateFileSpec(schema: EntSchema): FileSpec {
         val entityName = schema.entityName
         val entityClass = ClassName(packageName, entityName)
         // Privacy rule contexts get the stable read-only client plus the caller's explicit

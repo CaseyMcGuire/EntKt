@@ -35,7 +35,7 @@ internal class MutationGenerator(
     viewer: ClassName,
 ) {
     private val viewerContext = viewerContextType(viewer)
-    fun generate(schema: EntSchema): List<FileSpec> {
+    fun generateFileSpecs(schema: EntSchema): List<FileSpec> {
         val entityName = schema.entityName
         val fields = scalarFields(schema)
         val edgeFks = computeEdgeFks(schema)

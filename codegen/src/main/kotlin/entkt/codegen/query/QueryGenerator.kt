@@ -32,7 +32,7 @@ internal class QueryGenerator(
     private val viewer: ClassName,
     private val surface: QuerySurface = QuerySurface.Full,
 ) {
-    fun generate(schema: EntSchema): FileSpec {
+    fun generateFileSpec(schema: EntSchema): FileSpec {
         val entityName = schema.entityName
         val resolved = resolveQuerySchema(packageName, schema, surface)
         val queryClass = resolved.queryClass

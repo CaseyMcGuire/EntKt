@@ -60,7 +60,7 @@ class CreateGeneratorTest {
         val car = Car()
         EntSchema.resolveEdges(listOf(car, User()))
 
-        val output = generator.generate(car).toString()
+        val output = generator.generateFileSpec(car).toString()
 
         assertTrue(output.contains("class CarCreateDraft"), output)
         assertTrue(output.contains("CreateMutationDraft<Car>"), output)
@@ -75,7 +75,7 @@ class CreateGeneratorTest {
         val car = Car()
         EntSchema.resolveEdges(listOf(car, User()))
 
-        val output = generator.generate(car).toString()
+        val output = generator.generateFileSpec(car).toString()
 
         assertTrue(!output.contains("EntClient"), output)
         assertTrue(!output.contains("MutationExecutor"), output)
@@ -161,7 +161,7 @@ class CreateGeneratorTest {
         val session = Session()
         EntSchema.resolveEdges(listOf(session))
 
-        val draft = generator.generate(session).toString()
+        val draft = generator.generateFileSpec(session).toString()
         val resolver = resolve(session)
 
         assertTrue(draft.contains("class SessionCreateDraft @EntktInternal constructor("), draft)

@@ -48,10 +48,10 @@ class DeclarationNamePathsTest {
         return buildString {
             append(
                 QueryGenerator("com.example.ent", TEST_VIEWER)
-                    .generate(dir),
+                    .generateFileSpec(dir),
             )
             EntityDescriptorGenerator("com.example.ent")
-                .generate(dir)
+                .generateFileSpecs(dir)
                 .forEach(::append)
         }
     }
@@ -81,7 +81,7 @@ class DeclarationNamePathsTest {
     fun `predicate dispatch and edge refs use the relationship name`() {
         val (user, dir) = fixture()
         val entity = EntityGenerator("com.example.ent")
-            .generate(dir)
+            .generateFileSpec(dir)
             .toString().replace("\\s+".toRegex(), " ")
 
         assertTrue(

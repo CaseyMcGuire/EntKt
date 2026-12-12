@@ -29,7 +29,7 @@ class HookStateCopyCompileTest {
         val schemas = listOf(Owner(), record)
         EntSchema.resolveEdges(schemas)
         val generated = MutationGenerator("com.example.ent", TEST_VIEWER)
-            .generate(record)
+            .generateFileSpecs(record)
             .toCompileTestSources()
         val probe = SourceFile.kotlin(
             "HookStateCopyProbe.kt",

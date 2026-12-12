@@ -76,7 +76,7 @@ internal class ClientGenerator(
     private val viewer: ClassName,
 ) {
 
-    fun generate(schemas: List<EntSchema>): List<FileSpec> {
+    fun generateFileSpecs(schemas: List<EntSchema>): List<FileSpec> {
         // Sort schemas so that FK dependencies are registered before
         // dependents — e.g. User before Friendship (which references User).
         val sorted = topologicalSort(schemas)

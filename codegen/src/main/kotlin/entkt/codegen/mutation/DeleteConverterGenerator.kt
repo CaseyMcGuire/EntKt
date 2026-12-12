@@ -20,7 +20,7 @@ private val DELETE_MUTATION_CONVERTER =
 
 /** Map loaded entities to DELETE rule candidates without repository callbacks. */
 internal class DeleteConverterGenerator(private val packageName: String) {
-    fun generate(schema: EntSchema): FileSpec {
+    fun generateFileSpec(schema: EntSchema): FileSpec {
         val entityName = schema.entityName
         val className = "${entityName}DeleteConverter"
         val entityClass = ClassName(packageName, entityName)

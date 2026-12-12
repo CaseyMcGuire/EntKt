@@ -11,7 +11,7 @@ class LifecycleRuleInputGeneratorTest {
 
     @Test
     fun `generates only the update input class and the delete input alias in same-named files`() {
-        val files = generator.generate("User")
+        val files = generator.generateFileSpecs("User")
 
         assertEquals(
             listOf("UserUpdateRuleInput", "UserDeleteRuleInput"),
@@ -24,7 +24,7 @@ class LifecycleRuleInputGeneratorTest {
 
     @Test
     fun `create rules need no generated wrapper`() {
-        assert(generator.generate("User").none { it.name == "UserCreateRuleInput" })
+        assert(generator.generateFileSpecs("User").none { it.name == "UserCreateRuleInput" })
     }
 
     @Test
@@ -54,7 +54,7 @@ class LifecycleRuleInputGeneratorTest {
     }
 
     private fun output(fileName: String): String =
-        generator.generate("User").single { it.name == fileName }.toString()
+        generator.generateFileSpecs("User").single { it.name == fileName }.toString()
 
     private fun constructorOf(output: String, className: String): String {
         val classStart = output.indexOf("data class $className")

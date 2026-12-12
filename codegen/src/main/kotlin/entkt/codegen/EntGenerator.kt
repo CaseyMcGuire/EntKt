@@ -90,36 +90,39 @@ class EntGenerator(
 
     private fun generateEntityFileSpecs(schema: EntSchema): List<FileSpec> {
         return buildList {
-            add(entityGenerator.generate(schema))
-            addAll(mutationGenerator.generate(schema))
-            add(createGenerator.generate(schema))
-            add(createConverterGenerator.generate(schema))
-            add(deleteConverterGenerator.generate(schema))
-            add(updateGenerator.generate(schema))
-            addAll(entityDescriptorGenerator.generate(schema))
-            add(queryGenerator.generate(schema))
-            add(readQueryGenerator.generate(schema))
-            add(queryScopeGenerator.generate(schema))
-            add(repoGenerator.generate(schema))
+            add(entityGenerator.generateFileSpec(schema))
+            addAll(mutationGenerator.generateFileSpecs(schema))
+            add(createGenerator.generateFileSpec(schema))
+            add(createConverterGenerator.generateFileSpec(schema))
+            add(deleteConverterGenerator.generateFileSpec(schema))
+            add(updateGenerator.generateFileSpec(schema))
+            addAll(entityDescriptorGenerator.generateFileSpecs(schema))
+            add(queryGenerator.generateFileSpec(schema))
+            add(readQueryGenerator.generateFileSpec(schema))
+            add(queryScopeGenerator.generateFileSpec(schema))
+            add(repoGenerator.generateFileSpec(schema))
             // A schema with no eligible index gets no index-helper files.
-            indexHelperGenerator.generate(schema)?.let { add(it) }
-            readIndexHelperGenerator.generate(schema)?.let { add(it) }
-            add(privacyGenerator.generate(schema))
-            add(validationGenerator.generate(schema))
-            addAll(lifecycleRuleInputGenerator.generate(schema.entityName))
+            indexHelperGenerator.generateFileSpec(schema)?.let { add(it) }
+            readIndexHelperGenerator.generateFileSpec(schema)?.let { add(it) }
+            add(privacyGenerator.generateFileSpec(schema))
+            add(validationGenerator.generateFileSpec(schema))
+            addAll(lifecycleRuleInputGenerator.generateFileSpecs(schema.entityName))
         }
     }
 
     private fun generateClientFileSpecs(schemas: List<EntSchema>): List<FileSpec> {
-        val readFileSpecs = listOf(readRuntimeGenerator.generate(schemas), readClientGenerator.generate(schemas))
-        return readFileSpecs + clientGenerator.generate(schemas)
+        val readFileSpecs = listOf(
+            readRuntimeGenerator.generateFileSpec(schemas),
+            readClientGenerator.generateFileSpec(schemas),
+        )
+        return readFileSpecs + clientGenerator.generateFileSpecs(schemas)
     }
 
     private fun generateExplorerFileSpecs(schemas: List<EntSchema>): List<FileSpec> {
         if (!generateEntExplorer) {
             return emptyList()
         }
-        return entExplorerGenerator.generate(schemas)
+        return entExplorerGenerator.generateFileSpecs(schemas)
     }
 
     /**

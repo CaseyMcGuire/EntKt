@@ -27,7 +27,7 @@ class NamedIndexHelperGeneratorTest {
 
     private fun output(schema: EntSchema): String {
         EntSchema.resolveEdges(listOf(schema))
-        return IndexHelperGenerator("com.example.ent", TEST_VIEWER).generate(schema)!!.toString()
+        return IndexHelperGenerator("com.example.ent", TEST_VIEWER).generateFileSpec(schema)!!.toString()
             .replace("\\s+".toRegex(), " ")
     }
 
@@ -38,7 +38,7 @@ class NamedIndexHelperGeneratorTest {
         EntSchema.resolveEdges(listOf(problem, testCase))
         for (surface in QuerySurface.entries) {
             val out = IndexHelperGenerator("com.example.ent", TEST_VIEWER, surface)
-                .generate(testCase)!!.toString().replace("\\s+".toRegex(), " ")
+                .generateFileSpec(testCase)!!.toString().replace("\\s+".toRegex(), " ")
             assertContains(out, "fun byProblemAndPosition(problemId: Long, position: Int): ProblemIdPosition")
             assertContains(out, "= this.problemId(problemId).position(position)")
             assertContains(out, "fun byProblemAndLabel(problemId: Long, label: String): ProblemIdLabel")
@@ -84,7 +84,7 @@ class NamedIndexHelperGeneratorTest {
         val problem = Problem()
         EntSchema.resolveEdges(listOf(record, problem))
         val out = IndexHelperGenerator("com.example.ent", TEST_VIEWER)
-            .generate(record)!!.toString()
+            .generateFileSpec(record)!!.toString()
         assertContains(out, "fun byWriter(writer: Long): Writer")
         assertContains(out, "= this.writer(writer)")
     }

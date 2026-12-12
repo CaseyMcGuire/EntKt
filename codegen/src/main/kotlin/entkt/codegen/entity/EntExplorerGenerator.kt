@@ -63,7 +63,7 @@ internal class EntExplorerGenerator(
 ) {
     private val viewerContext = viewerContextType(viewer)
 
-    fun generate(schemas: List<EntSchema>): List<FileSpec> {
+    fun generateFileSpecs(schemas: List<EntSchema>): List<FileSpec> {
         val files = schemas.map { generateAdapter(it) }
         return files + generateRegistry(schemas)
     }

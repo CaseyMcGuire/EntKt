@@ -13,7 +13,7 @@ import entkt.schema.EntSchema
 internal class EntityDescriptorGenerator(
     private val packageName: String,
 ) {
-    fun generate(schema: EntSchema): List<FileSpec> {
+    fun generateFileSpecs(schema: EntSchema): List<FileSpec> {
         val entityName = schema.entityName
         val resolved = resolveQuerySchema(packageName, schema)
         return buildList {

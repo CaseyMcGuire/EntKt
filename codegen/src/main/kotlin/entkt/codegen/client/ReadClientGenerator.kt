@@ -76,7 +76,7 @@ internal class ReadClientGenerator(
 ) {
     private val viewerContext = viewerContextType(viewer)
 
-    fun generate(schemas: List<EntSchema>): FileSpec {
+    fun generateFileSpec(schemas: List<EntSchema>): FileSpec {
         // Same accessor/parameter order as EntClient's repo properties and
         // ReadOnlyEntClientImpl's positional host arguments.
         val sorted = topologicalSort(schemas)

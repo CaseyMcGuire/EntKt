@@ -18,7 +18,7 @@ import entkt.schema.EntSchema
 
 /** Generates only the schema-specific configuration surface, never query execution. */
 internal class QueryScopeGenerator(private val packageName: String) {
-    fun generate(schema: EntSchema): FileSpec {
+    fun generateFileSpec(schema: EntSchema): FileSpec {
         val entityName = schema.entityName
         val resolved = resolveQuerySchema(packageName, schema)
         val scopeClass = ClassName(packageName, "${entityName}QueryScope")

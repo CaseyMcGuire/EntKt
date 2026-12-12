@@ -356,7 +356,7 @@ internal class IndexHelperGenerator(
     private val surface: QuerySurface = QuerySurface.Full,
 ) {
     private val viewerContext = viewerContextType(viewer)
-    fun generate(schema: EntSchema): FileSpec? {
+    fun generateFileSpec(schema: EntSchema): FileSpec? {
         val entityName = schema.entityName
         val root = indexHelperTree(schema) ?: return null
         val namedIndexes = eligibleResolvedIndexes(schema).filter { it.declarationName != null }

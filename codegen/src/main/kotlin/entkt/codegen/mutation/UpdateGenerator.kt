@@ -62,7 +62,7 @@ internal class UpdateGenerator(
 ) {
     private val viewerContext = viewerContextType(viewer)
 
-    fun generate(schema: EntSchema): FileSpec {
+    fun generateFileSpec(schema: EntSchema): FileSpec {
         val entityName = schema.entityName
         val className = "${entityName}UpdateDraft"
         // Backing FK columns are emitted via `edgeFks` so they pick up

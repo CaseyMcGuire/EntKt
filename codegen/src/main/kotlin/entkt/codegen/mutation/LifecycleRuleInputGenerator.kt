@@ -28,7 +28,7 @@ internal const val RULE_INPUT_KDOC =
 internal class LifecycleRuleInputGenerator(
     private val packageName: String,
 ) {
-    fun generate(entityName: String): List<FileSpec> {
+    fun generateFileSpecs(entityName: String): List<FileSpec> {
         val entity = ClassName(packageName, entityName)
         val candidate = ClassName(packageName, "${entityName}WriteCandidate")
         val patch = ClassName(packageName, "${entityName}UpdatePatch")

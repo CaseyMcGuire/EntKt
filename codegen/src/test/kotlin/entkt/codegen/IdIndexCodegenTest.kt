@@ -71,7 +71,7 @@ class IdIndexCodegenTest {
         EntSchema.resolveEdges(listOf(chat, message))
 
         val output = EntityGenerator("com.example.ent")
-            .generate(message)
+            .generateFileSpec(message)
             .toString()
 
         assertContains(output, "IndexMetadata(columnNames = listOf(\"chat_id\", \"id\")")
@@ -84,7 +84,7 @@ class IdIndexCodegenTest {
         EntSchema.resolveEdges(listOf(chat, message))
 
         val output = IndexHelperGenerator("com.example.ent", TEST_VIEWER)
-            .generate(message)!!
+            .generateFileSpec(message)!!
             .toString()
             .replace("\\s+".toRegex(), " ")
 
@@ -100,7 +100,7 @@ class IdIndexCodegenTest {
         EntSchema.resolveEdges(listOf(token))
 
         val output = IndexHelperGenerator("com.example.ent", TEST_VIEWER)
-            .generate(token)!!
+            .generateFileSpec(token)!!
             .toString()
             .replace("\\s+".toRegex(), " ")
 
