@@ -29,6 +29,16 @@ above it.
 
 ## Unreleased
 
+- **Move `collectSchemas` and `buildEntitySchemas` onto classes** (`codegen`)
+  The two top-level functions are gone.
+  `SchemaCollector(classpath).collectSchemas()` replaces
+  `collectSchemas(classpath)`, and
+  `EntitySchemaBuilder.buildEntitySchemas(schemas)` replaces
+  `buildEntitySchemas(schemas)`. Results, exceptions and error text are
+  unchanged.
+  _Migration:_ change the calls, and import `entkt.codegen.SchemaCollector`
+  and `entkt.codegen.EntitySchemaBuilder` instead of the two functions.
+
 - **Require an opt-in to implement the interfaces that generated code implements** (`runtime`, `codegen`)
   Fourteen runtime interfaces now carry
   `@SubclassOptInRequired(EntktInternal::class)`: `EntEntity.IntId`,

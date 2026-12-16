@@ -1,9 +1,9 @@
 package entkt.flyway
 
+import entkt.codegen.EntitySchemaBuilder
 import entkt.codegen.SchemaCollectionException
+import entkt.codegen.SchemaCollector
 import entkt.codegen.SchemaInspector
-import entkt.codegen.buildEntitySchemas
-import entkt.codegen.collectSchemas
 import entkt.codegen.validation.SchemaValidationResult
 import entkt.migrations.ManualMigrationRequiredException
 import entkt.migrations.ManualMode
@@ -91,7 +91,7 @@ private fun runFlywayCommand(args: Array<String>) {
     val classpath = System.getProperty("java.class.path")
         .split(File.pathSeparator)
         .map { File(it) }
-    val schemas = collectSchemas(classpath)
+    val schemas = SchemaCollector(classpath).collectSchemas()
     if (schemas.isEmpty()) {
         throw FlywayCommandFailure("No EntSchema classes found on the classpath")
     }
@@ -105,7 +105,7 @@ private fun runFlywayCommand(args: Array<String>) {
         throw FlywayCommandFailure(messageLines.joinToString("\n"))
     }
 
-    val entitySchemas = buildEntitySchemas(schemas)
+    val entitySchemas = EntitySchemaBuilder.buildEntitySchemas(schemas)
     val excludedTableNames = parseExcludedTableNames(options)
     val workflow = FlywayMigrationWorkflow(shadowDockerConfig, excludedTableNames)
     val description = options["description"] ?: "migration"

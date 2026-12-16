@@ -31,7 +31,7 @@ class SchemaCommentTest {
     @Test
     fun `direct schema metadata preserves absent blank and multiline comments`() {
         for (value in listOf(null, "", " \n\t", comment)) {
-            val schema = buildEntitySchemas(listOf(Commented(value))).single()
+            val schema = EntitySchemaBuilder.buildEntitySchemas(listOf(Commented(value))).single()
 
             assertEquals(value, schema.comment)
             assertEquals("Display name.", schema.columns.single { it.name == "name" }.comment)
@@ -44,7 +44,7 @@ class SchemaCommentTest {
         val generated = EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generateFileSpecs(inputs)
         val entity = generated.single { it.name == "Uncommented" }.toString()
 
-        assertNull(buildEntitySchemas(inputs).single().comment)
+        assertNull(EntitySchemaBuilder.buildEntitySchemas(inputs).single().comment)
         assertFalse("comment =" in entity, entity)
     }
 
@@ -69,7 +69,7 @@ class SchemaCommentTest {
 
         assertEquals(KotlinCompilation.ExitCode.OK, result.exitCode, result.messages)
         assertEquals(
-            buildEntitySchemas(inputs),
+            EntitySchemaBuilder.buildEntitySchemas(inputs),
             result.classLoader.loadClass("com.example.app.SchemaCommentProbeKt").getMethod("schemas").invoke(null),
         )
     }

@@ -1,6 +1,6 @@
 package entkt.postgres.vector
 
-import entkt.codegen.buildEntitySchemas
+import entkt.codegen.EntitySchemaBuilder
 import entkt.migrations.NormalizedSchema
 import entkt.migrations.SchemaDiffer
 import entkt.postgres.PostgresDriver
@@ -59,7 +59,7 @@ class PgVectorIntrospectRoundTripTest {
 
     private fun desiredSchema(vararg schemas: EntSchema): NormalizedSchema =
         NormalizedSchema.fromEntitySchemas(
-            buildEntitySchemas(schemas.toList()),
+            EntitySchemaBuilder.buildEntitySchemas(schemas.toList()),
             typeMapper,
         )
 
@@ -74,7 +74,7 @@ class PgVectorIntrospectRoundTripTest {
                 st.execute("DROP TABLE IF EXISTS \"rt_ivf\"")
             }
         }
-        val runtimeSchemas = buildEntitySchemas(
+        val runtimeSchemas = EntitySchemaBuilder.buildEntitySchemas(
             listOf(RtArticle(), RtIvf()),
         )
         val driver = PostgresDriver(dataSource, autoDdl = true)

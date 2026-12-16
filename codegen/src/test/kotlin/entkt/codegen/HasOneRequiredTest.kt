@@ -73,7 +73,7 @@ class HasOneRequiredTest {
 
     @Test
     fun `migration metadata adds constraints without adding owner columns`() {
-        val schemas = buildEntitySchemas(inputs())
+        val schemas = EntitySchemaBuilder.buildEntitySchemas(inputs())
         val owner = schemas.single { it.tableName == "owners" }
         assertEquals(listOf("id"), owner.columns.map { it.name })
         assertEquals(expected, owner.requiredOneConstraints)
@@ -113,7 +113,7 @@ class HasOneRequiredTest {
     @Test
     fun `required hasOne cannot silently omit a missing inverse`() {
         val error = assertFailsWith<IllegalStateException> {
-            buildEntitySchemas(listOf(MissingInverse(), UnlinkedProfile()))
+            EntitySchemaBuilder.buildEntitySchemas(listOf(MissingInverse(), UnlinkedProfile()))
         }
         assertContains(error.message!!, "no belongsTo edge on 'UnlinkedProfile' names it as its inverse")
     }
@@ -131,7 +131,7 @@ class HasOneRequiredTest {
     @Test
     fun `required hasOne still requires a unique inverse FK`() {
         val error = assertFailsWith<IllegalStateException> {
-            buildEntitySchemas(listOf(NonUniqueOwner(), NonUniqueProfile()))
+            EntitySchemaBuilder.buildEntitySchemas(listOf(NonUniqueOwner(), NonUniqueProfile()))
         }
         assertContains(error.message!!, "must have .uniqueIndex()")
     }

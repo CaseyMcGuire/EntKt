@@ -62,7 +62,7 @@ fun main(args: Array<String>) {
         .split(File.pathSeparator)
         .map { File(it) }
     val schemas = try {
-        collectSchemas(classpath)
+        SchemaCollector(classpath).collectSchemas()
     } catch (e: Exception) {
         System.err.println("Schema collection failed:")
         System.err.println("  - ${e.message ?: e}")

@@ -1,6 +1,6 @@
 package entkt.postgres
 
-import entkt.codegen.buildEntitySchemas
+import entkt.codegen.EntitySchemaBuilder
 import entkt.query.Column
 import entkt.query.NullableColumn
 import entkt.query.isNull
@@ -25,7 +25,7 @@ class BytesPostgresDriverTest {
                 statement.execute("DROP TABLE IF EXISTS binary_value_records")
             }
         }
-        val schema = buildEntitySchemas(listOf(BinaryValueRecord())).single()
+        val schema = EntitySchemaBuilder.buildEntitySchemas(listOf(BinaryValueRecord())).single()
         return PostgresDriver(dataSource, autoDdl = true).apply { register(schema) }
     }
 

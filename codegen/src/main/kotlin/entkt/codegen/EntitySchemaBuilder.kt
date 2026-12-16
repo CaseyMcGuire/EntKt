@@ -15,143 +15,6 @@ import entkt.runtime.driver.IdStrategy
 import entkt.runtime.driver.IndexMetadata
 import entkt.schema.Edge
 import entkt.schema.EntSchema
-import java.io.File
-import java.net.URLClassLoader
-import java.util.jar.JarFile
-import kotlin.reflect.full.createInstance
-
-/**
- * Scan the given classpath entries for [EntSchema] subclasses and
- * instantiate them, but do **not** validate them or resolve their edges.
- * Pass the returned schemas to [SchemaInspector.validate],
- * [EntGenerator.generateFileSpecs] or [buildEntitySchemas], which do both,
- * before accessing edges.
- *
- * @throws SchemaCollectionException when the classpath cannot be scanned
- *   or a schema class cannot be instantiated
- */
-fun collectSchemas(classpath: Iterable<File>): List<EntSchema> {
-    try {
-        return instantiateSchemasOnClasspath(classpath)
-    } catch (e: Exception) {
-        throw SchemaCollectionException(e.message ?: e.toString(), e)
-    }
-}
-
-private fun instantiateSchemasOnClasspath(classpath: Iterable<File>): List<EntSchema> {
-    val classLoader = URLClassLoader(
-        classpath.map { it.toURI().toURL() }.toTypedArray(),
-        EntSchema::class.java.classLoader,
-    )
-    val schemas = mutableListOf<EntSchema>()
-    val loadFailures = mutableListOf<String>()
-    val schemaFailures = mutableListOf<String>()
-    for (file in classpath) {
-        when {
-            file.isDirectory -> scanDirectory(file, file, classLoader, schemas, loadFailures, schemaFailures)
-            file.isFile && file.extension == "jar" -> scanJar(file, classLoader, schemas, loadFailures, schemaFailures)
-        }
-    }
-    // Concrete EntSchema subclasses that couldn't be instantiated are always
-    // fatal — silently dropping them would remove entities from codegen output.
-    if (schemaFailures.isNotEmpty()) {
-        val detail = schemaFailures.joinToString("\n  - ", prefix = "\n  - ")
-        error("Found EntSchema classes that could not be loaded:$detail")
-    }
-    // Generic class-loading failures are only reported when no schemas were
-    // found at all — they may include the user's schemas behind a missing dep.
-    if (schemas.isEmpty() && loadFailures.isNotEmpty()) {
-        val detail = loadFailures.joinToString("\n  - ", prefix = "\n  - ")
-        error(
-            "No EntSchema classes found. The following classes failed to load " +
-                "(missing dependency?) and may include your schemas:$detail",
-        )
-    }
-    // Sort by schema name so output is deterministic regardless of
-    // classpath scan order (directory walk, JAR entry order).
-    return schemas.sortedBy { it.entityName }
-}
-
-private fun scanDirectory(
-    root: File,
-    dir: File,
-    classLoader: ClassLoader,
-    out: MutableList<EntSchema>,
-    loadFailures: MutableList<String>,
-    schemaFailures: MutableList<String>,
-) {
-    dir.listFiles()?.forEach { file ->
-        if (file.isDirectory) {
-            scanDirectory(root, file, classLoader, out, loadFailures, schemaFailures)
-        } else if (file.extension == "class") {
-            val className = file.relativeTo(root).path
-                .removeSuffix(".class")
-                .replace(File.separatorChar, '.')
-            tryLoadSchema(classLoader, className, loadFailures, schemaFailures)?.let { out.add(it) }
-        }
-    }
-}
-
-private fun scanJar(
-    jar: File,
-    classLoader: ClassLoader,
-    out: MutableList<EntSchema>,
-    loadFailures: MutableList<String>,
-    schemaFailures: MutableList<String>,
-) {
-    JarFile(jar).use { jf ->
-        for (entry in jf.entries()) {
-            if (entry.isDirectory) continue
-            val name = entry.name
-            if (!name.endsWith(".class")) continue
-            if ("META-INF/" in name) continue
-            val className = name.removeSuffix(".class").replace('/', '.')
-            tryLoadSchema(classLoader, className, loadFailures, schemaFailures)?.let { out.add(it) }
-        }
-    }
-}
-
-private fun tryLoadSchema(
-    classLoader: ClassLoader,
-    className: String,
-    loadFailures: MutableList<String>,
-    schemaFailures: MutableList<String>,
-): EntSchema? {
-    val clazz = try {
-        classLoader.loadClass(className)
-    } catch (_: ClassNotFoundException) {
-        return null
-    } catch (e: LinkageError) {
-        loadFailures.add("$className: ${e.message}")
-        return null
-    }
-    if (!EntSchema::class.java.isAssignableFrom(clazz)) return null
-    // Skip abstract base classes — they can't be instantiated and are intentionally not schemas
-    if (java.lang.reflect.Modifier.isAbstract(clazz.modifiers)) return null
-    // Skip anonymous, local, synthetic, and non-static inner classes —
-    // only named top-level or static-nested classes are schemas
-    if (clazz.isAnonymousClass || clazz.isLocalClass || clazz.isSynthetic) return null
-    if (clazz.isMemberClass && !java.lang.reflect.Modifier.isStatic(clazz.modifiers)) return null
-    if (clazz.simpleName.isNullOrEmpty()) return null
-    // Concrete EntSchema subclass failures are always fatal — silently
-    // dropping a schema would remove entities from codegen output.
-    if (clazz.kotlin.objectInstance != null) {
-        schemaFailures.add("${clazz.simpleName}: object singleton (EntSchema must be a class, not an object)")
-        return null
-    }
-    val instance = try {
-        clazz.kotlin.createInstance() as? EntSchema ?: return null
-    } catch (e: IllegalArgumentException) {
-        // createInstance() throws IllegalArgumentException when there is no
-        // callable no-arg or all-defaults constructor.
-        schemaFailures.add("${clazz.simpleName}: no no-arg or all-defaults constructor")
-        return null
-    } catch (e: Exception) {
-        schemaFailures.add("${clazz.simpleName}: construction failed: ${e.cause?.message ?: e.message}")
-        return null
-    }
-    return instance
-}
 
 /**
  * Builds [EntitySchema] objects directly from [EntSchema] definitions,
@@ -161,81 +24,88 @@ private fun tryLoadSchema(
  * This is used by the Flyway migration workflow so it can compute
  * schema diffs without needing the compiled generated code.
  */
-fun buildEntitySchemas(schemas: List<EntSchema>): List<EntitySchema> {
-    SchemaValidator.validateOrThrow(schemas)
-    return schemas.map { schema ->
-        buildEntitySchema(schema)
+object EntitySchemaBuilder {
+    /** Validates [schemas], then builds the [EntitySchema] of each one. */
+    fun buildEntitySchemas(schemas: List<EntSchema>): List<EntitySchema> {
+        SchemaValidator.validateOrThrow(schemas)
+        return schemas.map { schema ->
+            buildEntitySchema(schema)
+        }
     }
-}
 
-internal fun buildEntitySchema(schema: EntSchema): EntitySchema {
-    val table = schema.tableName
-    val columns = columnMetadataFor(schema)
-    val schemaIndexes = schema.indexes()
+    internal fun buildEntitySchema(schema: EntSchema): EntitySchema {
+        val table = schema.tableName
+        val columns = columnMetadataFor(schema)
+        val schemaIndexes = schema.indexes()
 
-    return EntitySchema(
-        tableName = table,
-        idColumnName = "id",
-        idStrategy = IdStrategy.valueOf(idStrategyName(schema)),
-        columns = columns.map { col ->
-            ColumnMetadata(
-                name = col.name,
-                fieldType = col.type,
-                isNullable = col.nullable,
-                isPrimaryKey = col.primaryKey,
-                hasUniqueIndex = col.unique,
-                foreignKey = col.references?.let { (t, c) -> ForeignKeyRef(t, c, col.onDelete, col.onUpdate, col.constraintName) },
-                comment = col.comment,
-                isSensitive = col.sensitive,
-                defaultValue = col.default,
-                storage = col.storage,
-            )
-        },
-        edgeNameToEdgeMetadata = buildEdgeMap(schema),
-        requiredOneConstraints = requiredOneConstraintsFor(schema),
-        indexes = schemaIndexes.map { idx ->
-            IndexMetadata(
-                columnNames = idx.fields,
-                isUnique = idx.unique,
-                name = idx.name,
-                whereClause = idx.where,
-                accessMethod = idx.using,
-                operatorClasses = idx.opclasses,
-                storageParameterNameToValue = idx.with,
-            )
-        },
-        comment = schema.comment,
-    )
-}
-
-private fun buildEdgeMap(schema: EntSchema): Map<String, EdgeMetadata> {
-    val map = mutableMapOf<String, EdgeMetadata>()
-    for (edge in schema.edges()) {
-        val join = if (edge.kind is entkt.schema.EdgeKind.ManyToMany) {
-            resolveM2MEdgeJoin(edge)
-        } else {
-            resolveEdgeJoin(edge, schema)
-        } ?: continue
-        map[edge.name] = buildEdgeMetadata(edge, join)
+        return EntitySchema(
+            tableName = table,
+            idColumnName = "id",
+            idStrategy = IdStrategy.valueOf(idStrategyName(schema)),
+            columns = columns.map { col ->
+                ColumnMetadata(
+                    name = col.name,
+                    fieldType = col.type,
+                    isNullable = col.nullable,
+                    isPrimaryKey = col.primaryKey,
+                    hasUniqueIndex = col.unique,
+                    foreignKey = col.references?.let { (t, c) -> ForeignKeyRef(t, c, col.onDelete, col.onUpdate, col.constraintName) },
+                    comment = col.comment,
+                    isSensitive = col.sensitive,
+                    defaultValue = col.default,
+                    storage = col.storage,
+                )
+            },
+            edgeNameToEdgeMetadata = buildEdgeMap(schema),
+            requiredOneConstraints = requiredOneConstraintsFor(schema),
+            indexes = schemaIndexes.map { idx ->
+                IndexMetadata(
+                    columnNames = idx.fields,
+                    isUnique = idx.unique,
+                    name = idx.name,
+                    whereClause = idx.where,
+                    accessMethod = idx.using,
+                    operatorClasses = idx.opclasses,
+                    storageParameterNameToValue = idx.with,
+                )
+            },
+            comment = schema.comment,
+        )
     }
-    return map
-}
 
-private fun buildEdgeMetadata(edge: Edge, join: EdgeJoin): EdgeMetadata = when (join) {
-    is EdgeJoin.Direct -> EdgeMetadata.Direct(
-        targetTableName = edge.target.tableName,
-        sourceColumnName = join.sourceColumn,
-        targetColumnName = join.targetColumn,
-        comment = edge.comment,
-    )
+    /**
+     * Maps each edge name to how that edge joins its target. A `hasMany` or `hasOne`
+     * that no single `belongsTo` names has no join and is left out; validation reports it.
+     */
+    private fun buildEdgeMap(schema: EntSchema): Map<String, EdgeMetadata> {
+        val map = mutableMapOf<String, EdgeMetadata>()
+        for (edge in schema.edges()) {
+            val join = if (edge.kind is entkt.schema.EdgeKind.ManyToMany) {
+                resolveM2MEdgeJoin(edge)
+            } else {
+                resolveEdgeJoin(edge, schema)
+            } ?: continue
+            map[edge.name] = buildEdgeMetadata(edge, join)
+        }
+        return map
+    }
 
-    is EdgeJoin.Junction -> EdgeMetadata.Junction(
-        targetTableName = edge.target.tableName,
-        sourceColumnName = join.sourceColumn,
-        targetColumnName = join.targetColumn,
-        junctionTableName = join.junctionTable,
-        junctionSourceColumnName = join.junctionSourceColumn,
-        junctionTargetColumnName = join.junctionTargetColumn,
-        comment = edge.comment,
-    )
+    private fun buildEdgeMetadata(edge: Edge, join: EdgeJoin): EdgeMetadata = when (join) {
+        is EdgeJoin.Direct -> EdgeMetadata.Direct(
+            targetTableName = edge.target.tableName,
+            sourceColumnName = join.sourceColumn,
+            targetColumnName = join.targetColumn,
+            comment = edge.comment,
+        )
+
+        is EdgeJoin.Junction -> EdgeMetadata.Junction(
+            targetTableName = edge.target.tableName,
+            sourceColumnName = join.sourceColumn,
+            targetColumnName = join.targetColumn,
+            junctionTableName = join.junctionTable,
+            junctionSourceColumnName = join.junctionSourceColumn,
+            junctionTargetColumnName = join.junctionTargetColumn,
+            comment = edge.comment,
+        )
+    }
 }

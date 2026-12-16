@@ -1,6 +1,6 @@
 package entkt.postgres
 
-import entkt.codegen.buildEntitySchemas
+import entkt.codegen.EntitySchemaBuilder
 import entkt.migrations.NormalizedSchema
 import entkt.migrations.SchemaDiffer
 import entkt.runtime.driver.EntitySchema
@@ -43,7 +43,7 @@ class PostgresIdIndexTest {
     fun dropTables() = exec("DROP TABLE IF EXISTS idindex_messages, idindex_chats CASCADE")
 
     private fun entitySchemas(): List<EntitySchema> =
-        buildEntitySchemas(listOf(IdIndexChat(), IdIndexMessage()))
+        EntitySchemaBuilder.buildEntitySchemas(listOf(IdIndexChat(), IdIndexMessage()))
 
     private fun assertNoDriftAgainstLiveDatabase() {
         val desired = NormalizedSchema.fromEntitySchemas(entitySchemas(), PostgresTypeMapper())

@@ -42,7 +42,7 @@ data class ColumnMetadata(
      * defaults at runtime (the generated `create()` bakes them in from
      * `Field.default` directly), so the generated `SCHEMA` literal leaves
      * this null. The migration builder
-     * (`entkt.codegen.buildEntitySchemas`) populates it so
+     * (`entkt.codegen.EntitySchemaBuilder.buildEntitySchemas`) populates it so
      * `NormalizedSchema.fromEntitySchemas` can emit `DEFAULT` clauses.
      */
     val defaultValue: Any? = null,

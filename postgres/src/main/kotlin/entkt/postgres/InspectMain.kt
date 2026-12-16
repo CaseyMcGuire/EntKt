@@ -1,9 +1,9 @@
 package entkt.postgres
 
+import entkt.codegen.EntitySchemaBuilder
 import entkt.codegen.ExplainedSchemaGraph
+import entkt.codegen.SchemaCollector
 import entkt.codegen.SchemaInspector
-import entkt.codegen.buildEntitySchemas
-import entkt.codegen.collectSchemas
 import entkt.codegen.validation.SchemaValidationResult
 import entkt.migrations.MigrationOp
 import entkt.migrations.NormalizedSchema
@@ -33,7 +33,7 @@ fun main(args: Array<String>) {
         .split(File.pathSeparator)
         .map { File(it) }
     val schemas = try {
-        collectSchemas(classpath)
+        SchemaCollector(classpath).collectSchemas()
     } catch (e: Exception) {
         System.err.println("Schema collection failed:")
         System.err.println("  - ${e.message ?: e}")
@@ -103,7 +103,7 @@ private fun renderSql(graph: ExplainedSchemaGraph, schemas: List<EntSchema>, fil
         println()
     }
     val matchingTables = graph.schemas.map { it.tableName }.toSet()
-    val entitySchemas = buildEntitySchemas(schemas)
+    val entitySchemas = EntitySchemaBuilder.buildEntitySchemas(schemas)
     val typeMapper = PostgresTypeMapper()
     val renderer = PostgresSqlRenderer(typeMapper)
     val normalized = NormalizedSchema.fromEntitySchemas(entitySchemas, typeMapper)

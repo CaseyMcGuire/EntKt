@@ -1,6 +1,6 @@
 package entkt.postgres.vector
 
-import entkt.codegen.buildEntitySchemas
+import entkt.codegen.EntitySchemaBuilder
 import entkt.migrations.MigrationOp
 import entkt.migrations.NormalizedSchema
 import entkt.migrations.SchemaDiffer
@@ -33,7 +33,7 @@ class PgVectorDdlTest {
 
     private fun normalized(vararg schemas: EntSchema): NormalizedSchema =
         NormalizedSchema.fromEntitySchemas(
-            buildEntitySchemas(schemas.toList()),
+            EntitySchemaBuilder.buildEntitySchemas(schemas.toList()),
             typeMapper,
         )
 

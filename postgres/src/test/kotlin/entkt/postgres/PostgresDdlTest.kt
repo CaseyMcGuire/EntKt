@@ -1,6 +1,6 @@
 package entkt.postgres
 
-import entkt.codegen.buildEntitySchemas
+import entkt.codegen.EntitySchemaBuilder
 import entkt.migrations.MigrationOp
 import entkt.migrations.NormalizedColumn
 import entkt.migrations.NormalizedSchema
@@ -109,7 +109,7 @@ class PostgresDdlTest {
 
     /** Build EntitySchemas from EntSchema declarations, normalize, and render all DDL. */
     private fun renderDdl(vararg schemas: EntSchema): List<String> {
-        val entitySchemas = buildEntitySchemas(schemas.toList())
+        val entitySchemas = EntitySchemaBuilder.buildEntitySchemas(schemas.toList())
         val normalized = NormalizedSchema.fromEntitySchemas(entitySchemas, typeMapper)
         return entitySchemas.flatMap { es ->
             val table = normalized.tables[es.tableName]!!
