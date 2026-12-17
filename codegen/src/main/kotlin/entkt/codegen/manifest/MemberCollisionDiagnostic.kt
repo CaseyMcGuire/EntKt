@@ -74,7 +74,7 @@ private fun kindDescriptor(kind: GeneratedMemberKind): String = when (kind) {
 /**
  * Heuristic: a source is "framework-owned" if its phrasing starts
  * with `fixed` or `data-class synthesized`. Keep this aligned with
- * how `BuildMemberManifest.kt` phrases each fixed-member source —
+ * how [GeneratedMemberManifestBuilder] phrases each fixed-member source —
  * if the source-phrase convention changes there, update both
  * places at once.
  */

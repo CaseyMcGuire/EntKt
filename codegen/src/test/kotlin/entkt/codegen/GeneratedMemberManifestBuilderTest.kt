@@ -1,7 +1,7 @@
 package entkt.codegen
 
-import entkt.codegen.manifest.buildMemberManifest
 import entkt.codegen.manifest.GeneratedMemberKind
+import entkt.codegen.manifest.GeneratedMemberManifestBuilder
 import entkt.schema.EntId
 import entkt.schema.EntSchema
 import kotlin.test.Test
@@ -16,7 +16,7 @@ import kotlin.test.assertTrue
  * update / create-view / update-view). The end-to-end collision
  * detection over real schemas lands in.
  */
-class BuildMemberManifestTest {
+class GeneratedMemberManifestBuilderTest {
 
     /** Minimal schema with one mutable scalar field. */
     private class Notebook : EntSchema("notebooks", clientName = "notebooks") {
@@ -42,8 +42,8 @@ class BuildMemberManifestTest {
         val schema = Notebook()
         EntSchema.resolveEdges(listOf(schema))
 
-        val manifest = buildMemberManifest(schema)
-        val entries = manifest.snapshot()
+        val manifest = GeneratedMemberManifestBuilder.buildManifest(schema)
+        val entries = manifest.members
         val byArtifact = entries.groupBy { it.artifact }.mapValues { (_, ms) -> ms.map { it.name }.toSet() }
 
         // Entity class — id, edges, copy, equals, hashCode, toString,
@@ -139,8 +139,8 @@ class BuildMemberManifestTest {
         val article = Article()
         EntSchema.resolveEdges(listOf(author, article))
 
-        val manifest = buildMemberManifest(article)
-        val byArtifact = manifest.snapshot().groupBy { it.artifact }
+        val manifest = GeneratedMemberManifestBuilder.buildManifest(article)
+        val byArtifact = manifest.members.groupBy { it.artifact }
             .mapValues { (_, ms) -> ms.map { it.name }.toSet() }
 
         // Entity class carries scalars AND the implicit FK ("authorId").

@@ -1,135 +1,46 @@
 package entkt.codegen.manifest
 
-import entkt.codegen.metadata.helperEligibleM2MEdges
-import entkt.schema.EntSchema
-/**
- * One generated Kotlin member that codegen will emit on a specific
- * generated artifact (an entity data class, a builder, a hook state,
- * a patch type, etc.). The [GeneratedMemberManifest] collects
- * these and the validator rejects any artifact whose `(name, kind)`
- * grouping has more than one source — see contract
- * `docs/possible-features/edge-mutation/07-generated-member-name-collisions.md`.
- *
- * Identity is `(artifact, name)`, **not** `(artifact, name, kind)`:
- * Kotlin won't compile a property and a function with the same
- * name on the same class, so a property→function collision is a
- * real diagnostic even though it isn't a JVM signature clash.
- *
- * Storage names (DB column names, table names) are intentionally
- * not part of this model — those are validated elsewhere and don't
- * share a Kotlin member namespace with generated source members.
- */
+/** One property or function of a class that codegen generates for a schema. */
 internal data class GeneratedMember(
-    /**
-     * The generated artifact this member lives on. Concrete strings
-     * (e.g. `"Post"`, `"PostBeforeUpdateState"`,
-     * `"Post.Companion"`) rather than an enum — V1 keeps the set
-     * open so future codegen passes can register new artifacts
-     * without a runtime enum change. The validator groups by this
-     * field, so consistency across emitters matters.
-     */
+    /** The generated class the member is on, such as `Post`, `Post.Companion` or `PostBeforeUpdateState`. */
     val artifact: String,
-    /** The generated source name, e.g. `unsetWriter` or `pendingEdges`. */
     val name: String,
-    /** Kind of generated member; used only for diagnostic phrasing. */
     val kind: GeneratedMemberKind,
-    /**
-     * Short human-readable description of where this member came
-     * from, used in the diagnostic. Examples: `"field 'name'"`,
-     * `"FK for edge 'author'"`, `"unset method for field-backed FK
-     * edge 'author'"`, `"fixed builder member save"`,
-     * `"data-class synthesized copy"`. Keep these short and
-     * declaration-rooted — the validator splices them into a
-     * sentence verbatim.
-     */
+    /** Where the member comes from, worded to fit the error message, such as `field 'title'`. */
     val source: String,
 )
 
-/**
- * Coarse classification of a generated member. Distinguishes
- * shapes Kotlin treats differently at the call site (a property
- * vs. a function vs. a nested type). The validator uses this to
- * phrase its diagnostic ("property 'x' collides with method 'x'");
- * it does NOT use it to allow duplicates of different kinds — V1
- * rejects every `(artifact, name)` clash regardless of kind.
- */
+/** The kind of a [GeneratedMember], used for the wording of the error. Members of different kinds still collide. */
 internal enum class GeneratedMemberKind {
     PROPERTY,
 
-    /**
-     * A `var` on a generated mutation surface. Tracked apart from
-     * [PROPERTY] because a settable property also occupies a JVM
-     * *setter* signature, and two source-distinct names can map onto one
-     * — see [jvmSetterName].
-     */
+    /** A `var`, kept apart from [PROPERTY] because two of them can also clash on their JVM setter. */
     MUTABLE_PROPERTY,
     FUNCTION,
     NESTED_TYPE,
     CONSTRUCTOR_PARAMETER,
 }
 
-/**
- * One detected collision: two or more [GeneratedMember]s on the
- * same artifact share a `name`. The validator emits one diagnostic
- * per collision, listing every source so the schema author sees
- * all contributing declarations rather than only the first two.
- *
- * V1 doesn't model "intentional" duplicates. Every
- * `(artifact, name)` group with size > 1 is an error.
- */
+/** Two or more members of one generated class that share a name. */
 internal data class MemberCollision(
-    /** Schema this collision was detected on (used in the diagnostic). */
+    /** The entity name of the schema the class is generated for. */
     val schema: String,
-    /** Artifact the colliding members all live on. */
+    /** The generated class the members are on. */
     val artifact: String,
-    /** The shared generated name. */
+    /** The name the members share. For a setter clash it is the setter, written `setActive(…)`. */
     val name: String,
-    /**
-     * Every contributing member, in declaration / registration
-     * order. The validator does not deduplicate `source` strings
-     * across the list — two sources are allowed to phrase
-     * themselves identically (e.g. two fields with the same
-     * generated name) and the diagnostic includes both.
-     */
+    /** The colliding members, in the order the manifest lists them. */
     val sources: List<GeneratedMember>,
 )
 
-/**
- * Per-schema accumulator for [GeneratedMember]s across all the
- * artifacts the codegen will emit for that schema. of the
- * generated-member collision checks implementation walks each schema's resolved metadata
- * (fields, edges, FKs, helper-eligible M2M info, fixed framework
- * members) and feeds members in; calls [findCollisions]
- * to surface duplicates.
- *
- * The manifest is per-schema rather than global because the contract
- * scopes collisions per artifact and artifacts are named per
- * schema (`PostUpdateDraft` is a different namespace from
- * `ArticleUpdateDraft`). A cross-schema collision is not a real
- * collision — Kotlin distinguishes the two classes.
- */
-internal class GeneratedMemberManifest(val schema: String) {
-    private val entries: MutableList<GeneratedMember> = mutableListOf()
-
-    /** Register one generated member on an artifact for this schema. */
-    fun add(member: GeneratedMember) {
-        entries.add(member)
-    }
-
-    /** Convenience overload for direct call-site phrasing. */
-    fun add(artifact: String, name: String, kind: GeneratedMemberKind, source: String) {
-        entries.add(GeneratedMember(artifact, name, kind, source))
-    }
-
-    /**
-     * Walk the accumulated entries and return one [MemberCollision]
-     * per `(artifact, name)` group with more than one source.
-     * Stable order: collisions sort by `(artifact, name)` so
-     * diagnostic ordering is deterministic across runs (golden
-     * tests depend on this).
-     */
+/** The members of every class that codegen generates for one schema. */
+internal class GeneratedMemberManifest(
+    val schema: String,
+    val members: List<GeneratedMember>,
+) {
+    /** One collision for each class and name that more than one member has, sorted by class and name. */
     fun findCollisions(): List<MemberCollision> {
-        val byName = entries.groupBy { it.artifact to it.name }
+        val byName = members.groupBy { it.artifact to it.name }
             .filter { (_, members) -> members.size > 1 }
             .map { (key, members) ->
                 MemberCollision(
@@ -140,13 +51,9 @@ internal class GeneratedMemberManifest(val schema: String) {
                 )
             }
 
-        // Source-distinct names can still collide on the JVM. Kotlin maps
-        // `var isActive` to `setActive(...)` and `var active` to the same
-        // signature, so a schema declaring both compiles to a platform
-        // declaration clash inside generated source. Only settable
-        // members are affected: the getters (`isActive()` / `getActive()`)
-        // stay distinct.
-        val bySetter = entries
+        // Two settable properties with different names can share a JVM setter:
+        // `isActive` and `active` both set through `setActive`.
+        val bySetter = members
             .filter { it.kind == GeneratedMemberKind.MUTABLE_PROPERTY }
             .groupBy { it.artifact to jvmSetterName(it.name) }
             .filter { (_, members) -> members.map { it.name }.distinct().size > 1 }
@@ -162,27 +69,11 @@ internal class GeneratedMemberManifest(val schema: String) {
         return (byName + bySetter)
             .sortedWith(compareBy({ it.artifact }, { it.name }))
     }
-
-    /** Read-only view, for tests and diagnostics that want the full list. */
-    fun snapshot(): List<GeneratedMember> = entries.toList()
-}
-
-/** Every generated member name that [schema] would declare twice on one generated type. */
-internal fun findMemberCollisions(schema: EntSchema): List<MemberCollision> {
-    val helperEligibleEdges = helperEligibleM2MEdges(schema)
-    val manifest = buildMemberManifest(schema, helperEligibleEdges)
-    return manifest.findCollisions()
 }
 
 /**
- * The JVM setter name Kotlin generates for a property.
- *
- * A property whose name begins with `is` followed by a non-lowercase
- * character keeps that name as its getter and drops the prefix for its
- * setter, so `isActive` sets through `setActive`. Every other name gets
- * the usual `set` + capitalized form. The rule is independent of the
- * property's type — `var isActive: String` clashes with
- * `var active: String` exactly as the Boolean pair does.
+ * The JVM setter name Kotlin gives a property. `isActive` sets through `setActive`,
+ * as `active` does, whatever the property's type.
  */
 internal fun jvmSetterName(propertyName: String): String {
     val usesIsPrefix = propertyName.length > 2 &&
