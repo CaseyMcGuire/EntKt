@@ -673,6 +673,34 @@ class SchemaDifferTest {
     }
 
     @Test
+    fun `ordering - a manual column comes before the manual index that covers it`() {
+        val current = schema(
+            table("t", columns = listOf(col("id", "serial", primaryKey = true))),
+        )
+        // Both steps are manual: `a` needs a backfill, and the unique index
+        // would fail on the constant that `b`'s default backfills.
+        val uniqueIndex = idx(listOf("a", "b"), unique = true)
+        val desired = schema(
+            table(
+                "t",
+                columns = listOf(
+                    col("id", "serial", primaryKey = true),
+                    col("a"),
+                    col("b", default = "'x'"),
+                ),
+                indexes = listOf(uniqueIndex),
+            ),
+        )
+
+        val result = differ.diff(desired, current)
+
+        assertEquals(
+            listOf(MigrationOp.AddColumn("t", col("a")), MigrationOp.AddIndex("t", uniqueIndex)),
+            result.manual,
+        )
+    }
+
+    @Test
     fun `new table indexes and FKs are separate ops`() {
         val desired = schema(
             table(

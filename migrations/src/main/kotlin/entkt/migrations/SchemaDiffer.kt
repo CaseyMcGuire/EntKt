@@ -12,6 +12,11 @@ import entkt.schema.OnDelete
  * 3. Order auto ops: CreateTable first, then AddColumn, then AddForeignKey, then AddIndex
  */
 class SchemaDiffer {
+    /** The operations that bring one table, or one part of it, from its current shape to the desired one. */
+    private data class TableDiff(
+        val autoOps: List<MigrationOp>,
+        val manualOps: List<MigrationOp>,
+    )
 
     fun diff(desired: NormalizedSchema, current: NormalizedSchema): DiffResult {
         val autoOps = mutableListOf<MigrationOp>()
@@ -54,7 +59,9 @@ class SchemaDiffer {
         // Shared tables — diff columns, indexes, FKs
         for ((name, desiredTable) in desiredTables) {
             val currentTable = currentTables[name] ?: continue
-            diffTable(name, desiredTable, currentTable, autoOps, manualOps)
+            val tableDiff = diffTable(name, desiredTable, currentTable)
+            autoOps.addAll(tableDiff.autoOps)
+            manualOps.addAll(tableDiff.manualOps)
         }
 
         // Ensure any extension a new table/column needs is created first. Tied
@@ -131,25 +138,20 @@ class SchemaDiffer {
         else -> null
     }
 
-    private fun diffTable(
-        table: String,
-        desired: NormalizedTable,
-        current: NormalizedTable,
-        autoOps: MutableList<MigrationOp>,
-        manualOps: MutableList<MigrationOp>,
-    ) {
-        diffColumns(table, desired, current, autoOps, manualOps)
-        diffIndexes(table, desired, current, autoOps, manualOps)
-        diffForeignKeys(table, desired, current, autoOps, manualOps)
+    private fun diffTable(table: String, desired: NormalizedTable, current: NormalizedTable): TableDiff {
+        val columnDiff = diffColumns(table, desired, current)
+        val indexDiff = diffIndexes(table, desired, current)
+        val foreignKeyDiff = diffForeignKeys(table, desired, current)
+
+        return TableDiff(
+            autoOps = columnDiff.autoOps + indexDiff.autoOps + foreignKeyDiff.autoOps,
+            manualOps = columnDiff.manualOps + indexDiff.manualOps + foreignKeyDiff.manualOps,
+        )
     }
 
-    private fun diffColumns(
-        table: String,
-        desired: NormalizedTable,
-        current: NormalizedTable,
-        autoOps: MutableList<MigrationOp>,
-        manualOps: MutableList<MigrationOp>,
-    ) {
+    private fun diffColumns(table: String, desired: NormalizedTable, current: NormalizedTable): TableDiff {
+        val autoOps = mutableListOf<MigrationOp>()
+        val manualOps = mutableListOf<MigrationOp>()
         val currentCols = current.columns.associateBy { it.name }
         val desiredCols = desired.columns.associateBy { it.name }
 
@@ -218,15 +220,14 @@ class SchemaDiffer {
                 }
             }
         }
+
+        return TableDiff(autoOps, manualOps)
     }
 
-    private fun diffIndexes(
-        table: String,
-        desired: NormalizedTable,
-        current: NormalizedTable,
-        autoOps: MutableList<MigrationOp>,
-        manualOps: MutableList<MigrationOp>,
-    ) {
+    private fun diffIndexes(table: String, desired: NormalizedTable, current: NormalizedTable): TableDiff {
+        val autoOps = mutableListOf<MigrationOp>()
+        val manualOps = mutableListOf<MigrationOp>()
+
         // Predicate normalization is type-aware: whether a textual cast
         // is a deparser decoration or a semantic change (citext) depends
         // on the column's declared type. One shared map keeps both
@@ -335,15 +336,14 @@ class SchemaDiffer {
                 }
             }
         }
+
+        return TableDiff(autoOps, manualOps)
     }
 
-    private fun diffForeignKeys(
-        table: String,
-        desired: NormalizedTable,
-        current: NormalizedTable,
-        autoOps: MutableList<MigrationOp>,
-        manualOps: MutableList<MigrationOp>,
-    ) {
+    private fun diffForeignKeys(table: String, desired: NormalizedTable, current: NormalizedTable): TableDiff {
+        val autoOps = mutableListOf<MigrationOp>()
+        val manualOps = mutableListOf<MigrationOp>()
+
         // Match FKs by their ordinally-paired endpoints. A composite FK
         // keys on its full column lists, so it can never silently match
         // a single-column FK that shares its first column.
@@ -392,6 +392,8 @@ class SchemaDiffer {
                 }
             }
         }
+
+        return TableDiff(autoOps, manualOps)
     }
 
     /**
