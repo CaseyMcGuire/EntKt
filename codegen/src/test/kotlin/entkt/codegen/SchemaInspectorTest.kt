@@ -706,15 +706,32 @@ class SchemaInspectorTest {
     }
 
     @Test
-    fun `renderJson empty schema has empty arrays`() {
+    fun `renderJson renders a schema with only an id as this exact document`() {
         class Bare : EntSchema("bare", clientName = "bares") { override val id = EntId.int() }
         val graph = SchemaInspector.explain(listOf(Bare()))
-        val json = SchemaInspector.renderJson(graph)
 
-        assertContains(json, "\"fields\": [")
-        assertContains(json, "\"foreignKeys\": [")
-        assertContains(json, "\"edges\": [")
-        assertContains(json, "\"indexes\": [")
+        val expectedJson = """
+            {
+              "schemas": [
+                {
+                  "entityName": "Bare",
+                  "clientName": "bares",
+                  "tableName": "bare",
+                  "id": { "type": "INT", "strategy": "AUTO_INT" },
+                  "fields": [
+                  ],
+                  "foreignKeys": [
+                  ],
+                  "edges": [
+                  ],
+                  "indexes": [
+                  ]
+                }
+              ]
+            }
+        """.trimIndent()
+
+        assertEquals(expectedJson, SchemaInspector.renderJson(graph))
     }
 
     // ── Filter ─────────────────────────────────────────────────────

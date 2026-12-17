@@ -71,7 +71,7 @@ object SchemaInspector {
         sb.appendLine("{")
         sb.appendLine("  \"schemas\": [")
         for ((i, schema) in graph.schemas.withIndex()) {
-            renderSchemaJson(sb, schema, indent = "    ")
+            sb.append(renderSchemaJson(schema, indent = "    "))
             if (i < graph.schemas.lastIndex) sb.appendLine(",") else sb.appendLine()
         }
         sb.appendLine("  ]")
@@ -423,7 +423,8 @@ object SchemaInspector {
 
     // ── JSON rendering ─────────────────────────────────────────────
 
-    private fun renderSchemaJson(sb: StringBuilder, schema: ExplainedSchema, indent: String) {
+    private fun renderSchemaJson(schema: ExplainedSchema, indent: String): String {
+        val sb = StringBuilder()
         sb.appendLine("$indent{")
         sb.appendLine("$indent  \"entityName\": ${jsonString(schema.entityName)},")
         sb.appendLine("$indent  \"clientName\": ${jsonString(schema.clientName)},")
@@ -489,6 +490,7 @@ object SchemaInspector {
         sb.appendLine("$indent  ]")
 
         sb.append("$indent}")
+        return sb.toString()
     }
 
     private fun jsonString(value: String): String {
