@@ -322,7 +322,7 @@ internal class CreateGenerator(
             addModifiers(KModifier.OVERRIDE)
             parameter("originalDraft", draftClass)
             parameter("state", stateClass)
-            emitResolvedCreate(this, schema, allFields, edgeFks)
+            addCode(buildResolvedCreateStatements(schema, allFields, edgeFks))
             val candidateArgs = buildCandidateArgs(allFields, edgeFks)
             addStatement("val candidate = %T(${candidateArgs.joinToString(", ")})", candidateClass)
             addCode(codeBlock {
@@ -380,17 +380,17 @@ internal class CreateGenerator(
     }
 
     /**
-     * Emit the pure preparation body shared by scalar and batch create:
+     * Build the pure preparation body shared by scalar and batch create:
      * field extraction with defaults, FK resolution, and the driver
      * `values` map. Hooks, validation, entity rules, privacy, and I/O are
      * deliberately absent.
      */
-    private fun emitResolvedCreate(
-        builder: FunSpec.Builder,
+    private fun buildResolvedCreateStatements(
         schema: EntSchema,
         allFields: List<Field>,
         edgeFks: List<EdgeFk>,
-    ) {
+    ): CodeBlock {
+        val builder = CodeBlock.builder()
         val entityName = schema.entityName
         val idStrategy = idStrategyName(schema)
         val preparedValueNames = preparedCreateValueNames(allFields, edgeFks)
@@ -518,7 +518,9 @@ internal class CreateGenerator(
             add(")\n")
         }
 
-        builder.addCode(valuesMap)
+        builder.add(valuesMap)
+
+        return builder.build()
     }
 
     private fun fkDefaultCodeBlock(fk: EdgeFk): CodeBlock {

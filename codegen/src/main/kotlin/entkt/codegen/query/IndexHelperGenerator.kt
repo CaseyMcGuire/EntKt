@@ -18,6 +18,7 @@ import entkt.codegen.entityName
 import entkt.codegen.kotlinpoet.MUST_USE_RETURN_VALUES
 import entkt.codegen.kotlinpoet.annotation
 import entkt.codegen.kotlinpoet.classType
+import entkt.codegen.kotlinpoet.codeBlock
 import entkt.codegen.kotlinpoet.constructor
 import entkt.codegen.kotlinpoet.function
 import entkt.codegen.kotlinpoet.kotlinFile
@@ -386,9 +387,9 @@ internal class IndexHelperGenerator(
             addFunctions(emitter.stageMethods(root))
             for (index in namedIndexes) addFunction(emitter.namedAccessor(index))
 
-            for (child in root.children) emitter.emitStageClass(child.node, this)
+            for (child in root.children) addTypes(emitter.buildStageTypes(child.node))
             for (rangeCol in root.rangeColumns) {
-                emitter.emitRangeTerminal(root.prefix, rangeCol, this)
+                addType(emitter.buildRangeTerminalType(root.prefix, rangeCol))
             }
         }
 
@@ -429,8 +430,10 @@ internal class IndexHelperGenerator(
         private fun rangeStageClass(prefix: List<ResolvedIndexColumn>, col: ResolvedIndexColumn): ClassName =
             indexesClass.nestedClass(rangeStageName(prefix, col))
 
-        private fun seedStatements(builder: FunSpec.Builder) {
-            builder.addStatement("val q = %T(driver, client).whereAllForInternalUse(predicates)", queryClass)
+        private fun buildSeedStatement(): CodeBlock {
+            return codeBlock {
+                statement("val q = %T(driver, client).whereAllForInternalUse(predicates)", queryClass)
+            }
         }
 
         fun stageMethods(node: IndexPrefixNode): List<FunSpec> {
@@ -495,7 +498,7 @@ internal class IndexHelperGenerator(
             val queryLambda = LambdaTypeName.get(receiver = scopeClass, returnType = UNIT)
             return function("query", returnType = queryClass) {
                 parameter("block", queryLambda) { defaultValue("{}") }
-                seedStatements(this)
+                addCode(buildSeedStatement())
                 statement("return q.configure(block)")
             }
         }
@@ -506,7 +509,7 @@ internal class IndexHelperGenerator(
                     "viewerContext",
                     viewerContext,
                 )
-                seedStatements(this)
+                addCode(buildSeedStatement())
                 statement("return q.%L(viewerContext)", call)
             }
 
@@ -545,26 +548,23 @@ internal class IndexHelperGenerator(
                 configure()
             }
 
-        /** Emit the nested stage class for [node] (depth ≥ 1), then recurse into its children + range terminals. */
-        fun emitStageClass(node: IndexPrefixNode, container: TypeSpec.Builder) {
+        /** The nested stage class for [node] (depth ≥ 1), then those of its children, then its range terminals. */
+        fun buildStageTypes(node: IndexPrefixNode): List<TypeSpec> {
             val name = stageName(node.prefix)
             val stage = stageType(name) {
                 addFunctions(stageMethods(node))
                 if (node.isUniqueTerminal) addFunctions(uniqueTerminals())
             }
-            container.addType(stage)
-            for (child in node.children) emitStageClass(child.node, container)
-            for (rangeCol in node.rangeColumns) emitRangeTerminal(node.prefix, rangeCol, container)
+            val childStages = node.children.flatMap { child -> buildStageTypes(child.node) }
+            val rangeTerminals = node.rangeColumns.map { rangeCol -> buildRangeTerminalType(node.prefix, rangeCol) }
+
+            return listOf(stage) + childStages + rangeTerminals
         }
 
-        /** Emit the nested range-terminal class for a `{ }` block: it only exposes `query()`/`query { }`. */
-        fun emitRangeTerminal(
-            prefix: List<ResolvedIndexColumn>,
-            col: ResolvedIndexColumn,
-            container: TypeSpec.Builder,
-        ) {
+        /** The nested range-terminal class for a `{ }` block: it only exposes `query()`/`query { }`. */
+        fun buildRangeTerminalType(prefix: List<ResolvedIndexColumn>, col: ResolvedIndexColumn): TypeSpec {
             val name = rangeStageName(prefix, col)
-            container.addType(stageType(name))
+            return stageType(name)
         }
     }
 }

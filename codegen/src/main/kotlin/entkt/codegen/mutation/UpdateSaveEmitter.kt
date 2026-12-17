@@ -77,11 +77,12 @@ internal class UpdateSaveEmitter(
         addModifiers(KModifier.OVERRIDE)
         parameter("draft", draftClass)
         statement("val canonicalLockKeys = mutableListOf<%T>()", RELATIONSHIP_LOCK_KEY)
-        emitCanonicalRelationshipLockKeys(
-            builder = this,
-            helperEligibleEdges = helperEligibleEdges,
-            receiver = "draft",
-            destination = "canonicalLockKeys",
+        addCode(
+            buildCanonicalRelationshipLockKeysStatements(
+                helperEligibleEdges = helperEligibleEdges,
+                receiver = "draft",
+                destination = "canonicalLockKeys",
+            ),
         )
         addCode(codeBlock {
             add("return %T(\n", UPDATE_RELATIONSHIP_REQUIREMENTS)
@@ -167,19 +168,19 @@ internal class UpdateSaveEmitter(
         }
         beginControlFlow("if ($emptyCondition)")
         statement("val effectivePatch = requestedPatch")
-        emitCandidateConstruction(this, candidateClass, allFields, allEdgeFks)
-        addPreparedReturn(this, isNoOp = true)
+        addCode(buildCandidateConstructionStatement(candidateClass, allFields, allEdgeFks))
+        addCode(buildPreparedReturnStatement(isNoOp = true))
         endControlFlow()
 
-        emitEffectivePatchConstruction(this, patchClass, mutableFields, edgeFks)
+        addCode(buildEffectivePatchConstructionStatement(patchClass, mutableFields, edgeFks))
         statement("val values = mutableMapOf<String, Any?>()")
-        emitOwnerValues(this)
-        emitCandidateConstruction(this, candidateClass, allFields, allEdgeFks)
-        addPreparedReturn(this, isNoOp = false)
+        addCode(buildOwnerValuesStatements())
+        addCode(buildCandidateConstructionStatement(candidateClass, allFields, allEdgeFks))
+        addCode(buildPreparedReturnStatement(isNoOp = false))
     }
 
-    private fun addPreparedReturn(builder: FunSpec.Builder, isNoOp: Boolean) {
-        builder.addCode(codeBlock {
+    private fun buildPreparedReturnStatement(isNoOp: Boolean): CodeBlock {
+        return codeBlock {
             add("return %T.Ready(\n", UPDATE_PREPARATION)
             indent()
             add("%T(\n", PREPARED_UPDATE)
@@ -204,21 +205,23 @@ internal class UpdateSaveEmitter(
             add("),\n")
             unindent()
             add(")\n")
-        })
+        }
     }
 
-    private fun emitOwnerValues(builder: FunSpec.Builder) {
+    private fun buildOwnerValuesStatements(): CodeBlock {
+        val builder = CodeBlock.builder()
+
         for (field in mutableFields) {
             val property = field.apiName
             val column = field.columnName
             when {
-                field.type == FieldType.ENUM && field.nullable -> builder.addCode(
+                field.type == FieldType.ENUM && field.nullable -> builder.add(
                     "(effectivePatch.%L as? %T.Set)?.let { values[%S]·=·it.value?.name }\n",
                     property,
                     FIELD_PATCH,
                     column,
                 )
-                field.type == FieldType.ENUM -> builder.addCode(
+                field.type == FieldType.ENUM -> builder.add(
                     "(effectivePatch.%L as? %T.Set)?.let { values[%S]·=·it.value.name }\n",
                     property,
                     FIELD_PATCH,
@@ -228,7 +231,7 @@ internal class UpdateSaveEmitter(
                     val dimensions = (field.storage as? entkt.schema.ColumnStorage.Native)?.dimensions
                         ?: error("pgvector field '${field.apiName}' missing dimensions metadata")
                     val nullableAccess = if (field.nullable) "?" else ""
-                    builder.addCode(
+                    builder.add(
                         "(effectivePatch.%L as? %T.Set)?.let { values[%S]·=·" +
                             "it.value$nullableAccess.also { vec -> require(vec.dimensions == %L) { %S } } }\n",
                         property,
@@ -238,7 +241,7 @@ internal class UpdateSaveEmitter(
                         "${field.apiName} expects vector($dimensions)",
                     )
                 }
-                else -> builder.addCode(
+                else -> builder.add(
                     "(effectivePatch.%L as? %T.Set)?.let { values[%S]·=·it.value }\n",
                     property,
                     FIELD_PATCH,
@@ -247,13 +250,15 @@ internal class UpdateSaveEmitter(
             }
         }
         for (fk in edgeFks) {
-            builder.addCode(
+            builder.add(
                 "(effectivePatch.%L as? %T.Set)?.let { values[%S]·=·it.value }\n",
                 fk.propertyName,
                 FIELD_PATCH,
                 fk.columnName,
             )
         }
+
+        return builder.build()
     }
 
     private fun buildRelationshipFunction(): FunSpec = function("persistRelationships") {
@@ -316,16 +321,17 @@ internal class UpdateSaveEmitter(
     }
 }
 
-private fun emitCanonicalRelationshipLockKeys(
-    builder: FunSpec.Builder,
+private fun buildCanonicalRelationshipLockKeysStatements(
     helperEligibleEdges: List<HelperEligibleM2M>,
     receiver: String,
     destination: String,
-) {
+): CodeBlock {
     val groups = helperEligibleEdges.groupBy { edge ->
         edge.junctionTable to listOf(edge.junctionSourceColumn, edge.junctionTargetColumn).sorted()
     }
     val orderedKeys = groups.keys.sortedWith(compareBy({ it.first }, { it.second.joinToString(",") }))
+    val builder = CodeBlock.builder()
+
     for (key in orderedKeys) {
         val edges = groups.getValue(key)
         val guard = edges.joinToString(" || ") { "$receiver.${it.mutatorPropertyName}.hasOps()" }
@@ -340,19 +346,21 @@ private fun emitCanonicalRelationshipLockKeys(
         )
         builder.endControlFlow()
     }
+
+    return builder.build()
 }
 
-private fun emitEffectivePatchConstruction(
-    builder: FunSpec.Builder,
+private fun buildEffectivePatchConstructionStatement(
     patchClass: ClassName,
     mutableFields: List<Field>,
     edgeFks: List<EdgeFk>,
-) {
+): CodeBlock {
     if (mutableFields.none { it.updateDefault != null }) {
-        builder.addStatement("val effectivePatch = requestedPatch")
-        return
+        return codeBlock {
+            statement("val effectivePatch = requestedPatch")
+        }
     }
-    builder.addCode(codeBlock {
+    return codeBlock {
         add("val effectivePatch = %T(\n", patchClass)
         for (field in mutableFields) {
             val property = field.apiName
@@ -374,16 +382,15 @@ private fun emitEffectivePatchConstruction(
             add("  %L = requestedPatch.%L,\n", fk.propertyName, fk.propertyName)
         }
         add(")\n")
-    })
+    }
 }
 
-private fun emitCandidateConstruction(
-    builder: FunSpec.Builder,
+private fun buildCandidateConstructionStatement(
     candidateClass: ClassName,
     allFields: List<Field>,
     edgeFks: List<EdgeFk>,
-) {
-    builder.addCode(codeBlock {
+): CodeBlock {
+    return codeBlock {
         add("val candidate = %T(\n", candidateClass)
         for (field in allFields) {
             val property = field.apiName
@@ -413,7 +420,7 @@ private fun emitCandidateConstruction(
             }
         }
         add(")\n")
-    })
+    }
 }
 
 private fun updateDefaultCodeBlock(field: Field): CodeBlock = when (field.updateDefault!!) {

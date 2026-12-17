@@ -333,7 +333,7 @@ class UpdateGeneratorTest {
         val output = generator.generateFileSpec(schema).toString()
             .replace("\\s+".toRegex(), " ")
 
-        // The hook-cleared branch must run BEFORE emitEffectivePatchConstruction
+        // The hook-cleared branch must run BEFORE buildEffectivePatchConstructionStatement
         // so the updateDefault never gets applied.
         val emptyCheckPos = output.indexOf("if (!hasFieldAssignments)")
         val effectivePatchPos = output.indexOf(
