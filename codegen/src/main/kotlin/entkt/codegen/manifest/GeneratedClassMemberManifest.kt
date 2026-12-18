@@ -1,18 +1,18 @@
 package entkt.codegen.manifest
 
 /** The members of every class that codegen generates for one schema. */
-internal class GeneratedMemberManifest(
+internal class GeneratedClassMemberManifest(
     val schema: String,
-    val members: List<GeneratedMember>,
+    val members: List<GeneratedClassMember>,
 ) {
     /** One collision for each class and name that more than one member has, sorted by class and name. */
     fun findCollisions(): List<MemberCollision> {
-        val byName = members.groupBy { it.artifact to it.name }
+        val byName = members.groupBy { it.className to it.name }
             .filter { (_, members) -> members.size > 1 }
             .map { (key, members) ->
                 MemberCollision(
                     schema = schema,
-                    artifact = key.first,
+                    className = key.first,
                     name = key.second,
                     sources = members,
                 )
@@ -21,20 +21,20 @@ internal class GeneratedMemberManifest(
         // Two settable properties with different names can share a JVM setter:
         // `isActive` and `active` both set through `setActive`.
         val bySetter = members
-            .filter { it.kind == GeneratedMemberKind.MUTABLE_PROPERTY }
-            .groupBy { it.artifact to jvmSetterName(it.name) }
+            .filter { it.kind == GeneratedClassMemberKind.MUTABLE_PROPERTY }
+            .groupBy { it.className to jvmSetterName(it.name) }
             .filter { (_, members) -> members.map { it.name }.distinct().size > 1 }
             .map { (key, members) ->
                 MemberCollision(
                     schema = schema,
-                    artifact = key.first,
+                    className = key.first,
                     name = "${key.second}(…)",
                     sources = members,
                 )
             }
 
         return (byName + bySetter)
-            .sortedWith(compareBy({ it.artifact }, { it.name }))
+            .sortedWith(compareBy({ it.className }, { it.name }))
     }
 
     /**

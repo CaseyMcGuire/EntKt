@@ -1,6 +1,6 @@
 package entkt.codegen.validation
 
-import entkt.codegen.manifest.GeneratedMemberManifestBuilder
+import entkt.codegen.manifest.GeneratedClassMemberManifestBuilder
 import entkt.codegen.manifest.MemberCollision
 import entkt.codegen.manifest.formatMemberCollisionDiagnostic
 import entkt.codegen.metadata.helperEligibleM2MEdges
@@ -18,7 +18,7 @@ internal object UniqueGeneratedMemberNameRule : SchemaValidationRule.PerSchema {
     /** Every generated member name that [schema] would declare twice on one generated type. */
     private fun findMemberCollisions(schema: EntSchema): List<MemberCollision> {
         val helperEligibleEdges = helperEligibleM2MEdges(schema)
-        val manifest = GeneratedMemberManifestBuilder.buildManifest(schema, helperEligibleEdges)
+        val manifest = GeneratedClassMemberManifestBuilder.buildManifest(schema, helperEligibleEdges)
         return manifest.findCollisions()
     }
 }

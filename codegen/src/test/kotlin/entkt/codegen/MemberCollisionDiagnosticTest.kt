@@ -1,7 +1,7 @@
 package entkt.codegen
 
-import entkt.codegen.manifest.GeneratedMember
-import entkt.codegen.manifest.GeneratedMemberKind
+import entkt.codegen.manifest.GeneratedClassMember
+import entkt.codegen.manifest.GeneratedClassMemberKind
 import entkt.codegen.manifest.MemberCollision
 import entkt.codegen.manifest.formatMemberCollisionDiagnostic
 import kotlin.test.Test
@@ -20,11 +20,11 @@ class MemberCollisionDiagnosticTest {
     fun `two-source collision formats with 'and by'`() {
         val collision = MemberCollision(
             schema = "Article",
-            artifact = "ArticleUpdateMutationView",
+            className = "ArticleUpdateMutationView",
             name = "unsetWriter",
             sources = listOf(
-                GeneratedMember("ArticleUpdateMutationView", "unsetWriter", GeneratedMemberKind.FUNCTION, "unset method for FK edge 'author'"),
-                GeneratedMember("ArticleUpdateMutationView", "unsetWriter", GeneratedMemberKind.PROPERTY, "field 'unset_writer'"),
+                GeneratedClassMember("ArticleUpdateMutationView", "unsetWriter", GeneratedClassMemberKind.FUNCTION, "unset method for FK edge 'author'"),
+                GeneratedClassMember("ArticleUpdateMutationView", "unsetWriter", GeneratedClassMemberKind.PROPERTY, "field 'unset_writer'"),
             ),
         )
 
@@ -41,12 +41,12 @@ class MemberCollisionDiagnosticTest {
     fun `three-source collision lists every source via 'conflicting sources'`() {
         val collision = MemberCollision(
             schema = "Post",
-            artifact = "PostUpdateMutationView",
+            className = "PostUpdateMutationView",
             name = "unsetName",
             sources = listOf(
-                GeneratedMember("PostUpdateMutationView", "unsetName", GeneratedMemberKind.PROPERTY, "field 'name'"),
-                GeneratedMember("PostUpdateMutationView", "unsetName", GeneratedMemberKind.PROPERTY, "field 'unset_name'"),
-                GeneratedMember("PostUpdateMutationView", "unsetName", GeneratedMemberKind.FUNCTION, "unset method for FK 'name'"),
+                GeneratedClassMember("PostUpdateMutationView", "unsetName", GeneratedClassMemberKind.PROPERTY, "field 'name'"),
+                GeneratedClassMember("PostUpdateMutationView", "unsetName", GeneratedClassMemberKind.PROPERTY, "field 'unset_name'"),
+                GeneratedClassMember("PostUpdateMutationView", "unsetName", GeneratedClassMemberKind.FUNCTION, "unset method for FK 'name'"),
             ),
         )
 
@@ -61,11 +61,11 @@ class MemberCollisionDiagnosticTest {
     fun `framework-member hint is appended when a fixed-member source is involved`() {
         val collision = MemberCollision(
             schema = "Post",
-            artifact = "Post",
+            className = "Post",
             name = "copy",
             sources = listOf(
-                GeneratedMember("Post", "copy", GeneratedMemberKind.PROPERTY, "field 'copy'"),
-                GeneratedMember("Post", "copy", GeneratedMemberKind.FUNCTION, "data-class synthesized copy"),
+                GeneratedClassMember("Post", "copy", GeneratedClassMemberKind.PROPERTY, "field 'copy'"),
+                GeneratedClassMember("Post", "copy", GeneratedClassMemberKind.FUNCTION, "data-class synthesized copy"),
             ),
         )
 
@@ -78,11 +78,11 @@ class MemberCollisionDiagnosticTest {
     fun `framework hint is absent when both sources are user-declared`() {
         val collision = MemberCollision(
             schema = "Post",
-            artifact = "PostUpdateMutationView",
+            className = "PostUpdateMutationView",
             name = "unsetAuthor",
             sources = listOf(
-                GeneratedMember("PostUpdateMutationView", "unsetAuthor", GeneratedMemberKind.FUNCTION, "unset method for FK 'author'"),
-                GeneratedMember("PostUpdateMutationView", "unsetAuthor", GeneratedMemberKind.PROPERTY, "field 'unset_author'"),
+                GeneratedClassMember("PostUpdateMutationView", "unsetAuthor", GeneratedClassMemberKind.FUNCTION, "unset method for FK 'author'"),
+                GeneratedClassMember("PostUpdateMutationView", "unsetAuthor", GeneratedClassMemberKind.PROPERTY, "field 'unset_author'"),
             ),
         )
 
@@ -91,14 +91,14 @@ class MemberCollisionDiagnosticTest {
     }
 
     @Test
-    fun `diagnostic includes schema name, artifact name, and member name`() {
+    fun `diagnostic includes schema name, class name, and member name`() {
         val collision = MemberCollision(
             schema = "Foo",
-            artifact = "FooUpdate",
+            className = "FooUpdate",
             name = "bar",
             sources = listOf(
-                GeneratedMember("FooUpdate", "bar", GeneratedMemberKind.PROPERTY, "field 'bar'"),
-                GeneratedMember("FooUpdate", "bar", GeneratedMemberKind.PROPERTY, "field 'bar'"),
+                GeneratedClassMember("FooUpdate", "bar", GeneratedClassMemberKind.PROPERTY, "field 'bar'"),
+                GeneratedClassMember("FooUpdate", "bar", GeneratedClassMemberKind.PROPERTY, "field 'bar'"),
             ),
         )
 

@@ -5,9 +5,9 @@ internal data class MemberCollision(
     /** The entity name of the schema the class is generated for. */
     val schema: String,
     /** The generated class the members are on. */
-    val artifact: String,
+    val className: String,
     /** The name the members share. For a setter clash it is the setter, written `setActive(…)`. */
     val name: String,
     /** The colliding members, in the order the manifest lists them. */
-    val sources: List<GeneratedMember>,
+    val sources: List<GeneratedClassMember>,
 )

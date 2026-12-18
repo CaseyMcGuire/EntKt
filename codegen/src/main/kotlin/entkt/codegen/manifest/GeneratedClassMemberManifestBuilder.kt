@@ -11,10 +11,10 @@ import entkt.schema.EdgeKind
 import entkt.schema.EntSchema
 
 /**
- * Builds the [GeneratedMemberManifest] of a schema: the members of the entity class, its companion and
+ * Builds the [GeneratedClassMemberManifest] of a schema: the members of the entity class, its companion and
  * `Edges` class, the query classes and their scope, the create and update drafts, and the three hook states.
  */
-internal object GeneratedMemberManifestBuilder {
+internal object GeneratedClassMemberManifestBuilder {
     /**
      * Members present on `${name}Query` after combining the thin generated
      * subclass with [entkt.runtime.query.EntityQueryBuilder]. Generated and
@@ -23,7 +23,7 @@ internal object GeneratedMemberManifestBuilder {
      * emitted directly on the subclass.
      *
      * Hand-maintained mirror of `QueryGenerator` plus the runtime base's
-     * visible member surface — the same contract the other artifact lists
+     * visible member surface — the same contract the other member lists
      * in this file follow.
      */
     private val FIXED_QUERY_PROPERTIES: List<String> = listOf(
@@ -56,7 +56,7 @@ internal object GeneratedMemberManifestBuilder {
     fun buildManifest(
         schema: EntSchema,
         helperEligibleM2M: List<HelperEligibleM2M> = emptyList(),
-    ): GeneratedMemberManifest {
+    ): GeneratedClassMemberManifest {
         val entityName = schema.entityName
         val scalars = scalarFields(schema)
         val mutableScalars = scalars.filter { !it.immutable }
@@ -78,20 +78,20 @@ internal object GeneratedMemberManifestBuilder {
             buildBeforeUpdateStateMembers(entityName, mutableScalars, mutableFks),
         )
 
-        return GeneratedMemberManifest(entityName, memberLists.flatten())
+        return GeneratedClassMemberManifest(entityName, memberLists.flatten())
     }
 
-    // ── Artifact names ────────────────────────────────────────────────
+    // ── Class names ───────────────────────────────────────────────────
 
-    private fun entityArtifact(name: String): String = name
-    private fun companionArtifact(name: String): String = "$name.Companion"
-    private fun edgesArtifact(name: String): String = "$name.Edges"
-    private fun queryArtifact(name: String): String = "${name}Query"
-    private fun createDraftArtifact(name: String): String = "${name}CreateDraft"
-    private fun updateDraftArtifact(name: String): String = "${name}UpdateDraft"
-    private fun beforeSaveStateArtifact(name: String): String = "${name}BeforeSaveState"
-    private fun beforeCreateStateArtifact(name: String): String = "${name}BeforeCreateState"
-    private fun beforeUpdateStateArtifact(name: String): String = "${name}BeforeUpdateState"
+    private fun entityClassName(name: String): String = name
+    private fun companionClassName(name: String): String = "$name.Companion"
+    private fun edgesClassName(name: String): String = "$name.Edges"
+    private fun queryClassName(name: String): String = "${name}Query"
+    private fun createDraftClassName(name: String): String = "${name}CreateDraft"
+    private fun updateDraftClassName(name: String): String = "${name}UpdateDraft"
+    private fun beforeSaveStateClassName(name: String): String = "${name}BeforeSaveState"
+    private fun beforeCreateStateClassName(name: String): String = "${name}BeforeCreateState"
+    private fun beforeUpdateStateClassName(name: String): String = "${name}BeforeUpdateState"
 
     // ── Name derivation helpers ───────────────────────────────────────
 
@@ -108,13 +108,23 @@ internal object GeneratedMemberManifestBuilder {
         scalars: List<entkt.schema.Field>,
         fks: List<EdgeFk>,
         nonFkEdges: List<entkt.schema.Edge>,
-    ): List<GeneratedMember> {
-        val artifact = entityArtifact(entityName)
+    ): List<GeneratedClassMember> {
+        val className = entityClassName(entityName)
 
         // Fixed members on the entity data class.
         val fixedMembers = listOf(
-            GeneratedMember(artifact, "id", GeneratedMemberKind.PROPERTY, "fixed entity primary-key property"),
-            GeneratedMember(artifact, "edges", GeneratedMemberKind.PROPERTY, "fixed entity edges accessor"),
+            GeneratedClassMember(
+                className,
+                "id",
+                GeneratedClassMemberKind.PROPERTY,
+                "fixed entity primary-key property",
+            ),
+            GeneratedClassMember(
+                className,
+                "edges",
+                GeneratedClassMemberKind.PROPERTY,
+                "fixed entity edges accessor",
+            ),
         )
 
         // Data-class synthesized members. Kotlin generates these from
@@ -122,10 +132,30 @@ internal object GeneratedMemberManifestBuilder {
         // names that collide with them produce confusing compile
         // errors, so cover `copy` and `componentN` explicitly.
         val synthesizedMembers = listOf(
-            GeneratedMember(artifact, "copy", GeneratedMemberKind.FUNCTION, "data-class synthesized copy"),
-            GeneratedMember(artifact, "equals", GeneratedMemberKind.FUNCTION, "data-class synthesized equals"),
-            GeneratedMember(artifact, "hashCode", GeneratedMemberKind.FUNCTION, "data-class synthesized hashCode"),
-            GeneratedMember(artifact, "toString", GeneratedMemberKind.FUNCTION, "data-class synthesized toString"),
+            GeneratedClassMember(
+                className,
+                "copy",
+                GeneratedClassMemberKind.FUNCTION,
+                "data-class synthesized copy",
+            ),
+            GeneratedClassMember(
+                className,
+                "equals",
+                GeneratedClassMemberKind.FUNCTION,
+                "data-class synthesized equals",
+            ),
+            GeneratedClassMember(
+                className,
+                "hashCode",
+                GeneratedClassMemberKind.FUNCTION,
+                "data-class synthesized hashCode",
+            ),
+            GeneratedClassMember(
+                className,
+                "toString",
+                GeneratedClassMemberKind.FUNCTION,
+                "data-class synthesized toString",
+            ),
         )
 
         // componentN: the entity data class's primary constructor has
@@ -140,16 +170,21 @@ internal object GeneratedMemberManifestBuilder {
         val hasEdgesSlot = nonFkEdges.isNotEmpty() || fks.isNotEmpty()
         val componentCount = 1 + scalars.size + fks.size + (if (hasEdgesSlot) 1 else 0)
         val componentFunctions = (1..componentCount).map { i ->
-            GeneratedMember(artifact, "component$i", GeneratedMemberKind.FUNCTION, "data-class synthesized component$i")
+            GeneratedClassMember(
+                className,
+                "component$i",
+                GeneratedClassMemberKind.FUNCTION,
+                "data-class synthesized component$i",
+            )
         }
 
         // Scalar field properties (excluding FK-backing columns,
         // which appear via the FK property).
         val fieldProperties = scalars.map { field ->
-            GeneratedMember(
-                artifact,
+            GeneratedClassMember(
+                className,
                 field.apiName,
-                GeneratedMemberKind.PROPERTY,
+                GeneratedClassMemberKind.PROPERTY,
                 "field '${field.apiName}'",
             )
         }
@@ -160,10 +195,10 @@ internal object GeneratedMemberManifestBuilder {
         // scalar field's generated property name equals an FK's
         // generated property name on the same entity.
         val foreignKeyProperties = fks.map { fk ->
-            GeneratedMember(
-                artifact,
+            GeneratedClassMember(
+                className,
                 fk.propertyName,
-                GeneratedMemberKind.PROPERTY,
+                GeneratedClassMemberKind.PROPERTY,
                 if (fk.isFieldBacked) "FK for field-backed edge '${fk.edgeApiName}'"
                 else "FK for edge '${fk.edgeApiName}'",
             )
@@ -171,7 +206,7 @@ internal object GeneratedMemberManifestBuilder {
 
         // Non-belongsTo edges (hasMany / hasOne / M2M) accessors live on
         // `${Entity}Edges`, not on the entity class, so they don't conflict
-        // here — see buildEdgesClassMembers for that artifact.
+        // here — see buildEdgesClassMembers for that class.
         return fixedMembers + synthesizedMembers + componentFunctions + fieldProperties + foreignKeyProperties
     }
 
@@ -182,7 +217,7 @@ internal object GeneratedMemberManifestBuilder {
      * the edge's Kotlin declaration, plus the data-class members Kotlin
      * synthesizes from them.
      *
-     * This artifact matters because edge member names are now the schema
+     * This class matters because edge member names are now the schema
      * author's Kotlin declarations rather than storage-derived strings, so
      * an edge declared `copy` or `component1` reaches a synthesized member
      * and produces a confusing compile error in generated source.
@@ -193,28 +228,53 @@ internal object GeneratedMemberManifestBuilder {
     private fun buildEdgesClassMembers(
         entityName: String,
         allEdges: List<entkt.schema.Edge>,
-    ): List<GeneratedMember> {
+    ): List<GeneratedClassMember> {
         if (allEdges.isEmpty()) {
             return emptyList()
         }
 
-        val artifact = edgesArtifact(entityName)
+        val className = edgesClassName(entityName)
 
         val synthesizedMembers = listOf(
-            GeneratedMember(artifact, "copy", GeneratedMemberKind.FUNCTION, "data-class synthesized copy"),
-            GeneratedMember(artifact, "equals", GeneratedMemberKind.FUNCTION, "data-class synthesized equals"),
-            GeneratedMember(artifact, "hashCode", GeneratedMemberKind.FUNCTION, "data-class synthesized hashCode"),
-            GeneratedMember(artifact, "toString", GeneratedMemberKind.FUNCTION, "data-class synthesized toString"),
+            GeneratedClassMember(
+                className,
+                "copy",
+                GeneratedClassMemberKind.FUNCTION,
+                "data-class synthesized copy",
+            ),
+            GeneratedClassMember(
+                className,
+                "equals",
+                GeneratedClassMemberKind.FUNCTION,
+                "data-class synthesized equals",
+            ),
+            GeneratedClassMember(
+                className,
+                "hashCode",
+                GeneratedClassMemberKind.FUNCTION,
+                "data-class synthesized hashCode",
+            ),
+            GeneratedClassMember(
+                className,
+                "toString",
+                GeneratedClassMemberKind.FUNCTION,
+                "data-class synthesized toString",
+            ),
         )
         val componentFunctions = (1..allEdges.size).map { i ->
-            GeneratedMember(artifact, "component$i", GeneratedMemberKind.FUNCTION, "data-class synthesized component$i")
+            GeneratedClassMember(
+                className,
+                "component$i",
+                GeneratedClassMemberKind.FUNCTION,
+                "data-class synthesized component$i",
+            )
         }
 
         val edgeProperties = allEdges.map { edge ->
-            GeneratedMember(
-                artifact,
+            GeneratedClassMember(
+                className,
                 edge.apiName,
-                GeneratedMemberKind.PROPERTY,
+                GeneratedClassMemberKind.PROPERTY,
                 "edge '${edge.apiName}'",
             )
         }
@@ -228,14 +288,14 @@ internal object GeneratedMemberManifestBuilder {
     private fun buildQueryClassMembers(
         entityName: String,
         allEdges: List<entkt.schema.Edge>,
-    ): List<GeneratedMember> {
-        val queries = listOf(queryArtifact(entityName), "${entityName}ReadQuery")
+    ): List<GeneratedClassMember> {
+        val queries = listOf(queryClassName(entityName), "${entityName}ReadQuery")
         val scope = "${entityName}QueryScope"
 
-        val lockingRead = GeneratedMember(
-            queryArtifact(entityName),
+        val lockingRead = GeneratedClassMember(
+            queryClassName(entityName),
             "forUpdate",
-            GeneratedMemberKind.FUNCTION,
+            GeneratedClassMemberKind.FUNCTION,
             "full-client locking read",
         )
         val fixedQueryMembers = queries.flatMap { query -> buildFixedQueryMembers(query) }
@@ -246,28 +306,28 @@ internal object GeneratedMemberManifestBuilder {
     }
 
     /** The fixed members of one query class. */
-    private fun buildFixedQueryMembers(query: String): List<GeneratedMember> {
+    private fun buildFixedQueryMembers(query: String): List<GeneratedClassMember> {
         val fixedProperties = FIXED_QUERY_PROPERTIES.map { fixed ->
-            GeneratedMember(query, fixed, GeneratedMemberKind.PROPERTY, "fixed query member")
+            GeneratedClassMember(query, fixed, GeneratedClassMemberKind.PROPERTY, "fixed query member")
         }
         val fixedFunctions = FIXED_QUERY_FUNCTIONS.map { fixed ->
-            GeneratedMember(query, fixed, GeneratedMemberKind.FUNCTION, "fixed query member")
+            GeneratedClassMember(query, fixed, GeneratedClassMemberKind.FUNCTION, "fixed query member")
         }
 
         return fixedProperties + fixedFunctions
     }
 
     /** The fixed members of the query configuration scope. */
-    private fun buildFixedQueryScopeMembers(scope: String): List<GeneratedMember> {
+    private fun buildFixedQueryScopeMembers(scope: String): List<GeneratedClassMember> {
         val propertyNames = listOf("client", "driver", "self")
         val functionNames =
             listOf("where", "orderBy", "limit", "offset", "combinedPredicate", "loadEdge", "buildForInternalUse")
 
         val fixedProperties = propertyNames.map { fixed ->
-            GeneratedMember(scope, fixed, GeneratedMemberKind.PROPERTY, "fixed query-scope member")
+            GeneratedClassMember(scope, fixed, GeneratedClassMemberKind.PROPERTY, "fixed query-scope member")
         }
         val fixedFunctions = functionNames.map { fixed ->
-            GeneratedMember(scope, fixed, GeneratedMemberKind.FUNCTION, "fixed query-scope member")
+            GeneratedClassMember(scope, fixed, GeneratedClassMemberKind.FUNCTION, "fixed query-scope member")
         }
 
         return fixedProperties + fixedFunctions
@@ -278,14 +338,19 @@ internal object GeneratedMemberManifestBuilder {
         edge: entkt.schema.Edge,
         queries: List<String>,
         scope: String,
-    ): List<GeneratedMember> {
+    ): List<GeneratedClassMember> {
         val stem = edge.apiName.generatedStem()
         val identity = "edge declared '${edge.apiName}' (storage '${edge.name}')"
 
         val traversals = queries.map { query ->
-            GeneratedMember(query, "query$stem", GeneratedMemberKind.FUNCTION, "traversal for $identity")
+            GeneratedClassMember(query, "query$stem", GeneratedClassMemberKind.FUNCTION, "traversal for $identity")
         }
-        val edgeLoad = GeneratedMember(scope, "load$stem", GeneratedMemberKind.FUNCTION, "edge load for $identity")
+        val edgeLoad = GeneratedClassMember(
+            scope,
+            "load$stem",
+            GeneratedClassMemberKind.FUNCTION,
+            "edge load for $identity",
+        )
 
         return traversals + edgeLoad
     }
@@ -297,28 +362,43 @@ internal object GeneratedMemberManifestBuilder {
         scalars: List<entkt.schema.Field>,
         fks: List<EdgeFk>,
         allEdges: List<entkt.schema.Edge>,
-    ): List<GeneratedMember> {
-        val artifact = companionArtifact(entityName)
+    ): List<GeneratedClassMember> {
+        val className = companionClassName(entityName)
 
         // Fixed companion members.
         val fixedMembers = listOf(
-            GeneratedMember(artifact, "fromRow", GeneratedMemberKind.FUNCTION, "fixed entity companion decoder"),
-            GeneratedMember(artifact, "TABLE", GeneratedMemberKind.PROPERTY, "fixed entity companion TABLE"),
-            GeneratedMember(artifact, "SCHEMA", GeneratedMemberKind.PROPERTY, "fixed entity companion SCHEMA"),
+            GeneratedClassMember(
+                className,
+                "fromRow",
+                GeneratedClassMemberKind.FUNCTION,
+                "fixed entity companion decoder",
+            ),
+            GeneratedClassMember(
+                className,
+                "TABLE",
+                GeneratedClassMemberKind.PROPERTY,
+                "fixed entity companion TABLE",
+            ),
+            GeneratedClassMember(
+                className,
+                "SCHEMA",
+                GeneratedClassMemberKind.PROPERTY,
+                "fixed entity companion SCHEMA",
+            ),
         )
 
         // The id column ref — see EntityGenerator.buildIdColumnRef.
         // Always named exactly "id" since the id column is always the
         // schema's primary key.
-        val idColumnRef = GeneratedMember(artifact, "id", GeneratedMemberKind.PROPERTY, "id column ref")
+        val idColumnRef = GeneratedClassMember(className, "id", GeneratedClassMemberKind.PROPERTY, "id column ref")
 
         // One column ref per scalar field (EntityGenerator.buildFieldColumnRef
         // uses field.apiName for the property name).
         val fieldColumnRefs = scalars.map { field ->
-            GeneratedMember(
-                artifact,
+            GeneratedClassMember(
+                className,
                 field.apiName,
-                GeneratedMemberKind.PROPERTY,
+                GeneratedClassMemberKind.PROPERTY,
                 "column ref for field '${field.apiName}'",
             )
         }
@@ -326,10 +406,10 @@ internal object GeneratedMemberManifestBuilder {
         // One column ref per FK (EntityGenerator.buildEdgeColumnRef
         // uses fk.propertyName).
         val foreignKeyColumnRefs = fks.map { fk ->
-            GeneratedMember(
-                artifact,
+            GeneratedClassMember(
+                className,
                 fk.propertyName,
-                GeneratedMemberKind.PROPERTY,
+                GeneratedClassMemberKind.PROPERTY,
                 "column ref for FK edge '${fk.edgeApiName}'",
             )
         }
@@ -339,10 +419,10 @@ internal object GeneratedMemberManifestBuilder {
         // The edge refs are how the runtime walks `has` / `exists`
         // predicates, so every declared edge contributes one.
         val edgeRefs = allEdges.map { edge ->
-            GeneratedMember(
-                artifact,
+            GeneratedClassMember(
+                className,
                 edge.apiName,
-                GeneratedMemberKind.PROPERTY,
+                GeneratedClassMemberKind.PROPERTY,
                 "edge ref for edge '${edge.apiName}'",
             )
         }
@@ -358,19 +438,19 @@ internal object GeneratedMemberManifestBuilder {
         entityName: String,
         allScalars: List<entkt.schema.Field>,
         allFks: List<EdgeFk>,
-    ): List<GeneratedMember> {
-        val artifact = createDraftArtifact(entityName)
+    ): List<GeneratedClassMember> {
+        val className = createDraftClassName(entityName)
         val fixedMembers = listOf(
-            GeneratedMember(
-                artifact,
+            GeneratedClassMember(
+                className,
                 "assignedFields",
-                GeneratedMemberKind.PROPERTY,
+                GeneratedClassMemberKind.PROPERTY,
                 "create-draft assignment tracker",
             ),
-            GeneratedMember(
-                artifact,
+            GeneratedClassMember(
+                className,
                 "isSet",
-                GeneratedMemberKind.FUNCTION,
+                GeneratedClassMemberKind.FUNCTION,
                 "create-draft assignment inspection",
             ),
         )
@@ -379,18 +459,18 @@ internal object GeneratedMemberManifestBuilder {
         // and every FK (mutable + immutable). Immutability is a
         // "no UPDATE writes" rule, not a "no CREATE writes" rule.
         val fieldSetters = allScalars.map { field ->
-            GeneratedMember(
-                artifact,
+            GeneratedClassMember(
+                className,
                 field.apiName,
-                GeneratedMemberKind.MUTABLE_PROPERTY,
+                GeneratedClassMemberKind.MUTABLE_PROPERTY,
                 "field '${field.apiName}' setter",
             )
         }
         val foreignKeySetters = allFks.map { fk ->
-            GeneratedMember(
-                artifact,
+            GeneratedClassMember(
+                className,
                 fk.propertyName,
-                GeneratedMemberKind.MUTABLE_PROPERTY,
+                GeneratedClassMemberKind.MUTABLE_PROPERTY,
                 "FK setter for edge '${fk.edgeApiName}'",
             )
         }
@@ -405,29 +485,29 @@ internal object GeneratedMemberManifestBuilder {
         mutableScalars: List<entkt.schema.Field>,
         mutableFks: List<EdgeFk>,
         helperEligibleM2M: List<HelperEligibleM2M>,
-    ): List<GeneratedMember> {
-        val artifact = updateDraftArtifact(entityName)
+    ): List<GeneratedClassMember> {
+        val className = updateDraftClassName(entityName)
 
-        val assignmentTracker = GeneratedMember(
-            artifact,
+        val assignmentTracker = GeneratedClassMember(
+            className,
             "dirtyFields",
-            GeneratedMemberKind.PROPERTY,
+            GeneratedClassMemberKind.PROPERTY,
             "fixed update-draft assignment tracker",
         )
 
         val fieldSetters = mutableScalars.map { field ->
-            GeneratedMember(
-                artifact,
+            GeneratedClassMember(
+                className,
                 field.apiName,
-                GeneratedMemberKind.MUTABLE_PROPERTY,
+                GeneratedClassMemberKind.MUTABLE_PROPERTY,
                 "field '${field.apiName}' setter",
             )
         }
         val foreignKeySetters = mutableFks.map { fk ->
-            GeneratedMember(
-                artifact,
+            GeneratedClassMember(
+                className,
                 fk.propertyName,
-                GeneratedMemberKind.MUTABLE_PROPERTY,
+                GeneratedClassMemberKind.MUTABLE_PROPERTY,
                 "FK setter for edge '${fk.edgeApiName}'",
             )
         }
@@ -435,10 +515,10 @@ internal object GeneratedMemberManifestBuilder {
         // Link-table M2M mutators live on the public update draft. Hook states
         // expose only the captured PendingEdgeOps snapshot.
         val edgeMutators = helperEligibleM2M.map { m2m ->
-            GeneratedMember(
-                artifact,
+            GeneratedClassMember(
+                className,
                 m2m.mutatorPropertyName,
-                GeneratedMemberKind.PROPERTY,
+                GeneratedClassMemberKind.PROPERTY,
                 "M2M edge mutator for edge '${m2m.mutatorPropertyName}'",
             )
         }
@@ -452,9 +532,9 @@ internal object GeneratedMemberManifestBuilder {
         entityName: String,
         mutableScalars: List<entkt.schema.Field>,
         mutableFks: List<EdgeFk>,
-    ): List<GeneratedMember> {
+    ): List<GeneratedClassMember> {
         return buildStateAssignmentMembers(
-            beforeSaveStateArtifact(entityName),
+            beforeSaveStateClassName(entityName),
             mutableScalars,
             mutableFks,
         )
@@ -466,13 +546,23 @@ internal object GeneratedMemberManifestBuilder {
         entityName: String,
         scalars: List<entkt.schema.Field>,
         fks: List<EdgeFk>,
-    ): List<GeneratedMember> {
-        val artifact = beforeCreateStateArtifact(entityName)
+    ): List<GeneratedClassMember> {
+        val className = beforeCreateStateClassName(entityName)
         val contextMembers = listOf(
-            GeneratedMember(artifact, "client", GeneratedMemberKind.PROPERTY, "fixed hook-scoped client"),
-            GeneratedMember(artifact, "viewerContext", GeneratedMemberKind.PROPERTY, "fixed hook viewer context"),
+            GeneratedClassMember(
+                className,
+                "client",
+                GeneratedClassMemberKind.PROPERTY,
+                "fixed hook-scoped client",
+            ),
+            GeneratedClassMember(
+                className,
+                "viewerContext",
+                GeneratedClassMemberKind.PROPERTY,
+                "fixed hook viewer context",
+            ),
         )
-        val assignmentMembers = buildStateAssignmentMembers(artifact, scalars, fks)
+        val assignmentMembers = buildStateAssignmentMembers(className, scalars, fks)
 
         return contextMembers + assignmentMembers
     }
@@ -481,39 +571,66 @@ internal object GeneratedMemberManifestBuilder {
         entityName: String,
         mutableScalars: List<entkt.schema.Field>,
         mutableFks: List<EdgeFk>,
-    ): List<GeneratedMember> {
-        val artifact = beforeUpdateStateArtifact(entityName)
+    ): List<GeneratedClassMember> {
+        val className = beforeUpdateStateClassName(entityName)
         val contextMembers = listOf(
-            GeneratedMember(artifact, "client", GeneratedMemberKind.PROPERTY, "fixed hook-scoped client"),
-            GeneratedMember(artifact, "viewerContext", GeneratedMemberKind.PROPERTY, "fixed hook viewer context"),
-            GeneratedMember(artifact, "before", GeneratedMemberKind.PROPERTY, "fixed pre-update entity"),
-            GeneratedMember(artifact, "pendingEdges", GeneratedMemberKind.PROPERTY, "fixed pending-edge snapshot"),
+            GeneratedClassMember(
+                className,
+                "client",
+                GeneratedClassMemberKind.PROPERTY,
+                "fixed hook-scoped client",
+            ),
+            GeneratedClassMember(
+                className,
+                "viewerContext",
+                GeneratedClassMemberKind.PROPERTY,
+                "fixed hook viewer context",
+            ),
+            GeneratedClassMember(
+                className,
+                "before",
+                GeneratedClassMemberKind.PROPERTY,
+                "fixed pre-update entity",
+            ),
+            GeneratedClassMember(
+                className,
+                "pendingEdges",
+                GeneratedClassMemberKind.PROPERTY,
+                "fixed pending-edge snapshot",
+            ),
         )
-        val assignmentMembers = buildStateAssignmentMembers(artifact, mutableScalars, mutableFks)
+        val assignmentMembers = buildStateAssignmentMembers(className, mutableScalars, mutableFks)
 
         return contextMembers + assignmentMembers
     }
 
     private fun buildStateAssignmentMembers(
-        artifact: String,
+        className: String,
         scalars: List<entkt.schema.Field>,
         fks: List<EdgeFk>,
-    ): List<GeneratedMember> {
+    ): List<GeneratedClassMember> {
         val copyHelpers = if (scalars.isNotEmpty() || fks.isNotEmpty()) {
-            listOf(GeneratedMember(artifact, "copy", GeneratedMemberKind.FUNCTION, "private hook-state copy helper"))
+            listOf(
+                GeneratedClassMember(
+                    className,
+                    "copy",
+                    GeneratedClassMemberKind.FUNCTION,
+                    "private hook-state copy helper",
+                ),
+            )
         } else {
             emptyList()
         }
         val fieldMembers = scalars.flatMap { field ->
             buildStateAssignmentMembers(
-                artifact,
+                className,
                 field.apiName,
                 "field '${field.apiName}'",
             )
         }
         val foreignKeyMembers = fks.flatMap { fk ->
             buildStateAssignmentMembers(
-                artifact,
+                className,
                 fk.propertyName,
                 "FK for edge '${fk.edgeApiName}'",
             )
@@ -523,22 +640,22 @@ internal object GeneratedMemberManifestBuilder {
     }
 
     private fun buildStateAssignmentMembers(
-        artifact: String,
+        className: String,
         propertyName: String,
         source: String,
-    ): List<GeneratedMember> {
+    ): List<GeneratedClassMember> {
         return listOf(
-            GeneratedMember(artifact, propertyName, GeneratedMemberKind.PROPERTY, "$source patch"),
-            GeneratedMember(
-                artifact,
+            GeneratedClassMember(className, propertyName, GeneratedClassMemberKind.PROPERTY, "$source patch"),
+            GeneratedClassMember(
+                className,
                 setMethodName(propertyName),
-                GeneratedMemberKind.FUNCTION,
+                GeneratedClassMemberKind.FUNCTION,
                 "$source set transformation",
             ),
-            GeneratedMember(
-                artifact,
+            GeneratedClassMember(
+                className,
                 unsetMethodName(propertyName),
-                GeneratedMemberKind.FUNCTION,
+                GeneratedClassMemberKind.FUNCTION,
                 "$source unset transformation",
             ),
         )

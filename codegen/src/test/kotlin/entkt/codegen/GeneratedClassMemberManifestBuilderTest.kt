@@ -1,7 +1,7 @@
 package entkt.codegen
 
-import entkt.codegen.manifest.GeneratedMemberKind
-import entkt.codegen.manifest.GeneratedMemberManifestBuilder
+import entkt.codegen.manifest.GeneratedClassMemberKind
+import entkt.codegen.manifest.GeneratedClassMemberManifestBuilder
 import entkt.schema.EntId
 import entkt.schema.EntSchema
 import kotlin.test.Test
@@ -12,11 +12,11 @@ import kotlin.test.assertTrue
 /**
  * smoke test for generated-member collision checks's manifest builder. Verifies that
  * representative schemas produce manifest entries on every V1
- * artifact (entity / companion / mutation interface / create /
+ * class (entity / companion / mutation interface / create /
  * update / create-view / update-view). The end-to-end collision
  * detection over real schemas lands in.
  */
-class GeneratedMemberManifestBuilderTest {
+class GeneratedClassMemberManifestBuilderTest {
 
     /** Minimal schema with one mutable scalar field. */
     private class Notebook : EntSchema("notebooks", clientName = "notebooks") {
@@ -38,122 +38,122 @@ class GeneratedMemberManifestBuilderTest {
     }
 
     @Test
-    fun `minimal schema populates every V1 artifact with the expected fixed members`() {
+    fun `minimal schema populates every V1 class with the expected fixed members`() {
         val schema = Notebook()
         EntSchema.resolveEdges(listOf(schema))
 
-        val manifest = GeneratedMemberManifestBuilder.buildManifest(schema)
+        val manifest = GeneratedClassMemberManifestBuilder.buildManifest(schema)
         val entries = manifest.members
-        val byArtifact = entries.groupBy { it.artifact }.mapValues { (_, ms) -> ms.map { it.name }.toSet() }
+        val byClassName = entries.groupBy { it.className }.mapValues { (_, ms) -> ms.map { it.name }.toSet() }
 
         // Entity class — id, edges, copy, equals, hashCode, toString,
         // component1..component2 (id + 1 scalar), and the title property.
-        assertNotNull(byArtifact["Notebook"])
-        assertTrue("id" in byArtifact["Notebook"]!!)
-        assertTrue("edges" in byArtifact["Notebook"]!!)
-        assertTrue("copy" in byArtifact["Notebook"]!!)
-        assertTrue("title" in byArtifact["Notebook"]!!)
-        assertTrue("component1" in byArtifact["Notebook"]!!)
-        assertTrue("component2" in byArtifact["Notebook"]!!)
+        assertNotNull(byClassName["Notebook"])
+        assertTrue("id" in byClassName["Notebook"]!!)
+        assertTrue("edges" in byClassName["Notebook"]!!)
+        assertTrue("copy" in byClassName["Notebook"]!!)
+        assertTrue("title" in byClassName["Notebook"]!!)
+        assertTrue("component1" in byClassName["Notebook"]!!)
+        assertTrue("component2" in byClassName["Notebook"]!!)
 
         assertEquals(
             mapOf(
-                "client" to GeneratedMemberKind.PROPERTY,
-                "driver" to GeneratedMemberKind.PROPERTY,
-                "entityQuery" to GeneratedMemberKind.PROPERTY,
-                "readQueryExecutor" to GeneratedMemberKind.PROPERTY,
-                "queryLimit" to GeneratedMemberKind.PROPERTY,
-                "queryOffset" to GeneratedMemberKind.PROPERTY,
-                "all" to GeneratedMemberKind.FUNCTION,
-                "captureEntityQuery" to GeneratedMemberKind.FUNCTION,
-                "configure" to GeneratedMemberKind.FUNCTION,
-                "configureQuery" to GeneratedMemberKind.FUNCTION,
-                "firstOrNull" to GeneratedMemberKind.FUNCTION,
-                "forUpdate" to GeneratedMemberKind.FUNCTION,
-                "limit" to GeneratedMemberKind.FUNCTION,
-                "offset" to GeneratedMemberKind.FUNCTION,
-                "orderBy" to GeneratedMemberKind.FUNCTION,
-                "readOne" to GeneratedMemberKind.FUNCTION,
-                "resolveEntityQuery" to GeneratedMemberKind.FUNCTION,
-                "newQuery" to GeneratedMemberKind.FUNCTION,
-                "traversalQuery" to GeneratedMemberKind.FUNCTION,
-                "whereAllForInternalUse" to GeneratedMemberKind.FUNCTION,
-                "where" to GeneratedMemberKind.FUNCTION,
+                "client" to GeneratedClassMemberKind.PROPERTY,
+                "driver" to GeneratedClassMemberKind.PROPERTY,
+                "entityQuery" to GeneratedClassMemberKind.PROPERTY,
+                "readQueryExecutor" to GeneratedClassMemberKind.PROPERTY,
+                "queryLimit" to GeneratedClassMemberKind.PROPERTY,
+                "queryOffset" to GeneratedClassMemberKind.PROPERTY,
+                "all" to GeneratedClassMemberKind.FUNCTION,
+                "captureEntityQuery" to GeneratedClassMemberKind.FUNCTION,
+                "configure" to GeneratedClassMemberKind.FUNCTION,
+                "configureQuery" to GeneratedClassMemberKind.FUNCTION,
+                "firstOrNull" to GeneratedClassMemberKind.FUNCTION,
+                "forUpdate" to GeneratedClassMemberKind.FUNCTION,
+                "limit" to GeneratedClassMemberKind.FUNCTION,
+                "offset" to GeneratedClassMemberKind.FUNCTION,
+                "orderBy" to GeneratedClassMemberKind.FUNCTION,
+                "readOne" to GeneratedClassMemberKind.FUNCTION,
+                "resolveEntityQuery" to GeneratedClassMemberKind.FUNCTION,
+                "newQuery" to GeneratedClassMemberKind.FUNCTION,
+                "traversalQuery" to GeneratedClassMemberKind.FUNCTION,
+                "whereAllForInternalUse" to GeneratedClassMemberKind.FUNCTION,
+                "where" to GeneratedClassMemberKind.FUNCTION,
             ),
             entries
-                .filter { it.artifact == "NotebookQuery" }
+                .filter { it.className == "NotebookQuery" }
                 .associate { it.name to it.kind },
         )
 
         assertEquals(
             setOf("client", "driver", "self", "where", "orderBy", "limit", "offset",
                 "combinedPredicate", "loadEdge", "buildForInternalUse"),
-            byArtifact["NotebookQueryScope"],
+            byClassName["NotebookQueryScope"],
         )
 
-        assertEquals(byArtifact.getValue("NotebookQuery") - "forUpdate", byArtifact["NotebookReadQuery"])
+        assertEquals(byClassName.getValue("NotebookQuery") - "forUpdate", byClassName["NotebookReadQuery"])
 
         // Companion — fixed (fromRow/TABLE/SCHEMA) plus column refs
         // for id + every scalar field.
         assertEquals(
             setOf("fromRow", "TABLE", "SCHEMA", "id", "title"),
-            byArtifact["Notebook.Companion"],
+            byClassName["Notebook.Companion"],
         )
 
         // Create drafts contain mutable state plus assignment inspection.
         assertEquals(
             setOf("title", "assignedFields", "isSet"),
-            byArtifact["NotebookCreateDraft"],
+            byClassName["NotebookCreateDraft"],
         )
 
         // Update drafts contain only caller-configurable mutation state.
         // Execution settings and terminals live on the generic runtime
         // PendingUpdateMutation wrapper.
-        assertNotNull(byArtifact["NotebookUpdateDraft"])
-        assertEquals(setOf("title", "dirtyFields"), byArtifact["NotebookUpdateDraft"])
+        assertNotNull(byClassName["NotebookUpdateDraft"])
+        assertEquals(setOf("title", "dirtyFields"), byClassName["NotebookUpdateDraft"])
         assertTrue(
-            "unsetTitle" !in byArtifact["NotebookUpdateDraft"]!!,
+            "unsetTitle" !in byClassName["NotebookUpdateDraft"]!!,
             "functional hook transformations must not appear on the mutable update draft",
         )
 
         assertEquals(
             setOf("title", "setTitle", "unsetTitle", "copy"),
-            byArtifact["NotebookBeforeSaveState"],
+            byClassName["NotebookBeforeSaveState"],
         )
         assertEquals(
             setOf("client", "viewerContext", "title", "setTitle", "unsetTitle", "copy"),
-            byArtifact["NotebookBeforeCreateState"],
+            byClassName["NotebookBeforeCreateState"],
         )
         assertEquals(
             setOf(
                 "client", "viewerContext", "before", "pendingEdges",
                 "title", "setTitle", "unsetTitle", "copy",
             ),
-            byArtifact["NotebookBeforeUpdateState"],
+            byClassName["NotebookBeforeUpdateState"],
         )
     }
 
     @Test
-    fun `schema with immutable field and FK exposes them correctly across artifacts`() {
+    fun `schema with immutable field and FK exposes them correctly across classes`() {
         val author = Author()
         val article = Article()
         EntSchema.resolveEdges(listOf(author, article))
 
-        val manifest = GeneratedMemberManifestBuilder.buildManifest(article)
-        val byArtifact = manifest.members.groupBy { it.artifact }
+        val manifest = GeneratedClassMemberManifestBuilder.buildManifest(article)
+        val byClassName = manifest.members.groupBy { it.className }
             .mapValues { (_, ms) -> ms.map { it.name }.toSet() }
 
         // Entity class carries scalars AND the implicit FK ("authorId").
-        val entity = byArtifact["Article"]!!
+        val entity = byClassName["Article"]!!
         assertTrue("createdAt" in entity)
         assertTrue("title" in entity)
         assertTrue("authorId" in entity, "implicit FK property should land on entity as authorId")
 
-        val beforeCreate = byArtifact["ArticleBeforeCreateState"]!!
+        val beforeCreate = byClassName["ArticleBeforeCreateState"]!!
         assertTrue("createdAt" in beforeCreate)
         assertTrue("setCreatedAt" in beforeCreate)
 
-        val beforeUpdate = byArtifact["ArticleBeforeUpdateState"]!!
+        val beforeUpdate = byClassName["ArticleBeforeUpdateState"]!!
         assertTrue("title" in beforeUpdate)
         assertTrue("unsetTitle" in beforeUpdate)
         assertTrue("authorId" in beforeUpdate)
