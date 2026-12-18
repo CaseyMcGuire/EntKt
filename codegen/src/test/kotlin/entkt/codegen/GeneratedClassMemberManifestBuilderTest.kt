@@ -2,8 +2,10 @@ package entkt.codegen
 
 import entkt.codegen.manifest.GeneratedClassMemberKind
 import entkt.codegen.manifest.GeneratedClassMemberManifestBuilder
+import entkt.codegen.metadata.helperEligibleM2MEdges
 import entkt.schema.EntId
 import entkt.schema.EntSchema
+import entkt.schema.OnDelete
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -35,6 +37,27 @@ class GeneratedClassMemberManifestBuilderTest {
     private class Author : EntSchema("authors", clientName = "authors") {
         override val id = EntId.long()
         val name by string("name")
+    }
+
+    /** Schema whose only declaration is a many-to-many edge through a link table. */
+    private class LinkPost : EntSchema("link_posts", clientName = "linkPosts") {
+        override val id = EntId.long()
+        val tags by manyToMany<LinkTag>()
+            .throughLink<LinkPostTag>(LinkPostTag::post, LinkPostTag::tag)
+    }
+
+    private class LinkTag : EntSchema("link_tags", clientName = "linkTags") {
+        override val id = EntId.long()
+        val posts by manyToMany<LinkPost>()
+            .throughLink<LinkPostTag>(LinkPostTag::tag, LinkPostTag::post)
+    }
+
+    private class LinkPostTag : EntSchema("link_post_tags", clientName = "linkPostTags") {
+        override val id = EntId.long()
+        val post by belongsTo<LinkPost>("post_id").onDelete(OnDelete.CASCADE)
+        val tag by belongsTo<LinkTag>("tag_id").onDelete(OnDelete.CASCADE)
+        val byPost = index("idx_link_post_tags_post_tag", post.fk, tag.fk).unique()
+        val byTag = index("idx_link_post_tags_tag_post", tag.fk, post.fk)
     }
 
     @Test
@@ -163,28 +186,30 @@ class GeneratedClassMemberManifestBuilderTest {
 
     @Test
     fun `only the members that come from a field or an edge are not framework members`() {
-        val author = Author()
         val article = Article()
-        EntSchema.resolveEdges(listOf(author, article))
-        // Every name that Article's two fields and its one edge give rise to on any generated class.
-        val declaredNames = setOf(
-            "createdAt", "setCreatedAt", "unsetCreatedAt",
-            "title", "setTitle", "unsetTitle",
-            "authorId", "setAuthorId", "unsetAuthorId",
-            "author", "queryAuthor", "loadAuthor",
+        val linkPost = LinkPost()
+        EntSchema.resolveEdges(listOf(Author(), article))
+        EntSchema.resolveEdges(listOf(linkPost, LinkTag(), LinkPostTag()))
+        // Each schema with every name that its fields and edges give rise to on any generated class.
+        val schemaToDeclaredNames = mapOf(
+            article to setOf(
+                "createdAt", "setCreatedAt", "unsetCreatedAt",
+                "title", "setTitle", "unsetTitle",
+                "authorId", "setAuthorId", "unsetAuthorId",
+                "author", "queryAuthor", "loadAuthor",
+            ),
+            linkPost to setOf("tags", "queryTags", "loadTags"),
         )
+        // The link-table edge is what puts a mutator named `tags` on the update draft.
+        assertTrue(helperEligibleM2MEdges(linkPost).isNotEmpty())
 
-        val manifest = GeneratedClassMemberManifestBuilder.buildManifest(article)
+        for ((schema, declaredNames) in schemaToDeclaredNames) {
+            val manifest = GeneratedClassMemberManifestBuilder.buildManifest(schema, helperEligibleM2MEdges(schema))
 
-        val wronglyMarkedMembers = manifest.members.filter { member ->
-            (member.name in declaredNames) == member.isFrameworkMember
+            val wronglyMarkedMembers = manifest.members.filter { member ->
+                (member.name in declaredNames) == member.isFrameworkMember
+            }
+            assertEquals(emptyList(), wronglyMarkedMembers, schema.entityName)
         }
-        assertEquals(emptyList(), wronglyMarkedMembers)
     }
-
-    // Helper-eligible M2M coverage is exercised end-to-end in
-    // with real `throughLink` schemas — synthesizing a
-    // `HelperEligibleM2M` here would require constructing a fake
-    // `Edge` with full junction metadata, which the real edge
-    // resolver builds during validate().
 }
