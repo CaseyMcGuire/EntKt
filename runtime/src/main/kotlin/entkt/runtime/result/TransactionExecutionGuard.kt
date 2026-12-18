@@ -3,8 +3,6 @@
 package entkt.runtime.result
 
 import entkt.query.EntktInternal
-import entkt.runtime.driver.DatabaseDriver
-import java.util.WeakHashMap
 
 /**
  * Thrown when a root client or driver is used from inside a transaction
@@ -49,15 +47,3 @@ class TransactionExecutionGuard {
         if (token !== current) throw RootOperationInsideTransactionException()
     }
 }
-
-private val guardsByDriver = WeakHashMap<DatabaseDriver, TransactionExecutionGuard>()
-
-/**
- * Returns the execution guard shared by generated clients over [driver].
- * Weak keys avoid extending the lifetime of application-owned drivers.
- */
-@EntktInternal
-fun transactionExecutionGuardForInternalUse(driver: DatabaseDriver): TransactionExecutionGuard =
-    synchronized(guardsByDriver) {
-        guardsByDriver.getOrPut(driver) { TransactionExecutionGuard() }
-    }

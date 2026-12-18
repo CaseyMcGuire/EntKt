@@ -29,6 +29,29 @@ above it.
 
 ## Unreleased
 
+- **Replace `MutationRuntime` with `ClientTransactionBinding`** (`runtime`, `codegen`)
+  `MutationRuntime` is removed. The generated client no longer implements
+  it, and loses `checkMutationExecution()`,
+  `recordTransactionMutationFailure()` and its internal
+  `transactionCoordinator`, `transactionExecutionGuard` and
+  `transactionExecutionToken` properties. The runtime class
+  `ClientTransactionBinding` holds what those three properties held:
+  `ClientTransactionBinding.forRootClient(driver)` makes a root client's, and
+  `runTransaction(driver, isolation, buildTransactionClient, block)` runs a
+  transaction and hands its client its own. `MutationExecutor` takes the
+  binding as its third constructor argument, and the generated read-only
+  client takes it where it took the guard and token. `runEntTransaction`,
+  and `TransactionCoordinator`'s constructor and `recordFailure`, are no
+  longer public. `transactionExecutionGuardForInternalUse` is gone;
+  `forRootClient` does its work. All of these were `@EntktInternal` or
+  internal to generated code. `withTransaction`, its results and the
+  exception a root client gets inside its own transaction are unchanged.
+  `transactionBinding` can no longer be a schema's `clientName`.
+  _Migration:_ regenerate code. Internal integrations build a
+  `MutationExecutor` with `ClientTransactionBinding.forRootClient(driver)`,
+  and run a transaction with that binding's `runTransaction(...)` where they
+  called `runEntTransaction`.
+
 - **Enforce the transaction requirement in `MutationExecutor`** (`runtime`, `codegen`)
   `MutationExecutor` takes the client's `TransactionRequirement` as its
   second constructor argument and rejects a write that needs a transaction,

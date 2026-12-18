@@ -15,6 +15,7 @@ import entkt.runtime.entity.EntityDescriptor
 import entkt.runtime.entity.EntityMapping
 import entkt.runtime.mutation.CreateMutationDraft
 import entkt.runtime.mutation.RelationshipLocking
+import entkt.runtime.mutation.TransactionRequiredException
 import entkt.runtime.mutation.TransactionRequirement
 import entkt.runtime.mutation.UpdateConsistency
 import entkt.runtime.mutation.UpdateMutationDraft
@@ -28,7 +29,6 @@ import entkt.runtime.mutation.execution.MutationExecution
 import entkt.runtime.mutation.execution.MutationExecutor
 import entkt.runtime.mutation.execution.MutationOperation
 import entkt.runtime.mutation.execution.MutationRequirements
-import entkt.runtime.mutation.execution.MutationRuntime
 import entkt.runtime.mutation.execution.UpdateMutationInput
 import entkt.runtime.privacy.BatchPrivacyRule
 import entkt.runtime.privacy.PrivacyDecision
@@ -45,8 +45,8 @@ import entkt.runtime.query.EntityQueryBuilder
 import entkt.runtime.query.QuerySource
 import entkt.runtime.query.ReadOperation
 import entkt.runtime.query.execution.ReadQueryExecutionHost
+import entkt.runtime.result.ClientTransactionBinding
 import entkt.runtime.result.EntMutationAlreadyConsumedException
-import entkt.runtime.result.EntMutationException
 import entkt.runtime.result.EntMutationPrivacyDeniedException
 import entkt.runtime.result.EntUnexpectedMutationException
 import entkt.runtime.result.EntityKey
@@ -54,11 +54,9 @@ import entkt.runtime.result.MutationResult
 import entkt.runtime.result.MutationWriteState
 import entkt.runtime.result.PrivacyDenial
 import entkt.runtime.result.ReadResult
-import entkt.runtime.result.TransactionCoordinator
 import entkt.runtime.result.TransactionFailureState
 import entkt.runtime.result.TransactionResult
 import entkt.runtime.result.TransactionScope
-import entkt.runtime.result.runEntTransaction
 import entkt.runtime.rule.EntRuleClient
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -98,7 +96,6 @@ class EntityRepositoryTest {
 
         assertEquals(0, fixture.clientResolutions)
         assertTrue(fixture.calls.isEmpty())
-        assertEquals(0, fixture.preflightCount)
     }
 
     @Test
@@ -207,12 +204,12 @@ class EntityRepositoryTest {
 
     @Test
     fun `escaped pending mutations still check execution policy and are consumed on failure`() {
-        val fixture = Fixture()
+        val fixture = Fixture(transactionRequirement = TransactionRequirement.RequiredForAllWrites)
         val pending = fixture.generated.update(2L) { name = "pending" }
-        val expired = IllegalStateException("transaction ended")
-        fixture.policyFailure = expired
 
-        assertSame(expired, assertIs<MutationResult.Failed>(pending.save(viewerContext)).exception.cause)
+        val failure = assertIs<MutationResult.Failed>(pending.save(viewerContext)).exception
+
+        assertIs<TransactionRequiredException>(failure.cause)
         assertTrue(fixture.calls.isEmpty())
         assertFailsWith<EntMutationAlreadyConsumedException> { pending.saveAndLoad(viewerContext) }
     }
@@ -361,13 +358,11 @@ class EntityRepositoryTest {
 
     @Test
     fun `application transaction policy precedes batch construction and transaction creation`() {
-        val fixture = Fixture()
-        val rejected = IllegalStateException("application transaction required")
-        fixture.policyFailure = rejected
+        val fixture = Fixture(transactionRequirement = TransactionRequirement.RequiredForAllWrites)
 
         val result = fixture.generated.createMany(viewerContext, { error("must not configure a draft") })
 
-        assertSame(rejected, assertIs<MutationResult.Failed>(result).exception.cause)
+        assertIs<TransactionRequiredException>(assertIs<MutationResult.Failed>(result).exception.cause)
         assertEquals(0, fixture.draftsCreated)
         assertEquals(0, fixture.driver.transactions)
         assertTrue(fixture.calls.isEmpty())
@@ -386,7 +381,6 @@ class EntityRepositoryTest {
         assertSame(tx.operationFailure, failure.cause)
         assertEquals(1, root.driver.rollbacks)
         assertEquals(0, root.driver.commits)
-        assertEquals(1, tx.failures.size)
     }
 
     @Test
@@ -402,7 +396,6 @@ class EntityRepositoryTest {
         assertEquals(MutationWriteState.Committed, failure.writeState)
         assertEquals(1, root.driver.commits)
         assertEquals(0, root.driver.rollbacks)
-        assertTrue(tx.failures.isEmpty())
     }
 
     private fun assertOwnedBinding(root: Fixture, tx: Fixture, operation: String) {
@@ -413,8 +406,6 @@ class EntityRepositoryTest {
         assertSame(tx.client, call.client)
         assertTrue(call.owned)
         assertEquals(1, root.driver.transactions)
-        assertEquals(1, root.preflightCount)
-        assertEquals(0, tx.preflightCount)
     }
 
     private data class Widget(override val id: Long, val name: String) : EntEntity.LongId
@@ -445,12 +436,16 @@ class EntityRepositoryTest {
         val owned: Boolean,
     )
 
-    private class Fixture(inTransaction: Boolean = false) : MutationRuntime, ReadQueryExecutionHost<TestViewer> {
+    private class Fixture(
+        inTransaction: Boolean = false,
+        transactionRequirement: TransactionRequirement = TransactionRequirement.Optional,
+    ) : ReadQueryExecutionHost<TestViewer> {
         val driver = RecordingDriver(inTransaction)
-        val mutationExecutor = MutationExecutor(driver, TransactionRequirement.Optional, this)
+
+        // A transaction's fixture is given its binding when the transaction starts, before its repositories are built.
+        var transactionBinding = ClientTransactionBinding.forRootClient(driver)
+        val mutationExecutor by lazy { MutationExecutor(driver, transactionRequirement, transactionBinding) }
         val calls = mutableListOf<Call>()
-        var preflightCount = 0
-        val failures = mutableListOf<EntMutationException>()
         val readOperations = mutableListOf<ReadOperation>()
         val readViewers = mutableListOf<ViewerContext<TestViewer>>()
         var client = RuleClient(driver.scope)
@@ -458,10 +453,8 @@ class EntityRepositoryTest {
         var draftsCreated = 0
         var deleted = true
         var denyReturnedEntity = false
-        var policyFailure: Exception? = null
         var operationFailure: Exception? = null
         var readFailure: Exception? = null
-        var coordinator: TransactionCoordinator? = null
         var transaction: Fixture? = null
         val loadPrivacyRules = mutableListOf<BatchPrivacyRule<TestViewer, RuleClient, Widget>>()
         val generated by lazy { GeneratedRepo(this) }
@@ -515,16 +508,6 @@ class EntityRepositoryTest {
             driver.transactionDriver = tx.driver
         }
 
-        override fun checkMutationExecution() {
-            preflightCount++
-            policyFailure?.let { throw it }
-        }
-
-        override fun recordTransactionMutationFailure(exception: EntMutationException) {
-            failures += exception
-            coordinator?.recordFailure(exception)
-        }
-
         override val entityInterceptors = EntInterceptorsConfig<TestViewer>().apply {
             addEntity<Widget>(Descriptor.clientName, "observe") { _, context -> readOperations += context.operation }
         }
@@ -554,10 +537,13 @@ class EntityRepositoryTest {
 
         override fun <Result> withTransaction(
             block: TransactionScope.(GeneratedIdRepository<TestViewer, Widget, Long, CreateDraft, UpdateDraft, WidgetQuery, RuleClient>) -> Result,
-        ): TransactionResult<Result> = runEntTransaction(
-            fixture.driver,
-            makeTxClient = { _, coordinator ->
-                checkNotNull(fixture.transaction).also { it.coordinator = coordinator }.generated
+        ): TransactionResult<Result> = fixture.transactionBinding.runTransaction(
+            driver = fixture.driver,
+            isolation = null,
+            buildTransactionClient = { _, transactionBinding ->
+                val transaction = checkNotNull(fixture.transaction)
+                transaction.transactionBinding = transactionBinding
+                transaction.generated
             },
             block = block,
         )
@@ -576,10 +562,13 @@ class EntityRepositoryTest {
 
         override fun <Result> withTransaction(
             block: TransactionScope.(ExplicitIdRepository<TestViewer, Widget, Long, CreateDraft, UpdateDraft, WidgetQuery, RuleClient>) -> Result,
-        ): TransactionResult<Result> = runEntTransaction(
-            fixture.driver,
-            makeTxClient = { _, coordinator ->
-                checkNotNull(fixture.transaction).also { it.coordinator = coordinator }.explicit
+        ): TransactionResult<Result> = fixture.transactionBinding.runTransaction(
+            driver = fixture.driver,
+            isolation = null,
+            buildTransactionClient = { _, transactionBinding ->
+                val transaction = checkNotNull(fixture.transaction)
+                transaction.transactionBinding = transactionBinding
+                transaction.explicit
             },
             block = block,
         )

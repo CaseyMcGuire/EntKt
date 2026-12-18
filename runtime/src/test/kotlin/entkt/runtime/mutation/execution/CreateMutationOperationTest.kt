@@ -28,6 +28,7 @@ import entkt.runtime.result.EntValidationException
 import entkt.runtime.result.EntityKey
 import entkt.runtime.result.MutationResult
 import entkt.runtime.result.MutationWriteState
+import entkt.runtime.result.RootOperationInsideTransactionException
 import entkt.runtime.result.ValidationViolation
 import entkt.runtime.rule.TestRuleClient
 import entkt.runtime.validation.ValidationDecision
@@ -227,7 +228,6 @@ class CreateMutationOperationTest {
         assertEquals(
             listOf(
                 "transaction-state",
-                "transaction-preflight",
                 "before-save-value",
                 "before-save:save",
                 "before-create-value",
@@ -248,7 +248,6 @@ class CreateMutationOperationTest {
         fixture.spec.receivedViewerContexts.forEach {
             assertSame(fixture.viewerContext, it)
         }
-        assertTrue(fixture.recordedFailures.isEmpty())
     }
 
     @Test
@@ -293,7 +292,6 @@ class CreateMutationOperationTest {
         assertEquals("name", validation.violations.single().field)
         assertFalse("prepare" in fixture.events)
         assertFalse("insert" in fixture.events)
-        assertSame(failure, fixture.recordedFailures.single())
     }
 
     @Test
@@ -316,7 +314,6 @@ class CreateMutationOperationTest {
         assertTrue("prepare" in fixture.events)
         assertFalse("create-privacy" in fixture.events)
         assertFalse("insert" in fixture.events)
-        assertSame(failure, fixture.recordedFailures.single())
     }
 
     @Test
@@ -338,7 +335,6 @@ class CreateMutationOperationTest {
         assertEquals(null, failure.entityKey)
         assertFalse("validate" in fixture.events)
         assertFalse("insert" in fixture.events)
-        assertSame(failure, fixture.recordedFailures.single())
     }
 
     @Test
@@ -379,7 +375,6 @@ class CreateMutationOperationTest {
         assertSame(driverFailure, failure.cause)
         assertTrue("classify-driver-failure" in fixture.events)
         assertFalse("decode" in fixture.events)
-        assertSame(failure, fixture.recordedFailures.single())
     }
 
     @Test
@@ -401,7 +396,6 @@ class CreateMutationOperationTest {
         )
 
         assertSame(classified, assertIs<MutationResult.Failed>(result).exception)
-        assertSame(classified, fixture.recordedFailures.single())
     }
 
     @Test
@@ -426,7 +420,9 @@ class CreateMutationOperationTest {
             assertEquals(expectedState, failure.writeState)
             assertSame(callbackFailure, failure.cause)
             assertFalse("load-privacy" in fixture.events)
-            assertSame(failure, fixture.recordedFailures.single())
+            if (inTransaction) {
+                assertSame(failure, fixture.transaction.recordedFailures().single())
+            }
         }
     }
 
@@ -454,7 +450,6 @@ class CreateMutationOperationTest {
             assertEquals(EntOperation.LOAD, failure.operation)
             assertEquals(EntityKey("id", 1L), failure.entityKey)
             assertEquals(denialReason, failure.reason)
-            assertSame(failure, fixture.recordedFailures.single())
         }
     }
 
@@ -471,7 +466,6 @@ class CreateMutationOperationTest {
 
         assertEquals(MutationResult.Success(Widget(1, "Ada")), result)
         assertFalse("load-privacy" in fixture.events)
-        assertTrue(fixture.recordedFailures.isEmpty())
     }
 
     @Test
@@ -503,7 +497,6 @@ class CreateMutationOperationTest {
         assertEquals(
             listOf(
                 "transaction-state",
-                "transaction-preflight",
                 "construct-draft",
                 "construct-draft",
                 "before-save-value",
@@ -531,7 +524,7 @@ class CreateMutationOperationTest {
             ),
             fixture.events,
         )
-        assertTrue(fixture.recordedFailures.isEmpty())
+        assertTrue(fixture.transaction.recordedFailures().isEmpty())
     }
 
     @Test
@@ -566,7 +559,7 @@ class CreateMutationOperationTest {
         )
         assertEquals(MutationWriteState.NotPersisted, failure.writeState)
         assertSame(callbackFailure, failure.cause)
-        assertSame(failure, fixture.recordedFailures.single())
+        assertSame(failure, fixture.transaction.recordedFailures().single())
         assertFalse("prepare" in fixture.events)
         assertFalse("insert-many" in fixture.events)
     }
@@ -626,9 +619,16 @@ class CreateMutationOperationTest {
     @Test
     fun `empty createMany checks application policy but constructs no drafts or transaction`() {
         val fixture = fixture()
+        val rejected = fixture()
+        rejected.transaction.openTransactionOnThisThread()
 
-        assertEquals(MutationResult.Success(emptyList()), fixture.createMany(fixture.viewerContext, emptyList()))
-        assertEquals(listOf("transaction-state", "transaction-preflight"), fixture.events)
+        val result = fixture.createMany(fixture.viewerContext, emptyList())
+        val rejectedResult = rejected.createMany(rejected.viewerContext, emptyList())
+
+        assertEquals(MutationResult.Success(emptyList()), result)
+        assertEquals(listOf("transaction-state"), fixture.events)
+        val failure = assertIs<EntUnexpectedMutationException>(assertIs<MutationResult.Failed>(rejectedResult).exception)
+        assertIs<RootOperationInsideTransactionException>(failure.cause)
     }
 
     @Test
@@ -646,7 +646,7 @@ class CreateMutationOperationTest {
         val failure = assertIs<EntUnexpectedMutationException>(assertIs<MutationResult.Failed>(result).exception)
         assertEquals(MutationWriteState.NotPersisted, failure.writeState)
         assertSame(cause, failure.cause)
-        assertSame(failure, fixture.recordedFailures.single())
+        assertSame(failure, fixture.transaction.recordedFailures().single())
         assertFalse("before-save-value" in fixture.events)
         assertFalse("insert-many" in fixture.events)
     }
@@ -692,7 +692,7 @@ class CreateMutationOperationTest {
         assertEquals(MutationWriteState.TransactionPending, capture.writeState)
         assertEquals("load-privacy", fixture.events.last())
         assertTrue(fixture.spec.receivedViewerContexts.all { it === fixture.viewerContext })
-        assertTrue(fixture.recordedFailures.isEmpty())
+        assertTrue(fixture.transaction.recordedFailures().isEmpty())
     }
 
     @Test
@@ -735,18 +735,18 @@ class CreateMutationOperationTest {
         assertEquals(MutationWriteState.Committed, failure.writeState)
         assertSame(cause, failure.cause)
 
-        val cancelled = fixture()
+        val cancelled = fixture(inTransaction = true)
         val cancellation = CancellationException("LOAD cancelled")
         cancelled.spec.loadFailure = cancellation
         assertSame(cancellation, assertFailsWith<CancellationException> {
             cancelled.create(cancelled.viewerContext, cancelled.input, true)
         })
-        assertTrue(cancelled.recordedFailures.isEmpty())
+        assertTrue(cancelled.transaction.recordedFailures().isEmpty())
     }
 
     @Test
     fun `cancellation is rethrown without recording a mutation failure`() {
-        val fixture = fixture()
+        val fixture = fixture(inTransaction = true)
         val cancellation = CancellationException("cancelled")
         fixture.spec.beforeCreateAction = { throw cancellation }
 
@@ -759,7 +759,7 @@ class CreateMutationOperationTest {
         }
 
         assertSame(cancellation, thrown)
-        assertTrue(fixture.recordedFailures.isEmpty())
+        assertTrue(fixture.transaction.recordedFailures().isEmpty())
         assertFalse("prepare" in fixture.events)
     }
 
@@ -770,18 +770,8 @@ class CreateMutationOperationTest {
         val spec = RecordingSpec(events)
         val input = RecordingInput(events)
         val viewerContext = ViewerContext.AsViewer(TestViewer.User(7L))
-        val recordedFailures = mutableListOf<EntMutationException>()
-        val mutationRuntime = object : MutationRuntime {
-            override fun checkMutationExecution() {
-                events += "transaction-preflight"
-            }
-
-            override fun recordTransactionMutationFailure(exception: EntMutationException) {
-                events += "record-failure"
-                recordedFailures += exception
-            }
-        }
-        val mutationExecutor = MutationExecutor(driver, TransactionRequirement.Optional, mutationRuntime)
+        val transaction = ClientTransactionFixture(inTransaction)
+        val mutationExecutor = MutationExecutor(driver, TransactionRequirement.Optional, transaction.binding)
         val converter = object :
             CreateMutationConverter<RecordingInput, Candidate, Widget, BeforeCreateState> by spec.converter,
             CreateMutationHookStateConverter<TestViewer, RecordingInput, Widget, BeforeSaveState, BeforeCreateState> {
@@ -832,7 +822,7 @@ class CreateMutationOperationTest {
             operation = operations.single,
             manyOperation = operations.many,
             viewerContext = viewerContext,
-            recordedFailures = recordedFailures,
+            transaction = transaction,
         )
     }
 
@@ -845,7 +835,7 @@ class CreateMutationOperationTest {
         val operation: MutationOperation<TestRuleClient, CreateMutationInput<TestViewer, RecordingInput>, Widget>,
         val manyOperation: MutationOperation<TestRuleClient, CreateManyMutationInput<TestViewer, RecordingInput>, List<Widget>>,
         val viewerContext: ViewerContext<TestViewer>,
-        val recordedFailures: MutableList<EntMutationException>,
+        val transaction: ClientTransactionFixture,
     ) {
         fun create(
             viewerContext: ViewerContext<TestViewer>,

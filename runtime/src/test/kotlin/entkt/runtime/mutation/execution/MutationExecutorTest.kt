@@ -18,6 +18,7 @@ import entkt.runtime.result.EntityKey
 import entkt.runtime.result.MutationResult
 import entkt.runtime.result.MutationWriteState
 import entkt.runtime.result.PrivacyDenial
+import entkt.runtime.result.RootOperationInsideTransactionException
 import entkt.runtime.result.TransactionFailureState
 import entkt.runtime.result.TransactionResult
 import entkt.runtime.rule.TestRuleClient
@@ -38,7 +39,7 @@ class MutationExecutorTest {
 
         assertEquals(MutationResult.Success("Ada"), harness.execute(input))
 
-        assertEquals(listOf("requirements", "preflight", "run"), harness.events)
+        assertEquals(listOf("requirements", "run"), harness.events)
         assertSame(input, harness.calls.single().second)
         assertSame(harness.driver, harness.calls.single().first.driver)
         assertSame(harness.ruleClient, harness.ruleClients.single())
@@ -69,16 +70,14 @@ class MutationExecutorTest {
     fun `application policy rejection precedes the operation and owned transaction`() {
         // The requirement would reject this write as well. The client's own rejection is the one reported.
         val harness = Harness(atomic = true, transactionRequirement = TransactionRequirement.RequiredForAllWrites)
-        val denied = IllegalStateException("application transaction required")
-        harness.runtime.preflightFailure = denied
+        harness.transaction.openTransactionOnThisThread()
         harness.ownedTransaction = { _, _ -> error("must not open a transaction") }
 
         val failure = unexpected(harness.execute())
 
-        assertSame(denied, failure.cause)
+        assertIs<RootOperationInsideTransactionException>(failure.cause)
         assertEquals(MutationWriteState.NotPersisted, failure.writeState)
         assertTrue(harness.calls.isEmpty())
-        assertSame(failure, harness.runtime.failures.single())
     }
 
     @Test
@@ -119,7 +118,6 @@ class MutationExecutorTest {
                 )
                 assertEquals(MutationWriteState.NotPersisted, failure.writeState)
                 assertTrue(outside.calls.isEmpty(), "$case")
-                assertSame(failure, outside.runtime.failures.single())
             } else {
                 assertEquals(MutationResult.Success("Ada"), outsideResult, "$case outside a transaction")
             }
@@ -134,7 +132,6 @@ class MutationExecutorTest {
         assertEquals(MutationResult.Success("Ada"), harness.execute())
 
         assertFalse(harness.calls.single().first.isOwnedTransaction)
-        assertEquals(1, harness.events.count { it == "preflight" })
     }
 
     @Test
@@ -152,8 +149,7 @@ class MutationExecutorTest {
         assertSame(tx.ruleClient, tx.ruleClients.single())
         assertTrue(root.ruleClients.isEmpty())
         assertTrue(tx.calls.single().first.isOwnedTransaction)
-        assertFalse("preflight" in tx.events, "application policy was already checked at the root")
-        assertTrue(tx.runtime.failures.isEmpty())
+        assertTrue(tx.transaction.recordedFailures().isEmpty())
     }
 
     @Test
@@ -184,7 +180,7 @@ class MutationExecutorTest {
             val failure = failed(harness.execute())
 
             assertEquals(MutationWriteState.TransactionPending, failure.writeState)
-            assertSame(failure, harness.runtime.failures.single())
+            assertSame(failure, harness.transaction.recordedFailures().single())
             if (completion is MutationCompletion.ReturnDenied) {
                 assertEquals(EntOperation.LOAD, assertIs<EntMutationPrivacyDeniedException>(failure).operation)
             } else {
@@ -219,7 +215,9 @@ class MutationExecutorTest {
                     assertIs<EntConflictFailure>(failure)
                     assertEquals("40001", failure.code)
                     assertSame(cause, failure.cause)
-                    assertSame(failure, harness.runtime.failures.single())
+                    if (inTransaction) {
+                        assertSame(failure, harness.transaction.recordedFailures().single())
+                    }
                     assertSame(failure, assertFailsWith<EntMutationDatabaseConflictException> { result.getOrThrow() })
                 }
             }
@@ -269,14 +267,16 @@ class MutationExecutorTest {
             root.ownedTransaction = { input, capture ->
                 val result = assertIs<MutationResult.Success<MutationCompletion<String>>>(tx.executeOwned(input, capture))
                 assertSame(completion, result.value)
-                assertTrue(tx.runtime.failures.isEmpty(), "return failures must not mark owned work rollback-only")
+                assertTrue(
+                    tx.transaction.recordedFailures().isEmpty(),
+                    "return failures must not mark owned work rollback-only",
+                )
                 TransactionResult.Success(result.value)
             }
 
             val failure = failed(root.execute())
 
             assertEquals(MutationWriteState.Committed, failure.writeState)
-            assertSame(failure, root.runtime.failures.single())
             if (completion is MutationCompletion.ReturnDenied) {
                 assertEquals(EntityKey("id", 1L), assertIs<EntMutationPrivacyDeniedException>(failure).entityKey)
             } else {
@@ -305,7 +305,7 @@ class MutationExecutorTest {
         root.bindTransaction(tx)
 
         assertSame(rejection, failed(root.execute()))
-        assertSame(rejection, tx.runtime.failures.single())
+        assertSame(rejection, tx.transaction.recordedFailures().single())
     }
 
     @Test
@@ -347,7 +347,6 @@ class MutationExecutorTest {
                 assertEquals(expectedState, failure.writeState)
                 assertEquals("40001", failure.code)
                 assertSame(cause, failure.cause)
-                assertSame(failure, root.runtime.failures.single())
                 when (completion) {
                     is MutationCompletion.ReturnDenied -> {
                         val suppressed = assertIs<EntMutationPrivacyDeniedException>(failure.suppressed.single())
@@ -398,7 +397,10 @@ class MutationExecutorTest {
             tx.completion = MutationCompletion.ReturnFailed(cause)
             root.ownedTransaction = { input, capture ->
                 val result = assertIs<MutationResult.Success<MutationCompletion<String>>>(tx.executeOwned(input, capture))
-                assertTrue(tx.runtime.failures.isEmpty(), "returned LOAD failures remain neutral until completion")
+                assertTrue(
+                    tx.transaction.recordedFailures().isEmpty(),
+                    "returned LOAD failures remain neutral until completion",
+                )
                 if (committed) TransactionResult.Success(result.value) else transactionFailure(commitFailure)
             }
 
@@ -523,7 +525,7 @@ class MutationExecutorTest {
             assertEquals(MutationResult.Success(Unit), result.withoutValue())
             assertEquals(MutationResult.Success("Ada"), result)
             assertEquals(1, harness.calls.size + tx.calls.size)
-            assertEquals(1, harness.events.count { it == "preflight" })
+            assertEquals(1, harness.events.count { it == "requirements" })
             assertEquals(if (atomic) 1 else 0, tx.calls.size)
         }
     }
@@ -540,25 +542,22 @@ class MutationExecutorTest {
 
             assertSame<MutationResult<*>>(result, result.withoutValue())
             assertEquals(MutationWriteState.Committed, failed(result).writeState)
-            assertSame(failed(result), root.runtime.failures.single())
-            assertTrue(tx.runtime.failures.isEmpty())
+            assertTrue(tx.transaction.recordedFailures().isEmpty())
         }
     }
 
     @Test
     fun `cancellation escapes without recording a mutation failure`() {
-        for (atomic in listOf(false, true)) {
-            val harness = Harness(atomic = atomic)
-            val cancellation = CancellationException("cancelled")
-            if (atomic) {
-                harness.ownedTransaction = { _, _ -> throw cancellation }
-            } else {
-                harness.runFailure = cancellation
-            }
+        val cancellation = CancellationException("cancelled")
+        val inCallerTransaction = Harness(inTransaction = true)
+        inCallerTransaction.runFailure = cancellation
+        val openingItsOwnTransaction = Harness(atomic = true)
+        openingItsOwnTransaction.ownedTransaction = { _, _ -> throw cancellation }
 
+        for (harness in listOf(inCallerTransaction, openingItsOwnTransaction)) {
             assertSame(cancellation, assertFailsWith<CancellationException> { harness.execute() })
-            assertTrue(harness.runtime.failures.isEmpty())
         }
+        assertTrue(inCallerTransaction.transaction.recordedFailures().isEmpty())
     }
 
     private data class Input(val value: String)
@@ -579,8 +578,8 @@ class MutationExecutorTest {
         val driver = object : DatabaseDriver by NoopDriver {
             override val inTransaction: Boolean = inTransaction
         }
-        val runtime = RecordingRuntime(events)
-        val executor = MutationExecutor(driver, transactionRequirement, runtime)
+        val transaction = ClientTransactionFixture(inTransaction)
+        val executor = MutationExecutor(driver, transactionRequirement, transaction.binding)
         val ruleClient = TestRuleClient()
         val ruleClients = mutableListOf<TestRuleClient>()
         val calls = mutableListOf<Pair<MutationExecution, Input>>()
@@ -614,20 +613,6 @@ class MutationExecutorTest {
 
         fun bindTransaction(tx: Harness) {
             ownedTransaction = { input, capture -> tx.executeOwned(input, capture).asTransactionResult() }
-        }
-    }
-
-    private class RecordingRuntime(private val events: MutableList<String>) : MutationRuntime {
-        val failures = mutableListOf<EntMutationException>()
-        var preflightFailure: Exception? = null
-
-        override fun checkMutationExecution() {
-            events += "preflight"
-            preflightFailure?.let { throw it }
-        }
-
-        override fun recordTransactionMutationFailure(exception: EntMutationException) {
-            failures += exception
         }
     }
 

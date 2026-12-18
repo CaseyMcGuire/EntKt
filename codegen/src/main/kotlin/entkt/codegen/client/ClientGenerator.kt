@@ -37,16 +37,12 @@ import entkt.schema.EntSchema
 
 private val DRIVER = ClassName("entkt.runtime.driver", "DatabaseDriver")
 private val ENTKT_DSL = ClassName("entkt.schema", "EntktDsl")
-private val MUTATION_RUNTIME = ClassName("entkt.runtime.mutation.execution", "MutationRuntime")
 private val MUTATION_EXECUTOR = ClassName("entkt.runtime.mutation.execution", "MutationExecutor")
 private val ENTITY_POLICY = ClassName("entkt.runtime.privacy", "EntityPolicy")
 private val TRANSACTION_REQUIREMENT = ClassName("entkt.runtime.mutation", "TransactionRequirement")
 private val UPDATE_CONSISTENCY = ClassName("entkt.runtime.mutation", "UpdateConsistency")
 private val RELATIONSHIP_LOCKING = ClassName("entkt.runtime.mutation", "RelationshipLocking")
-private val TRANSACTION_EXECUTION_GUARD = ClassName("entkt.runtime.result", "TransactionExecutionGuard")
-private val TRANSACTION_EXECUTION_TOKEN = ClassName("entkt.runtime.result", "TransactionExecutionToken")
-private val TRANSACTION_EXECUTION_GUARD_FOR_INTERNAL_USE =
-    MemberName("entkt.runtime.result", "transactionExecutionGuardForInternalUse")
+private val CLIENT_TRANSACTION_BINDING = ClassName("entkt.runtime.result", "ClientTransactionBinding")
 private val ENT_INTERCEPTORS_CONFIG = ClassName("entkt.runtime.query", "EntInterceptorsConfig")
 
 /**
@@ -129,12 +125,12 @@ internal class ClientGenerator(
             // existed — the query constructors' `EntReadRuntime?` accepts
             // the full client by upcast.
             addSuperinterface(ClassName(packageName, "EntReadRuntime"))
-            addSuperinterface(MUTATION_RUNTIME)
             addSuperinterface(clientScopeClass)
             primaryConstructor {
                 addModifiers(KModifier.PRIVATE)
                 parameter("driver", DRIVER)
                 parameter("configuration", configClass)
+                parameter("transactionBinding", CLIENT_TRANSACTION_BINDING)
             }
             addFunction(constructor {
                 parameter("driver", DRIVER)
@@ -142,6 +138,7 @@ internal class ClientGenerator(
                 callThisConstructor(
                     CodeBlock.of("driver"),
                     CodeBlock.of("%T().apply(config).deepCopy()", configClass),
+                    CodeBlock.of("%T.forRootClient(driver)", CLIENT_TRANSACTION_BINDING),
                 )
             })
             // Batch-register the complete schema set while initializing
@@ -162,10 +159,18 @@ internal class ClientGenerator(
                 addModifiers(KModifier.PRIVATE)
                 initializer("configuration")
             }
+            // The transaction this client runs in, if any. A root client has none.
+            property("transactionBinding", CLIENT_TRANSACTION_BINDING) {
+                addModifiers(KModifier.PRIVATE)
+                initializer("transactionBinding")
+            }
             // The one executor that every repository of this client runs its mutations through.
             property("mutationExecutor", MUTATION_EXECUTOR) {
                 addModifiers(KModifier.INTERNAL)
-                initializer("%T(driver, configuration.transactionRequirement, this)", MUTATION_EXECUTOR)
+                initializer(
+                    "%T(driver, configuration.transactionRequirement, transactionBinding)",
+                    MUTATION_EXECUTOR,
+                )
             }
             property("defaultUpdateConsistency", UPDATE_CONSISTENCY) {
                 addModifiers(KModifier.INTERNAL)
@@ -179,48 +184,6 @@ internal class ClientGenerator(
             property("defaultRelationshipLocking", RELATIONSHIP_LOCKING) {
                 addModifiers(KModifier.INTERNAL)
                 initializer("configuration.defaultRelationshipLocking")
-            }
-                // The per-transaction coordinator, non-null only on the
-                // transaction-scoped clone built by withTransaction.
-                // Mutation terminals record every
-                // MutationResult.Failed here via
-                // recordTransactionMutationFailure so an ignored failure
-                // still marks the scope rollback-only.
-            property(
-                    "transactionCoordinator",
-                    ClassName("entkt.runtime.result", "TransactionCoordinator").copy(nullable = true),
-                ) {
-                addModifiers(KModifier.INTERNAL)
-                mutable(true)
-                initializer("null")
-            }
-                // Shared by every generated client over this root
-                // driver. During withTransaction, only the clone
-                // carrying the matching token may start a terminal.
-            property("transactionExecutionGuard", TRANSACTION_EXECUTION_GUARD) {
-                addModifiers(KModifier.INTERNAL)
-                mutable(true)
-                initializer("%M(driver)", TRANSACTION_EXECUTION_GUARD_FOR_INTERNAL_USE)
-            }
-            property(
-                    "transactionExecutionToken",
-                    TRANSACTION_EXECUTION_TOKEN.copy(nullable = true),
-                ) {
-                addModifiers(KModifier.INTERNAL)
-                mutable(true)
-                initializer("null")
-            }
-                // Called by generated mutation terminals at every
-                // MutationResult.Failed construction site. No-op outside
-                // a transaction scope.
-            function("recordTransactionMutationFailure") {
-                addAnnotation(ClassName("entkt.query", "EntktInternal"))
-                addModifiers(KModifier.OVERRIDE)
-                parameter(
-                        "exception",
-                        ClassName("entkt.runtime.result", "EntMutationException"),
-                    )
-                statement("transactionCoordinator?.recordFailure(exception)")
             }
                 // Interceptor registrations copied at client construction
                 // and shared unchanged with transaction clients.
@@ -245,12 +208,6 @@ internal class ClientGenerator(
                 addModifiers(KModifier.OVERRIDE)
                 initializer("configuration.interceptorsConfig.config")
             }
-            // Runs before every mutation: only the client bound to the open transaction may start one.
-            function("checkMutationExecution") {
-                addAnnotation(ClassName("entkt.query", "EntktInternal"))
-                addModifiers(KModifier.OVERRIDE)
-                statement("transactionExecutionGuard.checkClientOperation(transactionExecutionToken)")
-            }
                 // Hook contexts expose a stable repository capability rather
                 // than this full client. The private facade prevents a cast
                 // from restoring withTransaction or configuration APIs.
@@ -262,7 +219,7 @@ internal class ClientGenerator(
             addProperty(buildReadOnlyClientProperty(sorted))
             function("checkReadExecution") {
                 addModifiers(KModifier.OVERRIDE)
-                statement("transactionExecutionGuard.checkClientOperation(transactionExecutionToken)")
+                statement("transactionBinding.checkClientOperation()")
             }
             addFunction(buildWithTransaction(clientClass, transactionClientClass, t))
             addType(buildCompanionObject(sorted))
@@ -464,28 +421,18 @@ internal class ClientGenerator(
     ): FunSpec {
         val transactionScope = ClassName("entkt.runtime.result", "TransactionScope")
         val transactionResult = ClassName("entkt.runtime.result", "TransactionResult")
-        val runEntTransaction = MemberName("entkt.runtime.result", "runEntTransaction")
+        // The binding runs the transaction. This adapter only builds the transaction's EntClient and
+        // returns the facade over it: EntTransactionClient has no withTransaction, so a nested
+        // client transaction cannot be written through the supported API.
         val body = codeBlock {
-        // The boundary loop, rollback-only bookkeeping, and failure
-        // precedence live in the runtime's runEntTransaction — this
-        // adapter only builds the internal transaction-scoped EntClient,
-        // wires the coordinator into it so mutation terminals can record
-        // failures, and returns the capability-narrowed public facade.
-        // EntTransactionClient has no withTransaction member, so a nested
-        // client transaction is unrepresentable through the supported API.
-            statement("val executionToken = transactionExecutionGuard.enterTransaction()")
-            beginControlFlow("return try")
-            beginControlFlow("%M(driver, { txDriver, coordinator ->", runEntTransaction)
-            statement("val tx = %T(txDriver, configuration)", clientClass)
-            statement("tx.transactionCoordinator = coordinator")
-            statement("tx.transactionExecutionGuard = this.transactionExecutionGuard")
-            statement("tx.transactionExecutionToken = executionToken")
-            statement("%T(tx)", transactionClientClass)
+            beginControlFlow(
+                "val buildTransactionClient = { txDriver: %T, txBinding: %T ->",
+                DRIVER,
+                CLIENT_TRANSACTION_BINDING,
+            )
+            statement("%T(%T(txDriver, configuration, txBinding))", transactionClientClass, clientClass)
             endControlFlow()
-            add(", isolation = isolation, block = block)\n")
-            nextControlFlow("finally")
-            statement("transactionExecutionGuard.exitTransaction(executionToken)")
-            endControlFlow()
+            statement("return transactionBinding.runTransaction(driver, isolation, buildTransactionClient, block)")
         }
 
         return function("withTransaction", transactionResult.parameterizedBy(t)) {
@@ -780,8 +727,7 @@ internal class ClientGenerator(
             add("lazy { %T(\n", implClass)
             add("  driver,\n")
             add("  entityInterceptors,\n")
-            add("  transactionExecutionGuard,\n")
-            add("  transactionExecutionToken,\n")
+            add("  transactionBinding,\n")
             for (schema in schemas) add("  %L,\n", schema.clientName)
             add(") }\n")
         }

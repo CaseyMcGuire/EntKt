@@ -160,7 +160,7 @@ class UpdateMutationOperationTest {
         val mapping = RecordingMapping(events)
         val viewerContext = ViewerContext.AsViewer(TestViewer.User(7L))
         val ruleClient = TestRuleClient()
-        val failures = mutableListOf<EntMutationException>()
+        val transaction = ClientTransactionFixture(inTransaction)
         val receivedContexts = mutableListOf<ViewerContext<TestViewer>>()
         val receivedClients = mutableListOf<TestRuleClient>()
         var loadedRow: Map<String, Any?>?
@@ -280,17 +280,7 @@ class UpdateMutationOperationTest {
             }
         }
 
-        val mutationRuntime = object : MutationRuntime {
-            override fun checkMutationExecution() {
-                events += "runtime-preflight"
-            }
-
-            override fun recordTransactionMutationFailure(exception: EntMutationException) {
-                events += "record-failure"
-                failures += exception
-            }
-        }
-        val mutationExecutor = MutationExecutor(driver, TransactionRequirement.Optional, mutationRuntime)
+        val mutationExecutor = MutationExecutor(driver, TransactionRequirement.Optional, transaction.binding)
         val operation = buildUpdateOperation(
             entity = mapping,
             privacy = privacy,
@@ -419,7 +409,6 @@ class UpdateMutationOperationTest {
         assertEquals(
             listOf(
                 "transaction-state",
-                "runtime-preflight",
                 "load-row",
                 "decode:before",
                 "capture-pending-edges",
@@ -587,7 +576,6 @@ class UpdateMutationOperationTest {
             assertIs<MutationResult.Failed>(result).exception,
         )
         assertEquals(EntityKey("id", 1L), failure.key)
-        assertSame(failure, fixture.failures.single())
         assertFalse("capture-pending-edges" in fixture.events)
     }
 
@@ -605,7 +593,6 @@ class UpdateMutationOperationTest {
         )
         assertEquals("name is required", failure.violations.single().message)
         assertFalse(fixture.events.any { it.startsWith("privacy:") || it.startsWith("update:") })
-        assertEquals("record-failure", fixture.events.last())
     }
 
     @Test
@@ -633,7 +620,7 @@ class UpdateMutationOperationTest {
 
     @Test
     fun `recognized owner-write failure is returned and recorded by identity`() {
-        val fixture = Fixture()
+        val fixture = Fixture(inTransaction = true)
         val driverFailure = IllegalStateException("conflict")
         val classified = EntConflictException("Widget", EntOperation.UPDATE, "version", "conflict", driverFailure)
         fixture.driver.updateFailure = driverFailure
@@ -642,8 +629,7 @@ class UpdateMutationOperationTest {
         val result = fixture.execute(applyLoadPrivacy = false)
 
         assertSame(classified, assertIs<MutationResult.Failed>(result).exception)
-        assertSame(classified, fixture.failures.single())
-        assertEquals("record-failure", fixture.events.last())
+        assertSame(classified, fixture.transaction.recordedFailures().single())
     }
 
     @Test
@@ -697,7 +683,7 @@ class UpdateMutationOperationTest {
 
     @Test
     fun `cancellation propagates without failure recording`() {
-        val fixture = Fixture()
+        val fixture = Fixture(inTransaction = true)
         val cancellation = CancellationException("cancel")
         fixture.relationshipAction = { _, _ -> throw cancellation }
 
@@ -706,7 +692,7 @@ class UpdateMutationOperationTest {
         }
 
         assertSame(cancellation, thrown)
-        assertTrue(fixture.failures.isEmpty())
+        assertTrue(fixture.transaction.recordedFailures().isEmpty())
         assertEquals("relationships:after", fixture.events.last())
     }
 }

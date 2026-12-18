@@ -30,8 +30,7 @@ private val LIST = ClassName("kotlin.collections", "List")
 private val ENT_INTERCEPTORS_CONFIG = ClassName("entkt.runtime.query", "EntInterceptorsConfig")
 private val ENTKT_INTERNAL = ClassName("entkt.query", "EntktInternal")
 private val ENT_RULE_CLIENT = ClassName("entkt.runtime.rule", "EntRuleClient")
-private val TRANSACTION_EXECUTION_GUARD = ClassName("entkt.runtime.result", "TransactionExecutionGuard")
-private val TRANSACTION_EXECUTION_TOKEN = ClassName("entkt.runtime.result", "TransactionExecutionToken")
+private val CLIENT_TRANSACTION_BINDING = ClassName("entkt.runtime.result", "ClientTransactionBinding")
 
 /**
  * Emits the read-only client surface shared validation and privacy rule
@@ -185,11 +184,7 @@ internal class ReadClientGenerator(
             primaryConstructor {
                 parameter("driver", DRIVER)
                 parameter("entityInterceptors", ENT_INTERCEPTORS_CONFIG.parameterizedBy(viewer))
-                parameter("transactionExecutionGuard", TRANSACTION_EXECUTION_GUARD)
-                parameter(
-                    "transactionExecutionToken",
-                    TRANSACTION_EXECUTION_TOKEN.copy(nullable = true),
-                )
+                parameter("transactionBinding", CLIENT_TRANSACTION_BINDING)
                 for (schema in sorted) {
                     parameter(
                         "${schema.clientName}Host",
@@ -198,16 +193,9 @@ internal class ReadClientGenerator(
                 }
             }
 
-            property("transactionExecutionGuard", TRANSACTION_EXECUTION_GUARD) {
+            property("transactionBinding", CLIENT_TRANSACTION_BINDING) {
                 addModifiers(KModifier.PRIVATE)
-                initializer("transactionExecutionGuard")
-            }
-            property(
-                "transactionExecutionToken",
-                TRANSACTION_EXECUTION_TOKEN.copy(nullable = true),
-            ) {
-                addModifiers(KModifier.PRIVATE)
-                initializer("transactionExecutionToken")
+                initializer("transactionBinding")
             }
             property(
                 // Same instance as the host client's registry, same
@@ -252,9 +240,7 @@ internal class ReadClientGenerator(
 
             function("checkReadExecution") {
                 addModifiers(KModifier.OVERRIDE)
-                statement(
-                    "transactionExecutionGuard.checkClientOperation(transactionExecutionToken)",
-                )
+                statement("transactionBinding.checkClientOperation()")
             }
         }
     }

@@ -497,7 +497,7 @@ class RepoGeneratorTest {
                 "rule.validate(",
                 "fun evaluateLoadPrivacy(",
                 "MutationResult.failedForInternalUse",
-                "recordTransactionMutationFailure",
+                "recordMutationFailure",
                 "catch (",
             )) {
                 assert(!output.contains(runtimeOwned)) {

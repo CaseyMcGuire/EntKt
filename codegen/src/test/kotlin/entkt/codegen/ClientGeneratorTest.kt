@@ -113,7 +113,7 @@ class ClientGeneratorTest {
             "The client must initialize its default from configuration\n$output"
         }
         // Transaction clients reuse the client's copied configuration.
-        assert(output.contains("val tx = EntClient(txDriver, configuration)")) {
+        assert(output.contains("EntClient(txDriver, configuration, txBinding)")) {
             "withTransaction must reuse the client's configuration\n$output"
         }
         assert(!output.contains("tx.defaultRelationshipLocking ="))
@@ -160,7 +160,7 @@ class ClientGeneratorTest {
     fun `EntClient exposes one stable read-only rule client for entity-local evaluators`() {
         val output = generator.generateFileSpecs(buildSchemas()).toString().replace("\\s+".toRegex(), " ")
 
-        assert(output.contains(": EntReadRuntime, MutationRuntime, EntClientScope"))
+        assert(output.contains(": EntReadRuntime, EntClientScope"))
         assert(output.contains("internal val readOnlyClient: ReadOnlyEntClient by lazy"))
         assert(output.contains("ReadOnlyEntClientImpl("))
         assert(!output.contains("CreateMutationOperation"))
@@ -236,14 +236,10 @@ class ClientGeneratorTest {
     }
 
     @Test
-    fun `EntClient emits withTransaction returning TransactionResult via runEntTransaction`() {
+    fun `EntClient runs withTransaction through its transaction binding`() {
         val schemas = buildSchemas()
         val output = generator.generateFileSpecs(schemas).toString().replace("\\s+".toRegex(), " ")
 
-        // The canonical transaction entry point enters the root-client
-        // execution guard, then delegates to runEntTransaction. The
-        // makeTxClient lambda carries the matching capability into the
-        // transaction-scoped client.
         assert(
             output.contains(
                 "public fun <T> withTransaction(isolation: IsolationLevel? = null, " +
@@ -253,52 +249,19 @@ class ClientGeneratorTest {
         ) {
             "withTransaction should return TransactionResult<T>\n$output"
         }
-        assert(output.contains("val executionToken = transactionExecutionGuard.enterTransaction()")) {
-            "withTransaction should enter the root-client execution guard\n$output"
-        }
-        assert(output.contains("runEntTransaction(driver, { txDriver, coordinator ->")) {
-            "withTransaction should delegate to runEntTransaction\n$output"
-        }
-        assert(output.contains(", isolation = isolation, block = block)")) {
-            "withTransaction should forward isolation unchanged to the runtime\n$output"
-        }
-        assert(output.contains("val tx = EntClient(txDriver, configuration)")) {
-            "makeTxClient should build the transactional client with the client's configuration\n$output"
-        }
-        assert(output.contains("tx.transactionCoordinator = coordinator")) {
-            "makeTxClient should wire the coordinator into the tx client\n$output"
-        }
-        assert(output.contains("tx.transactionExecutionToken = executionToken")) {
-            "makeTxClient should authorize the transaction-scoped client\n$output"
-        }
-        assert(output.contains("transactionExecutionGuard.exitTransaction(executionToken)")) {
-            "withTransaction should clear the execution guard in finally\n$output"
-        }
-        assert(output.contains("EntTransactionClient(tx)")) {
-            "makeTxClient should expose only the transaction-scoped facade\n$output"
-        }
-
-        // The client owns the coordinator slot and the hook repos call at
-        // every Failed construction site.
-        assert(output.contains("internal var transactionCoordinator: TransactionCoordinator? = null")) {
-            "EntClient should carry an internal transactionCoordinator\n$output"
+        assert(output.contains("EntTransactionClient(EntClient(txDriver, configuration, txBinding))")) {
+            "the transaction's client should get the client's configuration and the transaction's binding, " +
+                "and be exposed only through the facade\n$output"
         }
         assert(
             output.contains(
-                "override fun recordTransactionMutationFailure(exception: EntMutationException) { " +
-                    "transactionCoordinator?.recordFailure(exception) }"
+                "return transactionBinding.runTransaction(driver, isolation, buildTransactionClient, block)"
             )
         ) {
-            "EntClient should expose recordTransactionMutationFailure delegating to the coordinator\n$output"
+            "withTransaction should forward isolation unchanged and run through the binding\n$output"
         }
-        assert(!output.contains("scoped.transactionCoordinator"))
-        assert(!output.contains("scoped.transactionExecutionToken"))
-        assert(
-            output.contains(
-                "transactionExecutionGuard.checkClientOperation(transactionExecutionToken)"
-            )
-        ) {
-            "read and mutation preflights should reject captured-root operations\n$output"
+        assert(output.contains("override fun checkReadExecution() { transactionBinding.checkClientOperation() }")) {
+            "reads should reject captured-root operations\n$output"
         }
 
         // No throwing/OrError transaction variant survives, and the
@@ -339,7 +302,7 @@ class ClientGeneratorTest {
         val schemas = buildSchemas()
         val output = generator.generateFileSpecs(schemas).toString()
 
-        assert(output.contains("val tx = EntClient(txDriver, configuration)")) {
+        assert(output.contains("EntClient(txDriver, configuration, txBinding)")) {
             "Transactional repositories should be constructed from the client's configuration\n$output"
         }
         assert(!output.contains("copyHooksFrom"))
@@ -471,7 +434,7 @@ class ClientGeneratorTest {
         val output = generator.generateFileSpecs(schemas).toString()
 
         assert(!output.contains("viewerContextProvider"))
-        assert(output.contains("val tx = EntClient(txDriver, configuration)")) {
+        assert(output.contains("EntClient(txDriver, configuration, txBinding)")) {
             "withTransaction should rebuild repos from the resolved policy configuration\n$output"
         }
         assert(!output.contains("copyPrivacyFrom") && !output.contains("copyValidationFrom"))

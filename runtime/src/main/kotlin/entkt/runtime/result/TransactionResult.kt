@@ -200,7 +200,7 @@ internal class AbortEntTransaction(
  * fail-closed correctness backstop that makes ignoring a failed
  * mutation unable to commit earlier writes.
  */
-class TransactionCoordinator @EntktInternal constructor() {
+class TransactionCoordinator internal constructor() {
     private val failures = mutableListOf<Exception>()
 
     /** True once any failure has been recorded. */
@@ -213,8 +213,7 @@ class TransactionCoordinator @EntktInternal constructor() {
      * (e.g. once at Failed construction and again via [TransactionScope.orRollback])
      * keeps a single entry.
      */
-    @EntktInternal
-    fun recordFailure(exception: Exception) {
+    internal fun recordFailure(exception: Exception) {
         synchronized(failures) {
             if (failures.none { it === exception }) {
                 failures.add(exception)
@@ -236,7 +235,8 @@ class TransactionCoordinator @EntktInternal constructor() {
 
 /**
  * The client transaction boundary. Generated
- * `EntClient.withTransaction` delegates here so the boundary loop,
+ * `EntClient.withTransaction` reaches it through
+ * [ClientTransactionBinding.runTransaction], so the boundary loop,
  * rollback-only bookkeeping, and failure-precedence rules live in one
  * tested runtime path rather than in per-schema generated code.
  *
@@ -269,8 +269,7 @@ class TransactionCoordinator @EntktInternal constructor() {
  *   Commit-time cancellation or an unconfirmed rollback becomes
  *   `Failed(..., OutcomeUnknown)`. JVM `Error`s still rethrow.
  */
-@EntktInternal
-fun <C, T> runEntTransaction(
+internal fun <C, T> runEntTransaction(
     driver: DatabaseDriver,
     makeTxClient: (DatabaseDriver, TransactionCoordinator) -> C,
     isolation: IsolationLevel? = null,
@@ -292,7 +291,6 @@ fun <C, T> runEntTransaction(
     if (nested) {
         throw NestedTransactionUnsupportedException()
     }
-    @OptIn(EntktInternal::class)
     val coordinator = TransactionCoordinator()
     val scope = TransactionScope(coordinator)
 

@@ -157,7 +157,7 @@ class DeleteMutationOperationTest {
         val viewerContext: ViewerContext<TestViewer> = ViewerContext.AsViewer(TestViewer.User(7L))
         val otherViewerContext = ViewerContext.AsViewer(TestViewer.User(8L))
         val ruleClient = TestRuleClient()
-        val failures = mutableListOf<EntMutationException>()
+        val transaction = ClientTransactionFixture(inTransaction)
         var privacyDecisions: List<PrivacyDecision> = emptyList()
         var validationDecisions: List<List<ValidationDecision.Invalid>> = emptyList()
         val convertedCandidates = mutableListOf<Candidate>()
@@ -249,17 +249,7 @@ class DeleteMutationOperationTest {
             ),
         )
 
-        val mutationRuntime = object : MutationRuntime {
-            override fun checkMutationExecution() {
-                events += "preflight"
-            }
-
-            override fun recordTransactionMutationFailure(exception: EntMutationException) {
-                events += "record-failure"
-                failures += exception
-            }
-        }
-        val mutationExecutor = MutationExecutor(driver, TransactionRequirement.Optional, mutationRuntime)
+        val mutationExecutor = MutationExecutor(driver, TransactionRequirement.Optional, transaction.binding)
 
         fun scalarOperation(
             beforeDelete: List<BatchActionHook<Widget>> = this.beforeDelete,
@@ -359,7 +349,6 @@ class DeleteMutationOperationTest {
         assertEquals(
             listOf(
                 "transaction-state",
-                "preflight",
                 "by-id:1",
                 "decode",
                 "candidate:1",
@@ -386,10 +375,9 @@ class DeleteMutationOperationTest {
 
         assertEquals(MutationResult.Success(false), result)
         assertEquals(
-            listOf("transaction-state", "preflight", "by-id:42"),
+            listOf("transaction-state", "by-id:42"),
             fixture.events,
         )
-        assertTrue(fixture.failures.isEmpty())
     }
 
     @Test
@@ -404,13 +392,12 @@ class DeleteMutationOperationTest {
         assertEquals(EntOperation.DELETE, denial.operation)
         assertEquals("owner only", denial.reason)
         assertEquals(MutationWriteState.NotPersisted, denial.writeState)
-        assertSame(denial, fixture.failures.single())
         assertFalse(fixture.events.any { it.startsWith("validation") || it.startsWith("before") || it.startsWith("delete:") })
     }
 
     @Test
     fun `validation failure is typed and records the same exception`() {
-        val fixture = Fixture()
+        val fixture = Fixture(inTransaction = true)
         fixture.validationDecisions = listOf(
             listOf(ValidationDecision.Invalid("still referenced", field = "id")),
         )
@@ -421,7 +408,7 @@ class DeleteMutationOperationTest {
         val validation = assertIs<EntValidationException>(failure)
         assertEquals(EntOperation.DELETE, validation.operation)
         assertEquals("still referenced", validation.violations.single().message)
-        assertSame(validation, fixture.failures.single())
+        assertSame(validation, fixture.transaction.recordedFailures().single())
         assertFalse(fixture.events.any { it.startsWith("before") || it.startsWith("delete:") })
     }
 
@@ -436,7 +423,6 @@ class DeleteMutationOperationTest {
         val result = fixture.deleteById(fixture.viewerContext, 1L)
 
         assertSame(classified, assertIs<MutationResult.Failed>(result).exception)
-        assertSame(classified, fixture.failures.single())
     }
 
     @Test
@@ -480,7 +466,6 @@ class DeleteMutationOperationTest {
         assertEquals(
             listOf(
                 "transaction-state",
-                "preflight",
                 "read-guard",
                 "select",
                 "query",
@@ -567,16 +552,8 @@ class DeleteMutationOperationTest {
         )
         assertSame(guardFailure, failure.cause)
         assertEquals(MutationWriteState.NotPersisted, failure.writeState)
-        assertSame(failure, fixture.failures.single())
-        assertEquals(
-            listOf(
-                "transaction-state",
-                "preflight",
-                "read-guard",
-                "record-failure",
-            ),
-            fixture.events,
-        )
+        assertSame(failure, fixture.transaction.recordedFailures().single())
+        assertEquals(listOf("transaction-state", "read-guard"), fixture.events)
     }
 
     @Test
@@ -601,7 +578,7 @@ class DeleteMutationOperationTest {
 
     @Test
     fun `cancellation propagates without recording a mutation failure`() {
-        val fixture = Fixture()
+        val fixture = Fixture(inTransaction = true)
         val cancellation = CancellationException("cancel")
         fixture.driver.deleteFailure = cancellation
 
@@ -610,6 +587,6 @@ class DeleteMutationOperationTest {
         }
 
         assertSame(cancellation, thrown)
-        assertTrue(fixture.failures.isEmpty())
+        assertTrue(fixture.transaction.recordedFailures().isEmpty())
     }
 }

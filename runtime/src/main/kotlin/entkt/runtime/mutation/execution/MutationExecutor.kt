@@ -6,6 +6,7 @@ import entkt.query.EntktInternal
 import entkt.runtime.driver.DatabaseDriver
 import entkt.runtime.mutation.TransactionRequiredException
 import entkt.runtime.mutation.TransactionRequirement
+import entkt.runtime.result.ClientTransactionBinding
 import entkt.runtime.result.EntMutationException
 import entkt.runtime.result.EntMutationPrivacyDeniedException
 import entkt.runtime.result.EntOperation
@@ -20,7 +21,7 @@ import java.util.concurrent.CancellationException
 class MutationExecutor(
     private val driver: DatabaseDriver,
     private val transactionRequirement: TransactionRequirement,
-    private val mutationRuntime: MutationRuntime,
+    private val transactionBinding: ClientTransactionBinding,
 ) {
     /**
      * Check application policy, establish the operation's transaction scope, and resolve its
@@ -37,7 +38,7 @@ class MutationExecutor(
         ) -> TransactionResult<MutationCompletion<Result>>)? = null,
     ): MutationResult<Result> = capture(isOwnedTransaction = false) { execution ->
         val requirements = operation.requirements(input)
-        mutationRuntime.checkMutationExecution()
+        transactionBinding.checkClientOperation()
         checkTransactionRequirement(requirements, execution.inTransaction)
         if (requirements.requiresAtomicTransaction && !execution.inTransaction) {
             val runOwnedTransaction = checkNotNull(ownedTransaction) {
@@ -155,7 +156,7 @@ class MutationExecutor(
     }
 
     private fun fail(exception: EntMutationException): MutationResult<Nothing> {
-        mutationRuntime.recordTransactionMutationFailure(exception)
+        transactionBinding.recordMutationFailure(exception)
         return MutationResult.failedForInternalUse(exception)
     }
 }
