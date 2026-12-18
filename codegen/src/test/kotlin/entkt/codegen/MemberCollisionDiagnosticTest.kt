@@ -2,8 +2,11 @@ package entkt.codegen
 
 import entkt.codegen.manifest.GeneratedClassMember
 import entkt.codegen.manifest.GeneratedClassMemberKind
+import entkt.codegen.manifest.GeneratedClassMemberManifestBuilder
 import entkt.codegen.manifest.MemberCollision
 import entkt.codegen.manifest.formatMemberCollisionDiagnostic
+import entkt.schema.EntId
+import entkt.schema.EntSchema
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -15,6 +18,10 @@ import kotlin.test.assertTrue
  * collision is a fixed member.
  */
 class MemberCollisionDiagnosticTest {
+
+    private class IdOnly : EntSchema("id_onlys", clientName = "idOnlys") {
+        override val id = EntId.long()
+    }
 
     @Test
     fun `two-source collision formats with 'and by'`() {
@@ -72,6 +79,33 @@ class MemberCollisionDiagnosticTest {
         val diag = formatMemberCollisionDiagnostic(collision)
         assertTrue(diag.contains("fixed framework member"), diag)
         assertTrue(diag.contains("rename the user-declared"), diag)
+    }
+
+    @Test
+    fun `a collision with any member of a schema that declares only an id carries the framework hint`() {
+        // With no field and no edge, every member in the manifest is one the schema author cannot rename.
+        val schema = IdOnly()
+        EntSchema.resolveEdges(listOf(schema))
+        val manifest = GeneratedClassMemberManifestBuilder.buildManifest(schema)
+
+        val membersWithoutHint = manifest.members.filter { frameworkMember ->
+            val declaredMember = GeneratedClassMember(
+                frameworkMember.className,
+                frameworkMember.name,
+                GeneratedClassMemberKind.PROPERTY,
+                "field '${frameworkMember.name}'",
+            )
+            val collision = MemberCollision(
+                schema = manifest.schema,
+                className = frameworkMember.className,
+                name = frameworkMember.name,
+                sources = listOf(frameworkMember, declaredMember),
+            )
+
+            "fixed framework member" !in formatMemberCollisionDiagnostic(collision)
+        }
+
+        assertEquals(emptyList(), membersWithoutHint)
     }
 
     @Test

@@ -70,7 +70,7 @@ class UniqueGeneratedMemberNameRuleTest {
     // ──────────────────────────────────────────────────────────────
 
     @Test
-    fun `field 'copy' collides with the data-class synthesized copy()`() {
+    fun `field 'copy' collides with the data-class copy() and the hook states' copy helper`() {
         class S : EntSchema("s", clientName = "ses") {
             override val id = EntId.long()
             val copy by string("copy")
@@ -78,10 +78,10 @@ class UniqueGeneratedMemberNameRuleTest {
 
         val errors = validate(S())
         assertCollision(errors, "S", "copy")
-        // Framework-member hint should be present since `copy`
-        // is data-class synthesized.
-        val matching = errors.first { "S " in it && "'copy'" in it }
-        assertTrue("framework member" in matching, "framework hint expected: $matching")
+        assertCollision(errors, "SBeforeSaveState", "copy")
+        // Both `copy` members are the framework's, so every one of these collisions tells the author to rename.
+        val copyCollisionsWithoutHint = errors.filter { "'copy'" in it && "framework member" !in it }
+        assertEquals(emptyList(), copyCollisionsWithoutHint)
     }
 
     // ──────────────────────────────────────────────────────────────

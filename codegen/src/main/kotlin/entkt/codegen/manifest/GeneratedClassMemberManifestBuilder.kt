@@ -296,7 +296,7 @@ internal object GeneratedClassMemberManifestBuilder {
             queryClassName(entityName),
             "forUpdate",
             GeneratedClassMemberKind.FUNCTION,
-            "full-client locking read",
+            "fixed full-client locking read",
         )
         val fixedQueryMembers = queries.flatMap { query -> buildFixedQueryMembers(query) }
         val fixedScopeMembers = buildFixedQueryScopeMembers(scope)
@@ -390,7 +390,12 @@ internal object GeneratedClassMemberManifestBuilder {
         // The id column ref — see EntityGenerator.buildIdColumnRef.
         // Always named exactly "id" since the id column is always the
         // schema's primary key.
-        val idColumnRef = GeneratedClassMember(className, "id", GeneratedClassMemberKind.PROPERTY, "id column ref")
+        val idColumnRef = GeneratedClassMember(
+            className,
+            "id",
+            GeneratedClassMemberKind.PROPERTY,
+            "fixed id column ref",
+        )
 
         // One column ref per scalar field (EntityGenerator.buildFieldColumnRef
         // uses field.apiName for the property name).
@@ -445,13 +450,13 @@ internal object GeneratedClassMemberManifestBuilder {
                 className,
                 "assignedFields",
                 GeneratedClassMemberKind.PROPERTY,
-                "create-draft assignment tracker",
+                "fixed create-draft assignment tracker",
             ),
             GeneratedClassMember(
                 className,
                 "isSet",
                 GeneratedClassMemberKind.FUNCTION,
-                "create-draft assignment inspection",
+                "fixed create-draft assignment inspection",
             ),
         )
 
@@ -615,7 +620,7 @@ internal object GeneratedClassMemberManifestBuilder {
                     className,
                     "copy",
                     GeneratedClassMemberKind.FUNCTION,
-                    "private hook-state copy helper",
+                    "fixed hook-state copy helper",
                 ),
             )
         } else {
