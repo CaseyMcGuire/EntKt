@@ -2,7 +2,6 @@ package entkt.codegen.validation
 
 import entkt.codegen.manifest.GeneratedClassMemberManifestBuilder
 import entkt.codegen.manifest.MemberCollision
-import entkt.codegen.manifest.formatMemberCollisionDiagnostic
 import entkt.codegen.metadata.helperEligibleM2MEdges
 import entkt.schema.EntSchema
 
@@ -10,7 +9,7 @@ import entkt.schema.EntSchema
 internal object UniqueGeneratedMemberNameRule : SchemaValidationRule.PerSchema {
     override fun validate(schema: EntSchema): SchemaValidationResult {
         val collisions = findMemberCollisions(schema)
-        val reasons = collisions.map { collision -> formatMemberCollisionDiagnostic(collision) }
+        val reasons = collisions.map { collision -> collision.formatDiagnostic() }
 
         return SchemaValidationResult.fromReasons(reasons)
     }

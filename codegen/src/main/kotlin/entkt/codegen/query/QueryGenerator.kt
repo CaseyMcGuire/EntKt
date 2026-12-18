@@ -4,6 +4,7 @@ import com.squareup.kotlinpoet.AnnotationSpec
 import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.CodeBlock
 import com.squareup.kotlinpoet.FileSpec
+import com.squareup.kotlinpoet.FunSpec
 import com.squareup.kotlinpoet.KModifier
 import com.squareup.kotlinpoet.LambdaTypeName
 import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
@@ -94,6 +95,41 @@ internal class QueryGenerator(
                 addMember("%T::class", ClassName("entkt.query", "EntktInternal"))
             })
             addType(type)
+        }
+    }
+
+    /**
+     * Generate a many-to-many traversal by capturing the immutable source query and
+     * assigning it as the target query's relational origin.
+     */
+    private fun buildM2MTraversal(edge: ResolvedQueryEdge): FunSpec = buildTraversalMethod(edge)
+
+    /**
+     * Generate a direct traversal by capturing the immutable source query and
+     * assigning it as the target query's relational origin.
+     */
+    private fun buildTraversal(edge: ResolvedQueryEdge): FunSpec? {
+        if (edge.inverse == null || edge.join == null) {
+            return null
+        }
+        return buildTraversalMethod(edge)
+    }
+
+    private fun buildTraversalMethod(edge: ResolvedQueryEdge): FunSpec {
+        val block = LambdaTypeName.get(
+            receiver = ClassName(edge.targetClass.packageName, "${edge.targetName}QueryScope"),
+            returnType = UNIT,
+        )
+        return function(edge.queryMethodName, returnType = edge.targetQueryClass) {
+            parameter("block", block) {
+                defaultValue("{}")
+            }
+            statement(
+                "return %T(driver, client, traversalQuery(%T, %S)).configure(block)",
+                edge.targetQueryClass,
+                edge.edgeDescriptorClass,
+                "${edge.queryMethodName}()",
+            )
         }
     }
 }

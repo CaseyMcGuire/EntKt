@@ -3,7 +3,6 @@ package entkt.codegen
 import entkt.codegen.manifest.GeneratedClassMember
 import entkt.codegen.manifest.GeneratedClassMemberKind
 import entkt.codegen.manifest.MemberCollision
-import entkt.codegen.manifest.formatMemberCollisionDiagnostic
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -46,7 +45,7 @@ class MemberCollisionDiagnosticTest {
             ),
         )
 
-        val diag = formatMemberCollisionDiagnostic(collision)
+        val diag = collision.formatDiagnostic()
         // Matches the contract example shape verbatim modulo the kind
         // hint (which the formatter takes from the first source).
         assertEquals(
@@ -68,7 +67,7 @@ class MemberCollisionDiagnosticTest {
             ),
         )
 
-        val diag = formatMemberCollisionDiagnostic(collision)
+        val diag = collision.formatDiagnostic()
         assertTrue(diag.contains("3 conflicting sources"), diag)
         assertTrue(diag.contains("field 'name'"), diag)
         assertTrue(diag.contains("field 'unset_name'"), diag)
@@ -87,7 +86,7 @@ class MemberCollisionDiagnosticTest {
             ),
         )
 
-        val diag = formatMemberCollisionDiagnostic(collision)
+        val diag = collision.formatDiagnostic()
         assertTrue(diag.contains("fixed framework member"), diag)
         assertTrue(diag.contains("rename the user-declared"), diag)
     }
@@ -104,7 +103,7 @@ class MemberCollisionDiagnosticTest {
             ),
         )
 
-        val diag = formatMemberCollisionDiagnostic(collision)
+        val diag = collision.formatDiagnostic()
         assertTrue("fixed framework member" !in diag, diag)
     }
 
@@ -120,7 +119,7 @@ class MemberCollisionDiagnosticTest {
             ),
         )
 
-        val diag = formatMemberCollisionDiagnostic(collision)
+        val diag = collision.formatDiagnostic()
         assertTrue("Schema 'Foo'" in diag)
         assertTrue("FooUpdate" in diag)
         assertTrue("'bar'" in diag)

@@ -3,11 +3,15 @@ package entkt.codegen.query
 import com.squareup.kotlinpoet.AnnotationSpec
 import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.FileSpec
+import com.squareup.kotlinpoet.FunSpec
 import com.squareup.kotlinpoet.KModifier
+import com.squareup.kotlinpoet.LambdaTypeName
 import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
+import com.squareup.kotlinpoet.UNIT
 import entkt.codegen.entityName
 import entkt.codegen.kotlinpoet.annotation
 import entkt.codegen.kotlinpoet.classType
+import entkt.codegen.kotlinpoet.function
 import entkt.codegen.kotlinpoet.getter
 import entkt.codegen.kotlinpoet.kotlinFile
 import entkt.codegen.kotlinpoet.parameter
@@ -60,6 +64,28 @@ internal class QueryScopeGenerator(private val packageName: String) {
                 addMember("%T::class", ClassName("entkt.query", "EntktInternal"))
             })
             addType(type)
+        }
+    }
+
+    /** Supply schema-specific types to the runtime's edge-selection implementation. */
+    private fun buildEdgeLoadMethod(
+        edge: ResolvedQueryEdge,
+        scopeClass: ClassName,
+    ): FunSpec {
+        val targetScope = ClassName(scopeClass.packageName, "${edge.targetName}QueryScope")
+        return function(
+            edge.loadMethodName,
+            returnType = ClassName("entkt.runtime.query", "EdgeLoad").parameterizedBy(scopeClass),
+        ) {
+            addAnnotation(JvmOverloads::class)
+            parameter("block", LambdaTypeName.get(receiver = targetScope, returnType = UNIT)) {
+                defaultValue("{}")
+            }
+            statement(
+                "return loadEdge(%T, %T(driver, client), block)",
+                edge.edgeDescriptorClass,
+                targetScope,
+            )
         }
     }
 }

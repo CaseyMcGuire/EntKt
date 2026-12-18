@@ -14,7 +14,6 @@ import entkt.codegen.kotlinpoet.codeBlock
 import entkt.codegen.kotlinpoet.function
 import entkt.codegen.kotlinpoet.parameter
 import entkt.codegen.kotlinpoet.statement
-import entkt.codegen.lifecyclePatchSnapshot
 import entkt.codegen.metadata.EdgeFk
 import entkt.codegen.metadata.HelperEligibleM2M
 import entkt.codegen.metadata.VIEWER_CONTEXT
@@ -118,8 +117,37 @@ internal class UpdateSaveEmitter(
         })
         statement(
             "return %L",
-            lifecyclePatchSnapshot("patch", mutableFields, entityClass),
+            buildLifecyclePatchSnapshot("patch"),
         )
+    }
+
+    /**
+     * Detach caller-owned JSON `FieldPatch.Set` entries at UPDATE preparation,
+     * not per rule, while preserving `Unset` and
+     * explicit `Set(null)`. Immutable fields are absent from generated patches.
+     */
+    private fun buildLifecyclePatchSnapshot(source: String): CodeBlock {
+        val mutableJsonFields = mutableFields.filter { it.type == FieldType.JSON }
+        if (mutableJsonFields.isEmpty()) {
+            return CodeBlock.of("%L", source)
+        }
+        return codeBlock {
+            add("%L.copy(\n", source)
+            for (field in mutableJsonFields) {
+                val property = field.apiName
+                add("  %L = when (val entry = %L.%L) {\n", property, source, property)
+                add(
+                    "    is %T.Set -> %T.Set(driver.copyJsonValue(%T.TABLE, %S, entry.value))\n",
+                    FIELD_PATCH,
+                    FIELD_PATCH,
+                    entityClass,
+                    field.columnName,
+                )
+                add("    %T.Unset -> %T.Unset\n", FIELD_PATCH, FIELD_PATCH)
+                add("  },\n")
+            }
+            add(")")
+        }
     }
 
     private fun buildPrepareFunction(): FunSpec = function(
