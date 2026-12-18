@@ -13,6 +13,7 @@ import entkt.runtime.mutation.BeforeUpdateHookState
 import entkt.runtime.mutation.RelationshipLocking
 import entkt.runtime.mutation.RelationshipLockKey
 import entkt.runtime.mutation.TransactionRequiredException
+import entkt.runtime.mutation.TransactionRequirement
 import entkt.runtime.mutation.UnsupportedDriverCapabilityException
 import entkt.runtime.mutation.UpdateConsistency
 import entkt.runtime.mutation.UpdateMutationDraft
@@ -280,8 +281,8 @@ class UpdateMutationOperationTest {
         }
 
         val mutationRuntime = object : MutationRuntime {
-            override fun checkTransactionRequirement(operation: String, multiWrite: Boolean) {
-                events += "runtime-preflight:$operation:$multiWrite"
+            override fun checkMutationExecution() {
+                events += "runtime-preflight"
             }
 
             override fun recordTransactionMutationFailure(exception: EntMutationException) {
@@ -289,7 +290,7 @@ class UpdateMutationOperationTest {
                 failures += exception
             }
         }
-        val mutationExecutor = MutationExecutor(driver, mutationRuntime)
+        val mutationExecutor = MutationExecutor(driver, TransactionRequirement.Optional, mutationRuntime)
         val operation = buildUpdateOperation(
             entity = mapping,
             privacy = privacy,
@@ -418,7 +419,7 @@ class UpdateMutationOperationTest {
         assertEquals(
             listOf(
                 "transaction-state",
-                "runtime-preflight:Widget update:false",
+                "runtime-preflight",
                 "load-row",
                 "decode:before",
                 "capture-pending-edges",
@@ -435,6 +436,12 @@ class UpdateMutationOperationTest {
             ),
             fixture.events,
         )
+        val input = UpdateMutationInput<TestViewer, Draft>(
+            viewerContext = fixture.viewerContext,
+            request = fixture.request,
+            applyLoadPrivacy = true,
+        )
+        assertEquals(MutationRequirements("Widget update"), fixture.operation.requirements(input))
         assertTrue(fixture.receivedContexts.all { it === fixture.viewerContext })
         assertTrue(fixture.receivedClients.all { it === fixture.ruleClient })
         val prepared = assertIs<UpdatePreparation.Ready<State>>(fixture.preparation)

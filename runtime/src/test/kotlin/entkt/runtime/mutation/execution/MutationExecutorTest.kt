@@ -4,6 +4,8 @@ package entkt.runtime.mutation.execution
 
 import entkt.runtime.driver.DatabaseDriver
 import entkt.runtime.driver.NoopDriver
+import entkt.runtime.mutation.TransactionRequiredException
+import entkt.runtime.mutation.TransactionRequirement
 import entkt.runtime.result.EntConflictException
 import entkt.runtime.result.EntConflictFailure
 import entkt.runtime.result.EntDatabaseConflictException
@@ -37,7 +39,6 @@ class MutationExecutorTest {
         assertEquals(MutationResult.Success("Ada"), harness.execute(input))
 
         assertEquals(listOf("requirements", "preflight", "run"), harness.events)
-        assertEquals(listOf("Widget mutation" to false), harness.runtime.preflights)
         assertSame(input, harness.calls.single().second)
         assertSame(harness.driver, harness.calls.single().first.driver)
         assertSame(harness.ruleClient, harness.ruleClients.single())
@@ -66,7 +67,8 @@ class MutationExecutorTest {
 
     @Test
     fun `application policy rejection precedes the operation and owned transaction`() {
-        val harness = Harness(atomic = true)
+        // The requirement would reject this write as well. The client's own rejection is the one reported.
+        val harness = Harness(atomic = true, transactionRequirement = TransactionRequirement.RequiredForAllWrites)
         val denied = IllegalStateException("application transaction required")
         harness.runtime.preflightFailure = denied
         harness.ownedTransaction = { _, _ -> error("must not open a transaction") }
@@ -80,6 +82,51 @@ class MutationExecutorTest {
     }
 
     @Test
+    fun `the transaction requirement rejects the writes it covers, outside a transaction only`() {
+        // Each row: the client's setting, the write's shape, and whether that write is rejected outside a transaction.
+        val cases = listOf(
+            RequirementCase(TransactionRequirement.Optional, isMultiWrite = true, isRejected = false),
+            RequirementCase(TransactionRequirement.RequiredForMultiWrite, isMultiWrite = false, isRejected = false),
+            RequirementCase(TransactionRequirement.RequiredForMultiWrite, isMultiWrite = true, isRejected = true),
+            RequirementCase(TransactionRequirement.RequiredForAllWrites, isMultiWrite = false, isRejected = true),
+        )
+
+        for (case in cases) {
+            // A rejected write is atomic here, so the test also fails if its owned transaction is opened.
+            val outside = Harness(
+                atomic = case.isRejected,
+                multiWrite = case.isMultiWrite,
+                transactionRequirement = case.requirement,
+            )
+            outside.ownedTransaction = { _, _ -> error("must not open a transaction") }
+            val inside = Harness(
+                inTransaction = true,
+                multiWrite = case.isMultiWrite,
+                transactionRequirement = case.requirement,
+            )
+
+            val outsideResult = outside.execute()
+            val insideResult = inside.execute()
+
+            assertEquals(MutationResult.Success("Ada"), insideResult, "$case inside a transaction")
+            if (case.isRejected) {
+                val failure = unexpected(outsideResult)
+                val cause = assertIs<TransactionRequiredException>(failure.cause, "$case")
+                assertEquals(
+                    "Widget mutation requires a transaction-scoped client " +
+                        "(TransactionRequirement.${case.requirement.name})",
+                    cause.message,
+                )
+                assertEquals(MutationWriteState.NotPersisted, failure.writeState)
+                assertTrue(outside.calls.isEmpty(), "$case")
+                assertSame(failure, outside.runtime.failures.single())
+            } else {
+                assertEquals(MutationResult.Success("Ada"), outsideResult, "$case outside a transaction")
+            }
+        }
+    }
+
+    @Test
     fun `an existing caller transaction is reused`() {
         val harness = Harness(inTransaction = true, atomic = true, multiWrite = true)
         harness.ownedTransaction = { _, _ -> error("must not nest a transaction") }
@@ -87,7 +134,7 @@ class MutationExecutorTest {
         assertEquals(MutationResult.Success("Ada"), harness.execute())
 
         assertFalse(harness.calls.single().first.isOwnedTransaction)
-        assertEquals(listOf("Widget mutation" to true), harness.runtime.preflights)
+        assertEquals(1, harness.events.count { it == "preflight" })
     }
 
     @Test
@@ -105,7 +152,7 @@ class MutationExecutorTest {
         assertSame(tx.ruleClient, tx.ruleClients.single())
         assertTrue(root.ruleClients.isEmpty())
         assertTrue(tx.calls.single().first.isOwnedTransaction)
-        assertTrue(tx.runtime.preflights.isEmpty(), "application policy was already checked at the root")
+        assertFalse("preflight" in tx.events, "application policy was already checked at the root")
         assertTrue(tx.runtime.failures.isEmpty())
     }
 
@@ -476,7 +523,7 @@ class MutationExecutorTest {
             assertEquals(MutationResult.Success(Unit), result.withoutValue())
             assertEquals(MutationResult.Success("Ada"), result)
             assertEquals(1, harness.calls.size + tx.calls.size)
-            assertEquals(1, harness.runtime.preflights.size)
+            assertEquals(1, harness.events.count { it == "preflight" })
             assertEquals(if (atomic) 1 else 0, tx.calls.size)
         }
     }
@@ -516,17 +563,24 @@ class MutationExecutorTest {
 
     private data class Input(val value: String)
 
+    private data class RequirementCase(
+        val requirement: TransactionRequirement,
+        val isMultiWrite: Boolean,
+        val isRejected: Boolean,
+    )
+
     private class Harness(
         inTransaction: Boolean = false,
         atomic: Boolean = false,
         multiWrite: Boolean = false,
+        transactionRequirement: TransactionRequirement = TransactionRequirement.Optional,
     ) {
         val events = mutableListOf<String>()
         val driver = object : DatabaseDriver by NoopDriver {
             override val inTransaction: Boolean = inTransaction
         }
         val runtime = RecordingRuntime(events)
-        val executor = MutationExecutor(driver, runtime)
+        val executor = MutationExecutor(driver, transactionRequirement, runtime)
         val ruleClient = TestRuleClient()
         val ruleClients = mutableListOf<TestRuleClient>()
         val calls = mutableListOf<Pair<MutationExecution, Input>>()
@@ -564,13 +618,11 @@ class MutationExecutorTest {
     }
 
     private class RecordingRuntime(private val events: MutableList<String>) : MutationRuntime {
-        val preflights = mutableListOf<Pair<String, Boolean>>()
         val failures = mutableListOf<EntMutationException>()
         var preflightFailure: Exception? = null
 
-        override fun checkTransactionRequirement(operation: String, multiWrite: Boolean) {
+        override fun checkMutationExecution() {
             events += "preflight"
-            preflights += operation to multiWrite
             preflightFailure?.let { throw it }
         }
 

@@ -15,8 +15,8 @@ import entkt.runtime.mutation.execution.CreateManyMutationInput
 import entkt.runtime.mutation.execution.CreateMutationOperations
 import entkt.runtime.mutation.execution.DeleteManyMutationInput
 import entkt.runtime.mutation.execution.DeleteMutationInput
+import entkt.runtime.mutation.execution.MutationExecutor
 import entkt.runtime.mutation.execution.MutationOperation
-import entkt.runtime.mutation.execution.MutationRuntime
 import entkt.runtime.mutation.execution.UpdateMutationInput
 import entkt.runtime.privacy.BatchPrivacyRule
 import entkt.runtime.privacy.ViewerContext
@@ -37,7 +37,7 @@ abstract class GeneratedIdRepository<
 > @EntktInternal protected constructor(
     entity: EntityDescriptor<Entity, ID>,
     driver: DatabaseDriver,
-    mutationRuntime: MutationRuntime,
+    mutationExecutor: MutationExecutor,
     loadPrivacyRules: List<BatchPrivacyRule<Viewer, RuleClient, Entity>>,
     createOperations: CreateMutationOperations<Viewer, RuleClient, CreateDraft, Entity>,
     updateOperation: MutationOperation<RuleClient, UpdateMutationInput<Viewer, UpdateDraft>, Entity>,
@@ -52,7 +52,7 @@ abstract class GeneratedIdRepository<
 >(
     entity,
     driver,
-    mutationRuntime,
+    mutationExecutor,
     loadPrivacyRules,
     createOperations,
     updateOperation,

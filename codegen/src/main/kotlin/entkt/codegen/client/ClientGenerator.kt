@@ -1,7 +1,6 @@
 package entkt.codegen.client
 
 import com.squareup.kotlinpoet.AnnotationSpec
-import com.squareup.kotlinpoet.BOOLEAN
 import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.CodeBlock
 import com.squareup.kotlinpoet.FileSpec
@@ -39,9 +38,9 @@ import entkt.schema.EntSchema
 private val DRIVER = ClassName("entkt.runtime.driver", "DatabaseDriver")
 private val ENTKT_DSL = ClassName("entkt.schema", "EntktDsl")
 private val MUTATION_RUNTIME = ClassName("entkt.runtime.mutation.execution", "MutationRuntime")
+private val MUTATION_EXECUTOR = ClassName("entkt.runtime.mutation.execution", "MutationExecutor")
 private val ENTITY_POLICY = ClassName("entkt.runtime.privacy", "EntityPolicy")
 private val TRANSACTION_REQUIREMENT = ClassName("entkt.runtime.mutation", "TransactionRequirement")
-private val TRANSACTION_REQUIRED_EXCEPTION = ClassName("entkt.runtime.mutation", "TransactionRequiredException")
 private val UPDATE_CONSISTENCY = ClassName("entkt.runtime.mutation", "UpdateConsistency")
 private val RELATIONSHIP_LOCKING = ClassName("entkt.runtime.mutation", "RelationshipLocking")
 private val TRANSACTION_EXECUTION_GUARD = ClassName("entkt.runtime.result", "TransactionExecutionGuard")
@@ -163,9 +162,10 @@ internal class ClientGenerator(
                 addModifiers(KModifier.PRIVATE)
                 initializer("configuration")
             }
-            property("transactionRequirement", TRANSACTION_REQUIREMENT) {
+            // The one executor that every repository of this client runs its mutations through.
+            property("mutationExecutor", MUTATION_EXECUTOR) {
                 addModifiers(KModifier.INTERNAL)
-                initializer("configuration.transactionRequirement")
+                initializer("%T(driver, configuration.transactionRequirement, this)", MUTATION_EXECUTOR)
             }
             property("defaultUpdateConsistency", UPDATE_CONSISTENCY) {
                 addModifiers(KModifier.INTERNAL)
@@ -245,46 +245,11 @@ internal class ClientGenerator(
                 addModifiers(KModifier.OVERRIDE)
                 initializer("configuration.interceptorsConfig.config")
             }
-                // Generated saves call this at save() / delete() preflight
-                // (and at the multi-write equivalents once those land) so a
-                // configured TransactionRequirement is enforced *before*
-                // hooks, privacy, validation, driver reads, or driver writes.
-                // [multiWrite] classifies the calling save as a logical
-                // multi-row / multi-write shape. It is independent of how
-                // many driver calls implement that shape (createMany now uses
-                // one set-based insert); RequiredForMultiWrite fires for the
-                // classified shape, RequiredForAllWrites for any write.
-            function("checkTransactionRequirement") {
+            // Runs before every mutation: only the client bound to the open transaction may start one.
+            function("checkMutationExecution") {
                 addAnnotation(ClassName("entkt.query", "EntktInternal"))
                 addModifiers(KModifier.OVERRIDE)
-                parameter("operation", String::class.asClassName())
-                parameter("multiWrite", BOOLEAN)
-                addCode(codeBlock {
-                    statement(
-                                "transactionExecutionGuard.checkClientOperation(transactionExecutionToken)",
-                            )
-                    beginControlFlow("when (transactionRequirement)")
-                    statement("%T.Optional -> Unit", TRANSACTION_REQUIREMENT)
-                    beginControlFlow("%T.RequiredForMultiWrite ->", TRANSACTION_REQUIREMENT)
-                    beginControlFlow("if (multiWrite && !driver.inTransaction)")
-                    statement(
-                                "throw %T(operation + %S)",
-                                TRANSACTION_REQUIRED_EXCEPTION,
-                                " requires a transaction-scoped client (TransactionRequirement.RequiredForMultiWrite)",
-                            )
-                    endControlFlow()
-                    endControlFlow()
-                    beginControlFlow("%T.RequiredForAllWrites ->", TRANSACTION_REQUIREMENT)
-                    beginControlFlow("if (!driver.inTransaction)")
-                    statement(
-                                "throw %T(operation + %S)",
-                                TRANSACTION_REQUIRED_EXCEPTION,
-                                " requires a transaction-scoped client (TransactionRequirement.RequiredForAllWrites)",
-                            )
-                    endControlFlow()
-                    endControlFlow()
-                    endControlFlow()
-                })
+                statement("transactionExecutionGuard.checkClientOperation(transactionExecutionToken)")
             }
                 // Hook contexts expose a stable repository capability rather
                 // than this full client. The private facade prevents a cast

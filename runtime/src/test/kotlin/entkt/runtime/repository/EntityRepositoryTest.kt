@@ -15,6 +15,7 @@ import entkt.runtime.entity.EntityDescriptor
 import entkt.runtime.entity.EntityMapping
 import entkt.runtime.mutation.CreateMutationDraft
 import entkt.runtime.mutation.RelationshipLocking
+import entkt.runtime.mutation.TransactionRequirement
 import entkt.runtime.mutation.UpdateConsistency
 import entkt.runtime.mutation.UpdateMutationDraft
 import entkt.runtime.mutation.execution.CreateManyMutationInput
@@ -24,6 +25,7 @@ import entkt.runtime.mutation.execution.DeleteManyMutationInput
 import entkt.runtime.mutation.execution.DeleteMutationInput
 import entkt.runtime.mutation.execution.MutationCompletion
 import entkt.runtime.mutation.execution.MutationExecution
+import entkt.runtime.mutation.execution.MutationExecutor
 import entkt.runtime.mutation.execution.MutationOperation
 import entkt.runtime.mutation.execution.MutationRequirements
 import entkt.runtime.mutation.execution.MutationRuntime
@@ -96,7 +98,7 @@ class EntityRepositoryTest {
 
         assertEquals(0, fixture.clientResolutions)
         assertTrue(fixture.calls.isEmpty())
-        assertTrue(fixture.preflights.isEmpty())
+        assertEquals(0, fixture.preflightCount)
     }
 
     @Test
@@ -411,8 +413,8 @@ class EntityRepositoryTest {
         assertSame(tx.client, call.client)
         assertTrue(call.owned)
         assertEquals(1, root.driver.transactions)
-        assertEquals(1, root.preflights.size)
-        assertTrue(tx.preflights.isEmpty())
+        assertEquals(1, root.preflightCount)
+        assertEquals(0, tx.preflightCount)
     }
 
     private data class Widget(override val id: Long, val name: String) : EntEntity.LongId
@@ -445,8 +447,9 @@ class EntityRepositoryTest {
 
     private class Fixture(inTransaction: Boolean = false) : MutationRuntime, ReadQueryExecutionHost<TestViewer> {
         val driver = RecordingDriver(inTransaction)
+        val mutationExecutor = MutationExecutor(driver, TransactionRequirement.Optional, this)
         val calls = mutableListOf<Call>()
-        val preflights = mutableListOf<String>()
+        var preflightCount = 0
         val failures = mutableListOf<EntMutationException>()
         val readOperations = mutableListOf<ReadOperation>()
         val readViewers = mutableListOf<ViewerContext<TestViewer>>()
@@ -512,8 +515,8 @@ class EntityRepositoryTest {
             driver.transactionDriver = tx.driver
         }
 
-        override fun checkTransactionRequirement(operation: String, multiWrite: Boolean) {
-            preflights += operation
+        override fun checkMutationExecution() {
+            preflightCount++
             policyFailure?.let { throw it }
         }
 
@@ -540,7 +543,7 @@ class EntityRepositoryTest {
 
     private class GeneratedRepo(private val fixture: Fixture) :
         GeneratedIdRepository<TestViewer, Widget, Long, CreateDraft, UpdateDraft, WidgetQuery, RuleClient>(
-            Descriptor, fixture.driver, fixture, fixture.loadPrivacyRules,
+            Descriptor, fixture.driver, fixture.mutationExecutor, fixture.loadPrivacyRules,
             CreateMutationOperations(fixture.create, fixture.createMany), fixture.update, fixture.delete, fixture.deleteMany,
             UpdateConsistency.Pessimistic, RelationshipLocking.Canonical,
         ), WidgetReadSurface {
@@ -562,7 +565,7 @@ class EntityRepositoryTest {
 
     private class ExplicitRepo(private val fixture: Fixture) :
         ExplicitIdRepository<TestViewer, Widget, Long, CreateDraft, UpdateDraft, WidgetQuery, RuleClient>(
-            Descriptor, fixture.driver, fixture, fixture.loadPrivacyRules,
+            Descriptor, fixture.driver, fixture.mutationExecutor, fixture.loadPrivacyRules,
             CreateMutationOperations(fixture.create, fixture.createMany), fixture.update, fixture.delete, fixture.deleteMany,
         ),
         WidgetReadSurface {

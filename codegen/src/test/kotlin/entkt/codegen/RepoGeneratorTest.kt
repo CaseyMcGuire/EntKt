@@ -97,7 +97,7 @@ class RepoGeneratorTest {
                 $superclass<AppViewer, $name, $idType, ${name}CreateDraft, ${name}UpdateDraft, ${name}Query, ReadOnlyEntClient>(
                       entity = ${name}Descriptor,
                       driver = driver,
-                      mutationRuntime = client,
+                      mutationExecutor = client.mutationExecutor,
                       loadPrivacyRules = configuredPrivacy.loadRules,
                       createOperations = buildCreateOperations(
             """.trimIndent()
@@ -214,7 +214,7 @@ class RepoGeneratorTest {
         EntSchema.resolveEdges(listOf(car, User()))
         val output = generator.generateFileSpec(car).toString().replace("\\s+".toRegex(), " ")
 
-        assert(output.contains("driver = driver, mutationRuntime = client, loadPrivacyRules = configuredPrivacy.loadRules,")) {
+        assert(output.contains("driver = driver, mutationExecutor = client.mutationExecutor, loadPrivacyRules = configuredPrivacy.loadRules,")) {
             "The base should receive its execution dependencies and LOAD rules\n$output"
         }
         val constructor = output.substringBefore("CarReadSurface {")

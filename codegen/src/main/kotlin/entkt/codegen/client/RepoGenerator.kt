@@ -97,7 +97,7 @@ internal class RepoGenerator(
                 repeat(3) { indent() }
                 add("entity = %T,\n", entityDescriptorClass)
                 add("driver = driver,\n")
-                add("mutationRuntime = client,\n")
+                add("mutationExecutor = client.mutationExecutor,\n")
                 add("loadPrivacyRules = configuredPrivacy.loadRules,\n")
                 add("createOperations = %L,\n", createOperationsExpression(entityName))
                 add("updateOperation = %L,\n", updateOperationExpression(entityName))

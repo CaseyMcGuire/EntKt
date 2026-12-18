@@ -29,6 +29,25 @@ above it.
 
 ## Unreleased
 
+- **Enforce the transaction requirement in `MutationExecutor`** (`runtime`, `codegen`)
+  `MutationExecutor` takes the client's `TransactionRequirement` as its
+  second constructor argument and rejects a write that needs a transaction,
+  where the generated client's `checkTransactionRequirement` did. On
+  `MutationRuntime` that function is replaced by `checkMutationExecution()`,
+  which only rejects a mutation through a client other than the one bound to
+  the open transaction. The generated client builds one `MutationExecutor`
+  and its repositories share it: `EntityRepository`, `GeneratedIdRepository`
+  and `ExplicitIdRepository` take `mutationExecutor` where they took
+  `mutationRuntime`, and the generated client loses its internal
+  `transactionRequirement` property. All of these are `@EntktInternal` or
+  internal to generated code. `TransactionRequiredException`, its message and
+  the writes each setting rejects are unchanged. `mutationExecutor` and
+  `checkMutationExecution` can no longer be a schema's `clientName`.
+  _Migration:_ regenerate code. Internal integrations pass
+  `MutationExecutor(driver, transactionRequirement, mutationRuntime)` to a
+  hand-written repository, and implement `checkMutationExecution()` in place
+  of `checkTransactionRequirement(operation, multiWrite)`.
+
 - **Give create and update operations their own LOAD privacy evaluator** (`runtime`, `codegen`)
   `CreateManyMutationOperation` and `UpdateMutationOperation` take a
   `loadPrivacyEvaluator` in place of `mutationRuntime`, and check the entity

@@ -15,6 +15,7 @@ import entkt.runtime.entity.EntityMapping
 import entkt.runtime.hook.ActionHook
 import entkt.runtime.hook.BatchActionHook
 import entkt.runtime.mutation.DeleteRuleInput
+import entkt.runtime.mutation.TransactionRequirement
 import entkt.runtime.mutation.WriteCandidate
 import entkt.runtime.privacy.PrivacyDecision
 import entkt.runtime.privacy.PrivacyEvaluation
@@ -249,8 +250,8 @@ class DeleteMutationOperationTest {
         )
 
         val mutationRuntime = object : MutationRuntime {
-            override fun checkTransactionRequirement(operation: String, multiWrite: Boolean) {
-                events += "preflight:$operation:$multiWrite"
+            override fun checkMutationExecution() {
+                events += "preflight"
             }
 
             override fun recordTransactionMutationFailure(exception: EntMutationException) {
@@ -258,7 +259,7 @@ class DeleteMutationOperationTest {
                 failures += exception
             }
         }
-        val mutationExecutor = MutationExecutor(driver, mutationRuntime)
+        val mutationExecutor = MutationExecutor(driver, TransactionRequirement.Optional, mutationRuntime)
 
         fun scalarOperation(
             beforeDelete: List<BatchActionHook<Widget>> = this.beforeDelete,
@@ -358,7 +359,7 @@ class DeleteMutationOperationTest {
         assertEquals(
             listOf(
                 "transaction-state",
-                "preflight:Widget delete:false",
+                "preflight",
                 "by-id:1",
                 "decode",
                 "candidate:1",
@@ -385,7 +386,7 @@ class DeleteMutationOperationTest {
 
         assertEquals(MutationResult.Success(false), result)
         assertEquals(
-            listOf("transaction-state", "preflight:Widget delete:false", "by-id:42"),
+            listOf("transaction-state", "preflight", "by-id:42"),
             fixture.events,
         )
         assertTrue(fixture.failures.isEmpty())
@@ -479,7 +480,7 @@ class DeleteMutationOperationTest {
         assertEquals(
             listOf(
                 "transaction-state",
-                "preflight:Widget deleteMany:true",
+                "preflight",
                 "read-guard",
                 "select",
                 "query",
@@ -570,7 +571,7 @@ class DeleteMutationOperationTest {
         assertEquals(
             listOf(
                 "transaction-state",
-                "preflight:Widget deleteMany:true",
+                "preflight",
                 "read-guard",
                 "record-failure",
             ),

@@ -4,6 +4,8 @@ package entkt.runtime.mutation.execution
 
 import entkt.query.EntktInternal
 import entkt.runtime.driver.DatabaseDriver
+import entkt.runtime.mutation.TransactionRequiredException
+import entkt.runtime.mutation.TransactionRequirement
 import entkt.runtime.result.EntMutationException
 import entkt.runtime.result.EntMutationPrivacyDeniedException
 import entkt.runtime.result.EntOperation
@@ -17,6 +19,7 @@ import java.util.concurrent.CancellationException
 @EntktInternal
 class MutationExecutor(
     private val driver: DatabaseDriver,
+    private val transactionRequirement: TransactionRequirement,
     private val mutationRuntime: MutationRuntime,
 ) {
     /**
@@ -34,7 +37,8 @@ class MutationExecutor(
         ) -> TransactionResult<MutationCompletion<Result>>)? = null,
     ): MutationResult<Result> = capture(isOwnedTransaction = false) { execution ->
         val requirements = operation.requirements(input)
-        mutationRuntime.checkTransactionRequirement(requirements.operationName, requirements.multiWrite)
+        mutationRuntime.checkMutationExecution()
+        checkTransactionRequirement(requirements, execution.inTransaction)
         if (requirements.requiresAtomicTransaction && !execution.inTransaction) {
             val runOwnedTransaction = checkNotNull(ownedTransaction) {
                 "${requirements.operationName} requires owned-transaction wiring"
@@ -60,6 +64,25 @@ class MutationExecutor(
         val completion = operation.run(execution, ruleClient, input)
         completionCapture.record(completion, execution.writeState)
         MutationResult.Success(completion)
+    }
+
+    /** Throw when the client's [TransactionRequirement] demands a transaction and this write has none. */
+    private fun checkTransactionRequirement(requirements: MutationRequirements, inTransaction: Boolean) {
+        if (inTransaction) {
+            return
+        }
+
+        val isTransactionRequired = when (transactionRequirement) {
+            TransactionRequirement.Optional -> false
+            TransactionRequirement.RequiredForMultiWrite -> requirements.multiWrite
+            TransactionRequirement.RequiredForAllWrites -> true
+        }
+        if (isTransactionRequired) {
+            throw TransactionRequiredException(
+                "${requirements.operationName} requires a transaction-scoped client " +
+                    "(TransactionRequirement.${transactionRequirement.name})",
+            )
+        }
     }
 
     private fun <Input, Result> executeOwned(

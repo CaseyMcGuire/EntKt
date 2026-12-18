@@ -12,6 +12,7 @@ import entkt.runtime.mutation.BeforeCreateHookState
 import entkt.runtime.mutation.BeforeSaveHookState
 import entkt.runtime.mutation.CreateMutationDraft
 import entkt.runtime.mutation.PreparedCreate
+import entkt.runtime.mutation.TransactionRequirement
 import entkt.runtime.mutation.WriteCandidate
 import entkt.runtime.privacy.ViewerContext
 import entkt.runtime.privacy.PrivacyDecision
@@ -226,7 +227,7 @@ class CreateMutationOperationTest {
         assertEquals(
             listOf(
                 "transaction-state",
-                "transaction-preflight:Widget create",
+                "transaction-preflight",
                 "before-save-value",
                 "before-save:save",
                 "before-create-value",
@@ -502,7 +503,7 @@ class CreateMutationOperationTest {
         assertEquals(
             listOf(
                 "transaction-state",
-                "transaction-preflight:Widget createMany",
+                "transaction-preflight",
                 "construct-draft",
                 "construct-draft",
                 "before-save-value",
@@ -627,7 +628,7 @@ class CreateMutationOperationTest {
         val fixture = fixture()
 
         assertEquals(MutationResult.Success(emptyList()), fixture.createMany(fixture.viewerContext, emptyList()))
-        assertEquals(listOf("transaction-state", "transaction-preflight:Widget createMany"), fixture.events)
+        assertEquals(listOf("transaction-state", "transaction-preflight"), fixture.events)
     }
 
     @Test
@@ -771,8 +772,8 @@ class CreateMutationOperationTest {
         val viewerContext = ViewerContext.AsViewer(TestViewer.User(7L))
         val recordedFailures = mutableListOf<EntMutationException>()
         val mutationRuntime = object : MutationRuntime {
-            override fun checkTransactionRequirement(operation: String, multiWrite: Boolean) {
-                events += "transaction-preflight:$operation"
+            override fun checkMutationExecution() {
+                events += "transaction-preflight"
             }
 
             override fun recordTransactionMutationFailure(exception: EntMutationException) {
@@ -780,7 +781,7 @@ class CreateMutationOperationTest {
                 recordedFailures += exception
             }
         }
-        val mutationExecutor = MutationExecutor(driver, mutationRuntime)
+        val mutationExecutor = MutationExecutor(driver, TransactionRequirement.Optional, mutationRuntime)
         val converter = object :
             CreateMutationConverter<RecordingInput, Candidate, Widget, BeforeCreateState> by spec.converter,
             CreateMutationHookStateConverter<TestViewer, RecordingInput, Widget, BeforeSaveState, BeforeCreateState> {

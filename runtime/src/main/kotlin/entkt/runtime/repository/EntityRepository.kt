@@ -23,7 +23,6 @@ import entkt.runtime.mutation.execution.DeleteManyMutationInput
 import entkt.runtime.mutation.execution.DeleteMutationInput
 import entkt.runtime.mutation.execution.MutationExecutor
 import entkt.runtime.mutation.execution.MutationOperation
-import entkt.runtime.mutation.execution.MutationRuntime
 import entkt.runtime.mutation.execution.UpdateMutationInput
 import entkt.runtime.privacy.BatchPrivacyRule
 import entkt.runtime.privacy.PrivacyEvaluation
@@ -61,7 +60,7 @@ abstract class EntityRepository<
 > @EntktInternal protected constructor(
     private val entity: EntityDescriptor<Entity, ID>,
     driver: DatabaseDriver,
-    mutationRuntime: MutationRuntime,
+    private val mutationExecutor: MutationExecutor,
     loadPrivacyRules: List<BatchPrivacyRule<Viewer, RuleClient, Entity>>,
     protected val createOperations: CreateMutationOperations<Viewer, RuleClient, CreateDraft, Entity>,
     protected val updateOperation: MutationOperation<RuleClient, UpdateMutationInput<Viewer, UpdateDraft>, Entity>,
@@ -75,7 +74,6 @@ abstract class EntityRepository<
         driver.register(entity.schema)
     }
 
-    private val mutationExecutor = MutationExecutor(driver, mutationRuntime)
     private val loadPrivacyEvaluator = PrivacyEvaluator(
         entityName = entity.entityName,
         operation = PrivacyOperation.LOAD,
