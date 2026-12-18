@@ -77,13 +77,7 @@ internal class UpdateSaveEmitter(
         addModifiers(KModifier.OVERRIDE)
         parameter("draft", draftClass)
         statement("val canonicalLockKeys = mutableListOf<%T>()", RELATIONSHIP_LOCK_KEY)
-        addCode(
-            buildCanonicalRelationshipLockKeysStatements(
-                helperEligibleEdges = helperEligibleEdges,
-                receiver = "draft",
-                destination = "canonicalLockKeys",
-            ),
-        )
+        addCode(buildCanonicalRelationshipLockKeysStatements(receiver = "draft", destination = "canonicalLockKeys"))
         addCode(codeBlock {
             add("return %T(\n", UPDATE_RELATIONSHIP_REQUIREMENTS)
             indent()
@@ -168,14 +162,14 @@ internal class UpdateSaveEmitter(
         }
         beginControlFlow("if ($emptyCondition)")
         statement("val effectivePatch = requestedPatch")
-        addCode(buildCandidateConstructionStatement(candidateClass, allFields, allEdgeFks))
+        addCode(buildCandidateConstructionStatement())
         addCode(buildPreparedReturnStatement(isNoOp = true))
         endControlFlow()
 
-        addCode(buildEffectivePatchConstructionStatement(patchClass, mutableFields, edgeFks))
+        addCode(buildEffectivePatchConstructionStatement())
         statement("val values = mutableMapOf<String, Any?>()")
         addCode(buildOwnerValuesStatements())
-        addCode(buildCandidateConstructionStatement(candidateClass, allFields, allEdgeFks))
+        addCode(buildCandidateConstructionStatement())
         addCode(buildPreparedReturnStatement(isNoOp = false))
     }
 
@@ -319,115 +313,103 @@ internal class UpdateSaveEmitter(
             endControlFlow()
         }
     }
-}
 
-private fun buildCanonicalRelationshipLockKeysStatements(
-    helperEligibleEdges: List<HelperEligibleM2M>,
-    receiver: String,
-    destination: String,
-): CodeBlock {
-    val groups = helperEligibleEdges.groupBy { edge ->
-        edge.junctionTable to listOf(edge.junctionSourceColumn, edge.junctionTargetColumn).sorted()
-    }
-    val orderedKeys = groups.keys.sortedWith(compareBy({ it.first }, { it.second.joinToString(",") }))
-    val builder = CodeBlock.builder()
+    private fun buildCanonicalRelationshipLockKeysStatements(receiver: String, destination: String): CodeBlock {
+        val groups = helperEligibleEdges.groupBy { edge ->
+            edge.junctionTable to listOf(edge.junctionSourceColumn, edge.junctionTargetColumn).sorted()
+        }
+        val orderedKeys = groups.keys.sortedWith(compareBy({ it.first }, { it.second.joinToString(",") }))
+        val builder = CodeBlock.builder()
 
-    for (key in orderedKeys) {
-        val edges = groups.getValue(key)
-        val guard = edges.joinToString(" || ") { "$receiver.${it.mutatorPropertyName}.hasOps()" }
-        builder.beginControlFlow("if (%L)", guard)
-        builder.addStatement(
-            "%L += %T.canonical(%S, listOf(%S, %S))",
-            destination,
-            RELATIONSHIP_LOCK_KEY,
-            key.first,
-            key.second[0],
-            key.second[1],
-        )
-        builder.endControlFlow()
+        for (key in orderedKeys) {
+            val edges = groups.getValue(key)
+            val guard = edges.joinToString(" || ") { "$receiver.${it.mutatorPropertyName}.hasOps()" }
+            builder.beginControlFlow("if (%L)", guard)
+            builder.addStatement(
+                "%L += %T.canonical(%S, listOf(%S, %S))",
+                destination,
+                RELATIONSHIP_LOCK_KEY,
+                key.first,
+                key.second[0],
+                key.second[1],
+            )
+            builder.endControlFlow()
+        }
+
+        return builder.build()
     }
 
-    return builder.build()
-}
-
-private fun buildEffectivePatchConstructionStatement(
-    patchClass: ClassName,
-    mutableFields: List<Field>,
-    edgeFks: List<EdgeFk>,
-): CodeBlock {
-    if (mutableFields.none { it.updateDefault != null }) {
+    private fun buildEffectivePatchConstructionStatement(): CodeBlock {
+        if (mutableFields.none { it.updateDefault != null }) {
+            return codeBlock {
+                statement("val effectivePatch = requestedPatch")
+            }
+        }
         return codeBlock {
-            statement("val effectivePatch = requestedPatch")
-        }
-    }
-    return codeBlock {
-        add("val effectivePatch = %T(\n", patchClass)
-        for (field in mutableFields) {
-            val property = field.apiName
-            if (field.updateDefault == null) {
-                add("  %L = requestedPatch.%L,\n", property, property)
-            } else {
-                add(
-                    "  %L = if (requestedPatch.%L is %T.Set) requestedPatch.%L else %T.Set(%L),\n",
-                    property,
-                    property,
-                    FIELD_PATCH,
-                    property,
-                    FIELD_PATCH,
-                    updateDefaultCodeBlock(field),
-                )
+            add("val effectivePatch = %T(\n", patchClass)
+            for (field in mutableFields) {
+                val property = field.apiName
+                if (field.updateDefault == null) {
+                    add("  %L = requestedPatch.%L,\n", property, property)
+                } else {
+                    add(
+                        "  %L = if (requestedPatch.%L is %T.Set) requestedPatch.%L else %T.Set(%L),\n",
+                        property,
+                        property,
+                        FIELD_PATCH,
+                        property,
+                        FIELD_PATCH,
+                        updateDefaultCodeBlock(field),
+                    )
+                }
             }
+            edgeFks.forEach { fk ->
+                add("  %L = requestedPatch.%L,\n", fk.propertyName, fk.propertyName)
+            }
+            add(")\n")
         }
-        edgeFks.forEach { fk ->
-            add("  %L = requestedPatch.%L,\n", fk.propertyName, fk.propertyName)
-        }
-        add(")\n")
     }
-}
 
-private fun buildCandidateConstructionStatement(
-    candidateClass: ClassName,
-    allFields: List<Field>,
-    edgeFks: List<EdgeFk>,
-): CodeBlock {
-    return codeBlock {
-        add("val candidate = %T(\n", candidateClass)
-        for (field in allFields) {
-            val property = field.apiName
-            if (field.immutable) {
-                add("  %L = before.%L,\n", property, property)
-            } else {
-                add(
-                    "  %L = effectivePatch.%L.%M(before.%L),\n",
-                    property,
-                    property,
-                    FIELD_PATCH_OR_ELSE,
-                    property,
-                )
+    private fun buildCandidateConstructionStatement(): CodeBlock {
+        return codeBlock {
+            add("val candidate = %T(\n", candidateClass)
+            for (field in allFields) {
+                val property = field.apiName
+                if (field.immutable) {
+                    add("  %L = before.%L,\n", property, property)
+                } else {
+                    add(
+                        "  %L = effectivePatch.%L.%M(before.%L),\n",
+                        property,
+                        property,
+                        FIELD_PATCH_OR_ELSE,
+                        property,
+                    )
+                }
             }
-        }
-        for (fk in edgeFks) {
-            if (fk.immutable) {
-                add("  %L = before.%L,\n", fk.propertyName, fk.propertyName)
-            } else {
-                add(
-                    "  %L = effectivePatch.%L.%M(before.%L),\n",
-                    fk.propertyName,
-                    fk.propertyName,
-                    FIELD_PATCH_OR_ELSE,
-                    fk.propertyName,
-                )
+            for (fk in allEdgeFks) {
+                if (fk.immutable) {
+                    add("  %L = before.%L,\n", fk.propertyName, fk.propertyName)
+                } else {
+                    add(
+                        "  %L = effectivePatch.%L.%M(before.%L),\n",
+                        fk.propertyName,
+                        fk.propertyName,
+                        FIELD_PATCH_OR_ELSE,
+                        fk.propertyName,
+                    )
+                }
             }
+            add(")\n")
         }
-        add(")\n")
     }
-}
 
-private fun updateDefaultCodeBlock(field: Field): CodeBlock = when (field.updateDefault!!) {
-    is UpdateDefault.Now -> {
-        require(field.type == FieldType.INSTANT) {
-            "Field '${field.apiName}' has UpdateDefault.Now but type is ${field.type}"
+    private fun updateDefaultCodeBlock(field: Field): CodeBlock = when (field.updateDefault!!) {
+        is UpdateDefault.Now -> {
+            require(field.type == FieldType.INSTANT) {
+                "Field '${field.apiName}' has UpdateDefault.Now but type is ${field.type}"
+            }
+            CodeBlock.of("%T.now()", ClassName("java.time", "Instant"))
         }
-        CodeBlock.of("%T.now()", ClassName("java.time", "Instant"))
     }
 }
