@@ -222,25 +222,6 @@ class TransactionCoordinator @EntktInternal constructor() {
         }
     }
 
-    /**
-     * Replace an already-recorded failure with a broader one in place,
-     * preserving encounter order — used when a bulk terminal re-reports
-     * a row-level failure as a batch-level one: the transaction must
-     * retain the batch failure, not the row failure it wraps. Records
-     * [replacement] normally when [original] was never recorded.
-     */
-    @EntktInternal
-    fun replaceFailure(original: Exception, replacement: Exception) {
-        synchronized(failures) {
-            val index = failures.indexOfFirst { it === original }
-            if (index >= 0) {
-                failures[index] = replacement
-            } else if (failures.none { it === replacement }) {
-                failures.add(replacement)
-            }
-        }
-    }
-
     /** The first recorded failure, or null when nothing was recorded. */
     internal fun firstFailure(): Exception? = synchronized(failures) { failures.firstOrNull() }
 

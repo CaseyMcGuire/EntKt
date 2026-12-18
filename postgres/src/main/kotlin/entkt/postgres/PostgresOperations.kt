@@ -315,7 +315,7 @@ internal class PostgresOperations(
         val fkColumn = query.targetForeignKey
         // Validate before the data gates so a malformed plan fails
         // fast even when the gated read would perform no I/O.
-        val fkType = schema.columnType(fkColumn)
+        schema.columnType(fkColumn)
             ?: error("'${query.targetTable}.$fkColumn' is not a registered column")
         // The effective order is the deterministic-selection contract:
         // ranking (and chunk-free global row order) is meaningless

@@ -559,7 +559,7 @@ class UpdateGeneratorTest {
 
     @Test
     fun `update draft for schema with throughLink M2M edge gets a nested mutator class`() {
-        val (post, tag, postTag) = makeLinkM2MSchemas()
+        val post = makeLinkM2MSchemas().post
         val output = generator.generateFileSpec(post).toString()
             .replace("\\s+".toRegex(), " ")
 
@@ -576,7 +576,7 @@ class UpdateGeneratorTest {
 
     @Test
     fun `mutator exposes id-only add remove set with the target id type`() {
-        val (post, tag, postTag) = makeLinkM2MSchemas()
+        val post = makeLinkM2MSchemas().post
         val output = generator.generateFileSpec(post).toString()
             .replace("\\s+".toRegex(), " ")
 
@@ -602,7 +602,7 @@ class UpdateGeneratorTest {
 
     @Test
     fun `mutator fail-fast rejects mixed replacement and delta at the call site`() {
-        val (post, tag, postTag) = makeLinkM2MSchemas()
+        val post = makeLinkM2MSchemas().post
         val output = generator.generateFileSpec(post).toString()
             .replace("\\s+".toRegex(), " ")
 
@@ -674,7 +674,7 @@ class UpdateGeneratorTest {
         // same-module application code can't bypass per-call invariants
         // by writing tags._adds.add(...) directly. Downstream codegen
         // uses the internal snapshot and pending-operation accessors.
-        val (post, tag, postTag) = makeLinkM2MSchemas()
+        val post = makeLinkM2MSchemas().post
         val output = generator.generateFileSpec(post).toString()
             .replace("\\s+".toRegex(), " ")
 
@@ -734,7 +734,7 @@ class UpdateGeneratorTest {
 
     @Test
     fun `throughEntity M2M edge does NOT get a mutator`() {
-        val (team, member, membership) = makeEntityM2MSchemas()
+        val team = makeEntityM2MSchemas().team
         val output = generator.generateFileSpec(team).toString()
             .replace("\\s+".toRegex(), " ")
 
@@ -762,7 +762,7 @@ class UpdateGeneratorTest {
 
     @Test
     fun `beforeUpdate hook state exposes pending edge snapshots but not edge mutators`() {
-        val (post, tag, postTag) = makeLinkM2MSchemas()
+        val post = makeLinkM2MSchemas().post
         val output = generator.generateFileSpec(post).toString()
             .replace("\\s+".toRegex(), " ")
 
@@ -776,7 +776,7 @@ class UpdateGeneratorTest {
 
     @Test
     fun `two helper-eligible M2M edges on one schema each get their own mutator class`() {
-        val (doc, label, docTag, docLabel) = makeMultiEdgeSchemas()
+        val doc = makeMultiEdgeSchemas().doc
         val output = generator.generateFileSpec(doc).toString()
             .replace("\\s+".toRegex(), " ")
 

@@ -5,7 +5,6 @@ import entkt.integrationtest.ent.Post
 import entkt.integrationtest.support.PostgresTestBase
 import entkt.postgres.PostgresDriver
 import entkt.runtime.query.GlobalQueryInterceptor
-import entkt.runtime.privacy.ViewerContext
 import entkt.runtime.query.QueryInterceptor
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
@@ -95,11 +94,7 @@ class InterceptorRegistrationIntegrationTest : PostgresTestBase() {
     }
 
     @Test
-    fun `withTransaction and explicit contexts work when interceptors are registered`() {
-        // Verifies the transaction path and repeated explicit-context reads
-        // work when the long-lived client has interceptors registered.
-        // will add a direct firing-count test once the
-        // runtime is wired through terminals.
+    fun `registered interceptors allow repository access inside and outside a transaction`() {
         val driver = freshDriver()
         val client = EntClient(driver) {
 
@@ -109,12 +104,7 @@ class InterceptorRegistrationIntegrationTest : PostgresTestBase() {
             }
         }
 
-        run {
-            val scoped = client
-            val testViewerContext = ViewerContext.AsViewer(TestViewer.Anonymous)
-            scoped.posts
-        }
-
+        client.posts
         client.withTransaction { tx ->
             tx.posts
         }

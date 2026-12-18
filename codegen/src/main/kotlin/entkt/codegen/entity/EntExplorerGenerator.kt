@@ -105,8 +105,8 @@ internal class EntExplorerGenerator(
                 initializer("columns.associateBy { it.name }")
             }
             addProperty(buildEnumNamesProperty(schema))
-            addFunction(buildListFunction(schema, clientClass, entityClass, repoProp))
-            addFunction(buildGetFunction(schema, clientClass, entityClass, repoProp))
+            addFunction(buildListFunction(clientClass, entityClass, repoProp))
+            addFunction(buildGetFunction(schema, clientClass, repoProp))
             addFunction(buildToRowFunction(schema, entityClass))
             addFunction(buildPredicateFunction(entityClass))
         }
@@ -225,7 +225,6 @@ internal class EntExplorerGenerator(
     }
 
     private fun buildListFunction(
-        schema: EntSchema,
         clientClass: ClassName,
         entityClass: ClassName,
         repoProp: String,
@@ -290,7 +289,6 @@ internal class EntExplorerGenerator(
     private fun buildGetFunction(
         schema: EntSchema,
         clientClass: ClassName,
-        entityClass: ClassName,
         repoProp: String,
     ): FunSpec {
         val idParse = when (schema.id.type) {

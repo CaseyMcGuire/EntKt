@@ -51,7 +51,6 @@ internal class UpdateSaveEmitter(
     private val helperEligibleEdges: List<HelperEligibleM2M>,
 ) {
     private val entityClass = ClassName(packageName, entityName)
-    private val queryClass = ClassName(packageName, "${entityName}Query")
     private val patchClass = ClassName(packageName, "${entityName}UpdatePatch")
     private val draftClass = ClassName(packageName, "${entityName}UpdateDraft")
     private val pendingEdgesClass = ClassName(packageName, "${entityName}PendingEdgeOps")

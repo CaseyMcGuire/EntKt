@@ -48,7 +48,7 @@ data class EdgeFk(
      * field's `.default(...)` modifier. Implicit FKs have no DSL surface
      * for defaults so this is always `null` for them. Applied to the
      * create save path with explicit-null-wins semantics for nullable
-     * FKs (see [assignedFieldName]).
+     * FKs.
      */
     val default: Any? = null,
     /**
@@ -76,14 +76,6 @@ data class EdgeFk(
  * distinct from any user-declared property.
  */
 internal fun stagingFieldName(propertyName: String): String = "_${propertyName}Staging"
-
-/**
- * Private "has the caller explicitly assigned this FK property?" flag
- * used by the nullable-FK-with-default path. Lets the create save body
- * distinguish "untouched (apply default)" from "explicitly set to null
- * (suppress default)"; explicit null wins over defaults.
- */
-internal fun assignedFieldName(propertyName: String): String = "_${propertyName}Assigned"
 
 /**
  * Compute the FK surfaces for a schema's `belongsTo` edges — implicit

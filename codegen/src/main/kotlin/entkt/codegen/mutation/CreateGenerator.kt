@@ -43,104 +43,15 @@ private val CREATE_MUTATION_DRAFT =
 private val FIELD_PATCH = ClassName("entkt.runtime.mutation", "FieldPatch")
 private val PATCH_OR_ELSE = MemberName("entkt.runtime.mutation", "orElse")
 
-// ── Shared canonical-mutation emission support ───────────────────────
-// One home for the runtime type references and emission fragments every
-// mutation-side emitter (CreateGenerator, UpdateGenerator /
-// UpdateSaveEmitter, RepoGenerator) splices into generated terminals,
-// so the MutationResult algebra — typed exception construction, the
-// coordinator record on every Failed, driver-exception classification,
-// and the CancellationException-rethrowing capture boundary — cannot
-// drift between the create, update, and delete pipelines.
-
-internal val MUTATION_RESULT = ClassName("entkt.runtime.result", "MutationResult")
-internal val MUTATION_WRITE_STATE = ClassName("entkt.runtime.result", "MutationWriteState")
-internal val ENT_MUTATION_EXCEPTION = ClassName("entkt.runtime.result", "EntMutationException")
-internal val ENT_MUTATION_PRIVACY_DENIED_EXCEPTION =
-    ClassName("entkt.runtime.result", "EntMutationPrivacyDeniedException")
-internal val ENT_UNEXPECTED_MUTATION_EXCEPTION =
-    ClassName("entkt.runtime.result", "EntUnexpectedMutationException")
-internal val MUTATION_ENTITY_KEY = ClassName("entkt.runtime.result", "EntityKey")
 internal val MUTATION_VALIDATION_VIOLATION = ClassName("entkt.runtime.result", "ValidationViolation")
-internal val MUTATION_ENT_OPERATION = ClassName("entkt.runtime.result", "EntOperation")
-internal val MUTATION_CANCELLATION_EXCEPTION = ClassName("java.util.concurrent", "CancellationException")
 internal val ENTKT_INTERNAL = ClassName("entkt.query", "EntktInternal")
 internal val PREPARED_CREATE = ClassName("entkt.runtime.mutation", "PreparedCreate")
-// Keep generated mutation code on Kotlin's Exception type so KotlinPoet does
-// not introduce a `java.lang.Exception as LangException` alias in repo files.
-internal val KOTLIN_EXCEPTION = ClassName("kotlin", "Exception")
 
-/**
- * Re-emit [this] one indentation level deeper. Purely cosmetic for the
- * generated output: hand-assembled `add("... {\n")` fragments carry
- * their own literal indentation, so a shared fragment spliced inside a
- * nested block needs re-indenting to line up with its surroundings.
- */
-internal fun CodeBlock.indented(): CodeBlock =
-    codeBlock {
-        indent()
-        add(this@indented)
-        unindent()
-    }
-
-/**
- * The `@file:OptIn(EntktInternal::class)` annotation every generated
- * mutation-side file carries so `MutationResult.failedForInternalUse`
- * (guarded by the error-level [EntktInternal] marker) is callable from
- * generated code compiled in the application module.
- */
+/** Generated code calls opt-in runtime APIs from the application's module. */
 internal fun entktInternalFileOptIn(): AnnotationSpec =
     annotation(ClassName("kotlin", "OptIn")) {
         useSiteTarget(AnnotationSpec.UseSiteTarget.FILE)
         addMember("%T::class", ENTKT_INTERNAL)
-    }
-
-/**
- * Emission fragment: construct a typed [exceptionExpr] as `exception`,
- * record it on the transaction coordinator (no-op outside a
- * transaction scope), and return `MutationResult.failedForInternalUse`.
- * Every emitted `Failed` construction site goes through this shape so
- * an ignored failure still marks a caller-owned transaction
- * rollback-only. Must be spliced inside its own block scope (the
- * `exception` local is re-declared per site).
- */
-internal fun recordAndReturnFailure(exceptionExpr: CodeBlock): CodeBlock =
-    codeBlock {
-        add("val exception = ")
-        add(exceptionExpr)
-        add("\n")
-        add("client.recordTransactionMutationFailure(exception)\n")
-        add("return %T.failedForInternalUse(exception)\n", MUTATION_RESULT)
-    }
-
-/**
- * Emission fragment: a mutation-privacy denial produced from a
- * DECISION-RETURNING evaluator (never from a caught exception — rule
- * exceptions escape the evaluators and are classified as foreign at
- * the terminal boundary). [writeStateExpr] is the state at this
- * classification point (`MutationWriteState.NotPersisted` literal for
- * pre-write denials, the `writeState` phase local for post-write LOAD
- * disclosure). [entityKeyExpr] is `null` for pre-insert create denials
- * and an `EntityKey("id", ...)` expression when the key is known.
- */
-internal fun privacyDeniedFailure(
-    writeStateExpr: CodeBlock,
-    entityName: String,
-    operationName: String,
-    entityKeyExpr: CodeBlock,
-    reasonExpr: String,
-): CodeBlock =
-    codeBlock {
-        add(
-            recordAndReturnFailure(
-                codeBlock {
-                    add("%T(", ENT_MUTATION_PRIVACY_DENIED_EXCEPTION)
-                    add(writeStateExpr)
-                    add(", %S, %T.%L, ", entityName, MUTATION_ENT_OPERATION, operationName)
-                    add(entityKeyExpr)
-                    add(", %L)", reasonExpr)
-                },
-            ),
-        )
     }
 
 internal class CreateGenerator(

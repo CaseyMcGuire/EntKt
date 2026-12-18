@@ -332,11 +332,7 @@ class EdgeTraversalSourceShapeIntegrationTest : PostgresTestBase() {
                 articles(AllowAllArticleLoads)
             }
         }
-        run {
-            val sys = client
-            val testViewerContext = testBypassContext("seed")
-            seedUsersWithArticles(sys)
-        }
+        seedUsersWithArticles(client)
 
         // Sanity: the viewer cannot LOAD users directly...
         val direct = client.users.query { limit(1) }.all(viewerContext)

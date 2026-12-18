@@ -79,7 +79,7 @@ class DeclarationNamePathsTest {
 
     @Test
     fun `predicate dispatch and edge refs use the relationship name`() {
-        val (user, dir) = fixture()
+        val (_, dir) = fixture()
         val entity = EntityGenerator("com.example.ent")
             .generateFileSpec(dir)
             .toString().replace("\\s+".toRegex(), " ")

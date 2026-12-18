@@ -12,31 +12,20 @@ import entkt.codegen.kotlinpoet.statement
  * Generate a many-to-many traversal by capturing the immutable source query and
  * assigning it as the target query's relational origin.
  */
-internal fun buildM2MTraversal(
-    edge: ResolvedQueryEdge,
-    resolved: ResolvedQuerySchema,
-    packageName: String,
-): FunSpec {
-    return buildTraversalMethod(edge, resolved)
-}
+internal fun buildM2MTraversal(edge: ResolvedQueryEdge): FunSpec = buildTraversalMethod(edge)
 
 /**
  * Generate a direct traversal by capturing the immutable source query and
  * assigning it as the target query's relational origin.
  */
-internal fun buildTraversal(
-    edge: ResolvedQueryEdge,
-    resolved: ResolvedQuerySchema,
-    packageName: String,
-): FunSpec? {
-    if (edge.inverse == null || edge.join == null) return null
-    return buildTraversalMethod(edge, resolved)
+internal fun buildTraversal(edge: ResolvedQueryEdge): FunSpec? {
+    if (edge.inverse == null || edge.join == null) {
+        return null
+    }
+    return buildTraversalMethod(edge)
 }
 
-private fun buildTraversalMethod(
-    edge: ResolvedQueryEdge,
-    resolved: ResolvedQuerySchema,
-): FunSpec {
+private fun buildTraversalMethod(edge: ResolvedQueryEdge): FunSpec {
     val block = LambdaTypeName.get(
         receiver = ClassName(edge.targetClass.packageName, "${edge.targetName}QueryScope"),
         returnType = UNIT,

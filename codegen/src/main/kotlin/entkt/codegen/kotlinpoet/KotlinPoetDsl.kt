@@ -63,11 +63,6 @@ internal inline fun companionObject(
     build: TypeSpec.Builder.() -> Unit,
 ): TypeSpec = TypeSpec.companionObjectBuilder(name).apply(build).build()
 
-/** Build an anonymous object declaration. */
-internal inline fun anonymousType(
-    build: TypeSpec.Builder.() -> Unit,
-): TypeSpec = TypeSpec.anonymousClassBuilder().apply(build).build()
-
 /** Build a function declaration. */
 internal inline fun function(
     name: String,
@@ -141,38 +136,6 @@ internal inline fun TypeSpec.Builder.classType(
     build: TypeSpec.Builder.() -> Unit,
 ) {
     addType(entkt.codegen.kotlinpoet.classType(name, build))
-}
-
-/** Add a nested interface to this file. */
-internal inline fun FileSpec.Builder.interfaceType(
-    name: String,
-    build: TypeSpec.Builder.() -> Unit,
-) {
-    addType(entkt.codegen.kotlinpoet.interfaceType(name, build))
-}
-
-/** Add a nested interface to this type. */
-internal inline fun TypeSpec.Builder.interfaceType(
-    name: String,
-    build: TypeSpec.Builder.() -> Unit,
-) {
-    addType(entkt.codegen.kotlinpoet.interfaceType(name, build))
-}
-
-/** Add a named object to this file. */
-internal inline fun FileSpec.Builder.objectType(
-    name: String,
-    build: TypeSpec.Builder.() -> Unit,
-) {
-    addType(entkt.codegen.kotlinpoet.objectType(name, build))
-}
-
-/** Add a named object to this type. */
-internal inline fun TypeSpec.Builder.objectType(
-    name: String,
-    build: TypeSpec.Builder.() -> Unit,
-) {
-    addType(entkt.codegen.kotlinpoet.objectType(name, build))
 }
 
 /** Add a companion object to this type. */
