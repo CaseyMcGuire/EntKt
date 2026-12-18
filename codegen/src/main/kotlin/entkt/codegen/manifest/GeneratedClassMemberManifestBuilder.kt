@@ -118,12 +118,14 @@ internal object GeneratedClassMemberManifestBuilder {
                 "id",
                 GeneratedClassMemberKind.PROPERTY,
                 "fixed entity primary-key property",
+                isFrameworkMember = true,
             ),
             GeneratedClassMember(
                 className,
                 "edges",
                 GeneratedClassMemberKind.PROPERTY,
                 "fixed entity edges accessor",
+                isFrameworkMember = true,
             ),
         )
 
@@ -137,24 +139,28 @@ internal object GeneratedClassMemberManifestBuilder {
                 "copy",
                 GeneratedClassMemberKind.FUNCTION,
                 "data-class synthesized copy",
+                isFrameworkMember = true,
             ),
             GeneratedClassMember(
                 className,
                 "equals",
                 GeneratedClassMemberKind.FUNCTION,
                 "data-class synthesized equals",
+                isFrameworkMember = true,
             ),
             GeneratedClassMember(
                 className,
                 "hashCode",
                 GeneratedClassMemberKind.FUNCTION,
                 "data-class synthesized hashCode",
+                isFrameworkMember = true,
             ),
             GeneratedClassMember(
                 className,
                 "toString",
                 GeneratedClassMemberKind.FUNCTION,
                 "data-class synthesized toString",
+                isFrameworkMember = true,
             ),
         )
 
@@ -175,6 +181,7 @@ internal object GeneratedClassMemberManifestBuilder {
                 "component$i",
                 GeneratedClassMemberKind.FUNCTION,
                 "data-class synthesized component$i",
+                isFrameworkMember = true,
             )
         }
 
@@ -186,6 +193,7 @@ internal object GeneratedClassMemberManifestBuilder {
                 field.apiName,
                 GeneratedClassMemberKind.PROPERTY,
                 "field '${field.apiName}'",
+                isFrameworkMember = false,
             )
         }
 
@@ -201,6 +209,7 @@ internal object GeneratedClassMemberManifestBuilder {
                 GeneratedClassMemberKind.PROPERTY,
                 if (fk.isFieldBacked) "FK for field-backed edge '${fk.edgeApiName}'"
                 else "FK for edge '${fk.edgeApiName}'",
+                isFrameworkMember = false,
             )
         }
 
@@ -241,24 +250,28 @@ internal object GeneratedClassMemberManifestBuilder {
                 "copy",
                 GeneratedClassMemberKind.FUNCTION,
                 "data-class synthesized copy",
+                isFrameworkMember = true,
             ),
             GeneratedClassMember(
                 className,
                 "equals",
                 GeneratedClassMemberKind.FUNCTION,
                 "data-class synthesized equals",
+                isFrameworkMember = true,
             ),
             GeneratedClassMember(
                 className,
                 "hashCode",
                 GeneratedClassMemberKind.FUNCTION,
                 "data-class synthesized hashCode",
+                isFrameworkMember = true,
             ),
             GeneratedClassMember(
                 className,
                 "toString",
                 GeneratedClassMemberKind.FUNCTION,
                 "data-class synthesized toString",
+                isFrameworkMember = true,
             ),
         )
         val componentFunctions = (1..allEdges.size).map { i ->
@@ -267,6 +280,7 @@ internal object GeneratedClassMemberManifestBuilder {
                 "component$i",
                 GeneratedClassMemberKind.FUNCTION,
                 "data-class synthesized component$i",
+                isFrameworkMember = true,
             )
         }
 
@@ -276,6 +290,7 @@ internal object GeneratedClassMemberManifestBuilder {
                 edge.apiName,
                 GeneratedClassMemberKind.PROPERTY,
                 "edge '${edge.apiName}'",
+                isFrameworkMember = false,
             )
         }
 
@@ -297,6 +312,7 @@ internal object GeneratedClassMemberManifestBuilder {
             "forUpdate",
             GeneratedClassMemberKind.FUNCTION,
             "fixed full-client locking read",
+            isFrameworkMember = true,
         )
         val fixedQueryMembers = queries.flatMap { query -> buildFixedQueryMembers(query) }
         val fixedScopeMembers = buildFixedQueryScopeMembers(scope)
@@ -308,10 +324,22 @@ internal object GeneratedClassMemberManifestBuilder {
     /** The fixed members of one query class. */
     private fun buildFixedQueryMembers(query: String): List<GeneratedClassMember> {
         val fixedProperties = FIXED_QUERY_PROPERTIES.map { fixed ->
-            GeneratedClassMember(query, fixed, GeneratedClassMemberKind.PROPERTY, "fixed query member")
+            GeneratedClassMember(
+                query,
+                fixed,
+                GeneratedClassMemberKind.PROPERTY,
+                "fixed query member",
+                isFrameworkMember = true,
+            )
         }
         val fixedFunctions = FIXED_QUERY_FUNCTIONS.map { fixed ->
-            GeneratedClassMember(query, fixed, GeneratedClassMemberKind.FUNCTION, "fixed query member")
+            GeneratedClassMember(
+                query,
+                fixed,
+                GeneratedClassMemberKind.FUNCTION,
+                "fixed query member",
+                isFrameworkMember = true,
+            )
         }
 
         return fixedProperties + fixedFunctions
@@ -324,10 +352,22 @@ internal object GeneratedClassMemberManifestBuilder {
             listOf("where", "orderBy", "limit", "offset", "combinedPredicate", "loadEdge", "buildForInternalUse")
 
         val fixedProperties = propertyNames.map { fixed ->
-            GeneratedClassMember(scope, fixed, GeneratedClassMemberKind.PROPERTY, "fixed query-scope member")
+            GeneratedClassMember(
+                scope,
+                fixed,
+                GeneratedClassMemberKind.PROPERTY,
+                "fixed query-scope member",
+                isFrameworkMember = true,
+            )
         }
         val fixedFunctions = functionNames.map { fixed ->
-            GeneratedClassMember(scope, fixed, GeneratedClassMemberKind.FUNCTION, "fixed query-scope member")
+            GeneratedClassMember(
+                scope,
+                fixed,
+                GeneratedClassMemberKind.FUNCTION,
+                "fixed query-scope member",
+                isFrameworkMember = true,
+            )
         }
 
         return fixedProperties + fixedFunctions
@@ -343,13 +383,20 @@ internal object GeneratedClassMemberManifestBuilder {
         val identity = "edge declared '${edge.apiName}' (storage '${edge.name}')"
 
         val traversals = queries.map { query ->
-            GeneratedClassMember(query, "query$stem", GeneratedClassMemberKind.FUNCTION, "traversal for $identity")
+            GeneratedClassMember(
+                query,
+                "query$stem",
+                GeneratedClassMemberKind.FUNCTION,
+                "traversal for $identity",
+                isFrameworkMember = false,
+            )
         }
         val edgeLoad = GeneratedClassMember(
             scope,
             "load$stem",
             GeneratedClassMemberKind.FUNCTION,
             "edge load for $identity",
+            isFrameworkMember = false,
         )
 
         return traversals + edgeLoad
@@ -372,18 +419,21 @@ internal object GeneratedClassMemberManifestBuilder {
                 "fromRow",
                 GeneratedClassMemberKind.FUNCTION,
                 "fixed entity companion decoder",
+                isFrameworkMember = true,
             ),
             GeneratedClassMember(
                 className,
                 "TABLE",
                 GeneratedClassMemberKind.PROPERTY,
                 "fixed entity companion TABLE",
+                isFrameworkMember = true,
             ),
             GeneratedClassMember(
                 className,
                 "SCHEMA",
                 GeneratedClassMemberKind.PROPERTY,
                 "fixed entity companion SCHEMA",
+                isFrameworkMember = true,
             ),
         )
 
@@ -395,6 +445,7 @@ internal object GeneratedClassMemberManifestBuilder {
             "id",
             GeneratedClassMemberKind.PROPERTY,
             "fixed id column ref",
+            isFrameworkMember = true,
         )
 
         // One column ref per scalar field (EntityGenerator.buildFieldColumnRef
@@ -405,6 +456,7 @@ internal object GeneratedClassMemberManifestBuilder {
                 field.apiName,
                 GeneratedClassMemberKind.PROPERTY,
                 "column ref for field '${field.apiName}'",
+                isFrameworkMember = false,
             )
         }
 
@@ -416,6 +468,7 @@ internal object GeneratedClassMemberManifestBuilder {
                 fk.propertyName,
                 GeneratedClassMemberKind.PROPERTY,
                 "column ref for FK edge '${fk.edgeApiName}'",
+                isFrameworkMember = false,
             )
         }
 
@@ -429,6 +482,7 @@ internal object GeneratedClassMemberManifestBuilder {
                 edge.apiName,
                 GeneratedClassMemberKind.PROPERTY,
                 "edge ref for edge '${edge.apiName}'",
+                isFrameworkMember = false,
             )
         }
 
@@ -451,12 +505,14 @@ internal object GeneratedClassMemberManifestBuilder {
                 "assignedFields",
                 GeneratedClassMemberKind.PROPERTY,
                 "fixed create-draft assignment tracker",
+                isFrameworkMember = true,
             ),
             GeneratedClassMember(
                 className,
                 "isSet",
                 GeneratedClassMemberKind.FUNCTION,
                 "fixed create-draft assignment inspection",
+                isFrameworkMember = true,
             ),
         )
 
@@ -469,6 +525,7 @@ internal object GeneratedClassMemberManifestBuilder {
                 field.apiName,
                 GeneratedClassMemberKind.MUTABLE_PROPERTY,
                 "field '${field.apiName}' setter",
+                isFrameworkMember = false,
             )
         }
         val foreignKeySetters = allFks.map { fk ->
@@ -477,6 +534,7 @@ internal object GeneratedClassMemberManifestBuilder {
                 fk.propertyName,
                 GeneratedClassMemberKind.MUTABLE_PROPERTY,
                 "FK setter for edge '${fk.edgeApiName}'",
+                isFrameworkMember = false,
             )
         }
 
@@ -498,6 +556,7 @@ internal object GeneratedClassMemberManifestBuilder {
             "dirtyFields",
             GeneratedClassMemberKind.PROPERTY,
             "fixed update-draft assignment tracker",
+            isFrameworkMember = true,
         )
 
         val fieldSetters = mutableScalars.map { field ->
@@ -506,6 +565,7 @@ internal object GeneratedClassMemberManifestBuilder {
                 field.apiName,
                 GeneratedClassMemberKind.MUTABLE_PROPERTY,
                 "field '${field.apiName}' setter",
+                isFrameworkMember = false,
             )
         }
         val foreignKeySetters = mutableFks.map { fk ->
@@ -514,6 +574,7 @@ internal object GeneratedClassMemberManifestBuilder {
                 fk.propertyName,
                 GeneratedClassMemberKind.MUTABLE_PROPERTY,
                 "FK setter for edge '${fk.edgeApiName}'",
+                isFrameworkMember = false,
             )
         }
 
@@ -525,6 +586,7 @@ internal object GeneratedClassMemberManifestBuilder {
                 m2m.mutatorPropertyName,
                 GeneratedClassMemberKind.PROPERTY,
                 "M2M edge mutator for edge '${m2m.mutatorPropertyName}'",
+                isFrameworkMember = false,
             )
         }
 
@@ -559,12 +621,14 @@ internal object GeneratedClassMemberManifestBuilder {
                 "client",
                 GeneratedClassMemberKind.PROPERTY,
                 "fixed hook-scoped client",
+                isFrameworkMember = true,
             ),
             GeneratedClassMember(
                 className,
                 "viewerContext",
                 GeneratedClassMemberKind.PROPERTY,
                 "fixed hook viewer context",
+                isFrameworkMember = true,
             ),
         )
         val assignmentMembers = buildStateAssignmentMembers(className, scalars, fks)
@@ -584,24 +648,28 @@ internal object GeneratedClassMemberManifestBuilder {
                 "client",
                 GeneratedClassMemberKind.PROPERTY,
                 "fixed hook-scoped client",
+                isFrameworkMember = true,
             ),
             GeneratedClassMember(
                 className,
                 "viewerContext",
                 GeneratedClassMemberKind.PROPERTY,
                 "fixed hook viewer context",
+                isFrameworkMember = true,
             ),
             GeneratedClassMember(
                 className,
                 "before",
                 GeneratedClassMemberKind.PROPERTY,
                 "fixed pre-update entity",
+                isFrameworkMember = true,
             ),
             GeneratedClassMember(
                 className,
                 "pendingEdges",
                 GeneratedClassMemberKind.PROPERTY,
                 "fixed pending-edge snapshot",
+                isFrameworkMember = true,
             ),
         )
         val assignmentMembers = buildStateAssignmentMembers(className, mutableScalars, mutableFks)
@@ -621,6 +689,7 @@ internal object GeneratedClassMemberManifestBuilder {
                     "copy",
                     GeneratedClassMemberKind.FUNCTION,
                     "fixed hook-state copy helper",
+                    isFrameworkMember = true,
                 ),
             )
         } else {
@@ -650,18 +719,26 @@ internal object GeneratedClassMemberManifestBuilder {
         source: String,
     ): List<GeneratedClassMember> {
         return listOf(
-            GeneratedClassMember(className, propertyName, GeneratedClassMemberKind.PROPERTY, "$source patch"),
+            GeneratedClassMember(
+                className,
+                propertyName,
+                GeneratedClassMemberKind.PROPERTY,
+                "$source patch",
+                isFrameworkMember = false,
+            ),
             GeneratedClassMember(
                 className,
                 setMethodName(propertyName),
                 GeneratedClassMemberKind.FUNCTION,
                 "$source set transformation",
+                isFrameworkMember = false,
             ),
             GeneratedClassMember(
                 className,
                 unsetMethodName(propertyName),
                 GeneratedClassMemberKind.FUNCTION,
                 "$source unset transformation",
+                isFrameworkMember = false,
             ),
         )
     }

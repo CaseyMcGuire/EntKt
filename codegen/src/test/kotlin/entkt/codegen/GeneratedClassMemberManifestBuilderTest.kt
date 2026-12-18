@@ -161,6 +161,27 @@ class GeneratedClassMemberManifestBuilderTest {
         assertTrue("createdAt" !in beforeUpdate)
     }
 
+    @Test
+    fun `only the members that come from a field or an edge are not framework members`() {
+        val author = Author()
+        val article = Article()
+        EntSchema.resolveEdges(listOf(author, article))
+        // Every name that Article's two fields and its one edge give rise to on any generated class.
+        val declaredNames = setOf(
+            "createdAt", "setCreatedAt", "unsetCreatedAt",
+            "title", "setTitle", "unsetTitle",
+            "authorId", "setAuthorId", "unsetAuthorId",
+            "author", "queryAuthor", "loadAuthor",
+        )
+
+        val manifest = GeneratedClassMemberManifestBuilder.buildManifest(article)
+
+        val wronglyMarkedMembers = manifest.members.filter { member ->
+            (member.name in declaredNames) == member.isFrameworkMember
+        }
+        assertEquals(emptyList(), wronglyMarkedMembers)
+    }
+
     // Helper-eligible M2M coverage is exercised end-to-end in
     // with real `throughLink` schemas — synthesizing a
     // `HelperEligibleM2M` here would require constructing a fake

@@ -16,6 +16,24 @@ import kotlin.test.assertTrue
  */
 class GeneratedClassMemberManifestTest {
 
+    private fun declaredMember(
+        className: String,
+        name: String,
+        kind: GeneratedClassMemberKind,
+        source: String,
+    ): GeneratedClassMember {
+        return GeneratedClassMember(className, name, kind, source, isFrameworkMember = false)
+    }
+
+    private fun frameworkMember(
+        className: String,
+        name: String,
+        kind: GeneratedClassMemberKind,
+        source: String,
+    ): GeneratedClassMember {
+        return GeneratedClassMember(className, name, kind, source, isFrameworkMember = true)
+    }
+
     @Test
     fun `empty manifest reports no collisions`() {
         val manifest = GeneratedClassMemberManifest("Post", emptyList())
@@ -28,8 +46,8 @@ class GeneratedClassMemberManifestTest {
         // can appear on both the entity class and a mutation
         // interface independently. The collision is per class.
         val members = listOf(
-            GeneratedClassMember("Post", "title", GeneratedClassMemberKind.PROPERTY, source = "field 'title'"),
-            GeneratedClassMember("PostUpdate", "title", GeneratedClassMemberKind.PROPERTY, source = "field 'title' setter"),
+            declaredMember("Post", "title", GeneratedClassMemberKind.PROPERTY, source = "field 'title'"),
+            declaredMember("PostUpdate", "title", GeneratedClassMemberKind.PROPERTY, source = "field 'title' setter"),
         )
         val manifest = GeneratedClassMemberManifest("Post", members)
         assertTrue(manifest.findCollisions().isEmpty())
@@ -38,8 +56,8 @@ class GeneratedClassMemberManifestTest {
     @Test
     fun `duplicate (class, name) is a collision`() {
         val members = listOf(
-            GeneratedClassMember("PostUpdateMutationView", "unsetAuthor", GeneratedClassMemberKind.FUNCTION, source = "unset for FK 'author'"),
-            GeneratedClassMember("PostUpdateMutationView", "unsetAuthor", GeneratedClassMemberKind.PROPERTY, source = "field 'unset_author'"),
+            declaredMember("PostUpdateMutationView", "unsetAuthor", GeneratedClassMemberKind.FUNCTION, source = "unset for FK 'author'"),
+            declaredMember("PostUpdateMutationView", "unsetAuthor", GeneratedClassMemberKind.PROPERTY, source = "field 'unset_author'"),
         )
         val manifest = GeneratedClassMemberManifest("Post", members)
 
@@ -59,8 +77,8 @@ class GeneratedClassMemberManifestTest {
         // if Kotlin might distinguish some callable forms by
         // signature.
         val members = listOf(
-            GeneratedClassMember("Article", "copy", GeneratedClassMemberKind.PROPERTY, source = "field 'copy'"),
-            GeneratedClassMember("Article", "copy", GeneratedClassMemberKind.FUNCTION, source = "data-class synthesized copy"),
+            declaredMember("Article", "copy", GeneratedClassMemberKind.PROPERTY, source = "field 'copy'"),
+            frameworkMember("Article", "copy", GeneratedClassMemberKind.FUNCTION, source = "data-class synthesized copy"),
         )
         val manifest = GeneratedClassMemberManifest("Article", members)
         assertEquals(1, manifest.findCollisions().size)
@@ -70,12 +88,12 @@ class GeneratedClassMemberManifestTest {
     fun `findCollisions sorts by (class, name) for determinism`() {
         // Listed out of order; expect sorted output.
         val members = listOf(
-            GeneratedClassMember("PostUpdate", "zeta", GeneratedClassMemberKind.PROPERTY, "a"),
-            GeneratedClassMember("PostUpdate", "zeta", GeneratedClassMemberKind.FUNCTION, "b"),
-            GeneratedClassMember("PostCreateDraft", "alpha", GeneratedClassMemberKind.PROPERTY, "a"),
-            GeneratedClassMember("PostCreateDraft", "alpha", GeneratedClassMemberKind.PROPERTY, "b"),
-            GeneratedClassMember("PostUpdate", "alpha", GeneratedClassMemberKind.PROPERTY, "a"),
-            GeneratedClassMember("PostUpdate", "alpha", GeneratedClassMemberKind.PROPERTY, "b"),
+            declaredMember("PostUpdate", "zeta", GeneratedClassMemberKind.PROPERTY, "a"),
+            declaredMember("PostUpdate", "zeta", GeneratedClassMemberKind.FUNCTION, "b"),
+            declaredMember("PostCreateDraft", "alpha", GeneratedClassMemberKind.PROPERTY, "a"),
+            declaredMember("PostCreateDraft", "alpha", GeneratedClassMemberKind.PROPERTY, "b"),
+            declaredMember("PostUpdate", "alpha", GeneratedClassMemberKind.PROPERTY, "a"),
+            declaredMember("PostUpdate", "alpha", GeneratedClassMemberKind.PROPERTY, "b"),
         )
         val manifest = GeneratedClassMemberManifest("Post", members)
 
@@ -92,9 +110,9 @@ class GeneratedClassMemberManifestTest {
         // Sanity check that the validator's diagnostic gets every
         // contributing source, not just the first pair.
         val members = listOf(
-            GeneratedClassMember("PostUpdateMutationView", "unsetName", GeneratedClassMemberKind.FUNCTION, "unset for field 'name'"),
-            GeneratedClassMember("PostUpdateMutationView", "unsetName", GeneratedClassMemberKind.FUNCTION, "unset for FK 'name'"),
-            GeneratedClassMember("PostUpdateMutationView", "unsetName", GeneratedClassMemberKind.PROPERTY, "field 'unset_name'"),
+            declaredMember("PostUpdateMutationView", "unsetName", GeneratedClassMemberKind.FUNCTION, "unset for field 'name'"),
+            declaredMember("PostUpdateMutationView", "unsetName", GeneratedClassMemberKind.FUNCTION, "unset for FK 'name'"),
+            declaredMember("PostUpdateMutationView", "unsetName", GeneratedClassMemberKind.PROPERTY, "field 'unset_name'"),
         )
         val manifest = GeneratedClassMemberManifest("Post", members)
 

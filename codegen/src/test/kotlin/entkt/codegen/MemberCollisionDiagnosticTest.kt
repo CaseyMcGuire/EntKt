@@ -2,11 +2,8 @@ package entkt.codegen
 
 import entkt.codegen.manifest.GeneratedClassMember
 import entkt.codegen.manifest.GeneratedClassMemberKind
-import entkt.codegen.manifest.GeneratedClassMemberManifestBuilder
 import entkt.codegen.manifest.MemberCollision
 import entkt.codegen.manifest.formatMemberCollisionDiagnostic
-import entkt.schema.EntId
-import entkt.schema.EntSchema
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -19,8 +16,22 @@ import kotlin.test.assertTrue
  */
 class MemberCollisionDiagnosticTest {
 
-    private class IdOnly : EntSchema("id_onlys", clientName = "idOnlys") {
-        override val id = EntId.long()
+    private fun declaredMember(
+        className: String,
+        name: String,
+        kind: GeneratedClassMemberKind,
+        source: String,
+    ): GeneratedClassMember {
+        return GeneratedClassMember(className, name, kind, source, isFrameworkMember = false)
+    }
+
+    private fun frameworkMember(
+        className: String,
+        name: String,
+        kind: GeneratedClassMemberKind,
+        source: String,
+    ): GeneratedClassMember {
+        return GeneratedClassMember(className, name, kind, source, isFrameworkMember = true)
     }
 
     @Test
@@ -30,8 +41,8 @@ class MemberCollisionDiagnosticTest {
             className = "ArticleUpdateMutationView",
             name = "unsetWriter",
             sources = listOf(
-                GeneratedClassMember("ArticleUpdateMutationView", "unsetWriter", GeneratedClassMemberKind.FUNCTION, "unset method for FK edge 'author'"),
-                GeneratedClassMember("ArticleUpdateMutationView", "unsetWriter", GeneratedClassMemberKind.PROPERTY, "field 'unset_writer'"),
+                declaredMember("ArticleUpdateMutationView", "unsetWriter", GeneratedClassMemberKind.FUNCTION, "unset method for FK edge 'author'"),
+                declaredMember("ArticleUpdateMutationView", "unsetWriter", GeneratedClassMemberKind.PROPERTY, "field 'unset_writer'"),
             ),
         )
 
@@ -51,9 +62,9 @@ class MemberCollisionDiagnosticTest {
             className = "PostUpdateMutationView",
             name = "unsetName",
             sources = listOf(
-                GeneratedClassMember("PostUpdateMutationView", "unsetName", GeneratedClassMemberKind.PROPERTY, "field 'name'"),
-                GeneratedClassMember("PostUpdateMutationView", "unsetName", GeneratedClassMemberKind.PROPERTY, "field 'unset_name'"),
-                GeneratedClassMember("PostUpdateMutationView", "unsetName", GeneratedClassMemberKind.FUNCTION, "unset method for FK 'name'"),
+                declaredMember("PostUpdateMutationView", "unsetName", GeneratedClassMemberKind.PROPERTY, "field 'name'"),
+                declaredMember("PostUpdateMutationView", "unsetName", GeneratedClassMemberKind.PROPERTY, "field 'unset_name'"),
+                declaredMember("PostUpdateMutationView", "unsetName", GeneratedClassMemberKind.FUNCTION, "unset method for FK 'name'"),
             ),
         )
 
@@ -71,8 +82,8 @@ class MemberCollisionDiagnosticTest {
             className = "Post",
             name = "copy",
             sources = listOf(
-                GeneratedClassMember("Post", "copy", GeneratedClassMemberKind.PROPERTY, "field 'copy'"),
-                GeneratedClassMember("Post", "copy", GeneratedClassMemberKind.FUNCTION, "data-class synthesized copy"),
+                declaredMember("Post", "copy", GeneratedClassMemberKind.PROPERTY, "field 'copy'"),
+                frameworkMember("Post", "copy", GeneratedClassMemberKind.FUNCTION, "data-class synthesized copy"),
             ),
         )
 
@@ -82,41 +93,14 @@ class MemberCollisionDiagnosticTest {
     }
 
     @Test
-    fun `a collision with any member of a schema that declares only an id carries the framework hint`() {
-        // With no field and no edge, every member in the manifest is one the schema author cannot rename.
-        val schema = IdOnly()
-        EntSchema.resolveEdges(listOf(schema))
-        val manifest = GeneratedClassMemberManifestBuilder.buildManifest(schema)
-
-        val membersWithoutHint = manifest.members.filter { frameworkMember ->
-            val declaredMember = GeneratedClassMember(
-                frameworkMember.className,
-                frameworkMember.name,
-                GeneratedClassMemberKind.PROPERTY,
-                "field '${frameworkMember.name}'",
-            )
-            val collision = MemberCollision(
-                schema = manifest.schema,
-                className = frameworkMember.className,
-                name = frameworkMember.name,
-                sources = listOf(frameworkMember, declaredMember),
-            )
-
-            "fixed framework member" !in formatMemberCollisionDiagnostic(collision)
-        }
-
-        assertEquals(emptyList(), membersWithoutHint)
-    }
-
-    @Test
     fun `framework hint is absent when both sources are user-declared`() {
         val collision = MemberCollision(
             schema = "Post",
             className = "PostUpdateMutationView",
             name = "unsetAuthor",
             sources = listOf(
-                GeneratedClassMember("PostUpdateMutationView", "unsetAuthor", GeneratedClassMemberKind.FUNCTION, "unset method for FK 'author'"),
-                GeneratedClassMember("PostUpdateMutationView", "unsetAuthor", GeneratedClassMemberKind.PROPERTY, "field 'unset_author'"),
+                declaredMember("PostUpdateMutationView", "unsetAuthor", GeneratedClassMemberKind.FUNCTION, "unset method for FK 'author'"),
+                declaredMember("PostUpdateMutationView", "unsetAuthor", GeneratedClassMemberKind.PROPERTY, "field 'unset_author'"),
             ),
         )
 
@@ -131,8 +115,8 @@ class MemberCollisionDiagnosticTest {
             className = "FooUpdate",
             name = "bar",
             sources = listOf(
-                GeneratedClassMember("FooUpdate", "bar", GeneratedClassMemberKind.PROPERTY, "field 'bar'"),
-                GeneratedClassMember("FooUpdate", "bar", GeneratedClassMemberKind.PROPERTY, "field 'bar'"),
+                declaredMember("FooUpdate", "bar", GeneratedClassMemberKind.PROPERTY, "field 'bar'"),
+                declaredMember("FooUpdate", "bar", GeneratedClassMemberKind.PROPERTY, "field 'bar'"),
             ),
         )
 

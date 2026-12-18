@@ -6,9 +6,8 @@ internal data class GeneratedClassMember(
     val className: String,
     val name: String,
     val kind: GeneratedClassMemberKind,
-    /**
-     * Where the member comes from, worded to fit the error message, such as `field 'title'`.
-     * The source of a member the schema author cannot rename starts with `fixed` or `data-class synthesized`.
-     */
+    /** Where the member comes from, worded to fit the error message, such as `field 'title'`. */
     val source: String,
+    /** Whether the framework or Kotlin puts the member there, so that the schema author cannot rename it. */
+    val isFrameworkMember: Boolean,
 )

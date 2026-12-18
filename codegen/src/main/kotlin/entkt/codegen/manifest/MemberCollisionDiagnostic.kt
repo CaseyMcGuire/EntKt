@@ -47,7 +47,7 @@ internal fun formatMemberCollisionDiagnostic(collision: MemberCollision): String
         }
     }
 
-    val frameworkHint = if (sources.any { isFrameworkMember(it.source) }) {
+    val frameworkHint = if (sources.any { it.isFrameworkMember }) {
         " — one of the conflicting sources is a fixed framework member; " +
             "rename the user-declared field/edge to resolve"
     } else {
@@ -70,13 +70,3 @@ private fun kindDescriptor(kind: GeneratedClassMemberKind): String = when (kind)
     GeneratedClassMemberKind.NESTED_TYPE -> "nested type"
     GeneratedClassMemberKind.CONSTRUCTOR_PARAMETER -> "constructor parameter"
 }
-
-/**
- * Heuristic: a source is "framework-owned" if its phrasing starts
- * with `fixed` or `data-class synthesized`. Keep this aligned with
- * how [GeneratedClassMemberManifestBuilder] phrases each fixed-member source —
- * if the source-phrase convention changes there, update both
- * places at once.
- */
-private fun isFrameworkMember(source: String): Boolean =
-    source.startsWith("fixed ") || source.startsWith("data-class synthesized")
