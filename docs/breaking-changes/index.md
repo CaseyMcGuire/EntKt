@@ -29,6 +29,26 @@ above it.
 
 ## Unreleased
 
+- **Give create and update operations their own LOAD privacy evaluator** (`runtime`, `codegen`)
+  `CreateManyMutationOperation` and `UpdateMutationOperation` take a
+  `loadPrivacyEvaluator` in place of `mutationRuntime`, and check the entity
+  they return with it instead of asking the client. Their `privacyEvaluator`
+  parameter is renamed `createPrivacyEvaluator` and `updatePrivacyEvaluator`.
+  `buildCreateOperations`, `buildCreateManyMutationOperation` and
+  `buildUpdateOperation` lose their `mutationRuntime` parameter and build the
+  new evaluator from `privacy.loadRules`, so their `privacy` parameter
+  requires the configuration's LOAD item type to be the entity.
+  `MutationRuntime` no longer extends `LoadPrivacyDispatcher`, and it and
+  `MutationExecutor` lose their `Viewer` type parameter. All of these are
+  `@EntktInternal`. The rules that run, their decisions, denial reasons and
+  exceptions are unchanged.
+  _Migration:_ regenerate code. Internal integrations drop the
+  `mutationRuntime` argument from the three factories, drop `evaluate` from
+  a hand-written `MutationRuntime`, and write `MutationRuntime` and
+  `MutationExecutor` without a type argument. Code that constructs either
+  operation directly passes the new evaluator and uses the new parameter
+  names.
+
 - **Remove rule derivation from privacy and validation** (`runtime`)
   `updateDerivesFromCreate()` and `deleteDerivesFromCreate()` are gone from
   `privacy { }`, and `updateDerivesFromCreate()` is gone from

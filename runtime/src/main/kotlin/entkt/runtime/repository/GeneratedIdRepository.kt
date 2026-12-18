@@ -37,7 +37,7 @@ abstract class GeneratedIdRepository<
 > @EntktInternal protected constructor(
     entity: EntityDescriptor<Entity, ID>,
     driver: DatabaseDriver,
-    mutationRuntime: MutationRuntime<Viewer>,
+    mutationRuntime: MutationRuntime,
     loadPrivacyRules: List<BatchPrivacyRule<Viewer, RuleClient, Entity>>,
     createOperations: CreateMutationOperations<Viewer, RuleClient, CreateDraft, Entity>,
     updateOperation: MutationOperation<RuleClient, UpdateMutationInput<Viewer, UpdateDraft>, Entity>,

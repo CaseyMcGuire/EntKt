@@ -160,7 +160,7 @@ class ClientGeneratorTest {
     fun `EntClient exposes one stable read-only rule client for entity-local evaluators`() {
         val output = generator.generateFileSpecs(buildSchemas()).toString().replace("\\s+".toRegex(), " ")
 
-        assert(output.contains(": EntReadRuntime, MutationRuntime<AppViewer>, EntClientScope"))
+        assert(output.contains(": EntReadRuntime, MutationRuntime, EntClientScope"))
         assert(output.contains("internal val readOnlyClient: ReadOnlyEntClient by lazy"))
         assert(output.contains("ReadOnlyEntClientImpl("))
         assert(!output.contains("CreateMutationOperation"))

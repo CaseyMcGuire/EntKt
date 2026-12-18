@@ -13,8 +13,6 @@ import entkt.runtime.mutation.BeforeSaveHookState
 import entkt.runtime.mutation.CreateMutationDraft
 import entkt.runtime.mutation.PreparedCreate
 import entkt.runtime.mutation.WriteCandidate
-import entkt.runtime.privacyEvaluation
-import entkt.runtime.privacy.PrivacyEvaluation
 import entkt.runtime.privacy.ViewerContext
 import entkt.runtime.privacy.PrivacyDecision
 import entkt.runtime.privacy.batchPrivacyRule
@@ -29,7 +27,6 @@ import entkt.runtime.result.EntValidationException
 import entkt.runtime.result.EntityKey
 import entkt.runtime.result.MutationResult
 import entkt.runtime.result.MutationWriteState
-import entkt.runtime.result.PrivacyDenial
 import entkt.runtime.result.ValidationViolation
 import entkt.runtime.rule.TestRuleClient
 import entkt.runtime.validation.ValidationDecision
@@ -129,7 +126,7 @@ class CreateMutationOperationTest {
         var createDecision: PrivacyDecision = PrivacyDecision.Allow
         var schemaFieldViolations: List<ValidationViolation> = emptyList()
         var validationViolations: List<ValidationViolation> = emptyList()
-        var loadDenial: PrivacyDenial? = null
+        var loadDecision: PrivacyDecision = PrivacyDecision.Allow
         var loadFailure: Exception? = null
         var beforeCreateAction: () -> Unit = {}
         var beforeCreateTransform: (BeforeCreateState) -> BeforeCreateState = { it }
@@ -153,8 +150,15 @@ class CreateMutationOperationTest {
             }
         }
 
-        val privacy = privacyConfig<TestViewer, TestRuleClient, Nothing, Candidate, Nothing, Nothing>(
-            loadRules = emptyList<Nothing>(),
+        val privacy = privacyConfig<TestViewer, TestRuleClient, Widget, Candidate, Nothing, Nothing>(
+            loadRules = listOf(
+                batchPrivacyRule<TestViewer, TestRuleClient, Widget> { context, batch ->
+                    events += "load-privacy"
+                    loadFailure?.let { throw it }
+                    receivedViewerContexts += context.viewerContext
+                    batch.decideEach { loadDecision }
+                },
+            ),
             createRules = listOf(
                 batchPrivacyRule<TestViewer, TestRuleClient, Candidate> { context, batch ->
                     events += "create-privacy"
@@ -426,37 +430,37 @@ class CreateMutationOperationTest {
     }
 
     @Test
-    fun `returned load denial reports the persisted entity key and write state`() {
-        val fixture = fixture()
-        fixture.spec.loadDenial = PrivacyDenial(
-            entityType = "Widget",
-            entityKey = EntityKey("id", 1L),
-            reason = "hidden",
+    fun `returned load denial reports the persisted entity key, write state and reason`() {
+        val decisionToDenialReason = mapOf(
+            PrivacyDecision.Deny("hidden") to "hidden",
+            PrivacyDecision.Continue to "no load rule allowed access",
         )
 
-        val result = fixture.create(
-            fixture.viewerContext,
-            fixture.input,
-            checkReturnedEntityPrivacy = true,
-        )
+        for ((decision, denialReason) in decisionToDenialReason) {
+            val fixture = fixture()
+            fixture.spec.loadDecision = decision
 
-        val failure = assertIs<EntMutationPrivacyDeniedException>(
-            assertIs<MutationResult.Failed>(result).exception,
-        )
-        assertEquals(MutationWriteState.Committed, failure.writeState)
-        assertEquals(EntOperation.LOAD, failure.operation)
-        assertEquals(EntityKey("id", 1L), failure.entityKey)
-        assertSame(failure, fixture.recordedFailures.single())
+            val result = fixture.create(
+                fixture.viewerContext,
+                fixture.input,
+                checkReturnedEntityPrivacy = true,
+            )
+
+            val failure = assertIs<EntMutationPrivacyDeniedException>(
+                assertIs<MutationResult.Failed>(result).exception,
+            )
+            assertEquals(MutationWriteState.Committed, failure.writeState)
+            assertEquals(EntOperation.LOAD, failure.operation)
+            assertEquals(EntityKey("id", 1L), failure.entityKey)
+            assertEquals(denialReason, failure.reason)
+            assertSame(failure, fixture.recordedFailures.single())
+        }
     }
 
     @Test
     fun `acknowledgement-only create skips returned load privacy`() {
         val fixture = fixture()
-        fixture.spec.loadDenial = PrivacyDenial(
-            entityType = "Widget",
-            entityKey = EntityKey("id", 1L),
-            reason = "hidden",
-        )
+        fixture.spec.loadDecision = PrivacyDecision.Deny("hidden")
 
         val result = fixture.create(
             fixture.viewerContext,
@@ -669,7 +673,7 @@ class CreateMutationOperationTest {
     @Test
     fun `owned createMany evaluates returned privacy inside the operation without recording a failure`() {
         val fixture = fixture(inTransaction = true)
-        fixture.spec.loadDenial = PrivacyDenial("Widget", EntityKey("id", 1L), "hidden")
+        fixture.spec.loadDecision = PrivacyDecision.Deny("hidden")
         val blocks: List<RecordingInput.() -> Unit> = listOf({})
         val capture = MutationCompletionCapture()
 
@@ -766,7 +770,7 @@ class CreateMutationOperationTest {
         val input = RecordingInput(events)
         val viewerContext = ViewerContext.AsViewer(TestViewer.User(7L))
         val recordedFailures = mutableListOf<EntMutationException>()
-        val mutationRuntime = object : MutationRuntime<TestViewer> {
+        val mutationRuntime = object : MutationRuntime {
             override fun checkTransactionRequirement(operation: String, multiWrite: Boolean) {
                 events += "transaction-preflight:$operation"
             }
@@ -774,23 +778,6 @@ class CreateMutationOperationTest {
             override fun recordTransactionMutationFailure(exception: EntMutationException) {
                 events += "record-failure"
                 recordedFailures += exception
-            }
-
-            override fun <Entity : EntEntity<*>> evaluate(
-                entity: EntityMapping<Entity>,
-                viewerContext: ViewerContext<TestViewer>,
-                entities: List<Entity>,
-            ): PrivacyEvaluation<Entity> {
-                events += "load-privacy"
-                spec.loadFailure?.let { throw it }
-                spec.receivedViewerContexts += viewerContext
-                return privacyEvaluation(
-                    subjects = entities,
-                    decisions = entities.map {
-                        spec.loadDenial?.let { PrivacyDecision.Deny(it.reason) }
-                            ?: PrivacyDecision.Allow
-                    },
-                )
             }
         }
         val mutationExecutor = MutationExecutor(driver, mutationRuntime)
@@ -812,7 +799,6 @@ class CreateMutationOperationTest {
         }
         val operations = buildCreateOperations(
             entity = mapping,
-            mutationRuntime = mutationRuntime,
             converter = converter,
             privacy = spec.privacy,
             validation = spec.validation,
@@ -854,7 +840,7 @@ class CreateMutationOperationTest {
         val driver: RecordingDriver,
         val spec: RecordingSpec,
         val input: RecordingInput,
-        val mutationExecutor: MutationExecutor<TestViewer>,
+        val mutationExecutor: MutationExecutor,
         val operation: MutationOperation<TestRuleClient, CreateMutationInput<TestViewer, RecordingInput>, Widget>,
         val manyOperation: MutationOperation<TestRuleClient, CreateManyMutationInput<TestViewer, RecordingInput>, List<Widget>>,
         val viewerContext: ViewerContext<TestViewer>,

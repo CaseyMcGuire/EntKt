@@ -41,9 +41,8 @@ fun <
     Converter,
 > buildCreateOperations(
     entity: EntityMapping<Entity>,
-    mutationRuntime: MutationRuntime<Viewer>,
     converter: Converter,
-    privacy: EntityPrivacyConfig<Viewer, RuleClient, *, Candidate, *, *>,
+    privacy: EntityPrivacyConfig<Viewer, RuleClient, Entity, Candidate, *, *>,
     validation: EntityValidationConfig<RuleClient, Candidate, *, *>,
     beforeSave: List<BatchTransformingHook<BeforeSaveState>>,
     beforeCreate: List<BatchTransformingHook<BeforeCreateState>>,
@@ -53,7 +52,6 @@ fun <
           Converter : CreateMutationHookStateConverter<Viewer, Draft, Entity, BeforeSaveState, BeforeCreateState> {
     val many = buildCreateManyMutationOperation(
         entity = entity,
-        mutationRuntime = mutationRuntime,
         converter = converter,
         privacy = privacy,
         validation = validation,
@@ -80,16 +78,15 @@ fun <
     BeforeCreateState : BeforeCreateHookState<Entity>,
 > buildCreateManyMutationOperation(
     entity: EntityMapping<Entity>,
-    mutationRuntime: MutationRuntime<Viewer>,
     converter: CreateMutationConverter<Draft, Candidate, Entity, BeforeCreateState>,
-    privacy: EntityPrivacyConfig<Viewer, RuleClient, *, Candidate, *, *>,
+    privacy: EntityPrivacyConfig<Viewer, RuleClient, Entity, Candidate, *, *>,
     validation: EntityValidationConfig<RuleClient, Candidate, *, *>,
     hookStateConverter: CreateMutationHookStateConverter<Viewer, Draft, Entity, BeforeSaveState, BeforeCreateState>,
     beforeSave: List<BatchTransformingHook<BeforeSaveState>>,
     beforeCreate: List<BatchTransformingHook<BeforeCreateState>>,
     afterCreate: List<BatchActionHook<Entity>>,
 ): CreateManyMutationOperation<Viewer, RuleClient, Draft, Candidate, Entity, BeforeSaveState, BeforeCreateState> {
-    val privacyEvaluator = PrivacyEvaluator(
+    val createPrivacyEvaluator = PrivacyEvaluator(
         entityName = entity.entityName,
         operation = PrivacyOperation.CREATE,
         rules = privacy.createRules,
@@ -101,12 +98,18 @@ fun <
         rules = validation.createRules,
     )
 
+    val loadPrivacyEvaluator = PrivacyEvaluator(
+        entityName = entity.entityName,
+        operation = PrivacyOperation.LOAD,
+        rules = privacy.loadRules,
+    )
+
     return CreateManyMutationOperation(
-        mutationRuntime = mutationRuntime,
         entity = entity,
         converter = converter,
-        privacyEvaluator = privacyEvaluator,
+        createPrivacyEvaluator = createPrivacyEvaluator,
         validationEvaluator = validationEvaluator,
+        loadPrivacyEvaluator = loadPrivacyEvaluator,
         hookStateConverter = hookStateConverter,
         beforeSave = beforeSave,
         beforeCreate = beforeCreate,
@@ -128,8 +131,7 @@ fun <
     Adapter,
 > buildUpdateOperation(
     entity: EntityMapping<Entity>,
-    mutationRuntime: MutationRuntime<Viewer>,
-    privacy: EntityPrivacyConfig<Viewer, RuleClient, *, *, RuleInput, *>,
+    privacy: EntityPrivacyConfig<Viewer, RuleClient, Entity, *, RuleInput, *>,
     validation: EntityValidationConfig<RuleClient, *, RuleInput, *>,
     adapter: Adapter,
     beforeSave: List<BatchTransformingHook<BeforeSaveState>>,
@@ -138,7 +140,7 @@ fun <
 ): MutationOperation<RuleClient, UpdateMutationInput<Viewer, Draft>, Entity>
     where Adapter : UpdateMutationAdapter<Draft, Entity, PendingEdges, BeforeUpdateState, RuleInput>,
           Adapter : UpdateMutationHookStateConverter<Viewer, Draft, Entity, PendingEdges, BeforeSaveState, BeforeUpdateState> {
-    val privacyEvaluator = PrivacyEvaluator(
+    val updatePrivacyEvaluator = PrivacyEvaluator(
         entityName = entity.entityName,
         operation = PrivacyOperation.UPDATE,
         rules = privacy.updateRules,
@@ -150,6 +152,12 @@ fun <
         rules = validation.updateRules,
     )
 
+    val loadPrivacyEvaluator = PrivacyEvaluator(
+        entityName = entity.entityName,
+        operation = PrivacyOperation.LOAD,
+        rules = privacy.loadRules,
+    )
+
     val hooks = UpdateMutationHooks(
         converter = adapter,
         beforeSave = beforeSave,
@@ -159,9 +167,9 @@ fun <
 
     return UpdateMutationOperation(
         entity = entity,
-        mutationRuntime = mutationRuntime,
-        privacyEvaluator = privacyEvaluator,
+        updatePrivacyEvaluator = updatePrivacyEvaluator,
         validationEvaluator = validationEvaluator,
+        loadPrivacyEvaluator = loadPrivacyEvaluator,
         adapter = adapter,
         hooks = hooks,
     )

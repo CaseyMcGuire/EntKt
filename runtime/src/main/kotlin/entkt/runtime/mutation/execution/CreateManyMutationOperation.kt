@@ -48,11 +48,11 @@ class CreateManyMutationOperation<
     BeforeSaveState : BeforeSaveHookState<Entity>,
     BeforeCreateState : BeforeCreateHookState<Entity>,
     >(
-    private val mutationRuntime: MutationRuntime<Viewer>,
     private val entity: EntityMapping<Entity>,
     private val converter: CreateMutationConverter<Draft, Candidate, Entity, BeforeCreateState>,
-    private val privacyEvaluator: PrivacyEvaluator<Viewer, RuleClient, Candidate>,
+    private val createPrivacyEvaluator: PrivacyEvaluator<Viewer, RuleClient, Candidate>,
     private val validationEvaluator: ValidationEvaluator<RuleClient, Candidate>,
+    private val loadPrivacyEvaluator: PrivacyEvaluator<Viewer, RuleClient, Entity>,
     private val hookStateConverter:
         CreateMutationHookStateConverter<Viewer, Draft, Entity, BeforeSaveState, BeforeCreateState>,
     private val beforeSave: List<BatchTransformingHook<BeforeSaveState>>,
@@ -103,7 +103,7 @@ class CreateManyMutationOperation<
             promoteDriverNotPersisted = persistence == CreatePersistence.Many && !execution.isOwnedTransaction,
         )
         return if (checkReturnedEntityPrivacy) {
-            evaluateReturnedEntityPrivacy(viewerContext, created, entity)
+            evaluateReturnedEntityPrivacy(viewerContext, ruleClient, created, entity)
         } else {
             MutationCompletion.Ready(created)
         }
@@ -224,7 +224,7 @@ class CreateManyMutationOperation<
         ruleClient: RuleClient,
     ) {
         val candidates = prepared.map { create -> create.candidate }
-        val evaluation = privacyEvaluator.evaluate(
+        val evaluation = createPrivacyEvaluator.evaluate(
             viewerContext = viewerContext,
             client = ruleClient,
             inputs = candidates,
@@ -327,10 +327,11 @@ class CreateManyMutationOperation<
     /** Evaluate only returned LOAD privacy; lifecycle failures must still reject execution. */
     private fun evaluateReturnedEntityPrivacy(
         viewerContext: ViewerContext<Viewer>,
+        ruleClient: RuleClient,
         created: List<Entity>,
         entity: EntityMapping<Entity>,
     ): MutationCompletion<List<Entity>> = try {
-        val denial = returnedEntityDenial(viewerContext, created, entity)
+        val denial = returnedEntityDenial(viewerContext, ruleClient, created, entity)
         if (denial == null) {
             MutationCompletion.Ready(created)
         } else {
@@ -345,19 +346,16 @@ class CreateManyMutationOperation<
     /** Return the first LOAD denial without assigning a mutation write state. */
     private fun returnedEntityDenial(
         viewerContext: ViewerContext<Viewer>,
+        ruleClient: RuleClient,
         created: List<Entity>,
         entity: EntityMapping<Entity>,
     ): PrivacyDenial? {
-        val evaluations = mutationRuntime.evaluate(
-            entity = entity,
+        val evaluation = loadPrivacyEvaluator.evaluate(
             viewerContext = viewerContext,
-            entities = created,
+            client = ruleClient,
+            inputs = created,
         )
-        check(evaluations.size == created.size) {
-            "LOAD privacy returned ${evaluations.size} decisions for " +
-                "${created.size} created entities"
-        }
-        val denied = evaluations.firstDeniedOrNull() ?: return null
+        val denied = evaluation.firstDeniedOrNull() ?: return null
         return PrivacyDenial(
             entityType = entity.entityName,
             entityKey = EntityKey("id", denied.subject.id),

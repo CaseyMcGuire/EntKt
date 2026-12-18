@@ -130,7 +130,7 @@ internal class ClientGenerator(
             // existed — the query constructors' `EntReadRuntime?` accepts
             // the full client by upcast.
             addSuperinterface(ClassName(packageName, "EntReadRuntime"))
-            addSuperinterface(MUTATION_RUNTIME.parameterizedBy(viewer))
+            addSuperinterface(MUTATION_RUNTIME)
             addSuperinterface(clientScopeClass)
             primaryConstructor {
                 addModifiers(KModifier.PRIVATE)

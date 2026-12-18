@@ -1,14 +1,11 @@
-@file:OptIn(EntktInternal::class)
-
 package entkt.runtime.mutation.execution
 
 import entkt.query.EntktInternal
-import entkt.runtime.query.execution.LoadPrivacyDispatcher
 import entkt.runtime.result.EntMutationException
 
-/** Client capabilities shared by generated mutation executors. */
+/** The generated client's transaction handling, as [MutationExecutor] calls it. */
 @EntktInternal
-interface MutationRuntime<Viewer : Any> : LoadPrivacyDispatcher<Viewer> {
+interface MutationRuntime {
     /** Enforce the configured transaction requirement before lifecycle work begins. */
     fun checkTransactionRequirement(
         operation: String,

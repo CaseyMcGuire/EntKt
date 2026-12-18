@@ -116,10 +116,9 @@ class PrivacyReadClientCompileTest {
                         import entkt.runtime.mutation.execution.MutationCompletionCapture
                         import entkt.runtime.mutation.execution.MutationExecutor
                         import entkt.runtime.mutation.execution.MutationOperation
-                        import com.example.auth.AppViewer
 
                         fun execute(
-                            executor: MutationExecutor<AppViewer>,
+                            executor: MutationExecutor,
                             operation: MutationOperation<ReadOnlyEntClient, Unit, Unit>,
                             client: $clientType,
                         ) = executor.$method(

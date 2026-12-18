@@ -15,9 +15,9 @@ import java.util.concurrent.CancellationException
 
 /** Executes typed operations inside the shared transaction and failure boundary. */
 @EntktInternal
-class MutationExecutor<Viewer : Any>(
+class MutationExecutor(
     private val driver: DatabaseDriver,
-    private val mutationRuntime: MutationRuntime<Viewer>,
+    private val mutationRuntime: MutationRuntime,
 ) {
     /**
      * Check application policy, establish the operation's transaction scope, and resolve its

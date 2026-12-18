@@ -443,7 +443,7 @@ class EntityRepositoryTest {
         val owned: Boolean,
     )
 
-    private class Fixture(inTransaction: Boolean = false) : MutationRuntime<TestViewer>, ReadQueryExecutionHost<TestViewer> {
+    private class Fixture(inTransaction: Boolean = false) : MutationRuntime, ReadQueryExecutionHost<TestViewer> {
         val driver = RecordingDriver(inTransaction)
         val calls = mutableListOf<Call>()
         val preflights = mutableListOf<String>()

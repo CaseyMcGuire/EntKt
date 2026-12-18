@@ -44,9 +44,9 @@ class UpdateMutationOperation<
     RuleInput : UpdateRuleInput<Entity>,
     >(
     private val entity: EntityMapping<Entity>,
-    private val mutationRuntime: MutationRuntime<Viewer>,
-    private val privacyEvaluator: PrivacyEvaluator<Viewer, RuleClient, RuleInput>,
+    private val updatePrivacyEvaluator: PrivacyEvaluator<Viewer, RuleClient, RuleInput>,
     private val validationEvaluator: ValidationEvaluator<RuleClient, RuleInput>,
+    private val loadPrivacyEvaluator: PrivacyEvaluator<Viewer, RuleClient, Entity>,
     private val adapter:
         UpdateMutationAdapter<Draft, Entity, PendingEdges, BeforeUpdateState, RuleInput>,
     private val hooks:
@@ -90,7 +90,7 @@ class UpdateMutationOperation<
             updated
         }
         return if (input.applyLoadPrivacy) {
-            evaluateReturnedEntityPrivacy(viewerContext, resultEntity)
+            evaluateReturnedEntityPrivacy(viewerContext, ruleClient, resultEntity)
         } else {
             MutationCompletion.Ready(resultEntity)
         }
@@ -241,7 +241,7 @@ class UpdateMutationOperation<
         id: Any,
         ruleInput: RuleInput,
     ) {
-        val evaluation = privacyEvaluator.evaluate(
+        val evaluation = updatePrivacyEvaluator.evaluate(
             viewerContext = viewerContext,
             client = ruleClient,
             inputs = listOf(ruleInput),
@@ -348,14 +348,14 @@ class UpdateMutationOperation<
 
     private fun evaluateReturnedEntityPrivacy(
         viewerContext: ViewerContext<Viewer>,
+        ruleClient: RuleClient,
         result: Entity,
     ): MutationCompletion<Entity> = try {
-        val evaluation = mutationRuntime.evaluate(
-            entity = entity,
+        val evaluation = loadPrivacyEvaluator.evaluate(
             viewerContext = viewerContext,
-            entities = listOf(result),
+            client = ruleClient,
+            inputs = listOf(result),
         )
-        check(evaluation.size == 1) { "LOAD privacy must return exactly one update result" }
         val denied = evaluation.firstDeniedOrNull()
         if (denied == null) {
             MutationCompletion.Ready(result)

@@ -4,11 +4,6 @@ package entkt.runtime.mutation.execution
 
 import entkt.runtime.driver.DatabaseDriver
 import entkt.runtime.driver.NoopDriver
-import entkt.runtime.entity.EntEntity
-import entkt.runtime.entity.EntityMapping
-import entkt.runtime.privacy.TestViewer
-import entkt.runtime.privacy.PrivacyEvaluation
-import entkt.runtime.privacy.ViewerContext
 import entkt.runtime.result.EntConflictException
 import entkt.runtime.result.EntConflictFailure
 import entkt.runtime.result.EntDatabaseConflictException
@@ -568,7 +563,7 @@ class MutationExecutorTest {
         }
     }
 
-    private class RecordingRuntime(private val events: MutableList<String>) : MutationRuntime<TestViewer> {
+    private class RecordingRuntime(private val events: MutableList<String>) : MutationRuntime {
         val preflights = mutableListOf<Pair<String, Boolean>>()
         val failures = mutableListOf<EntMutationException>()
         var preflightFailure: Exception? = null
@@ -582,12 +577,6 @@ class MutationExecutorTest {
         override fun recordTransactionMutationFailure(exception: EntMutationException) {
             failures += exception
         }
-
-        override fun <Entity : EntEntity<*>> evaluate(
-            entity: EntityMapping<Entity>,
-            viewerContext: ViewerContext<TestViewer>,
-            entities: List<Entity>,
-        ): PrivacyEvaluation<Entity> = error("privacy belongs to the operation")
     }
 
     private fun failed(result: MutationResult<*>): EntMutationException = assertIs<MutationResult.Failed>(result).exception

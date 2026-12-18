@@ -61,7 +61,7 @@ abstract class EntityRepository<
 > @EntktInternal protected constructor(
     private val entity: EntityDescriptor<Entity, ID>,
     driver: DatabaseDriver,
-    mutationRuntime: MutationRuntime<Viewer>,
+    mutationRuntime: MutationRuntime,
     loadPrivacyRules: List<BatchPrivacyRule<Viewer, RuleClient, Entity>>,
     protected val createOperations: CreateMutationOperations<Viewer, RuleClient, CreateDraft, Entity>,
     protected val updateOperation: MutationOperation<RuleClient, UpdateMutationInput<Viewer, UpdateDraft>, Entity>,

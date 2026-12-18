@@ -248,7 +248,7 @@ class DeleteMutationOperationTest {
             ),
         )
 
-        val mutationRuntime = object : MutationRuntime<TestViewer> {
+        val mutationRuntime = object : MutationRuntime {
             override fun checkTransactionRequirement(operation: String, multiWrite: Boolean) {
                 events += "preflight:$operation:$multiWrite"
             }
@@ -257,12 +257,6 @@ class DeleteMutationOperationTest {
                 events += "record-failure"
                 failures += exception
             }
-
-            override fun <Entity : EntEntity<*>> evaluate(
-                entity: EntityMapping<Entity>,
-                viewerContext: ViewerContext<TestViewer>,
-                entities: List<Entity>,
-            ): PrivacyEvaluation<Entity> = error("DELETE never evaluates LOAD privacy")
         }
         val mutationExecutor = MutationExecutor(driver, mutationRuntime)
 

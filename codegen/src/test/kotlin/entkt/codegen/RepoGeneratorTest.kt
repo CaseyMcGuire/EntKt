@@ -25,7 +25,7 @@ class RepoGeneratorTest {
 
         assert(
             output.contains(
-                "buildCreateOperations( entity = RepoBytesRecordDescriptor, mutationRuntime = client, converter = RepoBytesRecordCreateConverter(driver, client.hookClientScopeForInternalUse),",
+                "buildCreateOperations( entity = RepoBytesRecordDescriptor, converter = RepoBytesRecordCreateConverter(driver, client.hookClientScopeForInternalUse),",
             ),
         ) {
             "CREATE evaluator construction belongs to the runtime\n$output"
@@ -232,7 +232,7 @@ class RepoGeneratorTest {
         assert(output.contains("defaultRelationshipLocking = client.defaultRelationshipLocking"))
         assert(output.contains("updateOperation = buildUpdateOperation("))
         assert(Regex(Regex.escape("CarUpdateAdapter(driver, client.hookClientScopeForInternalUse)")).findAll(output).count() == 1)
-        assert(output.contains("buildUpdateOperation( entity = CarDescriptor, mutationRuntime = client, privacy = configuredPrivacy, validation = configuredValidation,"))
+        assert(output.contains("buildUpdateOperation( entity = CarDescriptor, privacy = configuredPrivacy, validation = configuredValidation,"))
         assert(!output.contains("private val updateAdapter:") && !output.contains("updateAdapter.updateOperation"))
         assert(!output.contains("fun executeUpdate(") && !output.contains("mutationExecutor.execute(")) {
             "Execution forwarding belongs to the base, not the generated repository or adapter\n$output"
@@ -246,10 +246,7 @@ class RepoGeneratorTest {
         val output = generator.generateFileSpec(user).toString().replace("\\s+".toRegex(), " ")
         val operation = output.substringAfter("updateOperation =")
             .substringBefore("deleteOperation =")
-        assert(operation.contains("buildUpdateOperation( entity = UserDescriptor, mutationRuntime = client, privacy = configuredPrivacy, validation = configuredValidation,"))
-        assert(operation.contains("entity = UserDescriptor") && operation.contains("mutationRuntime = client")) {
-            "The UPDATE factory should receive scoped runtime dependencies\n$output"
-        }
+        assert(operation.contains("buildUpdateOperation( entity = UserDescriptor, privacy = configuredPrivacy, validation = configuredValidation,"))
         val preparedUpdate = "PreparedUpdate( state = UserUpdateRuleInput( before = before, requestedPatch = requestedPatch, effectivePatch = effectivePatch, candidate = candidate, edgeChanges = edgeChanges, ), values = values, isNoOp = false, )"
         val adapter = entkt.codegen.mutation.UpdateGenerator("com.example.ent", TEST_VIEWER)
             .generateFileSpec(user).toString().replace("\\s+".toRegex(), " ")
@@ -375,11 +372,6 @@ class RepoGeneratorTest {
             "The repository should supply CREATE dependencies once for both operations\n$output"
         }
         assert(!output.contains("CreateManyMutationOperation") && !output.contains("CreateMutationOperation("))
-        val binding = output.substringAfter("createOperations =")
-            .substringBefore("updateOperation =")
-        assert(binding.contains("entity = CarDescriptor") && binding.contains("mutationRuntime = client")) {
-            "The CREATE factory should receive scoped runtime dependencies\n$output"
-        }
     }
 
     @Test
@@ -442,7 +434,7 @@ class RepoGeneratorTest {
         }
         assert(!output.contains("privacyConfig."))
         assert(output.contains("loadPrivacyRules = configuredPrivacy.loadRules"))
-        assert(output.contains("buildCreateOperations( entity = CarDescriptor, mutationRuntime = client, converter = CarCreateConverter(driver, client.hookClientScopeForInternalUse), privacy = configuredPrivacy, validation = configuredValidation,"))
+        assert(output.contains("buildCreateOperations( entity = CarDescriptor, converter = CarCreateConverter(driver, client.hookClientScopeForInternalUse), privacy = configuredPrivacy, validation = configuredValidation,"))
         assert(output.contains("buildDeleteMutationOperation( entity = CarDescriptor, converter = CarDeleteConverter, privacy = configuredPrivacy,"))
     }
 
@@ -575,7 +567,7 @@ class RepoGeneratorTest {
         val output = generator.generateFileSpec(session).toString().replace("\\s+".toRegex(), " ")
 
         assert(output.contains("createOperations = buildCreateOperations("))
-        assert(output.contains("buildCreateOperations( entity = SessionDescriptor, mutationRuntime = client, converter = SessionCreateConverter(driver, client.hookClientScopeForInternalUse),"))
+        assert(output.contains("buildCreateOperations( entity = SessionDescriptor, converter = SessionCreateConverter(driver, client.hookClientScopeForInternalUse),"))
         assert(!output.contains("val createManyOperation:") && !output.contains("fun createMany"))
         assert(!output.contains("CreateManyMutationInput") && !output.contains("newDraft ="))
     }
@@ -590,7 +582,7 @@ class RepoGeneratorTest {
             "Validation configuration should only be a constructor input\n$output"
         }
         assert(!output.contains("validationConfig."))
-        assert(output.contains("buildCreateOperations( entity = CarDescriptor, mutationRuntime = client, converter = CarCreateConverter(driver, client.hookClientScopeForInternalUse), privacy = configuredPrivacy, validation = configuredValidation,"))
+        assert(output.contains("buildCreateOperations( entity = CarDescriptor, converter = CarCreateConverter(driver, client.hookClientScopeForInternalUse), privacy = configuredPrivacy, validation = configuredValidation,"))
         assert(output.contains("buildDeleteMutationOperation( entity = CarDescriptor, converter = CarDeleteConverter, privacy = configuredPrivacy, validation = configuredValidation,"))
     }
 

@@ -165,20 +165,20 @@ class WriteCandidateCompileTest {
         val call = when (factory) {
             "create" -> """
                 buildCreateOperations(
-                    entity, runtime, combinedCreateConverter, privacy, validation,
+                    entity, combinedCreateConverter, privacy, validation,
                     beforeSave = emptyList(), beforeCreate = emptyList(), afterCreate = emptyList(),
                 )
             """.trimIndent()
             "update" -> """
                 buildUpdateOperation(
-                    entity, runtime, privacy, validation,
+                    entity, privacy, validation,
                     adapter = updateAdapter,
                     beforeSave = emptyList(), beforeUpdate = emptyList(), afterUpdate = emptyList(),
                 )
             """.trimIndent()
             "createMany" -> """
                 buildCreateManyMutationOperation(
-                    entity, runtime, createConverter, privacy, validation, createHooks,
+                    entity, createConverter, privacy, validation, createHooks,
                     beforeSave = emptyList(), beforeCreate = emptyList(), afterCreate = emptyList(),
                 )
             """.trimIndent()
@@ -247,13 +247,12 @@ class WriteCandidateCompileTest {
                     fun bind(
                         entity: EntityDescriptor<$mappingEntity, *>,
                         privacy: EntityPrivacyConfig<
-                            AppViewer, EntRuleClient, Nothing, WidgetCandidate, UpdateInput,
+                            AppViewer, EntRuleClient, Widget, WidgetCandidate, UpdateInput,
                             DeleteRuleInput<Widget, WidgetCandidate>,
                         >,
                         validation: EntityValidationConfig<
                             EntRuleClient, WidgetCandidate, UpdateInput, DeleteRuleInput<Widget, WidgetCandidate>,
                         >,
-                        runtime: MutationRuntime<AppViewer>,
                         combinedCreateConverter: CombinedCreateConverter,
                         updateAdapter: $updateAdapterType,
                         createConverter: CreateMutationConverter<WidgetCreateDraft, WidgetCandidate, Widget, BeforeCreate>,
