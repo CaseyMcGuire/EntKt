@@ -55,17 +55,17 @@ class PrivacyEvaluator<Viewer : Any, Client : EntRuleClient, Input>(
             }
 
             val batch = RuleBatch.from(unresolvedIndexes.map { inputIndex -> inputs[inputIndex] })
-            val returned = checkedDecisions(batch, rule.runBatch(context, batch))
+            val batchDecisions = checkedDecisions(batch, rule.runBatch(context, batch))
             val stillUnresolvedIndexes = ArrayList<Int>(unresolvedIndexes.size)
             unresolvedIndexes.forEachIndexed { batchIndex, inputIndex ->
-                when (val decision = returned[batchIndex]) {
+                when (val decision = batchDecisions[batchIndex]) {
                     PrivacyDecision.Allow -> decisions[inputIndex] = PrivacyDecision.Allow
                     is PrivacyDecision.Deny -> decisions[inputIndex] = decision
                     PrivacyDecision.Continue -> stillUnresolvedIndexes += inputIndex
                     else -> throw EntBatchRuleContractException(
                         lifecycle = lifecycle,
                         expectedSize = batch.size,
-                        actualSize = returned.size,
+                        actualSize = batchDecisions.size,
                         invalidDecisionIndex = batchIndex,
                     )
                 }
@@ -78,10 +78,10 @@ class PrivacyEvaluator<Viewer : Any, Client : EntRuleClient, Input>(
 
     private fun checkedDecisions(
         batch: RuleBatch<*>,
-        returned: RuleDecisions<PrivacyDecision>?,
+        ruleDecisions: RuleDecisions<PrivacyDecision>?,
     ): List<*> {
         // Java callbacks can violate Kotlin's non-null result and element types.
-        val decisions = returned?.let { batch.decisionsForInternalUse(lifecycle, it) }
+        val decisions = ruleDecisions?.let { batch.decisionsForInternalUse(lifecycle, it) }
             ?: throw EntBatchRuleContractException(lifecycle, batch.size, actualSize = null)
         if (decisions.size != batch.size) {
             throw EntBatchRuleContractException(lifecycle, batch.size, decisions.size)

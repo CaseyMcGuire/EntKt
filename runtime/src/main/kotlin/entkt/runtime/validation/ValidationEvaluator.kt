@@ -50,10 +50,10 @@ class ValidationEvaluator<Client : EntRuleClient, Input>(
 
     private fun checkedDecisions(
         batch: RuleBatch<*>,
-        returned: RuleDecisions<ValidationDecision>?,
+        ruleDecisions: RuleDecisions<ValidationDecision>?,
     ): List<*> {
         // Java callbacks can violate Kotlin's non-null result and element types.
-        val decisions = returned?.let { batch.decisionsForInternalUse(lifecycle, it) }
+        val decisions = ruleDecisions?.let { batch.decisionsForInternalUse(lifecycle, it) }
             ?: throw EntBatchRuleContractException(lifecycle, batch.size, actualSize = null)
         if (decisions.size != batch.size) {
             throw EntBatchRuleContractException(lifecycle, batch.size, decisions.size)
