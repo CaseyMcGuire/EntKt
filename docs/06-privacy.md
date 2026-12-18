@@ -10,6 +10,13 @@ ambient client state.
 
 ```kotlin
 object UserPolicy : EntityPolicy<User, UserPolicyScope> {
+    // Privacy is fail-closed, so authenticated callers must be explicitly
+    // allowed — a fallthrough Continue would deny.
+    private val requireAuthenticated = ContextPrivacyRule<AppViewer, ReadOnlyEntClient> { context ->
+        if (context.viewer.userId == null) PrivacyDecision.Deny("authentication required")
+        else PrivacyDecision.Allow
+    }
+
     override fun configure(scope: UserPolicyScope) = scope.run {
         privacy {
             load(
@@ -21,17 +28,10 @@ object UserPolicy : EntityPolicy<User, UserPolicyScope> {
                     else PrivacyDecision.Continue
                 },
             )
-            create(
-                PrivacyRule { context, _ ->
-                    // Privacy is fail-closed, so authenticated callers must be
-                    // explicitly allowed — a fallthrough Continue would deny.
-                    if (context.viewer.userId == null)
-                        PrivacyDecision.Deny("only system can create users")
-                    else PrivacyDecision.Allow
-                },
-            )
-            updateDerivesFromCreate()
-            deleteDerivesFromCreate()
+            // Each operation evaluates only the rules registered for it.
+            create(requireAuthenticated)
+            update(requireAuthenticated)
+            delete(requireAuthenticated)
         }
     }
 }
@@ -825,24 +825,51 @@ Rules return decisions; use before-hooks for intended transformations and make
 application-owned copies for mutable scratch data. Preparation still detaches
 caller-owned mutable values before rule evaluation.
 
-## Rule Derivation
+## Sharing Rules Across Operations
 
-When write rules are the same across operations, use derivation to
-avoid duplication:
+Each operation evaluates only the rules registered for it. A CREATE rule never
+grants UPDATE or DELETE, and an operation with no rules is denied. When several
+operations share a rule, register it for each one.
+
+A rule that reads only the viewer or the client is a
+[`ContextPrivacyRule`](#contextprivacyrule). One instance registers for every
+operation:
 
 ```kotlin
 privacy {
-    create(/* rules */)
-    updateDerivesFromCreate()  // reuse create rules for update
-    deleteDerivesFromCreate()  // reuse create rules for delete
+    create(authenticated)
+    update(authenticated)
+    delete(authenticated)
 }
 ```
 
-When derivation is active, the operation's own rules are evaluated
-first. If all return `Continue`, the create rules are evaluated as a
-fallback (receiving the operation's write candidate directly). If
-the create rules also fail to `Allow`, the operation is denied
-(fail-closed).
+A rule that reads the row has a different item type for each operation. Put the
+decision in an ordinary function and call it from one rule per operation:
+
+```kotlin
+fun decideAuthorWrite(viewer: AppViewer, authorId: UUID): PrivacyDecision =
+    if (viewer.userId == authorId) PrivacyDecision.Allow
+    else PrivacyDecision.Deny("only the author can write this post")
+
+privacy {
+    create(PrivacyRule { context, candidate -> decideAuthorWrite(context.viewer, candidate.authorId) })
+    update(PrivacyRule { context, input -> decideAuthorWrite(context.viewer, input.before.authorId) })
+    delete(PrivacyRule { context, input -> decideAuthorWrite(context.viewer, input.entity.authorId) })
+}
+```
+
+UPDATE and DELETE inputs each carry a write `candidate`: the row an update
+would write, or the row being deleted. A rule written for a CREATE candidate
+can be applied to it:
+
+```kotlin
+update(PrivacyRule { context, input -> createRule.run(context, input.candidate) })
+```
+
+On UPDATE the candidate holds the values after the update. A rule that decides
+by who owns the row should read `input.before`, as above. Applied to the
+candidate, it would allow a caller who assigns the row to themselves in the
+same update.
 
 ## Explicit Contexts
 

@@ -156,7 +156,6 @@ internal class UpdateGenerator(
                     draftClass,
                     entityClass,
                     pendingEdgeOpsClass,
-                    ClassName(packageName, "${entityName}WriteCandidate"),
                     beforeUpdateStateClass,
                     ruleInputClass,
                 ),

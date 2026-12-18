@@ -158,7 +158,7 @@ class PrivacyGeneratorTest {
         )
         assertEquals(listOf("config"), scope.superclassConstructorParameters.map { it.toString() })
         assertTrue(scope.propertySpecs.isEmpty(), "The config is stored only by the runtime base")
-        assertTrue(scope.funSpecs.isEmpty(), "All registration forms and derivation belong in runtime")
+        assertTrue(scope.funSpecs.isEmpty(), "All registration forms belong in runtime")
     }
 
     @Test

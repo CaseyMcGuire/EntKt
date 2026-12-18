@@ -93,7 +93,6 @@ class ConditionalPrivacyRulesTest {
             items = items,
             rules = rules,
             context = context,
-            freshItem = { it },
         )
 
         assertEquals(
@@ -113,7 +112,6 @@ class ConditionalPrivacyRulesTest {
                 denyIf("unreachable") { _, _ -> error("must not run after Allow") },
             ),
             context = context,
-            freshItem = { it },
         )
 
         assertEquals(listOf(PrivacyDecision.Allow), decisions)

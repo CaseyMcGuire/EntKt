@@ -114,7 +114,7 @@ class ContextPrivacyRuleTest {
     fun `a context rule that continues does not grant access`() {
         val rule = ContextPrivacyRule<TestViewer, TestRuleClient> { PrivacyDecision.Continue }
         val items = listOf(7)
-        val evaluation = loadEvaluator("test", listOf<BatchPrivacyRule<TestViewer, TestRuleClient, Int>>(rule))
+        val evaluation = PrivacyEvaluator<TestViewer, TestRuleClient, Int>("test", PrivacyOperation.LOAD, listOf(rule))
             .evaluate(context.viewerContext, context.client, items)
 
         assertEquals(emptyList(), evaluation.allowedSubjects())
@@ -139,6 +139,5 @@ class ContextPrivacyRuleTest {
         items = items,
         rules = rules,
         context = context,
-        freshItem = { it },
     )
 }

@@ -79,7 +79,6 @@ class BatchPrivacyDecisionsTest {
                 batchPrivacyRule { _, _ -> error("Finalized items must not reach later rules") },
             ),
             context = context,
-            freshItem = { it },
         )
 
         assertEquals(
@@ -102,7 +101,6 @@ class BatchPrivacyDecisionsTest {
                 batchPrivacyRule { _, _ -> error("Finalized items must not reach later rules") },
             ),
             context = context,
-            freshItem = { it },
         )
 
         assertEquals(

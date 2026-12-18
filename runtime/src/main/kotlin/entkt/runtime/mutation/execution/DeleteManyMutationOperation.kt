@@ -10,7 +10,7 @@ import entkt.runtime.hook.BatchActionHook
 import entkt.runtime.hook.runActionHooks
 import entkt.runtime.mutation.DeleteRuleInput
 import entkt.runtime.mutation.WriteCandidate
-import entkt.runtime.privacy.DeletePrivacyEvaluator
+import entkt.runtime.privacy.PrivacyEvaluator
 import entkt.runtime.privacy.ViewerContext
 import entkt.runtime.query.EntityQuery
 import entkt.runtime.query.QuerySource
@@ -29,7 +29,7 @@ class DeleteManyMutationOperation<Viewer : Any, RuleClient : EntRuleClient, Enti
     private val entity: EntityDescriptor<Entity, *>,
     private val converter: DeleteMutationConverter<Entity, Candidate>,
     private val privacyEvaluator:
-        DeletePrivacyEvaluator<Viewer, RuleClient, Candidate, DeleteRuleInput<Entity, Candidate>>,
+        PrivacyEvaluator<Viewer, RuleClient, DeleteRuleInput<Entity, Candidate>>,
     private val validationEvaluator:
         ValidationEvaluator<RuleClient, DeleteRuleInput<Entity, Candidate>>,
     private val readQueryExecutor: ReadQueryExecutor<Viewer, Entity>,

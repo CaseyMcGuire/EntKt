@@ -29,7 +29,6 @@ class FieldValidationRulesCompileTest {
                 override fun configure(scope: UserPolicyScope) = scope.run {
                     validation {
                         create($rules)
-                        updateDerivesFromCreate()
                     }
                 }
             }

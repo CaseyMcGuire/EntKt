@@ -2,7 +2,7 @@ package entkt.runtime.validation
 
 import entkt.runtime.rule.EntRuleClient
 
-/** Shared registration DSL bound to an entity's client and lifecycle item types. */
+/** Registration DSL bound to an entity's client and lifecycle item types, with one rule list per operation. */
 abstract class EntityValidationScope<
     RuleClient : EntRuleClient,
     CreateItem,
@@ -24,10 +24,5 @@ abstract class EntityValidationScope<
     /** Append scalar or batch DELETE validators in the supplied order without evaluating them. */
     fun delete(vararg rules: BatchValidationRule<RuleClient, DeleteItem>) {
         config.deleteRules.addAll(rules)
-    }
-
-    /** Also apply CREATE validators to the UPDATE candidate, in addition to UPDATE validators. */
-    fun updateDerivesFromCreate() {
-        config.updateDerivesFromCreate = true
     }
 }

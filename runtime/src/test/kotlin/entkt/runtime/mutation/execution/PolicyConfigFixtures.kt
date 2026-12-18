@@ -19,16 +19,12 @@ internal fun <
     createRules: List<BatchPrivacyRule<Viewer, RuleClient, CreateItem>>,
     updateRules: List<BatchPrivacyRule<Viewer, RuleClient, UpdateItem>>,
     deleteRules: List<BatchPrivacyRule<Viewer, RuleClient, DeleteItem>>,
-    updateDerivesFromCreate: Boolean,
-    deleteDerivesFromCreate: Boolean,
 ): EntityPrivacyConfig<Viewer, RuleClient, LoadItem, CreateItem, UpdateItem, DeleteItem> {
     val config = EntityPrivacyConfig<Viewer, RuleClient, LoadItem, CreateItem, UpdateItem, DeleteItem>()
     config.loadRules.addAll(loadRules)
     config.createRules.addAll(createRules)
     config.updateRules.addAll(updateRules)
     config.deleteRules.addAll(deleteRules)
-    config.updateDerivesFromCreate = updateDerivesFromCreate
-    config.deleteDerivesFromCreate = deleteDerivesFromCreate
     return config
 }
 
@@ -42,12 +38,10 @@ internal fun <
     createRules: List<BatchValidationRule<RuleClient, CreateItem>>,
     updateRules: List<BatchValidationRule<RuleClient, UpdateItem>>,
     deleteRules: List<BatchValidationRule<RuleClient, DeleteItem>>,
-    updateDerivesFromCreate: Boolean,
 ): EntityValidationConfig<RuleClient, CreateItem, UpdateItem, DeleteItem> {
     val config = EntityValidationConfig<RuleClient, CreateItem, UpdateItem, DeleteItem>()
     config.createRules.addAll(createRules)
     config.updateRules.addAll(updateRules)
     config.deleteRules.addAll(deleteRules)
-    config.updateDerivesFromCreate = updateDerivesFromCreate
     return config
 }

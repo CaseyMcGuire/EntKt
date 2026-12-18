@@ -6,7 +6,6 @@ import entkt.runtime.rule.EntRuleClient
 import entkt.runtime.rule.TestRuleClient
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
@@ -54,8 +53,6 @@ class EntityPrivacyScopeTest {
         assertEquals(listOf(createScalar, context, createBatch, createScalar, createBatch, context, context), config.createRules)
         assertEquals(listOf(updateBatch, updateScalar, context, updateScalar, updateBatch, context, context), config.updateRules)
         assertEquals(listOf(context, deleteScalar, deleteBatch, deleteScalar, context, context), config.deleteRules)
-        assertFalse(config.updateDerivesFromCreate)
-        assertFalse(config.deleteDerivesFromCreate)
     }
 
     @Test
@@ -136,34 +133,13 @@ class EntityPrivacyScopeTest {
     }
 
     @Test
-    fun `update and delete derivation flags are independent and affect only the supplied configuration`() {
-        val updateConfig = ScopeTestPrivacyConfig()
-        val deleteConfig = ScopeTestPrivacyConfig()
+    fun `all privacy rules use exactly one vararg registration method per operation in Java`() {
+        val methods = EntityPrivacyScope::class.java.declaredMethods.filterNot { it.isSynthetic }
 
-        Scope(updateConfig).updateDerivesFromCreate()
-        Scope(deleteConfig).deleteDerivesFromCreate()
-
-        assertTrue(updateConfig.updateDerivesFromCreate)
-        assertFalse(updateConfig.deleteDerivesFromCreate)
-        assertFalse(deleteConfig.updateDerivesFromCreate)
-        assertTrue(deleteConfig.deleteDerivesFromCreate)
-        for (config in listOf(updateConfig, deleteConfig)) {
-            assertTrue(config.loadRules.isEmpty())
-            assertTrue(config.createRules.isEmpty())
-            assertTrue(config.updateRules.isEmpty())
-            assertTrue(config.deleteRules.isEmpty())
-        }
-    }
-
-    @Test
-    fun `all privacy rules use one vararg registration method per operation in Java`() {
-        val methods = EntityPrivacyScope::class.java.declaredMethods
-        for (operation in listOf("load", "create", "update", "delete")) {
-            val registration = methods.single { it.name == operation }
+        assertEquals(listOf("create", "delete", "load", "update"), methods.map { it.name }.sorted())
+        for (registration in methods) {
             assertTrue(registration.isVarArgs)
             assertEquals(BatchPrivacyRule::class.java, registration.parameterTypes.single().componentType)
-            assertFalse(methods.any { it.name == "${operation}ContextRule" })
-            assertFalse(methods.any { it.name == "${operation}BatchRule" })
         }
     }
 
@@ -182,6 +158,5 @@ class EntityPrivacyScopeTest {
         items = items,
         rules = rules,
         context = context,
-        freshItem = { it },
     )
 }

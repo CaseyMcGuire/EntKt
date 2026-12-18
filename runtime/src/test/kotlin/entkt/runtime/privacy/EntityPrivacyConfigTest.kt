@@ -5,14 +5,13 @@ package entkt.runtime.privacy
 import entkt.runtime.rule.TestRuleClient
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 private typealias TestPrivacyConfig = EntityPrivacyConfig<TestViewer, TestRuleClient, String, String, String, String>
 
 class EntityPrivacyConfigTest {
     @Test
-    fun `configurations start empty with independent rule lists and derivation disabled`() {
+    fun `configurations start empty with independent rule lists`() {
         val config = TestPrivacyConfig()
         val other = TestPrivacyConfig()
 
@@ -20,8 +19,6 @@ class EntityPrivacyConfigTest {
         assertTrue(config.createRules.isEmpty())
         assertTrue(config.updateRules.isEmpty())
         assertTrue(config.deleteRules.isEmpty())
-        assertFalse(config.updateDerivesFromCreate)
-        assertFalse(config.deleteDerivesFromCreate)
 
         config.loadRules += PrivacyRule<TestViewer, TestRuleClient, String> { _, _ -> PrivacyDecision.Allow }
 
@@ -32,12 +29,10 @@ class EntityPrivacyConfigTest {
         assertTrue(other.createRules.isEmpty())
         assertTrue(other.updateRules.isEmpty())
         assertTrue(other.deleteRules.isEmpty())
-        assertFalse(other.updateDerivesFromCreate)
-        assertFalse(other.deleteDerivesFromCreate)
     }
 
     @Test
-    fun `a deep copy keeps rule order duplicates and derivation and is detached from the original`() {
+    fun `a deep copy keeps rule order and duplicates and is detached from the original`() {
         val first = PrivacyRule<TestViewer, TestRuleClient, String> { _, _ -> error("copying must not evaluate rules") }
         val second = batchPrivacyRule<TestViewer, TestRuleClient, String> { _, _ -> error("copying must not evaluate rules") }
         val config = TestPrivacyConfig().apply {
@@ -45,8 +40,6 @@ class EntityPrivacyConfigTest {
             createRules.addAll(listOf(second, first))
             updateRules.addAll(listOf(first, second))
             deleteRules.addAll(listOf(second, first, second))
-            updateDerivesFromCreate = true
-            deleteDerivesFromCreate = true
         }
 
         val copy = config.deepCopy()
@@ -54,22 +47,16 @@ class EntityPrivacyConfigTest {
         config.createRules.clear()
         config.updateRules.clear()
         config.deleteRules.clear()
-        config.updateDerivesFromCreate = false
-        config.deleteDerivesFromCreate = false
 
         assertEquals(listOf(first, second, first), copy.loadRules)
         assertEquals(listOf(second, first), copy.createRules)
         assertEquals(listOf(first, second), copy.updateRules)
         assertEquals(listOf(second, first, second), copy.deleteRules)
-        assertTrue(copy.updateDerivesFromCreate)
-        assertTrue(copy.deleteDerivesFromCreate)
 
         val subsequent = config.deepCopy()
         assertTrue(subsequent.loadRules.isEmpty())
         assertTrue(subsequent.createRules.isEmpty())
         assertTrue(subsequent.updateRules.isEmpty())
         assertTrue(subsequent.deleteRules.isEmpty())
-        assertFalse(subsequent.updateDerivesFromCreate)
-        assertFalse(subsequent.deleteDerivesFromCreate)
     }
 }

@@ -5,6 +5,7 @@ import entkt.runtime.privacy.PrivacyDecision
 import entkt.runtime.privacy.PrivacyRule
 import entkt.runtime.privacy.PrivacyRuleContext
 import entkt.runtime.privacy.allowAll
+import entkt.runtime.validation.ValidationRule
 import entkt.runtime.validation.max
 import entkt.runtime.validation.maxLength
 import entkt.runtime.validation.min
@@ -18,6 +19,13 @@ import example.ent.UserWriteCandidate
 import example.spring.auth.AppViewer
 
 object UserPolicy : EntityPolicy<User, UserPolicyScope> {
+    private val fieldRules = listOf(
+        minLength(UserWriteCandidate::name, 1),
+        maxLength(UserWriteCandidate::name, 64),
+        min(UserWriteCandidate::age, 0),
+        max(UserWriteCandidate::age, 150),
+    )
+
     override fun configure(scope: UserPolicyScope) = scope.run {
         privacy {
             // Profiles are public and registration is open in this demo —
@@ -28,13 +36,11 @@ object UserPolicy : EntityPolicy<User, UserPolicyScope> {
             delete(AllowSelfDelete())
         }
         validation {
-            create(
-                minLength(UserWriteCandidate::name, 1),
-                maxLength(UserWriteCandidate::name, 64),
-                min(UserWriteCandidate::age, 0),
-                max(UserWriteCandidate::age, 150),
-            )
-            updateDerivesFromCreate()
+            // An update checks the same rules against the row it would write.
+            for (rule in fieldRules) {
+                create(rule)
+                update(ValidationRule { context, item -> rule.validate(context, item.candidate) })
+            }
         }
     }
 }

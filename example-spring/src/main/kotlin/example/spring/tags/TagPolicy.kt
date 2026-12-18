@@ -15,7 +15,7 @@ object TagPolicy : EntityPolicy<Tag, TagPolicyScope> {
         privacy {
             load(allowAll)
             create(allowAll)
-            deleteDerivesFromCreate()
+            delete(allowAll)
         }
     }
 }

@@ -5,7 +5,7 @@ package entkt.runtime.mutation.execution
 import entkt.runtime.entity.EntEntity
 import entkt.runtime.mutation.DeleteRuleInput
 import entkt.runtime.mutation.WriteCandidate
-import entkt.runtime.privacy.DeletePrivacyEvaluator
+import entkt.runtime.privacy.PrivacyEvaluator
 import entkt.runtime.privacy.ViewerContext
 import entkt.runtime.result.EntMutationPrivacyDeniedException
 import entkt.runtime.result.EntOperation
@@ -29,15 +29,13 @@ internal fun <
     entityName: String,
     viewerContext: ViewerContext<Viewer>,
     ruleInputs: List<DeleteRuleInput<Entity, Candidate>>,
-    privacyEvaluator: DeletePrivacyEvaluator<Viewer, RuleClient, Candidate, DeleteRuleInput<Entity, Candidate>>,
+    privacyEvaluator: PrivacyEvaluator<Viewer, RuleClient, DeleteRuleInput<Entity, Candidate>>,
     validationEvaluator: ValidationEvaluator<RuleClient, DeleteRuleInput<Entity, Candidate>>,
 ) {
     val privacyEvaluation = privacyEvaluator.evaluate(
         viewerContext = viewerContext,
         client = ruleClient,
-        subjects = ruleInputs,
-        toRuleInput = { ruleInput -> ruleInput },
-        toCandidate = { ruleInput -> ruleInput.candidate },
+        inputs = ruleInputs,
     )
     val firstDenial = privacyEvaluation.firstDeniedOrNull()
     if (firstDenial != null) {

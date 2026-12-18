@@ -65,7 +65,6 @@ class BatchLifecycleEvaluationTest {
             items = listOf(1, 2, 3, 4),
             rules = rules,
             context = viewerContext,
-            freshItem = { it },
         )
 
         assertEquals(listOf(listOf(1, 2, 3, 4), listOf(2, 4)), invocations)
@@ -81,31 +80,28 @@ class BatchLifecycleEvaluationTest {
     }
 
     @Test
-    fun `privacy evaluation reuses shared context and creates fresh items for every reached rule`() {
-        var nextSnapshot = 0
-        val seen = mutableListOf<List<Int>>()
+    fun `privacy evaluation reuses shared context and gives every reached rule the same input`() {
+        val input = Any()
+        val seen = mutableListOf<Any>()
         val seenContexts = mutableListOf<PrivacyRuleContext<TestViewer, TestRuleClient>>()
         val rules = listOf(
-            batchPrivacyRule<TestViewer, TestRuleClient, Int> { context, batch ->
+            batchPrivacyRule<TestViewer, TestRuleClient, Any> { context, batch ->
                 seenContexts += context
-                seen += batch
+                seen += batch.single()
                 batch.decideEach { PrivacyDecision.Continue }
             },
-            batchPrivacyRule<TestViewer, TestRuleClient, Int> { context, batch ->
+            batchPrivacyRule<TestViewer, TestRuleClient, Any> { context, batch ->
                 seenContexts += context
-                seen += batch
+                seen += batch.single()
                 batch.decideEach { PrivacyDecision.Allow }
             },
         )
 
-        evaluateLoadDecisions(
-            "Widget",
-            listOf(Unit),
-            rules,
-            viewerContext,
-        ) { ++nextSnapshot }
+        evaluateLoadDecisions("Widget", listOf(input), rules, viewerContext)
 
-        assertEquals(listOf(listOf(1), listOf(2)), seen)
+        assertEquals(2, seen.size)
+        assertSame(input, seen[0])
+        assertSame(input, seen[1])
         assertSame(seenContexts[0], seenContexts[1])
         assertSame(viewerContext.viewerContext, seenContexts[0].viewerContext)
         assertSame(viewerContext.client, seenContexts[0].client)
@@ -129,7 +125,6 @@ class BatchLifecycleEvaluationTest {
                 },
             ),
             context = viewerContext,
-            freshItem = { it },
         )
 
         assertEquals(listOf(PrivacyDecision.Allow, PrivacyDecision.Deny("second")), decisions)
@@ -154,7 +149,6 @@ class BatchLifecycleEvaluationTest {
                 },
             ),
             context = viewerContext,
-            freshItem = { it },
         )
 
         assertEquals(listOf(listOf("same", "same")), laterBatches)
@@ -219,12 +213,12 @@ class BatchLifecycleEvaluationTest {
     fun `no rules deny privacy and leave validation empty for each item`() {
         assertEquals(
             listOf(PrivacyDecision.Deny("no load rule allowed access"), PrivacyDecision.Deny("no load rule allowed access")),
-            evaluateLoadDecisions<Int, TestRuleClient, Int>(
+            evaluateLoadDecisions<TestRuleClient, Int>(
                 "Widget",
                 listOf(1, 2),
                 emptyList(),
                 viewerContext,
-            ) { it },
+            ),
         )
         assertEquals(
             listOf(emptyList(), emptyList()),
@@ -255,7 +249,7 @@ class BatchLifecycleEvaluationTest {
                 emptyList<Int>(),
                 listOf(privacy),
                 viewerContext,
-            ) { it },
+            ),
         )
         assertEquals(
             emptyList(),
@@ -284,14 +278,14 @@ class BatchLifecycleEvaluationTest {
             listOf(1),
             listOf(privacy),
             viewerContext,
-        ) { it }
+        )
         val privacyException = assertFailsWith<EntBatchRuleContractException> {
             evaluateLoadDecisions(
                 "Widget",
                 listOf(2),
                 listOf(privacy),
                 viewerContext,
-            ) { it }
+            )
         }
         assertEquals(true, privacyException.foreignBatchResult)
 
@@ -316,7 +310,7 @@ class BatchLifecycleEvaluationTest {
                 listOf("widget"),
                 listOf(BatchLifecycleJavaCompatibility.NULL_PRIVACY_DECISION_BATCH),
                 BatchLifecycleJavaCompatibility.VIEWER_CONTEXT,
-            ) { it }
+            )
         }
         assertEquals(0, privacyException.invalidDecisionIndex)
         assertEquals(1, privacyException.expectedSize)
@@ -342,7 +336,7 @@ class BatchLifecycleEvaluationTest {
                 listOf("widget"),
                 listOf(BatchLifecycleJavaCompatibility.NULL_PRIVACY_RESULT_BATCH),
                 BatchLifecycleJavaCompatibility.VIEWER_CONTEXT,
-            ) { it }
+            )
         }
         assertEquals(null, privacyException.actualSize)
         assertEquals(null, privacyException.invalidDecisionIndex)
@@ -382,7 +376,6 @@ class BatchLifecycleEvaluationTest {
                     },
                 ),
                 context = viewerContext,
-                freshItem = { it },
             )
         }
 
@@ -412,7 +405,7 @@ class BatchLifecycleEvaluationTest {
             listOf(1),
             listOf(privacy),
             viewerContext,
-        ) { it }
+        )
         evaluateValidation(listOf(1), listOf(validation), validationContext)
     }
 

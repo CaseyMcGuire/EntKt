@@ -113,14 +113,12 @@ object ArticlePolicyWithUpdate : EntityPolicy<Article, ArticlePolicyScope> {
     }
 }
 
-/** Policy that derives update and delete from create. */
-object ArticlePolicyWithDerived : EntityPolicy<Article, ArticlePolicyScope> {
+/** Policy that allows authenticated creates and registers no update or delete rule. */
+object ArticlePolicyWithCreateOnly : EntityPolicy<Article, ArticlePolicyScope> {
     override fun configure(scope: ArticlePolicyScope) = scope.run {
         privacy {
             load(AllowPublished, AllowAuthorLoad)
             create(RequireAuth)
-            updateDerivesFromCreate()
-            deleteDerivesFromCreate()
         }
     }
 }
@@ -714,71 +712,31 @@ class PrivacyIntegrationTest {
         }
     }
 
-    // ---- Derived policies ----
+    // ---- Each operation evaluates only its own rules ----
 
     @Test
-    fun `updateDerivesFromCreate uses create rules for update`() {
-        val client = freshClient(ViewerContext.AsViewer(TestViewer.User(0L)), articlePolicy = ArticlePolicyWithDerived)
-        seedData(client)
-
-        // Get an article via the bypass
-        val article = run {
-            val sys = client
-            val viewerContext = testBypassContext("test")
-            sys.articles.query { where(Article.published eq true) }.firstOrNull(viewerContext).getOrThrow()
-        }
-        assertNotNull(article)
-
-        // Anonymous update fails — RequireAuth create rule denies anonymous.
-        // The denial still reports the UPDATE operation (the denied decision).
-        run {
-            val anon = client
-            val viewerContext = ViewerContext.AsViewer(TestViewer.Anonymous)
-            val failed = assertIs<MutationResult.Failed>(
-                anon.articles.update(article.id) { title = "Anon Update" }.save(viewerContext),
-            )
-            val ex = assertIs<EntMutationPrivacyDeniedException>(failed.exception)
-            assertEquals(EntOperation.UPDATE, ex.operation)
-            assertEquals("authentication required", ex.reason)
-        }
-    }
-
-    @Test
-    fun `deleteDerivesFromCreate uses create rules for delete`() {
-        val client = freshClient(ViewerContext.AsViewer(TestViewer.Anonymous), articlePolicy = ArticlePolicyWithDerived)
-        seedData(client)
-
-        // Anonymous delete fails — RequireAuth create rule denies anonymous
-        val article = run {
-            val sys = client
-            val viewerContext = testBypassContext("test")
-            sys.articles.query { where(Article.published eq true) }.firstOrNull(viewerContext).getOrThrow()
-        }
-        assertNotNull(article)
-
-        val failed = assertIs<MutationResult.Failed>(client.articles.deleteById(viewerContext, article.id))
-        val ex = assertIs<EntMutationPrivacyDeniedException>(failed.exception)
-        assertEquals(EntOperation.DELETE, ex.operation)
-        assertEquals("authentication required", ex.reason)
-    }
-
-    @Test
-    fun `derived delete allows authenticated viewer`() {
-        val client = freshClient(ViewerContext.AsViewer(TestViewer.User(0L)), articlePolicy = ArticlePolicyWithDerived)
+    fun `a viewer allowed to create is denied update and delete when neither has a rule`() {
+        val client = freshClient(ViewerContext.AsViewer(TestViewer.User(0L)), articlePolicy = ArticlePolicyWithCreateOnly)
         val (alice, _) = seedData(client)
+        val viewerContext = ViewerContext.AsViewer(TestViewer.User(alice.id))
+        val article = client.articles.create { title = "Created by Alice"; published = true; authorId = alice.id }
+            .saveAndLoad(viewerContext).getOrThrow()
 
-        // Authenticated user can delete (create rule only blocks anonymous)
-        run {
-            val scoped = client
-            val viewerContext = ViewerContext.AsViewer(TestViewer.User(alice.id))
-            val article = scoped.articles.query {
-                where(Article.authorId eq alice.id)
-                where(Article.published eq true)
-            }.firstOrNull(viewerContext).getOrThrow()
-            assertNotNull(article)
+        val updateFailed = assertIs<MutationResult.Failed>(
+            client.articles.update(article.id) { title = "Updated by Alice" }.save(viewerContext),
+        )
+        val deleteFailed = assertIs<MutationResult.Failed>(client.articles.deleteById(viewerContext, article.id))
 
-            scoped.articles.deleteById(viewerContext, article.id).getOrThrow()
-        }
+        val updateDenial = assertIs<EntMutationPrivacyDeniedException>(updateFailed.exception)
+        assertEquals(EntOperation.UPDATE, updateDenial.operation)
+        assertEquals("no update rule allowed access", updateDenial.reason)
+        assertEquals(MutationWriteState.NotPersisted, updateDenial.writeState)
+        val deleteDenial = assertIs<EntMutationPrivacyDeniedException>(deleteFailed.exception)
+        assertEquals(EntOperation.DELETE, deleteDenial.operation)
+        assertEquals("no delete rule allowed access", deleteDenial.reason)
+        assertEquals(MutationWriteState.NotPersisted, deleteDenial.writeState)
+        val stored = client.articles.findById(testBypassContext("test"), article.id).getOrThrow()
+        assertEquals("Created by Alice", stored?.title)
     }
 
     // ---- deleteById: bypass LOAD, enforce DELETE ----

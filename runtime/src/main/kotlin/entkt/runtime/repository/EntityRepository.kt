@@ -26,8 +26,9 @@ import entkt.runtime.mutation.execution.MutationOperation
 import entkt.runtime.mutation.execution.MutationRuntime
 import entkt.runtime.mutation.execution.UpdateMutationInput
 import entkt.runtime.privacy.BatchPrivacyRule
-import entkt.runtime.privacy.LoadPrivacyEvaluator
 import entkt.runtime.privacy.PrivacyEvaluation
+import entkt.runtime.privacy.PrivacyEvaluator
+import entkt.runtime.privacy.PrivacyOperation
 import entkt.runtime.privacy.ViewerContext
 import entkt.runtime.query.EntityQueryBuilder
 import entkt.runtime.query.ReadOperation
@@ -75,8 +76,9 @@ abstract class EntityRepository<
     }
 
     private val mutationExecutor = MutationExecutor(driver, mutationRuntime)
-    private val loadPrivacyEvaluator = LoadPrivacyEvaluator(
+    private val loadPrivacyEvaluator = PrivacyEvaluator(
         entityName = entity.entityName,
+        operation = PrivacyOperation.LOAD,
         rules = loadPrivacyRules,
     )
 

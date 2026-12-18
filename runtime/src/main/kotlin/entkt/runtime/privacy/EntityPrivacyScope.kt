@@ -3,7 +3,7 @@ package entkt.runtime.privacy
 import entkt.runtime.rule.EntRuleClient
 
 /**
- * Shared registration DSL bound to an entity's client and lifecycle item types.
+ * Registration DSL bound to an entity's client and lifecycle item types, with one rule list per operation.
  * Context-only, scalar, and batch rules share typed rule lists and registration order.
  */
 abstract class EntityPrivacyScope<
@@ -37,15 +37,5 @@ abstract class EntityPrivacyScope<
     /** Append context-only, scalar, or batch DELETE rules in order without evaluating them. */
     fun delete(vararg rules: BatchPrivacyRule<Viewer, RuleClient, DeleteItem>) {
         config.deleteRules.addAll(rules)
-    }
-
-    /** Fall back to CREATE privacy for UPDATE candidates not decided by UPDATE rules. */
-    fun updateDerivesFromCreate() {
-        config.updateDerivesFromCreate = true
-    }
-
-    /** Fall back to CREATE privacy for DELETE candidates not decided by DELETE rules. */
-    fun deleteDerivesFromCreate() {
-        config.deleteDerivesFromCreate = true
     }
 }

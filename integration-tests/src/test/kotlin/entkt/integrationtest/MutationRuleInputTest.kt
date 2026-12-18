@@ -9,7 +9,6 @@ import entkt.integrationtest.ent.ArticlePolicyScope
 import entkt.integrationtest.ent.ArticleUpdateRuleInput
 import entkt.integrationtest.ent.ArticleWriteCandidate
 import entkt.integrationtest.ent.EntClient
-import entkt.integrationtest.ent.ReadOnlyEntClient
 import entkt.integrationtest.schema.ArticleMeta
 import entkt.integrationtest.schema.HighlightRect
 import entkt.query.OrderField
@@ -80,11 +79,12 @@ class MutationRuleInputTest {
             assertNotSame(metadata, probe.createPrivacy.first().metadata)
             assertNotSame(metadata.tags, probe.createPrivacy.first().metadata!!.tags)
             assertEquals(List(count) { listOf("metadata", "rects") }.flatten(), driver.jsonCopies)
+            assertEquals(setOf("create"), probe.operationsWhoseRulesRan())
         }
     }
 
     @Test
-    fun `UPDATE and derived CREATE rules share before patches candidate and edge changes`() {
+    fun `UPDATE privacy and validation rules share one prepared rule input`() {
         for (hasChanges in listOf(false, true)) {
             val driver = RecordingDriver()
             val id = driver.seed()
@@ -109,15 +109,14 @@ class MutationRuleInputTest {
                 assertSame(payload, (first.effectivePatch.payload as FieldPatch.Set).value)
             }
             (probe.updatePrivacy + probe.updateValidation).forEach { input ->
+                assertSame(first, input)
                 assertSame(first.before, input.before)
                 assertSame(first.requestedPatch, input.requestedPatch)
                 assertSame(first.effectivePatch, input.effectivePatch)
                 assertSame(first.candidate, input.candidate)
                 assertSame(first.edgeChanges, input.edgeChanges)
             }
-            assertEquals(2, probe.createPrivacy.size)
-            assertEquals(2, probe.createValidation.size)
-            (probe.createPrivacy + probe.createValidation).forEach { assertSame(first.candidate, it) }
+            assertEquals(setOf("update"), probe.operationsWhoseRulesRan())
             assertSame(driver.rows.getValue(id)["payload"], first.candidate.payload)
             assertSame(driver.rows.getValue(id)["metadata"], first.candidate.metadata)
             assertSame(driver.rows.getValue(id)["rects"], first.candidate.rects)
@@ -126,7 +125,7 @@ class MutationRuleInputTest {
     }
 
     @Test
-    fun `scalar and bulk DELETE share entities and candidates including CREATE fallback`() {
+    fun `scalar and bulk DELETE privacy and validation rules share one rule input`() {
         for (bulk in listOf(false, true)) {
             val driver = RecordingDriver()
             val id = driver.seed()
@@ -143,15 +142,14 @@ class MutationRuleInputTest {
             assertEquals(2, probe.deleteValidation.size)
             val first = probe.deletePrivacy.first()
             (probe.deletePrivacy + probe.deleteValidation).forEach { input ->
+                assertSame(first, input)
                 assertSame(first.entity, input.entity)
                 assertSame(first.candidate, input.candidate)
             }
-            assertEquals(2, probe.createPrivacy.size)
-            probe.createPrivacy.forEach { assertSame(first.candidate, it) }
+            assertEquals(setOf("delete"), probe.operationsWhoseRulesRan())
             assertSame(first.entity.payload, first.candidate.payload)
             assertSame(first.entity.metadata, first.candidate.metadata)
             assertSame(first.entity.rects, first.candidate.rects)
-            assertTrue(probe.createValidation.isEmpty())
             assertTrue(driver.jsonCopies.isEmpty())
             assertTrue(driver.rows.isEmpty())
         }
@@ -228,6 +226,7 @@ class MutationRuleInputTest {
         }
     }
 
+    /** Records every rule input. Each operation has a scalar rule followed by a batch rule that allows or accepts. */
     private class RuleProbe : EntityPolicy<Article, ArticlePolicyScope> {
         val createPrivacy = mutableListOf<ArticleWriteCandidate>()
         val createValidation = mutableListOf<ArticleWriteCandidate>()
@@ -236,6 +235,16 @@ class MutationRuleInputTest {
         val deletePrivacy = mutableListOf<ArticleDeleteRuleInput>()
         val deleteValidation = mutableListOf<ArticleDeleteRuleInput>()
 
+        /** The operations that had a privacy or validation rule run. */
+        fun operationsWhoseRulesRan(): Set<String> {
+            val operationToRuleInputs = mapOf(
+                "create" to createPrivacy + createValidation,
+                "update" to updatePrivacy + updateValidation,
+                "delete" to deletePrivacy + deleteValidation,
+            )
+            return operationToRuleInputs.filterValues { ruleInputs -> ruleInputs.isNotEmpty() }.keys
+        }
+
         override fun configure(scope: ArticlePolicyScope) = scope.run {
             privacy {
                 load(allowAll)
@@ -243,35 +252,28 @@ class MutationRuleInputTest {
                 create(batchPrivacyRule { _, batch ->
                     batch.decideEach { createPrivacy += it; PrivacyDecision.Allow }
                 })
-                val update = PrivacyRule<TestViewer, ReadOnlyEntClient, ArticleUpdateRuleInput> { _, item ->
-                    updatePrivacy += item
-                    PrivacyDecision.Continue
-                }
-                update(update, update)
-                updateDerivesFromCreate()
-                val delete = PrivacyRule<TestViewer, ReadOnlyEntClient, ArticleDeleteRuleInput> { _, item ->
-                    deletePrivacy += item
-                    PrivacyDecision.Continue
-                }
-                delete(delete, delete)
-                deleteDerivesFromCreate()
+                update(PrivacyRule { _, item -> updatePrivacy += item; PrivacyDecision.Continue })
+                update(batchPrivacyRule { _, batch ->
+                    batch.decideEach { updatePrivacy += it; PrivacyDecision.Allow }
+                })
+                delete(PrivacyRule { _, item -> deletePrivacy += item; PrivacyDecision.Continue })
+                delete(batchPrivacyRule { _, batch ->
+                    batch.decideEach { deletePrivacy += it; PrivacyDecision.Allow }
+                })
             }
             validation {
                 create(ValidationRule { _, item -> createValidation += item; ValidationDecision.Valid })
                 create(batchValidationRule { _, batch ->
                     batch.decideEach { createValidation += it; ValidationDecision.Valid }
                 })
-                val update = ValidationRule<ReadOnlyEntClient, ArticleUpdateRuleInput> { _, item ->
-                    updateValidation += item
-                    ValidationDecision.Valid
-                }
-                update(update, update)
-                updateDerivesFromCreate()
-                val delete = ValidationRule<ReadOnlyEntClient, ArticleDeleteRuleInput> { _, item ->
-                    deleteValidation += item
-                    ValidationDecision.Valid
-                }
-                delete(delete, delete)
+                update(ValidationRule { _, item -> updateValidation += item; ValidationDecision.Valid })
+                update(batchValidationRule { _, batch ->
+                    batch.decideEach { updateValidation += it; ValidationDecision.Valid }
+                })
+                delete(ValidationRule { _, item -> deleteValidation += item; ValidationDecision.Valid })
+                delete(batchValidationRule { _, batch ->
+                    batch.decideEach { deleteValidation += it; ValidationDecision.Valid }
+                })
             }
         }
     }

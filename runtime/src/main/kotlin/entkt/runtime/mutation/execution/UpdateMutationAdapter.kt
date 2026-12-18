@@ -7,7 +7,6 @@ import entkt.runtime.mutation.UpdateMutationDraft
 import entkt.runtime.mutation.UpdateMutationRequest
 import entkt.runtime.mutation.UpdatePendingEdges
 import entkt.runtime.mutation.UpdateRuleInput
-import entkt.runtime.mutation.WriteCandidate
 
 /** Stateless schema-specific operations required by the reusable UPDATE lifecycle. */
 @EntktInternal
@@ -15,7 +14,6 @@ interface UpdateMutationAdapter<
     Draft : UpdateMutationDraft<Entity>,
     Entity : EntEntity<*>,
     PendingEdges : UpdatePendingEdges<Entity>,
-    Candidate : WriteCandidate<Entity>,
     HookState : BeforeUpdateHookState<Entity>,
     RuleInput : UpdateRuleInput<Entity>,
     > {
@@ -31,7 +29,7 @@ interface UpdateMutationAdapter<
         pendingEdges: PendingEdges,
         hookState: HookState,
         scope: UpdatePreparationScope,
-    ): UpdatePreparation<RuleInput, Candidate>
+    ): UpdatePreparation<RuleInput>
 
     fun persistRelationships(
         request: UpdateMutationRequest<Draft>,

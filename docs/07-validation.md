@@ -8,6 +8,8 @@ users never see validation errors) and before the database write.
 
 ```kotlin
 object PostPolicy : EntityPolicy<Post, PostPolicyScope> {
+    private val requireBodyForPublished = RequireBodyForPublished()
+
     override fun configure(scope: PostPolicyScope) = scope.run {
         privacy {
             create(RequireAuthToCreate())
@@ -15,8 +17,9 @@ object PostPolicy : EntityPolicy<Post, PostPolicyScope> {
             delete(AllowAuthorDelete())
         }
         validation {
-            create(RequireBodyForPublished())
-            updateDerivesFromCreate()
+            create(requireBodyForPublished)
+            // An update checks the same rule against the row it would write.
+            update(ValidationRule { context, item -> requireBodyForPublished.validate(context, item.candidate) })
             delete(CannotDeletePublishedPost())
         }
     }
@@ -54,6 +57,7 @@ ordinary `ValidationRule`s and register through the existing client policy DSL;
 there are no schema validators or extra generated validation scopes.
 
 ```kotlin
+import entkt.runtime.validation.ValidationRule
 import entkt.runtime.validation.minLength
 import entkt.runtime.validation.maxLength
 import entkt.runtime.validation.matches
@@ -61,17 +65,22 @@ import entkt.runtime.validation.min
 import entkt.runtime.validation.max
 
 object UserPolicy : EntityPolicy<User, UserPolicyScope> {
+    private val fieldRules = listOf(
+        minLength(UserWriteCandidate::name, 2),
+        maxLength(UserWriteCandidate::name, 64),
+        matches(UserWriteCandidate::email, Regex(".+@.+")),
+        min(UserWriteCandidate::age, 0),
+        max(UserWriteCandidate::age, 150),
+    )
+
     override fun configure(scope: UserPolicyScope) = scope.run {
         // Configure privacy here as appropriate for your application.
         validation {
-            create(
-                minLength(UserWriteCandidate::name, 2),
-                maxLength(UserWriteCandidate::name, 64),
-                matches(UserWriteCandidate::email, Regex(".+@.+")),
-                min(UserWriteCandidate::age, 0),
-                max(UserWriteCandidate::age, 150),
-            )
-            updateDerivesFromCreate()
+            for (rule in fieldRules) {
+                create(rule)
+                // An update checks the same rule against the row it would write.
+                update(ValidationRule { context, item -> rule.validate(context, item.candidate) })
+            }
         }
     }
 }
@@ -107,12 +116,12 @@ string is still checked. The helpers do not trim, normalize, mutate candidates,
 or query the database.
 
 Rules run on final values after hooks and defaults, **after write privacy**.
-They use the existing scalar/batch evaluation and violation aggregation. With
-`updateDerivesFromCreate()`, every create rule also checks the full update
-candidate, including unchanged fields and assignment-free updates. Use explicit
-update rules with `requestedPatch` or `effectivePatch` for changed-field-only
-validation. Derivation applies to all create rules; reserve it for candidate
-invariants, not create-specific database lookups.
+They use the existing scalar/batch evaluation and violation aggregation. The
+helpers take a write candidate, so they register for CREATE directly. An update
+rule that applies one to `item.candidate`, as above, checks the full row the
+update would write, including unchanged fields and assignment-free updates. Use
+`requestedPatch` or `effectivePatch` in an update rule for changed-field-only
+validation.
 
 These checks are client configuration, not storage constraints. Clients that
 do not register the policy do not enforce them; derived transaction clients
@@ -633,37 +642,31 @@ class UniqueEmail : ValidationRule<ReadOnlyEntClient, UserWriteCandidate> {
 }
 ```
 
-## Rule Derivation
+## Sharing Rules Across Operations
 
-Like privacy, validation supports derivation to reuse create rules for
-update:
+Each operation runs only the validators registered for it. A create validator
+does not run on update or delete. When an update must enforce the same
+invariant as a create, register an update rule that applies the create rule to
+`item.candidate`, the full row the update would write:
 
 ```kotlin
+val requireBodyForPublished = RequireBodyForPublished()
+
 validation {
-    create(RequireBodyForPublished())
-    updateDerivesFromCreate()
+    create(requireBodyForPublished)
+    update(ValidationRule { context, item -> requireBodyForPublished.validate(context, item.candidate) })
 }
 ```
 
-When derivation is active, the operation's own rules are evaluated
-first, then create rules are also evaluated. Both sets of errors are
-collected together.
-
-**Use derivation only for pure candidate invariants** — rules that
-inspect `candidate` fields without querying. Rules that check
-uniqueness or existence are usually unsafe to derive because the
-update context differs from create (e.g. a uniqueness check must
-exclude the current entity's own row). Write those as explicit update
-rules instead:
+**Reuse a create rule this way only for pure candidate invariants** — rules
+that inspect `candidate` fields without querying. A rule that checks uniqueness
+or existence usually needs its own update rule, because the update context
+differs from create (e.g. a uniqueness check must exclude the current entity's
+own row):
 
 ```kotlin
 validation {
-    // Safe to derive — only inspects candidate fields
-    create(RequireBodyForPublished())
-    updateDerivesFromCreate()
-
-    // NOT safe to derive — create uniqueness check would reject
-    // unchanged slugs on update. Write an explicit update rule.
+    // Create would reject an unchanged slug on update, so update has its own rule.
     create(UniqueSlugOnCreate())
     update(UniqueSlugOnUpdate())  // excludes item.before.id
 }

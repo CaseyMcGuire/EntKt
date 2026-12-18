@@ -4,6 +4,7 @@ import entkt.runtime.privacy.EntityPolicy
 import entkt.runtime.privacy.PrivacyDecision
 import entkt.runtime.privacy.PrivacyRule
 import entkt.runtime.privacy.PrivacyRuleContext
+import entkt.runtime.validation.ValidationRule
 import entkt.runtime.validation.maxLength
 import entkt.runtime.validation.minLength
 import example.ent.ReadOnlyEntClient
@@ -15,6 +16,11 @@ import example.ent.Post
 import example.spring.auth.AppViewer
 
 object PostPolicy : EntityPolicy<Post, PostPolicyScope> {
+    private val titleRules = listOf(
+        minLength(PostWriteCandidate::title, 1),
+        maxLength(PostWriteCandidate::title, 200),
+    )
+
     override fun configure(scope: PostPolicyScope) = scope.run {
         privacy {
             load(AllowPublishedPosts(), AllowAuthorLoad())
@@ -23,11 +29,11 @@ object PostPolicy : EntityPolicy<Post, PostPolicyScope> {
             delete(AllowAuthorDelete())
         }
         validation {
-            create(
-                minLength(PostWriteCandidate::title, 1),
-                maxLength(PostWriteCandidate::title, 200),
-            )
-            updateDerivesFromCreate()
+            // An update checks the same rules against the row it would write.
+            for (rule in titleRules) {
+                create(rule)
+                update(ValidationRule { context, item -> rule.validate(context, item.candidate) })
+            }
         }
     }
 }

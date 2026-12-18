@@ -16,7 +16,7 @@ object PostTagPolicy : EntityPolicy<PostTag, PostTagPolicyScope> {
         privacy {
             load(allowAll)
             create(allowAll)
-            deleteDerivesFromCreate()
+            delete(allowAll)
         }
     }
 }

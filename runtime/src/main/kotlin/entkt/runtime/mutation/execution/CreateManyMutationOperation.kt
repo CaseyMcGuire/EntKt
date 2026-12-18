@@ -15,7 +15,7 @@ import entkt.runtime.mutation.BeforeSaveHookState
 import entkt.runtime.mutation.CreateMutationDraft
 import entkt.runtime.mutation.PreparedCreate
 import entkt.runtime.mutation.WriteCandidate
-import entkt.runtime.privacy.CreatePrivacyEvaluator
+import entkt.runtime.privacy.PrivacyEvaluator
 import entkt.runtime.privacy.ViewerContext
 import entkt.runtime.result.EntMutationPrivacyDeniedException
 import entkt.runtime.result.EntOperation
@@ -51,7 +51,7 @@ class CreateManyMutationOperation<
     private val mutationRuntime: MutationRuntime<Viewer>,
     private val entity: EntityMapping<Entity>,
     private val converter: CreateMutationConverter<Draft, Candidate, Entity, BeforeCreateState>,
-    private val privacyEvaluator: CreatePrivacyEvaluator<Viewer, RuleClient, Candidate>,
+    private val privacyEvaluator: PrivacyEvaluator<Viewer, RuleClient, Candidate>,
     private val validationEvaluator: ValidationEvaluator<RuleClient, Candidate>,
     private val hookStateConverter:
         CreateMutationHookStateConverter<Viewer, Draft, Entity, BeforeSaveState, BeforeCreateState>,
@@ -227,7 +227,7 @@ class CreateManyMutationOperation<
         val evaluation = privacyEvaluator.evaluate(
             viewerContext = viewerContext,
             client = ruleClient,
-            candidates = candidates,
+            inputs = candidates,
         )
         val firstDenial = evaluation.firstDeniedOrNull()
         if (firstDenial == null) {

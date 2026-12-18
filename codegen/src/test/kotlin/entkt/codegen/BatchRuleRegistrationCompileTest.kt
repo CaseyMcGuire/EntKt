@@ -238,29 +238,44 @@ class BatchRuleRegistrationCompileTest {
     }
 
     @Test
-    fun `batch arrays retain lifecycle item type constraints`() {
-        val result = compile(
-            source("WrongPrivacyPhase", """
-                fun invalid(
-                    scope: WidgetPrivacyScope,
-                    rule: BatchPrivacyRule<AppViewer, ReadOnlyEntClient, WidgetUpdateRuleInput>,
-                ) {
-                    scope.create(*arrayOf(rule))
-                }
-            """.trimIndent()),
-            source("WrongValidationPhase", """
-                fun invalid(
-                    scope: WidgetValidationScope,
-                    rule: BatchValidationRule<ReadOnlyEntClient, WidgetUpdateRuleInput>,
-                ) {
-                    scope.create(*arrayOf(rule))
-                }
-            """.trimIndent()),
+    fun `a rule typed for one operation cannot register for another`() {
+        // Each pair is a rule's item type and a registration method that takes a different item type.
+        val itemTypesAndWrongOperations = listOf(
+            "WidgetUpdateRuleInput" to "create",
+            "WidgetWriteCandidate" to "update",
+            "WidgetWriteCandidate" to "delete",
         )
+        val sources = itemTypesAndWrongOperations.flatMapIndexed { index, (itemType, operation) ->
+            listOf(
+                source("WrongPrivacyOperation$index", """
+                    fun invalidPrivacy$index(
+                        scope: WidgetPrivacyScope,
+                        rule: BatchPrivacyRule<AppViewer, ReadOnlyEntClient, $itemType>,
+                    ) {
+                        scope.$operation(*arrayOf(rule))
+                    }
+                """.trimIndent()),
+                source("WrongValidationOperation$index", """
+                    fun invalidValidation$index(
+                        scope: WidgetValidationScope,
+                        rule: BatchValidationRule<ReadOnlyEntClient, $itemType>,
+                    ) {
+                        scope.$operation(*arrayOf(rule))
+                    }
+                """.trimIndent()),
+            )
+        }
+
+        val result = compile(*sources.toTypedArray())
 
         assertEquals(KotlinCompilation.ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
-        for (name in listOf("WrongPrivacyPhase", "WrongValidationPhase")) {
-            assertTrue(result.messages.lineSequence().any { it.startsWith("e:") && "$name.kt:" in it }, result.messages)
+        for (index in itemTypesAndWrongOperations.indices) {
+            for (name in listOf("WrongPrivacyOperation$index", "WrongValidationOperation$index")) {
+                assertTrue(
+                    result.messages.lineSequence().any { it.startsWith("e:") && "$name.kt:" in it && "mismatch" in it },
+                    result.messages,
+                )
+            }
         }
     }
 

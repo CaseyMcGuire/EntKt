@@ -290,8 +290,9 @@ client's `EntityPolicy`, not field-builder modifiers:
 
 ```kotlin
 // Inside a User policy's validation block:
-create(minLength(UserWriteCandidate::name, 2))
-updateDerivesFromCreate()
+val nameLength = minLength(UserWriteCandidate::name, 2)
+create(nameLength)
+update(ValidationRule { context, item -> nameLength.validate(context, item.candidate) })
 ```
 
 See [Field Validation Rules](07-validation.md#field-validation-rules) for

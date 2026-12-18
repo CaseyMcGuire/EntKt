@@ -3,7 +3,6 @@ package entkt.runtime.validation
 import entkt.runtime.rule.EntRuleClient
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 private typealias ScopeTestValidationConfig = EntityValidationConfig<EntRuleClient, String, String, String>
@@ -34,22 +33,16 @@ class EntityValidationScopeTest {
         assertEquals(listOf(scalar, batch, scalar, batch), config.createRules)
         assertEquals(listOf(batch, scalar, scalar, batch), config.updateRules)
         assertEquals(listOf(scalar, batch, scalar), config.deleteRules)
-        assertFalse(config.updateDerivesFromCreate)
     }
 
     @Test
-    fun `update derivation changes only the supplied configuration flag`() {
-        val config = ScopeTestValidationConfig()
-        val other = ScopeTestValidationConfig()
-        val scope = Scope(config)
+    fun `all validators use exactly one vararg registration method per operation in Java`() {
+        val methods = EntityValidationScope::class.java.declaredMethods.filterNot { it.isSynthetic }
 
-        scope.updateDerivesFromCreate()
-        scope.updateDerivesFromCreate()
-
-        assertTrue(config.updateDerivesFromCreate)
-        assertTrue(config.createRules.isEmpty())
-        assertTrue(config.updateRules.isEmpty())
-        assertTrue(config.deleteRules.isEmpty())
-        assertFalse(other.updateDerivesFromCreate)
+        assertEquals(listOf("create", "delete", "update"), methods.map { it.name }.sorted())
+        for (registration in methods) {
+            assertTrue(registration.isVarArgs)
+            assertEquals(BatchValidationRule::class.java, registration.parameterTypes.single().componentType)
+        }
     }
 }

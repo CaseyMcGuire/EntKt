@@ -31,6 +31,7 @@ import entkt.runtime.result.EntMutationPrivacyDeniedException
 import entkt.runtime.result.EntOperation
 import entkt.runtime.result.EntUnexpectedMutationException
 import entkt.runtime.result.EntValidationException
+import entkt.runtime.result.EntityKey
 import entkt.runtime.result.MutationResult
 import entkt.runtime.result.MutationWriteState
 import entkt.runtime.rule.TestRuleClient
@@ -149,7 +150,6 @@ class DeleteMutationOperationTest {
     private class Fixture(
         inTransaction: Boolean = false,
         idColumn: String = "id",
-        derivePrivacy: Boolean = false,
     ) {
         val events = mutableListOf<String>()
         val driver = RecordingDriver(events, inTransaction)
@@ -160,7 +160,9 @@ class DeleteMutationOperationTest {
         var privacyDecisions: List<PrivacyDecision> = emptyList()
         var validationDecisions: List<List<ValidationDecision.Invalid>> = emptyList()
         val convertedCandidates = mutableListOf<Candidate>()
-        val privacyFallbackCandidates = mutableListOf<Candidate>()
+        val privacyRuleInputs = mutableListOf<DeleteRuleInput<Widget, Candidate>>()
+        val validationRuleInputs = mutableListOf<DeleteRuleInput<Widget, Candidate>>()
+        val createRuleCalls = mutableListOf<String>()
         var effectivePredicates: List<Predicate<Widget>> = emptyList()
         var readExecutionFailure: Exception? = null
         val receivedViewerContexts = mutableListOf<ViewerContext<TestViewer>>()
@@ -202,13 +204,12 @@ class DeleteMutationOperationTest {
         val beforeDelete = listOf(ActionHook<Widget> { entity -> events += "before:${entity.id}" })
         val afterDelete = listOf(ActionHook<Widget> { entity -> events += "after:${entity.id}" })
 
+        // The CREATE rules would allow and reject everything, so a delete that ran them would change its result.
         val privacy = privacyConfig<TestViewer, TestRuleClient, Nothing, Candidate, Nothing, DeleteRuleInput<Widget, Candidate>>(
             loadRules = emptyList<Nothing>(),
             createRules = listOf(
-                batchPrivacyRule<TestViewer, TestRuleClient, Candidate> { context, candidates ->
-                    assertSame(viewerContext, context.viewerContext)
-                    assertSame(ruleClient, context.client)
-                    privacyFallbackCandidates += candidates.toList()
+                batchPrivacyRule<TestViewer, TestRuleClient, Candidate> { _, candidates ->
+                    createRuleCalls += "privacy"
                     candidates.decideEach { PrivacyDecision.Allow }
                 },
             ),
@@ -218,19 +219,19 @@ class DeleteMutationOperationTest {
                     events += "privacy:${batch.joinToString { it.entity.id.toString() }}"
                     receivedViewerContexts += context.viewerContext
                     receivedRuleClients += context.client
+                    privacyRuleInputs += batch
                     batch.decideEachIndexed { index, _ ->
                         privacyDecisions.getOrNull(index) ?: PrivacyDecision.Allow
                     }
                 },
             ),
-            updateDerivesFromCreate = false,
-            deleteDerivesFromCreate = derivePrivacy,
         )
 
         val validation = validationConfig<TestRuleClient, Candidate, Nothing, DeleteRuleInput<Widget, Candidate>>(
             createRules = listOf(
-                batchValidationRule<TestRuleClient, Candidate> { _, _ ->
-                    error("DELETE must not derive CREATE validation")
+                batchValidationRule<TestRuleClient, Candidate> { _, candidates ->
+                    createRuleCalls += "validation"
+                    candidates.decideEach { ValidationDecision.Invalid("create violation") }
                 },
             ),
             updateRules = emptyList<Nothing>(),
@@ -238,13 +239,13 @@ class DeleteMutationOperationTest {
                 batchValidationRule<TestRuleClient, DeleteRuleInput<Widget, Candidate>> { context, batch ->
                     events += "validation:${batch.joinToString { it.entity.id.toString() }}"
                     receivedRuleClients += context.client
+                    validationRuleInputs += batch
                     batch.decideEachIndexed { index, _ ->
                         validationDecisions.getOrNull(index)?.firstOrNull()
                             ?: ValidationDecision.Valid
                     }
                 },
             ),
-            updateDerivesFromCreate = true,
         )
 
         val mutationRuntime = object : MutationRuntime<TestViewer> {
@@ -310,35 +311,29 @@ class DeleteMutationOperationTest {
     }
 
     @Test
-    fun `configured scalar and bulk delete derive privacy only for unresolved candidates`() {
+    fun `scalar and bulk delete privacy is decided by the delete rules alone`() {
         for (bulk in listOf(false, true)) {
-            for (derives in listOf(false, true)) {
-                val fixture = Fixture(inTransaction = bulk, derivePrivacy = derives)
-                fixture.privacyDecisions = if (bulk) {
-                    listOf(PrivacyDecision.Allow, PrivacyDecision.Continue)
-                } else {
-                    listOf(PrivacyDecision.Continue)
-                }
-
-                val result = if (bulk) {
-                    fixture.deleteMany(fixture.viewerContext, emptyList())
-                } else {
-                    fixture.deleteById(fixture.viewerContext, 1L)
-                }
-
-                if (derives) {
-                    val success = assertIs<MutationResult.Success<*>>(result)
-                    assertEquals(if (bulk) 2 else true, success.value)
-                    assertSame(fixture.convertedCandidates.last(), fixture.privacyFallbackCandidates.single())
-                } else {
-                    val failure = assertIs<EntMutationPrivacyDeniedException>(
-                        assertIs<MutationResult.Failed>(result).exception,
-                    )
-                    assertEquals(EntOperation.DELETE, failure.operation)
-                    assertEquals(MutationWriteState.NotPersisted, failure.writeState)
-                    assertTrue(fixture.privacyFallbackCandidates.isEmpty())
-                }
+            val fixture = Fixture(inTransaction = bulk)
+            fixture.privacyDecisions = if (bulk) {
+                listOf(PrivacyDecision.Allow, PrivacyDecision.Continue)
+            } else {
+                listOf(PrivacyDecision.Continue)
             }
+
+            val result = if (bulk) {
+                fixture.deleteMany(fixture.viewerContext, emptyList())
+            } else {
+                fixture.deleteById(fixture.viewerContext, 1L)
+            }
+
+            val failure = assertIs<EntMutationPrivacyDeniedException>(
+                assertIs<MutationResult.Failed>(result).exception,
+            )
+            assertEquals(EntOperation.DELETE, failure.operation)
+            assertEquals(MutationWriteState.NotPersisted, failure.writeState)
+            assertEquals(EntityKey("id", if (bulk) 2L else 1L), failure.entityKey)
+            assertEquals("no delete rule allowed access", failure.reason)
+            assertTrue(fixture.createRuleCalls.isEmpty(), "CREATE rules must not run for a delete")
         }
     }
 
@@ -383,6 +378,8 @@ class DeleteMutationOperationTest {
         )
         assertEquals(listOf(fixture.viewerContext), fixture.receivedViewerContexts)
         assertTrue(fixture.receivedRuleClients.all { it === fixture.ruleClient })
+        assertSame(fixture.privacyRuleInputs.single(), fixture.validationRuleInputs.single())
+        assertTrue(fixture.createRuleCalls.isEmpty(), "CREATE rules must not run for a delete")
     }
 
     @Test
@@ -510,6 +507,12 @@ class DeleteMutationOperationTest {
         assertEquals(listOf(ReadOperation.DELETE_CANDIDATES), fixture.receivedReadOperations)
         assertTrue(fixture.receivedViewerContexts.all { it === fixture.viewerContext })
         assertTrue(fixture.receivedRuleClients.all { it === fixture.ruleClient })
+        assertEquals(2, fixture.privacyRuleInputs.size)
+        fixture.privacyRuleInputs.forEachIndexed { index, ruleInput ->
+            assertSame(ruleInput, fixture.validationRuleInputs[index])
+            assertSame(fixture.convertedCandidates[index], ruleInput.candidate)
+        }
+        assertTrue(fixture.createRuleCalls.isEmpty(), "CREATE rules must not run for a delete")
     }
 
     @Test

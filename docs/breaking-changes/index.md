@@ -29,6 +29,44 @@ above it.
 
 ## Unreleased
 
+- **Remove rule derivation from privacy and validation** (`runtime`)
+  `updateDerivesFromCreate()` and `deleteDerivesFromCreate()` are gone from
+  `privacy { }`, and `updateDerivesFromCreate()` is gone from
+  `validation { }`. The properties of the same names on
+  `EntityPrivacyConfig` and `EntityValidationConfig` are gone too. Each
+  operation evaluates only the rules registered for it: a CREATE privacy
+  rule never grants UPDATE or DELETE, and a CREATE validator never runs on
+  UPDATE.
+  _Migration:_ replace each call with rules for that operation. Deleting
+  the call and adding nothing leaves the operation denied, or the update
+  unvalidated. A rule that accepts any item, such as `allowAll` or a
+  `ContextPrivacyRule`, is registered again: `update(allowAll)`. A rule
+  typed for the write candidate is applied to the candidate that UPDATE and
+  DELETE inputs carry:
+  `update(PrivacyRule { context, item -> rule.run(context, item.candidate) })`
+  or
+  `update(ValidationRule { context, item -> rule.validate(context, item.candidate) })`.
+  Register these after the operation's own rules to keep the old evaluation
+  order. See
+  [privacy](../06-privacy.md#sharing-rules-across-operations) and
+  [validation](../07-validation.md#sharing-rules-across-operations).
+
+- **Replace the five privacy evaluators with `PrivacyEvaluator`** (`runtime`, `codegen`)
+  `LoadPrivacyEvaluator`, `CreatePrivacyEvaluator`, `UpdatePrivacyEvaluator`,
+  `DeletePrivacyEvaluator` and `PrivacyBatchEvaluator` are removed.
+  `PrivacyEvaluator<Viewer, Client, Input>(entityName, operation, rules)`
+  evaluates one operation's rule list with
+  `evaluate(viewerContext, client, inputs)`. An update no longer carries its
+  candidate beside its rule input: `PreparedUpdate`, `UpdatePreparation`,
+  `UpdateMutationAdapter`, `UpdateMutationOperation` and
+  `buildUpdateOperation` lose their `Candidate` type parameter, and
+  `PreparedUpdate` loses its `candidate` property. All of these are
+  `@EntktInternal`. Decisions, denial reasons and exceptions are unchanged.
+  _Migration:_ regenerate code. Internal integrations construct
+  `PrivacyEvaluator(entityName, PrivacyOperation.UPDATE, rules)` where they
+  built an operation's evaluator, and drop the candidate type argument and
+  `candidate = ...` from a hand-written update adapter.
+
 - **Move `collectSchemas` and `buildEntitySchemas` onto classes** (`codegen`)
   The two top-level functions are gone.
   `SchemaCollector(classpath).collectSchemas()` replaces

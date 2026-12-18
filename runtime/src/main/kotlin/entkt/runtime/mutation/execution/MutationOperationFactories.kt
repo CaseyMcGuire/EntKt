@@ -18,10 +18,9 @@ import entkt.runtime.mutation.UpdateMutationDraft
 import entkt.runtime.mutation.UpdatePendingEdges
 import entkt.runtime.mutation.UpdateRuleInput
 import entkt.runtime.mutation.WriteCandidate
-import entkt.runtime.privacy.CreatePrivacyEvaluator
-import entkt.runtime.privacy.DeletePrivacyEvaluator
 import entkt.runtime.privacy.EntityPrivacyConfig
-import entkt.runtime.privacy.UpdatePrivacyEvaluator
+import entkt.runtime.privacy.PrivacyEvaluator
+import entkt.runtime.privacy.PrivacyOperation
 import entkt.runtime.query.execution.ReadQueryExecutionHost
 import entkt.runtime.query.execution.ReadQueryExecutor
 import entkt.runtime.result.EntOperation
@@ -90,8 +89,9 @@ fun <
     beforeCreate: List<BatchTransformingHook<BeforeCreateState>>,
     afterCreate: List<BatchActionHook<Entity>>,
 ): CreateManyMutationOperation<Viewer, RuleClient, Draft, Candidate, Entity, BeforeSaveState, BeforeCreateState> {
-    val privacyEvaluator = CreatePrivacyEvaluator(
+    val privacyEvaluator = PrivacyEvaluator(
         entityName = entity.entityName,
+        operation = PrivacyOperation.CREATE,
         rules = privacy.createRules,
     )
 
@@ -122,7 +122,6 @@ fun <
     Draft : UpdateMutationDraft<Entity>,
     Entity : EntEntity<*>,
     PendingEdges : UpdatePendingEdges<Entity>,
-    Candidate : WriteCandidate<Entity>,
     BeforeSaveState : BeforeSaveHookState<Entity>,
     BeforeUpdateState : BeforeUpdateHookState<Entity>,
     RuleInput : UpdateRuleInput<Entity>,
@@ -130,20 +129,19 @@ fun <
 > buildUpdateOperation(
     entity: EntityMapping<Entity>,
     mutationRuntime: MutationRuntime<Viewer>,
-    privacy: EntityPrivacyConfig<Viewer, RuleClient, *, Candidate, RuleInput, *>,
-    validation: EntityValidationConfig<RuleClient, Candidate, RuleInput, *>,
+    privacy: EntityPrivacyConfig<Viewer, RuleClient, *, *, RuleInput, *>,
+    validation: EntityValidationConfig<RuleClient, *, RuleInput, *>,
     adapter: Adapter,
     beforeSave: List<BatchTransformingHook<BeforeSaveState>>,
     beforeUpdate: List<BatchTransformingHook<BeforeUpdateState>>,
     afterUpdate: List<BatchActionHook<Entity>>,
 ): MutationOperation<RuleClient, UpdateMutationInput<Viewer, Draft>, Entity>
-    where Adapter : UpdateMutationAdapter<Draft, Entity, PendingEdges, Candidate, BeforeUpdateState, RuleInput>,
+    where Adapter : UpdateMutationAdapter<Draft, Entity, PendingEdges, BeforeUpdateState, RuleInput>,
           Adapter : UpdateMutationHookStateConverter<Viewer, Draft, Entity, PendingEdges, BeforeSaveState, BeforeUpdateState> {
-    val privacyEvaluator = UpdatePrivacyEvaluator(
+    val privacyEvaluator = PrivacyEvaluator(
         entityName = entity.entityName,
+        operation = PrivacyOperation.UPDATE,
         rules = privacy.updateRules,
-        createRules = privacy.createRules,
-        derivesFromCreate = privacy.updateDerivesFromCreate,
     )
 
     val validationEvaluator = ValidationEvaluator(
@@ -151,16 +149,6 @@ fun <
         operation = EntOperation.UPDATE,
         rules = validation.updateRules,
     )
-    // Derived CREATE rules validate an update, so their contract errors name UPDATE.
-    val derivedCreateValidationEvaluator = if (validation.updateDerivesFromCreate) {
-        ValidationEvaluator(
-            entityName = entity.entityName,
-            operation = EntOperation.UPDATE,
-            rules = validation.createRules,
-        )
-    } else {
-        null
-    }
 
     val hooks = UpdateMutationHooks(
         converter = adapter,
@@ -174,7 +162,6 @@ fun <
         mutationRuntime = mutationRuntime,
         privacyEvaluator = privacyEvaluator,
         validationEvaluator = validationEvaluator,
-        derivedCreateValidationEvaluator = derivedCreateValidationEvaluator,
         adapter = adapter,
         hooks = hooks,
     )
@@ -190,16 +177,15 @@ fun <
 > buildDeleteMutationOperation(
     entity: EntityDescriptor<Entity, *>,
     converter: DeleteMutationConverter<Entity, Candidate>,
-    privacy: EntityPrivacyConfig<Viewer, RuleClient, *, Candidate, *, DeleteRuleInput<Entity, Candidate>>,
+    privacy: EntityPrivacyConfig<Viewer, RuleClient, *, *, *, DeleteRuleInput<Entity, Candidate>>,
     validation: EntityValidationConfig<RuleClient, *, *, DeleteRuleInput<Entity, Candidate>>,
     beforeDelete: List<BatchActionHook<Entity>>,
     afterDelete: List<BatchActionHook<Entity>>,
 ): DeleteMutationOperation<Viewer, RuleClient, Entity, Candidate> {
-    val privacyEvaluator = DeletePrivacyEvaluator(
+    val privacyEvaluator = PrivacyEvaluator(
         entityName = entity.entityName,
+        operation = PrivacyOperation.DELETE,
         rules = privacy.deleteRules,
-        createRules = privacy.createRules,
-        derivesFromCreate = privacy.deleteDerivesFromCreate,
     )
     val validationEvaluator = ValidationEvaluator(
         entityName = entity.entityName,
@@ -227,18 +213,17 @@ fun <
 > buildDeleteManyMutationOperation(
     entity: EntityDescriptor<Entity, *>,
     converter: DeleteMutationConverter<Entity, Candidate>,
-    privacy: EntityPrivacyConfig<Viewer, RuleClient, *, Candidate, *, DeleteRuleInput<Entity, Candidate>>,
+    privacy: EntityPrivacyConfig<Viewer, RuleClient, *, *, *, DeleteRuleInput<Entity, Candidate>>,
     validation: EntityValidationConfig<RuleClient, *, *, DeleteRuleInput<Entity, Candidate>>,
     driver: DatabaseDriver,
     readExecutionHost: ReadQueryExecutionHost<Viewer>,
     beforeDelete: List<BatchActionHook<Entity>>,
     afterDelete: List<BatchActionHook<Entity>>,
 ): DeleteManyMutationOperation<Viewer, RuleClient, Entity, Candidate> {
-    val privacyEvaluator = DeletePrivacyEvaluator(
+    val privacyEvaluator = PrivacyEvaluator(
         entityName = entity.entityName,
+        operation = PrivacyOperation.DELETE,
         rules = privacy.deleteRules,
-        createRules = privacy.createRules,
-        derivesFromCreate = privacy.deleteDerivesFromCreate,
     )
     val validationEvaluator = ValidationEvaluator(
         entityName = entity.entityName,

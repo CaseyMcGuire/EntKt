@@ -125,7 +125,7 @@ internal class UpdateSaveEmitter(
 
     private fun buildPrepareFunction(): FunSpec = function(
         "prepare",
-        UPDATE_PREPARATION.parameterizedBy(ruleInputClass, candidateClass),
+        UPDATE_PREPARATION.parameterizedBy(ruleInputClass),
     ) {
         addModifiers(KModifier.OVERRIDE)
         parameter("request", UPDATE_MUTATION_REQUEST.parameterizedBy(draftClass))
@@ -188,7 +188,6 @@ internal class UpdateSaveEmitter(
             add("edgeChanges = edgeChanges,\n")
             unindent()
             add("),\n")
-            add("candidate = candidate,\n")
             if (isNoOp) {
                 add("values = emptyMap(),\n")
             } else {

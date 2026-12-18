@@ -15,8 +15,7 @@ import entkt.runtime.mutation.UpdateMutationDraft
 import entkt.runtime.mutation.UpdateMutationRequest
 import entkt.runtime.mutation.UpdatePendingEdges
 import entkt.runtime.mutation.UpdateRuleInput
-import entkt.runtime.mutation.WriteCandidate
-import entkt.runtime.privacy.UpdatePrivacyEvaluator
+import entkt.runtime.privacy.PrivacyEvaluator
 import entkt.runtime.privacy.ViewerContext
 import entkt.runtime.result.EntMutationPrivacyDeniedException
 import entkt.runtime.result.EntOperation
@@ -40,19 +39,16 @@ class UpdateMutationOperation<
     Draft : UpdateMutationDraft<Entity>,
     Entity : EntEntity<*>,
     PendingEdges : UpdatePendingEdges<Entity>,
-    Candidate : WriteCandidate<Entity>,
     BeforeSaveState : BeforeSaveHookState<Entity>,
     BeforeUpdateState : BeforeUpdateHookState<Entity>,
     RuleInput : UpdateRuleInput<Entity>,
     >(
     private val entity: EntityMapping<Entity>,
     private val mutationRuntime: MutationRuntime<Viewer>,
-    private val privacyEvaluator: UpdatePrivacyEvaluator<Viewer, RuleClient, Candidate, RuleInput>,
+    private val privacyEvaluator: PrivacyEvaluator<Viewer, RuleClient, RuleInput>,
     private val validationEvaluator: ValidationEvaluator<RuleClient, RuleInput>,
-    /** CREATE rules that also validate the candidate; present only when UPDATE validation derives from CREATE. */
-    private val derivedCreateValidationEvaluator: ValidationEvaluator<RuleClient, Candidate>?,
     private val adapter:
-        UpdateMutationAdapter<Draft, Entity, PendingEdges, Candidate, BeforeUpdateState, RuleInput>,
+        UpdateMutationAdapter<Draft, Entity, PendingEdges, BeforeUpdateState, RuleInput>,
     private val hooks:
         UpdateMutationHooks<
             Viewer,
@@ -78,8 +74,8 @@ class UpdateMutationOperation<
         val before = loadTarget(execution, request, relationshipRequirements)
         val prepared = prepareUpdate(execution, viewerContext, request, before)
 
-        evaluatePrivacy(execution, viewerContext, ruleClient, request.id, prepared)
-        evaluateValidation(execution, ValidationRuleContext(ruleClient), prepared)
+        evaluatePrivacy(execution, viewerContext, ruleClient, request.id, prepared.state)
+        evaluateValidation(execution, ValidationRuleContext(ruleClient), prepared.state)
 
         val resultEntity = if (prepared.isNoOp) {
             before
@@ -105,7 +101,7 @@ class UpdateMutationOperation<
         viewerContext: ViewerContext<Viewer>,
         request: UpdateMutationRequest<Draft>,
         before: Entity,
-    ): PreparedUpdate<RuleInput, Candidate> {
+    ): PreparedUpdate<RuleInput> {
         val pendingEdges = adapter.capturePendingEdges(request.draft)
         val beforeUpdateState = hooks.runBefore(
             entity = entity,
@@ -243,19 +239,17 @@ class UpdateMutationOperation<
         viewerContext: ViewerContext<Viewer>,
         ruleClient: RuleClient,
         id: Any,
-        prepared: PreparedUpdate<RuleInput, Candidate>,
+        ruleInput: RuleInput,
     ) {
         val evaluation = privacyEvaluator.evaluate(
             viewerContext = viewerContext,
             client = ruleClient,
-            subjects = listOf(prepared),
-            toRuleInput = { preparedUpdate -> preparedUpdate.state },
-            toCandidate = { preparedUpdate -> preparedUpdate.candidate },
+            inputs = listOf(ruleInput),
         )
-      val denial = evaluation.firstDeniedOrNull()
-          ?: return
+        val denial = evaluation.firstDeniedOrNull()
+            ?: return
 
-      attempt.reject(
+        attempt.reject(
             EntMutationPrivacyDeniedException(
                 writeState = MutationWriteState.NotPersisted,
                 entityType = entity.entityName,
@@ -269,14 +263,10 @@ class UpdateMutationOperation<
     private fun evaluateValidation(
         attempt: MutationExecution,
         context: ValidationRuleContext<RuleClient>,
-        prepared: PreparedUpdate<RuleInput, Candidate>,
+        ruleInput: RuleInput,
     ) {
-        // UPDATE validates exactly one prepared row, so each evaluator returns a single violation list.
-        val updateRuleViolations = validationEvaluator.evaluate(context, listOf(prepared.state)).single()
-        val derivedCreateRuleViolations =
-          derivedCreateValidationEvaluator?.evaluate(context, listOf(prepared.candidate))?.single()
-              ?: emptyList()
-        val violations = updateRuleViolations + derivedCreateRuleViolations
+        // UPDATE validates exactly one prepared row, so the evaluator returns a single violation list.
+        val violations = validationEvaluator.evaluate(context, listOf(ruleInput)).single()
         if (violations.isEmpty()) {
             return
         }
@@ -294,7 +284,7 @@ class UpdateMutationOperation<
         execution: MutationExecution,
         request: UpdateMutationRequest<Draft>,
         before: Entity,
-        prepared: PreparedUpdate<RuleInput, Candidate>,
+        prepared: PreparedUpdate<RuleInput>,
     ): Entity {
         val updated = if (prepared.values.isEmpty()) {
             before
@@ -330,7 +320,7 @@ class UpdateMutationOperation<
     private fun persistRelationships(
         execution: MutationExecution,
         request: UpdateMutationRequest<Draft>,
-        prepared: PreparedUpdate<RuleInput, Candidate>,
+        prepared: PreparedUpdate<RuleInput>,
     ) {
         val tracker = RelationshipWriteTracker()
         try {

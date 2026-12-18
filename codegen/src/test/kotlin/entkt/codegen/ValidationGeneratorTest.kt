@@ -54,17 +54,6 @@ class ValidationGeneratorTest {
     }
 
     @Test
-    fun `ValidationConfig does not have deleteDerivesFromCreate`() {
-        val user = User()
-        EntSchema.resolveEdges(listOf(user, Car()))
-        val output = generator.generateFileSpec(user).toString()
-
-        assert(!output.contains("deleteDerivesFromCreate")) {
-            "Should not have deleteDerivesFromCreate\n$output"
-        }
-    }
-
-    @Test
     fun `validation scope only binds the client and lifecycle items and passes config to the runtime base`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
@@ -94,7 +83,7 @@ class ValidationGeneratorTest {
         )
         assertEquals(listOf("config"), scope.superclassConstructorParameters.map { it.toString() })
         assertTrue(scope.propertySpecs.isEmpty(), "The config is stored only by the runtime base")
-        assertTrue(scope.funSpecs.isEmpty(), "Registration and derivation belong in runtime")
+        assertTrue(scope.funSpecs.isEmpty(), "Registration belongs in runtime")
     }
 
     @Test

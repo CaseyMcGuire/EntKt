@@ -24,14 +24,8 @@ class EntityPrivacyConfig<
     /** DELETE rules in registration order, including repeated registrations. */
     val deleteRules: MutableList<BatchPrivacyRule<Viewer, RuleClient, DeleteItem>> = mutableListOf()
 
-    /** Whether undecided UPDATE items fall back to CREATE privacy rules for their candidates. */
-    var updateDerivesFromCreate: Boolean = false
-
-    /** Whether undecided DELETE items fall back to CREATE privacy rules for their candidates. */
-    var deleteDerivesFromCreate: Boolean = false
-
     /**
-     * Copy the rule lists and derivation settings into a new configuration.
+     * Copy the rule lists into a new configuration.
      * Later registrations on this one do not reach the copy. The rules themselves are shared.
      */
     @EntktInternal
@@ -41,8 +35,6 @@ class EntityPrivacyConfig<
         copy.createRules.addAll(createRules)
         copy.updateRules.addAll(updateRules)
         copy.deleteRules.addAll(deleteRules)
-        copy.updateDerivesFromCreate = updateDerivesFromCreate
-        copy.deleteDerivesFromCreate = deleteDerivesFromCreate
         return copy
     }
 }

@@ -19,11 +19,8 @@ class EntityValidationConfig<
     /** DELETE rules in registration order, including repeated registrations. */
     val deleteRules: MutableList<BatchValidationRule<RuleClient, DeleteItem>> = mutableListOf()
 
-    /** Whether UPDATE also validates its candidate with the registered CREATE rules. */
-    var updateDerivesFromCreate: Boolean = false
-
     /**
-     * Copy the rule lists and the derivation setting into a new configuration.
+     * Copy the rule lists into a new configuration.
      * Later registrations on this one do not reach the copy. The rules themselves are shared.
      */
     @EntktInternal
@@ -32,7 +29,6 @@ class EntityValidationConfig<
         copy.createRules.addAll(createRules)
         copy.updateRules.addAll(updateRules)
         copy.deleteRules.addAll(deleteRules)
-        copy.updateDerivesFromCreate = updateDerivesFromCreate
         return copy
     }
 }

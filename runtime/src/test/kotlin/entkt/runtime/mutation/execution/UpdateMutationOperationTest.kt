@@ -149,8 +149,6 @@ class UpdateMutationOperationTest {
         supportsOwnerEdgeSerialization: Boolean = false,
         supportsInsertIgnore: Boolean = false,
         supportsRelationshipSerialization: Boolean = false,
-        derivePrivacy: Boolean = false,
-        deriveValidation: Boolean = false,
     ) {
         val events = mutableListOf<String>()
         val driver = RecordingDriver(
@@ -172,15 +170,13 @@ class UpdateMutationOperationTest {
             set(value) {
                 driver.loadedRow = value
             }
-        var preparation: UpdatePreparation<State, Candidate> = UpdatePreparation.Ready(
-            PreparedUpdate(State("after"), Candidate("after"), mapOf("name" to "after"), isNoOp = false),
+        var preparation: UpdatePreparation<State> = UpdatePreparation.Ready(
+            PreparedUpdate(State("after"), mapOf("name" to "after"), isNoOp = false),
         )
         var privacyDecision: PrivacyDecision = PrivacyDecision.Allow
         var invalids: List<ValidationDecision.Invalid> = emptyList()
-        var createDecision: PrivacyDecision = PrivacyDecision.Allow
-        var createInvalids: List<ValidationDecision.Invalid> = emptyList()
-        val privacyFallbackCandidates = mutableListOf<Candidate>()
-        val validationAdditionalCandidates = mutableListOf<Candidate>()
+        val receivedRuleInputs = mutableListOf<State>()
+        val createRuleCalls = mutableListOf<String>()
         var loadDenial: PrivacyDenial? = null
         var relationshipAction: (State, UpdateWriteTracker) -> Unit = { _, _ -> }
         var afterAction: (Widget) -> Unit = {}
@@ -193,14 +189,13 @@ class UpdateMutationOperationTest {
             relationshipLocking = RelationshipLocking.OwnerOnly,
         )
 
+        // The CREATE rules would allow and reject everything, so an update that ran them would change its result.
         val privacy = privacyConfig<TestViewer, TestRuleClient, Nothing, Candidate, State, Nothing>(
             loadRules = emptyList<Nothing>(),
             createRules = listOf(
-                batchPrivacyRule<TestViewer, TestRuleClient, Candidate> { context, candidates ->
-                    assertSame(viewerContext, context.viewerContext)
-                    assertSame(ruleClient, context.client)
-                    privacyFallbackCandidates += candidates.toList()
-                    candidates.decideEach { createDecision }
+                batchPrivacyRule<TestViewer, TestRuleClient, Candidate> { _, candidates ->
+                    createRuleCalls += "privacy"
+                    candidates.decideEach { PrivacyDecision.Allow }
                 },
             ),
             updateRules = listOf(
@@ -208,35 +203,33 @@ class UpdateMutationOperationTest {
                     events += "privacy:${states.single().name}"
                     receivedContexts += context.viewerContext
                     receivedClients += context.client
+                    receivedRuleInputs += states.single()
                     states.decideEach { privacyDecision }
                 },
             ),
             deleteRules = emptyList<Nothing>(),
-            updateDerivesFromCreate = derivePrivacy,
-            deleteDerivesFromCreate = false,
         )
 
         val validation = validationConfig<TestRuleClient, Candidate, State, Nothing>(
             createRules = listOf(
-                batchValidationRule<TestRuleClient, Candidate> { context, candidates ->
-                    assertSame(ruleClient, context.client)
-                    validationAdditionalCandidates += candidates.toList()
-                    candidates.decideEach { createInvalids.firstOrNull() ?: ValidationDecision.Valid }
+                batchValidationRule<TestRuleClient, Candidate> { _, candidates ->
+                    createRuleCalls += "validation"
+                    candidates.decideEach { ValidationDecision.Invalid("create violation") }
                 },
             ),
             updateRules = listOf(
                 batchValidationRule<TestRuleClient, State> { context, states ->
                     events += "validation:${states.single().name}"
                     receivedClients += context.client
+                    receivedRuleInputs += states.single()
                     states.decideEach { invalids.firstOrNull() ?: ValidationDecision.Valid }
                 },
             ),
             deleteRules = emptyList<Nothing>(),
-            updateDerivesFromCreate = deriveValidation,
         )
 
         private val adapter = object :
-            UpdateMutationAdapter<Draft, Widget, PendingEdges, Candidate, BeforeUpdateState, State>,
+            UpdateMutationAdapter<Draft, Widget, PendingEdges, BeforeUpdateState, State>,
             UpdateMutationHookStateConverter<TestViewer, Draft, Widget, PendingEdges, BeforeSaveState, BeforeUpdateState> {
             override fun toBeforeSaveState(draft: Draft): BeforeSaveState =
                 BeforeSaveState("before-save:before")
@@ -267,7 +260,7 @@ class UpdateMutationOperationTest {
                 pendingEdges: PendingEdges,
                 hookState: BeforeUpdateState,
                 scope: UpdatePreparationScope,
-            ): UpdatePreparation<State, Candidate> {
+            ): UpdatePreparation<State> {
                 events += "prepare:${before.name}:${pendingEdges.description}"
                 return preparation
             }
@@ -355,97 +348,54 @@ class UpdateMutationOperationTest {
 
     @Test
     fun `assembling an update operation does not execute hooks or rules`() {
-        val fixture = Fixture(derivePrivacy = true, deriveValidation = true)
+        val fixture = Fixture()
 
         assertTrue(fixture.events.isEmpty())
         assertTrue(fixture.receivedContexts.isEmpty())
         assertTrue(fixture.receivedClients.isEmpty())
-        assertTrue(fixture.privacyFallbackCandidates.isEmpty())
-        assertTrue(fixture.validationAdditionalCandidates.isEmpty())
+        assertTrue(fixture.createRuleCalls.isEmpty())
     }
 
     @Test
-    fun `configured update falls back to create privacy only for unresolved input when enabled`() {
-        for (derives in listOf(false, true)) {
-            for (decision in listOf(PrivacyDecision.Allow, PrivacyDecision.Deny("denied"), PrivacyDecision.Continue)) {
-                val fixture = Fixture(derivePrivacy = derives)
-                fixture.privacyDecision = decision
+    fun `update privacy is decided by the update rules alone`() {
+        val decisionToDenialReason = mapOf(
+            PrivacyDecision.Allow to null,
+            PrivacyDecision.Deny("denied") to "denied",
+            PrivacyDecision.Continue to "no update rule allowed access",
+        )
 
-                val result = fixture.execute(applyLoadPrivacy = false)
-
-                val usesFallback = derives && decision == PrivacyDecision.Continue
-                if (decision == PrivacyDecision.Allow || usesFallback) {
-                    assertIs<MutationResult.Success<Widget>>(result)
-                } else {
-                    val failure = assertIs<EntMutationPrivacyDeniedException>(
-                        assertIs<MutationResult.Failed>(result).exception,
-                    )
-                    assertEquals(EntOperation.UPDATE, failure.operation)
-                    assertEquals(MutationWriteState.NotPersisted, failure.writeState)
-                }
-
-                if (usesFallback) {
-                    val prepared = assertIs<UpdatePreparation.Ready<State, Candidate>>(fixture.preparation)
-                    assertSame(prepared.value.candidate, fixture.privacyFallbackCandidates.single())
-                } else {
-                    assertTrue(fixture.privacyFallbackCandidates.isEmpty())
-                }
-            }
-        }
-    }
-
-    @Test
-    fun `derived create rules receive the prepared candidate for changed and no-op updates`() {
-        for (isNoOp in listOf(false, true)) {
-            val fixture = Fixture(derivePrivacy = true, deriveValidation = true)
-            val candidate = Candidate(if (isNoOp) "before" else "after")
-            fixture.privacyDecision = PrivacyDecision.Continue
-            fixture.preparation = UpdatePreparation.Ready(
-                PreparedUpdate(
-                    state = State("update-rule-state"),
-                    candidate = candidate,
-                    values = if (isNoOp) emptyMap() else mapOf("name" to candidate.name),
-                    isNoOp = isNoOp,
-                ),
-            )
+        for ((decision, denialReason) in decisionToDenialReason) {
+            val fixture = Fixture()
+            fixture.privacyDecision = decision
 
             val result = fixture.execute(applyLoadPrivacy = false)
 
-            assertEquals(MutationResult.Success(Widget(1L, candidate.name)), result)
-            assertTrue("privacy:update-rule-state" in fixture.events)
-            assertTrue("validation:update-rule-state" in fixture.events)
-            assertSame(candidate, fixture.privacyFallbackCandidates.single())
-            assertSame(candidate, fixture.validationAdditionalCandidates.single())
+            if (denialReason == null) {
+                assertIs<MutationResult.Success<Widget>>(result)
+            } else {
+                val failure = assertIs<EntMutationPrivacyDeniedException>(
+                    assertIs<MutationResult.Failed>(result).exception,
+                )
+                assertEquals(EntOperation.UPDATE, failure.operation)
+                assertEquals(MutationWriteState.NotPersisted, failure.writeState)
+                assertEquals(EntityKey("id", 1L), failure.entityKey)
+                assertEquals(denialReason, failure.reason)
+            }
+            assertTrue(fixture.createRuleCalls.isEmpty(), "CREATE rules must not run for an update")
         }
     }
 
     @Test
-    fun `configured update independently appends create validation even after update violations`() {
-        for (derivePrivacy in listOf(false, true)) {
-            for (deriveValidation in listOf(false, true)) {
-                val fixture = Fixture(derivePrivacy = derivePrivacy, deriveValidation = deriveValidation)
-                fixture.invalids = listOf(ValidationDecision.Invalid("update violation"))
-                fixture.createInvalids = listOf(ValidationDecision.Invalid("create violation"))
+    fun `update validation reports only the violations of the update rules`() {
+        val fixture = Fixture()
+        fixture.invalids = listOf(ValidationDecision.Invalid("update violation"))
 
-                val result = fixture.execute(applyLoadPrivacy = false)
+        val result = fixture.execute(applyLoadPrivacy = false)
 
-                val failure = assertIs<EntValidationException>(assertIs<MutationResult.Failed>(result).exception)
-                val expected = if (deriveValidation) {
-                    listOf("update violation", "create violation")
-                } else {
-                    listOf("update violation")
-                }
-
-                assertEquals(expected, failure.violations.map { it.message })
-                assertTrue(fixture.privacyFallbackCandidates.isEmpty())
-                if (deriveValidation) {
-                    val prepared = assertIs<UpdatePreparation.Ready<State, Candidate>>(fixture.preparation)
-                    assertSame(prepared.value.candidate, fixture.validationAdditionalCandidates.single())
-                } else {
-                    assertTrue(fixture.validationAdditionalCandidates.isEmpty())
-                }
-            }
-        }
+        val failure = assertIs<EntValidationException>(assertIs<MutationResult.Failed>(result).exception)
+        assertEquals(EntOperation.UPDATE, failure.operation)
+        assertEquals(listOf("update violation"), failure.violations.map { it.message })
+        assertTrue(fixture.createRuleCalls.isEmpty(), "CREATE rules must not run for an update")
     }
 
     @Test
@@ -477,6 +427,10 @@ class UpdateMutationOperationTest {
         )
         assertTrue(fixture.receivedContexts.all { it === fixture.viewerContext })
         assertTrue(fixture.receivedClients.all { it === fixture.ruleClient })
+        val prepared = assertIs<UpdatePreparation.Ready<State>>(fixture.preparation)
+        assertEquals(2, fixture.receivedRuleInputs.size)
+        fixture.receivedRuleInputs.forEach { ruleInput -> assertSame(prepared.value.state, ruleInput) }
+        assertTrue(fixture.createRuleCalls.isEmpty(), "CREATE rules must not run for an update")
     }
 
     @Test
@@ -592,7 +546,7 @@ class UpdateMutationOperationTest {
     fun `no-op still evaluates rules and load privacy but skips every post-persist phase`() {
         val fixture = Fixture()
         fixture.preparation = UpdatePreparation.Ready(
-            PreparedUpdate(State("before"), Candidate("before"), emptyMap(), isNoOp = true),
+            PreparedUpdate(State("before"), emptyMap(), isNoOp = true),
         )
 
         val result = fixture.execute(applyLoadPrivacy = true)

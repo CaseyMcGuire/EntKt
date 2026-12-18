@@ -164,8 +164,6 @@ class CreateMutationOperationTest {
             ),
             updateRules = emptyList<Nothing>(),
             deleteRules = emptyList<Nothing>(),
-            updateDerivesFromCreate = false,
-            deleteDerivesFromCreate = false,
         )
 
         val validation = validationConfig<TestRuleClient, Candidate, Nothing, Nothing>(
@@ -185,7 +183,6 @@ class CreateMutationOperationTest {
             ),
             updateRules = emptyList<Nothing>(),
             deleteRules = emptyList<Nothing>(),
-            updateDerivesFromCreate = false,
         )
     }
 

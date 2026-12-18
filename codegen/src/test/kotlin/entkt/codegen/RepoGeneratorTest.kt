@@ -250,15 +250,15 @@ class RepoGeneratorTest {
         assert(operation.contains("entity = UserDescriptor") && operation.contains("mutationRuntime = client")) {
             "The UPDATE factory should receive scoped runtime dependencies\n$output"
         }
-        val ruleInput = "state = UserUpdateRuleInput( before = before, requestedPatch = requestedPatch, effectivePatch = effectivePatch, candidate = candidate, edgeChanges = edgeChanges, )"
+        val preparedUpdate = "PreparedUpdate( state = UserUpdateRuleInput( before = before, requestedPatch = requestedPatch, effectivePatch = effectivePatch, candidate = candidate, edgeChanges = edgeChanges, ), values = values, isNoOp = false, )"
         val adapter = entkt.codegen.mutation.UpdateGenerator("com.example.ent", TEST_VIEWER)
             .generateFileSpec(user).toString().replace("\\s+".toRegex(), " ")
-        assert(adapter.contains(ruleInput)) {
-            "The adapter should prepare the rule input from all prepared values\n$adapter"
+        assert(adapter.contains(preparedUpdate)) {
+            "The adapter should prepare only the rule input, built from all prepared values, and the owner values\n$adapter"
         }
         assert(!operation.contains("ruleInput ="))
         assert(!operation.contains("candidate =")) {
-            "The prepared update should supply its candidate without a generated selector\n$output"
+            "UPDATE rules read the candidate from their rule input, so the repository passes none\n$output"
         }
         assert(operation.contains("privacy = configuredPrivacy, validation = configuredValidation,"))
         assert(output.contains("updateOperation = buildUpdateOperation("))
@@ -268,8 +268,8 @@ class RepoGeneratorTest {
         assert(!operation.contains("lifecycle") && !operation.contains("unresolvedReason")) {
             "UPDATE privacy and validation diagnostics should belong to runtime\n$output"
         }
-        assert(!operation.contains("DerivesFromCreate") && !operation.contains("DecisionEvaluator(")) {
-            "Runtime should select and construct primary, fallback, and additional rule evaluators\n$output"
+        assert(!operation.contains("Evaluator(")) {
+            "Runtime should construct the rule evaluators\n$output"
         }
     }
 
@@ -444,7 +444,6 @@ class RepoGeneratorTest {
         assert(output.contains("loadPrivacyRules = configuredPrivacy.loadRules"))
         assert(output.contains("buildCreateOperations( entity = CarDescriptor, mutationRuntime = client, converter = CarCreateConverter(driver, client.hookClientScopeForInternalUse), privacy = configuredPrivacy, validation = configuredValidation,"))
         assert(output.contains("buildDeleteMutationOperation( entity = CarDescriptor, converter = CarDeleteConverter, privacy = configuredPrivacy,"))
-        assert(!output.contains("DerivesFromCreate"))
     }
 
     @Test
@@ -527,24 +526,6 @@ class RepoGeneratorTest {
     }
 
     @Test
-    fun `delete delegates create fallback composition to runtime`() {
-        val car = Car()
-        EntSchema.resolveEdges(listOf(car, User()))
-        val output = generator.generateFileSpec(car).toString()
-            .replace("\\s+".toRegex(), " ")
-
-        assert(output.contains("buildDeleteMutationOperation( entity = CarDescriptor, converter = CarDeleteConverter, privacy = configuredPrivacy, validation = configuredValidation,")) {
-            "DELETE should supply only its configuration and typed input conversion\n$output"
-        }
-        assert(!output.contains("fallback =") && !output.contains("DerivesFromCreate")) {
-            "Fallback selection should not be repeated in generated repositories\n$output"
-        }
-        assert(!output.contains("lifecycle =") && !output.contains("ruleClientProvider")) {
-            "fallback evaluation should use its parent mutation's diagnostics and rule context\n$output"
-        }
-    }
-
-    @Test
     fun `delete factory receives its converter execution dependencies and rules directly`() {
         val car = Car()
         EntSchema.resolveEdges(listOf(car, User()))
@@ -557,8 +538,11 @@ class RepoGeneratorTest {
         assert(output.contains("driver = driver, readExecutionHost = client")) {
             "The DELETE factory should construct its query executor from scoped dependencies\n$output"
         }
-        assert(output.contains("buildDeleteMutationOperation( entity = CarDescriptor, converter = CarDeleteConverter, privacy = configuredPrivacy,")) {
-            "DELETE should bind its configured privacy rules\n$output"
+        assert(output.contains("buildDeleteMutationOperation( entity = CarDescriptor, converter = CarDeleteConverter, privacy = configuredPrivacy, validation = configuredValidation,")) {
+            "DELETE should supply only its configured rules and typed input conversion\n$output"
+        }
+        assert(!output.contains("lifecycle =") && !output.contains("ruleClientProvider")) {
+            "DELETE diagnostics and the rule client should belong to runtime\n$output"
         }
     }
 

@@ -33,6 +33,13 @@ class FieldValidationRulesIntegrationTest : PostgresTestBase() {
     private val viewerContext = ViewerContext.AsViewer(TestViewer.Anonymous)
 
     private object UserFieldPolicy : EntityPolicy<User, UserPolicyScope> {
+        private val fieldRules = listOf(
+            minLength(UserWriteCandidate::name, 2),
+            maxLength(UserWriteCandidate::name, 5),
+            matches(UserWriteCandidate::email, Regex(".+@.+")),
+            maxLength(UserWriteCandidate::apiToken, 4),
+        )
+
         override fun configure(scope: UserPolicyScope) = scope.run {
             privacy {
                 load(allowAll)
@@ -40,13 +47,11 @@ class FieldValidationRulesIntegrationTest : PostgresTestBase() {
                 update(allowAll)
             }
             validation {
-                create(
-                    minLength(UserWriteCandidate::name, 2),
-                    maxLength(UserWriteCandidate::name, 5),
-                    matches(UserWriteCandidate::email, Regex(".+@.+")),
-                    maxLength(UserWriteCandidate::apiToken, 4),
-                )
-                updateDerivesFromCreate()
+                // An update applies each field rule to the candidate it would write.
+                for (rule in fieldRules) {
+                    create(rule)
+                    update(ValidationRule { context, item -> rule.validate(context, item.candidate) })
+                }
             }
         }
     }
@@ -68,7 +73,7 @@ class FieldValidationRulesIntegrationTest : PostgresTestBase() {
     }
 
     @Test
-    fun `derived updates validate candidates and nullable fields remain optional`() {
+    fun `updates validate their candidates and nullable fields remain optional`() {
         val client = EntClient(resetAndDriver()) { policies { users(UserFieldPolicy) } }
         val user = client.users.create {
             name = "Ada"
@@ -166,7 +171,7 @@ class FieldValidationRulesIntegrationTest : PostgresTestBase() {
     }
 
     @Test
-    fun `field rules are client configured and derived updates check unchanged fields`() {
+    fun `field rules are client configured and updates check unchanged fields`() {
         val driver = resetAndDriver()
         val unconfigured = EntClient(driver)
         val user = unconfigured.users.create {

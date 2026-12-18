@@ -59,7 +59,7 @@ class UpdateGeneratorTest {
         EntSchema.resolveEdges(listOf(user, Car()))
         val output = generator.generateFileSpec(user).toString()
 
-        assert(output.contains("UpdatePreparation<UserUpdateRuleInput, UserWriteCandidate>")) {
+        assert(output.contains("UpdatePreparation<UserUpdateRuleInput>")) {
             "Preparation should produce the rule input as its state\n$output"
         }
         assert(!output.contains("PreparedState") && !output.contains("toRuleInput")) {
@@ -852,13 +852,13 @@ class UpdateGeneratorTest {
         val output = generator.generateFileSpec(post).toString()
             .replace("\\s+".toRegex(), " ")
 
-        assert(output.contains("UpdateMutationAdapter<M2MPostUpdateDraft, M2MPost, M2MPostPendingEdgeOps, M2MPostWriteCandidate, M2MPostBeforeUpdateState, M2MPostUpdateRuleInput>") &&
+        assert(output.contains("UpdateMutationAdapter<M2MPostUpdateDraft, M2MPost, M2MPostPendingEdgeOps, M2MPostBeforeUpdateState, M2MPostUpdateRuleInput>") &&
             output.contains("override fun capturePendingEdges(") &&
             output.contains("override fun prepare(")) {
             "The generated adapter should implement the typed runtime lifecycle contract\n$output"
         }
-        assert(output.contains("UpdatePreparation<M2MPostUpdateRuleInput, M2MPostWriteCandidate>")) {
-            "Preparation should expose the typed candidate alongside the rule input\n$output"
+        assert(output.contains("UpdatePreparation<M2MPostUpdateRuleInput>")) {
+            "Preparation should expose the typed rule input\n$output"
         }
         val repo = RepoGenerator("com.example.ent", TEST_VIEWER).generateFileSpec(post).toString()
             .replace("\\s+".toRegex(), " ")

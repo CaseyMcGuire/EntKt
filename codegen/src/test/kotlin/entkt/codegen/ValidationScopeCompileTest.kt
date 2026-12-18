@@ -75,7 +75,6 @@ class ValidationScopeCompileTest {
                         create(create)
                         update(update)
                         delete(delete)
-                        updateDerivesFromCreate()
                     }
 
                     val copy = config.deepCopy()
@@ -88,11 +87,8 @@ class ValidationScopeCompileTest {
                     check(createRules.single() === create)
                     check(updateRules.single() === update)
                     check(deleteRules.single() === delete)
-                    check(copy.updateDerivesFromCreate)
                     config.createRules.clear()
-                    config.updateDerivesFromCreate = false
                     check(copy.createRules.single() === create)
-                    check(copy.updateDerivesFromCreate)
                     return "ok"
                 }
             }
@@ -106,34 +102,23 @@ class ValidationScopeCompileTest {
     }
 
     @Test
-    fun `inherited validation API still rejects load and delete derivation`() {
-        val invalidSources = mapOf(
-            "LoadValidation" to "fun invalid(scope: EntityValidationScope) { scope.load() }",
-            "DeleteDerivationScope" to "fun invalid(scope: EntityValidationScope) { scope.deleteDerivesFromCreate() }",
-            "DeleteDerivationConfig" to
-                "fun invalid(config: EntityValidationConfig<*, *, *, *>) { config.deleteDerivesFromCreate = true }",
+    fun `the generated validation scope has no load registration`() {
+        val snippet = SourceFile.kotlin(
+            "LoadValidation.kt",
+            """
+            package com.example.app
+
+            import com.example.ent.EntityValidationScope
+
+            fun invalid(scope: EntityValidationScope) { scope.load() }
+            """.trimIndent(),
         )
-        val snippets = invalidSources.map { (name, body) ->
-            SourceFile.kotlin(
-                "$name.kt",
-                """
-                package com.example.app
-
-                import com.example.ent.EntityValidationScope
-                import entkt.runtime.validation.EntityValidationConfig
-
-                $body
-                """.trimIndent(),
-            )
-        }
-        val result = compileSources(generatedSources() + snippets)
+        val result = compileSources(generatedSources() + snippet)
 
         assertEquals(KotlinCompilation.ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
-        for (name in invalidSources.keys) {
-            assertTrue(
-                result.messages.lineSequence().any { it.startsWith("e:") && "$name.kt:" in it },
-                result.messages,
-            )
-        }
+        assertTrue(
+            result.messages.lineSequence().any { it.startsWith("e:") && "LoadValidation.kt:" in it },
+            result.messages,
+        )
     }
 }

@@ -451,12 +451,13 @@ class DeleteManyIntegrationTest : PostgresTestBase() {
     }
 
     @Test
-    fun `derived CREATE privacy receives only unresolved DELETE candidates and preserves indexes`() {
+    fun `a later DELETE rule receives only the rows earlier rules left undecided and CREATE rules never run`() {
         val storage = resetAndDriver()
         val seeded = seedUsers(storage, "A", "B", "C")
         val driver = DeleteProbeDriver(storage)
         val deleteBatches = mutableListOf<List<String>>()
-        val derivedCreateBatches = mutableListOf<List<String>>()
+        val laterDeleteBatches = mutableListOf<List<String>>()
+        var createRuleCalls = 0
         val configuredPolicy = policy {
             privacy {
                 delete(batchPrivacyRule<TestViewer, ReadOnlyEntClient, UserDeleteRuleInput> { _, batch ->
@@ -469,11 +470,14 @@ class DeleteManyIntegrationTest : PostgresTestBase() {
                         }
                     }
                 })
-                create(batchPrivacyRule<TestViewer, ReadOnlyEntClient, UserWriteCandidate> { _, batch ->
-                    derivedCreateBatches += batch.map { it.name }
+                delete(batchPrivacyRule<TestViewer, ReadOnlyEntClient, UserDeleteRuleInput> { _, batch ->
+                    laterDeleteBatches += batch.map { it.entity.name }
                     batch.decideEach { PrivacyDecision.Allow }
                 })
-                deleteDerivesFromCreate()
+                create(batchPrivacyRule<TestViewer, ReadOnlyEntClient, UserWriteCandidate> { _, batch ->
+                    createRuleCalls++
+                    batch.decideEach { PrivacyDecision.Allow }
+                })
             }
         }
         val client = EntClient(driver) {
@@ -489,7 +493,8 @@ class DeleteManyIntegrationTest : PostgresTestBase() {
         assertEquals("B blocked", denial.reason)
         assertEquals(seeded.single { it.name == "B" }.id, denial.entityKey?.value)
         assertEquals(listOf(listOf("C", "B", "A")), deleteBatches)
-        assertEquals(listOf(listOf("C")), derivedCreateBatches)
+        assertEquals(listOf(listOf("C")), laterDeleteBatches)
+        assertEquals(0, createRuleCalls)
         assertEquals(0, driver.probe.deleteManyByIdsCalls)
         assertEquals(3L, storage.count(User.TABLE, emptyList()))
     }

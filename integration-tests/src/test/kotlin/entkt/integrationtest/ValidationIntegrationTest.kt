@@ -197,15 +197,17 @@ object FullyValidatedArticlePolicy : EntityPolicy<Article, ArticlePolicyScope> {
     }
 }
 
-/** Policy with create validation + updateDerivesFromCreate. */
-object DerivedValidationPolicy : EntityPolicy<Article, ArticlePolicyScope> {
+/** Policy whose update validators apply each create rule to the candidate the update would write. */
+object CandidateValidatedArticlePolicy : EntityPolicy<Article, ArticlePolicyScope> {
     override fun configure(scope: ArticlePolicyScope) = scope.run {
         privacy {
             load(AllowAllLoads)
         }
         validation {
-            create(RejectUnpublishedTitle, RequireMinTitleLength)
-            updateDerivesFromCreate()
+            for (rule in listOf(RejectUnpublishedTitle, RequireMinTitleLength)) {
+                create(rule)
+                update(ValidationRule { context, item -> rule.validate(context, item.candidate) })
+            }
         }
     }
 }
@@ -571,46 +573,52 @@ class ValidationIntegrationTest {
         assertIs<EntValidationException>(failed.exception)
     }
 
-    // ---- Derived create rules run on update ----
+    // ---- Each operation runs only its own validators ----
 
     @Test
-    fun `updateDerivesFromCreate runs create rules on update`() {
-        val client = freshClient(articlePolicy = DerivedValidationPolicy)
+    fun `create validators do not run on update or delete`() {
+        val client = freshClient(articlePolicy = ValidatedArticlePolicy)
         val author = seedAuthor(client)
-
         val article = client.articles.create {
             title = "Good Title"
             published = false
             authorId = author.id
         }.saveAndLoad(viewerContext).getOrThrow()
 
-        // Update title to something that fails create validation (DRAFT: prefix + published)
-        val failed = assertIs<MutationResult.Failed>(
+        // The create validators reject a title this short.
+        val updated = client.articles.update(article.id) { title = "AB" }.saveAndLoad(viewerContext).getOrThrow()
+        val deleted = client.articles.deleteById(viewerContext, article.id).getOrThrow()
+
+        assertEquals("AB", updated.title)
+        assertTrue(deleted)
+    }
+
+    @Test
+    fun `an update validator can apply a create rule to the update candidate`() {
+        val client = freshClient(articlePolicy = CandidateValidatedArticlePolicy)
+        val author = seedAuthor(client)
+        val article = client.articles.create {
+            title = "Good Title"
+            published = false
+            authorId = author.id
+        }.saveAndLoad(viewerContext).getOrThrow()
+
+        val publishedDraft = assertIs<MutationResult.Failed>(
             client.articles.update(article.id) {
                 title = "DRAFT: Now Published"
                 published = true
             }.save(viewerContext),
         )
-        val ex = assertIs<EntValidationException>(failed.exception)
-        assertTrue(ex.violations.any { it.message.contains("DRAFT:") })
-    }
-
-    @Test
-    fun `updateDerivesFromCreate runs create min-length rule on update`() {
-        val client = freshClient(articlePolicy = DerivedValidationPolicy)
-        val author = seedAuthor(client)
-
-        val article = client.articles.create {
-            title = "Good Title"
-            published = false
-            authorId = author.id
-        }.saveAndLoad(viewerContext).getOrThrow()
-
-        val failed = assertIs<MutationResult.Failed>(
+        val shortTitle = assertIs<MutationResult.Failed>(
             client.articles.update(article.id) { title = "AB" }.save(viewerContext),
         )
-        val ex = assertIs<EntValidationException>(failed.exception)
-        assertTrue(ex.violations.any { it.message.contains("at least 3") })
+
+        val publishedDraftFailure = assertIs<EntValidationException>(publishedDraft.exception)
+        assertEquals(EntOperation.UPDATE, publishedDraftFailure.operation)
+        assertTrue(publishedDraftFailure.violations.any { it.message.contains("DRAFT:") })
+        val shortTitleFailure = assertIs<EntValidationException>(shortTitle.exception)
+        assertEquals(EntOperation.UPDATE, shortTitleFailure.operation)
+        assertTrue(shortTitleFailure.violations.any { it.message.contains("at least 3") })
     }
 
     // ---- Scoped and transaction clients preserve validation config ----

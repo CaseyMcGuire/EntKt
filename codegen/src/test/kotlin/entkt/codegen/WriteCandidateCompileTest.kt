@@ -37,14 +37,11 @@ class WriteCandidateCompileTest {
         "DeleteMutationOperation<AppViewer, EntRuleClient, Widget, $candidate>",
         "DeleteManyMutationOperation<AppViewer, EntRuleClient, Widget, $candidate>",
         "DeleteRuleInput<Widget, $candidate>",
-    ) + updateRuleInputTypes(candidate = candidate)
+    )
 
-    private fun updateRuleInputTypes(
-        updateInput: String = "UpdateInput",
-        candidate: String = "WidgetCandidate",
-    ): List<String> = listOf(
-        "UpdateMutationAdapter<WidgetUpdateDraft, Widget, PendingEdges, $candidate, BeforeUpdate, $updateInput>",
-        "UpdateMutationOperation<AppViewer, EntRuleClient, WidgetUpdateDraft, Widget, PendingEdges, $candidate, BeforeSave, BeforeUpdate, $updateInput>",
+    private fun updateRuleInputTypes(updateInput: String): List<String> = listOf(
+        "UpdateMutationAdapter<WidgetUpdateDraft, Widget, PendingEdges, BeforeUpdate, $updateInput>",
+        "UpdateMutationOperation<AppViewer, EntRuleClient, WidgetUpdateDraft, Widget, PendingEdges, BeforeSave, BeforeUpdate, $updateInput>",
     )
 
     private fun compileTypes(types: List<String>): JvmCompilationResult = compileSources(
@@ -90,12 +87,12 @@ class WriteCandidateCompileTest {
     )
 
     @Test
-    fun `mutation types accept candidates for their entity and marked rule clients`() {
+    fun `mutation types accept candidates and rule inputs for their entity and marked rule clients`() {
         val result = compileTypes(
-            mutationTypes("WidgetCandidate") + listOf(
+            mutationTypes("WidgetCandidate") + updateRuleInputTypes("UpdateInput") + listOf(
                 "PreparedCreate<WidgetCandidate>",
-                "PreparedUpdate<UpdateInput, WidgetCandidate>",
-                "UpdatePreparation<UpdateInput, WidgetCandidate>",
+                "PreparedUpdate<UpdateInput>",
+                "UpdatePreparation<UpdateInput>",
             ),
         )
 
@@ -111,11 +108,7 @@ class WriteCandidateCompileTest {
 
     @Test
     fun `each mutation type rejects candidates that do not implement the marker`() {
-        val types = mutationTypes("String") + listOf(
-            "PreparedCreate<String>",
-            "PreparedUpdate<UpdateInput, String>",
-            "UpdatePreparation<UpdateInput, String>",
-        )
+        val types = mutationTypes("String") + "PreparedCreate<String>"
         for (type in types) {
             assertCandidateBoundFailure(type)
         }
@@ -248,7 +241,7 @@ class WriteCandidateCompileTest {
                         CreateMutationHookStateConverter<AppViewer, WidgetCreateDraft, Widget, BeforeSave, BeforeCreate>
 
                     abstract class CombinedUpdateAdapter :
-                        UpdateMutationAdapter<WidgetUpdateDraft, Widget, PendingEdges, WidgetCandidate, BeforeUpdate, UpdateInput>,
+                        UpdateMutationAdapter<WidgetUpdateDraft, Widget, PendingEdges, BeforeUpdate, UpdateInput>,
                         UpdateMutationHookStateConverter<AppViewer, WidgetUpdateDraft, Widget, PendingEdges, BeforeSave, BeforeUpdate>
 
                     fun bind(
@@ -278,7 +271,7 @@ class WriteCandidateCompileTest {
     @Test
     fun `update factory requires one adapter implementing preparation and hook conversion`() {
         val incompleteAdapters = mapOf(
-            "UpdateMutationAdapter<WidgetUpdateDraft, Widget, PendingEdges, WidgetCandidate, BeforeUpdate, UpdateInput>" to
+            "UpdateMutationAdapter<WidgetUpdateDraft, Widget, PendingEdges, BeforeUpdate, UpdateInput>" to
                 "UpdateMutationHookStateConverter",
             "UpdateMutationHookStateConverter<AppViewer, WidgetUpdateDraft, Widget, PendingEdges, BeforeSave, BeforeUpdate>" to
                 "UpdateMutationAdapter",

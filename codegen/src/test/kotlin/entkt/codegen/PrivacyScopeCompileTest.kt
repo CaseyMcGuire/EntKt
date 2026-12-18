@@ -94,8 +94,6 @@ class PrivacyScopeCompileTest {
                         update(shared)
                         delete(delete)
                         delete(shared)
-                        updateDerivesFromCreate()
-                        deleteDerivesFromCreate()
                     }
 
                     val copy = config.deepCopy()
@@ -115,15 +113,9 @@ class PrivacyScopeCompileTest {
                     check(createRules.size == 2)
                     check(updateRules.size == 2)
                     check(deleteRules.size == 2)
-                    check(copy.updateDerivesFromCreate)
-                    check(copy.deleteDerivesFromCreate)
                     config.loadRules.clear()
-                    config.updateDerivesFromCreate = false
-                    config.deleteDerivesFromCreate = false
                     check(copy.loadRules.first() === load)
                     check(copy.loadRules.size == 2)
-                    check(copy.updateDerivesFromCreate)
-                    check(copy.deleteDerivesFromCreate)
                     return "ok"
                 }
             }
