@@ -2,6 +2,7 @@ package entkt.codegen.validation
 
 import entkt.schema.EntId
 import entkt.schema.EntSchema
+import entkt.schema.OnDelete
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -387,6 +388,57 @@ class UniqueGeneratedMemberNameRuleTest {
         )
     }
 
+    /** One row of the table test below: [schemas] must be rejected for [memberName] on [className]. */
+    private class CollisionCase(
+        val behaviour: String,
+        val schemas: List<EntSchema>,
+        val className: String,
+        val memberName: String,
+    )
+
+    @Test
+    fun `a declaration that collides on one generated class only is rejected for that class`() {
+        // Each schema collides in one place, so its row fails if the manifest stops listing that part.
+        val cases = listOf(
+            CollisionCase(
+                behaviour = "the create draft lists immutable fields",
+                schemas = listOf(ImmutableAssignedFields()),
+                className = "ImmutableAssignedFieldsCreateDraft",
+                memberName = "assignedFields",
+            ),
+            CollisionCase(
+                behaviour = "the entity class counts the edges slot among its componentN functions",
+                schemas = listOf(ComponentCountOwner(), ComponentCountTarget()),
+                className = "ComponentCountOwner",
+                memberName = "component3",
+            ),
+            CollisionCase(
+                behaviour = "the Edges class has a componentN function for each edge",
+                schemas = listOf(EdgeComponentOwner(), EdgeComponentTarget()),
+                className = "EdgeComponentOwner.Edges",
+                memberName = "component1",
+            ),
+            CollisionCase(
+                behaviour = "the query scope has a load function for each edge",
+                schemas = listOf(EdgeLoadOwner(), EdgeLoadTarget()),
+                className = "EdgeLoadOwnerQueryScope",
+                memberName = "loadEdge",
+            ),
+            CollisionCase(
+                behaviour = "the update draft has a mutator for each many-to-many edge",
+                schemas = listOf(MutatorPost(), MutatorTag(), MutatorPostTag()),
+                className = "MutatorPostUpdateDraft",
+                memberName = "dirtyFields",
+            ),
+        )
+
+        for (case in cases) {
+            val errors = validate(*case.schemas.toTypedArray())
+
+            assertCollision(errors, case.className, case.memberName, case.behaviour)
+        }
+    }
+
     // ──────────────────────────────────────────────────────────────
     // Negative test: existing valid schemas should not raise false
     // positives. Mirrors the acceptance criterion
@@ -482,4 +534,67 @@ private class IsPrefix : EntSchema("is_prefix", clientName = "isPrefixes") {
 private class IsPrefixImmutable : EntSchema("is_prefix_imm", clientName = "isPrefixImmutables") {
     override val id = EntId.long()
     val label by string("label")
+}
+
+// Fixtures for the table test. Each has one declaration that collides on exactly one generated class.
+
+// An immutable field is on no update class, so only the create draft's `assignedFields` can collide with it.
+private class ImmutableAssignedFields : EntSchema("immutable_assigned_fields", clientName = "immutableAssignedFields") {
+    override val id = EntId.long()
+    val assignedFields by bool("assigned_fields").immutable()
+}
+
+// The entity's constructor has three slots: the id, this field, and `edges`. Only the last makes `component3`.
+private class ComponentCountOwner : EntSchema("component_count_owners", clientName = "componentCountOwners") {
+    override val id = EntId.long()
+    val component3 by string("component3")
+    val targets by hasMany<ComponentCountTarget>()
+}
+
+private class ComponentCountTarget : EntSchema("component_count_targets", clientName = "componentCountTargets") {
+    override val id = EntId.long()
+    val owner by belongsTo<ComponentCountOwner>("owner_id").inverse(ComponentCountOwner::targets)
+}
+
+// One edge gives the Edges class exactly one synthesized function, `component1`.
+private class EdgeComponentOwner : EntSchema("edge_component_owners", clientName = "edgeComponentOwners") {
+    override val id = EntId.long()
+    val component1 by hasMany<EdgeComponentTarget>()
+}
+
+private class EdgeComponentTarget : EntSchema("edge_component_targets", clientName = "edgeComponentTargets") {
+    override val id = EntId.long()
+    val owner by belongsTo<EdgeComponentOwner>("owner_id").inverse(EdgeComponentOwner::component1)
+}
+
+// An edge declared `edge` loads through `loadEdge`, which the query scope already has.
+private class EdgeLoadOwner : EntSchema("edge_load_owners", clientName = "edgeLoadOwners") {
+    override val id = EntId.long()
+    val edge by hasMany<EdgeLoadTarget>()
+}
+
+private class EdgeLoadTarget : EntSchema("edge_load_targets", clientName = "edgeLoadTargets") {
+    override val id = EntId.long()
+    val owner by belongsTo<EdgeLoadOwner>("owner_id").inverse(EdgeLoadOwner::edge)
+}
+
+// A many-to-many edge through a link table gets a mutator on the update draft, here named like `dirtyFields`.
+private class MutatorPost : EntSchema("mutator_posts", clientName = "mutatorPosts") {
+    override val id = EntId.long()
+    val dirtyFields by manyToMany<MutatorTag>()
+        .throughLink<MutatorPostTag>(MutatorPostTag::post, MutatorPostTag::tag)
+}
+
+private class MutatorTag : EntSchema("mutator_tags", clientName = "mutatorTags") {
+    override val id = EntId.long()
+    val posts by manyToMany<MutatorPost>()
+        .throughLink<MutatorPostTag>(MutatorPostTag::tag, MutatorPostTag::post)
+}
+
+private class MutatorPostTag : EntSchema("mutator_post_tags", clientName = "mutatorPostTags") {
+    override val id = EntId.long()
+    val post by belongsTo<MutatorPost>("post_id").onDelete(OnDelete.CASCADE)
+    val tag by belongsTo<MutatorTag>("tag_id").onDelete(OnDelete.CASCADE)
+    val byPost = index("idx_mutator_post_tags_post_tag", post.fk, tag.fk).unique()
+    val byTag = index("idx_mutator_post_tags_tag_post", tag.fk, post.fk)
 }
