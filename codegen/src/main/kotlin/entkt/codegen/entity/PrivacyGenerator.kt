@@ -30,7 +30,6 @@ import entkt.codegen.mutation.entktInternalFileOptIn
 import entkt.schema.EntSchema
 import entkt.schema.Field
 
-private val ENTITY_POLICY = ClassName("entkt.runtime.privacy", "EntityPolicy")
 private val ENTITY_PRIVACY_SCOPE = ClassName("entkt.runtime.privacy", "EntityPrivacyScope")
 private val FIELD_PATCH = ClassName("entkt.runtime.mutation", "FieldPatch")
 private val WRITE_CANDIDATE = ClassName("entkt.runtime.mutation", "WriteCandidate")

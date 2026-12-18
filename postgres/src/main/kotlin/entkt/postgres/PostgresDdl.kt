@@ -274,9 +274,6 @@ internal class PostgresDdl {
         return columnUniques + compositeIndexes
     }
 
-    /** The executable statements from [indexesFor], for callers that only render. */
-    fun createIndexesSql(schema: EntitySchema): List<String> = indexesFor(schema).map { it.sql }
-
     private fun isAutoSerial(schema: EntitySchema, col: ColumnMetadata): Boolean {
         if (!col.isPrimaryKey) return false
         return schema.idStrategy == IdStrategy.AUTO_INT ||

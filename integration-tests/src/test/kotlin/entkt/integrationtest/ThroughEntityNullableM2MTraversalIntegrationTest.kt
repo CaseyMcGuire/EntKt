@@ -190,7 +190,7 @@ class ThroughEntityNullableM2MTraversalIntegrationTest : PostgresTestBase() {
         // Stray (null, u1) and (null, u2) rows must NOT cause g1 to
         // appear in the result — the WHERE `j.group_id = source.id`
         // clause drops them via SQL three-valued logic.
-        val g1 = client.groups.create { name = "G1" }.saveAndLoad(testViewerContext).getOrThrow()
+        client.groups.create { name = "G1" }.saveAndLoad(testViewerContext).getOrThrow()
         val g2 = client.groups.create { name = "G2" }.saveAndLoad(testViewerContext).getOrThrow()
         val u1 = client.users.create { name = "U1"; email = "u1@example.com" }.saveAndLoad(testViewerContext).getOrThrow()
         val u2 = client.users.create { name = "U2"; email = "u2@example.com" }.saveAndLoad(testViewerContext).getOrThrow()
@@ -228,7 +228,7 @@ class ThroughEntityNullableM2MTraversalIntegrationTest : PostgresTestBase() {
         // with `has { where(User.name eq "U1") }` to exercise the
         // target-filtered EXISTS lowering. Only g2 (the group with a
         // real link to a user named "U1") should match.
-        val g1 = client.groups.create { name = "G1" }.saveAndLoad(testViewerContext).getOrThrow()
+        client.groups.create { name = "G1" }.saveAndLoad(testViewerContext).getOrThrow()
         val g2 = client.groups.create { name = "G2" }.saveAndLoad(testViewerContext).getOrThrow()
         val u1 = client.users.create { name = "U1"; email = "u1@example.com" }.saveAndLoad(testViewerContext).getOrThrow()
         client.memberships.create { groupId = g2.id; userId = u1.id; role = "linked" }.save(testViewerContext).getOrThrow()
@@ -265,7 +265,7 @@ class ThroughEntityNullableM2MTraversalIntegrationTest : PostgresTestBase() {
         // they must not cause unrelated users to falsely satisfy
         // groups.exists().
         val g1 = client.groups.create { name = "G1" }.saveAndLoad(testViewerContext).getOrThrow()
-        val u1 = client.users.create { name = "U1"; email = "u1@example.com" }.saveAndLoad(testViewerContext).getOrThrow()
+        client.users.create { name = "U1"; email = "u1@example.com" }.saveAndLoad(testViewerContext).getOrThrow()
         val u2 = client.users.create { name = "U2"; email = "u2@example.com" }.saveAndLoad(testViewerContext).getOrThrow()
         client.memberships.create { groupId = g1.id; userId = u2.id; role = "linked" }.save(testViewerContext).getOrThrow()
         client.memberships.create { groupId = g1.id; userId = null; role = "orphan-source-on-inverse" }.save(testViewerContext).getOrThrow()
@@ -297,7 +297,7 @@ class ThroughEntityNullableM2MTraversalIntegrationTest : PostgresTestBase() {
         // u2 has a real (g1, u2) link; u1 has no real link.
         // (g1, null) stray must not cause u1 to be returned.
         val g1 = client.groups.create { name = "G1" }.saveAndLoad(testViewerContext).getOrThrow()
-        val u1 = client.users.create { name = "U1"; email = "u1@example.com" }.saveAndLoad(testViewerContext).getOrThrow()
+        client.users.create { name = "U1"; email = "u1@example.com" }.saveAndLoad(testViewerContext).getOrThrow()
         val u2 = client.users.create { name = "U2"; email = "u2@example.com" }.saveAndLoad(testViewerContext).getOrThrow()
         client.memberships.create { groupId = g1.id; userId = u2.id; role = "linked" }.save(testViewerContext).getOrThrow()
         client.memberships.create { groupId = g1.id; userId = null; role = "orphan-source-on-inverse" }.save(testViewerContext).getOrThrow()

@@ -13,14 +13,6 @@ import java.util.UUID
 @RequestScope
 class AuthContext {
     var userId: UUID? = null
-
-    fun requireOwner(resourceOwnerId: UUID) {
-        val currentUser = userId
-            ?: throw AccessDeniedException("Authentication required")
-        if (resourceOwnerId != currentUser) {
-            throw AccessDeniedException("You can only modify your own resources")
-        }
-    }
 }
 
 /** Capture the authenticated viewer once for an entity operation. */

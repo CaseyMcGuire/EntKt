@@ -49,13 +49,6 @@ internal class ResolvedQueryEdge(
     val edge: Edge,
     /** The target schema's entity name. */
     val targetName: String,
-    /**
-     * The target schema's declared client property. Eager loading
-     * reaches the target's repo through `client.<targetClientName>`;
-     * it is declared on the target schema, never derived from
-     * [targetName].
-     */
-    val targetClientName: String,
     val targetClass: ClassName,
     val targetDescriptorClass: ClassName,
     val targetQueryClass: ClassName,
@@ -137,7 +130,6 @@ internal fun resolveQuerySchema(
         ResolvedQueryEdge(
             edge = edge,
             targetName = targetName,
-            targetClientName = edge.target.clientName,
             targetClass = ClassName(packageName, targetName),
             targetDescriptorClass = ClassName(packageName, "${targetName}Descriptor"),
             targetQueryClass = surface.queryClass(packageName, targetName),

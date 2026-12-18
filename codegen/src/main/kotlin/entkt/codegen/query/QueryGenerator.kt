@@ -81,9 +81,9 @@ internal class QueryGenerator(
             }
             for (edge in resolved.edges) {
                 val traversal = if (edge.isManyToMany) {
-                    buildM2MTraversal(edge, resolved, packageName)
+                    buildM2MTraversal(edge)
                 } else {
-                    buildTraversal(edge, resolved, packageName)
+                    buildTraversal(edge)
                 }
                 if (traversal != null) addFunction(traversal)
             }

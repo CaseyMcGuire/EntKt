@@ -870,7 +870,7 @@ class PrivacyIntegrationTest {
     @Test
     fun `deleteMany enforces per-row DELETE privacy atomically`() {
         val client = freshClient(ViewerContext.AsViewer(TestViewer.User(0L)))
-        val (alice, bob) = seedData(client)
+        val (_, bob) = seedData(client)
 
         // Bob tries to deleteMany all published articles — Alice's article
         // denies, and the whole batch shares one transaction, so nothing

@@ -1163,7 +1163,7 @@ class PostgresDriverTest {
     fun `reverse M2M HasEdge from target side`() {
         val driver = freshM2M()
         val alice = driver.insert("m2m_users", mapOf<String, Any?>("name" to "Alice"))
-        val bob = driver.insert("m2m_users", mapOf<String, Any?>("name" to "Bob"))
+        driver.insert("m2m_users", mapOf<String, Any?>("name" to "Bob"))
         val group = driver.insert("m2m_groups", mapOf<String, Any?>("name" to "Admins"))
 
         driver.insert("m2m_user_groups", mapOf<String, Any?>("user_id" to alice["id"], "group_id" to group["id"]))
