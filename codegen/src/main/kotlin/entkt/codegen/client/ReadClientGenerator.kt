@@ -3,12 +3,15 @@ package entkt.codegen.client
 import com.squareup.kotlinpoet.AnnotationSpec
 import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.FileSpec
+import com.squareup.kotlinpoet.FunSpec
 import com.squareup.kotlinpoet.KModifier
 import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
+import com.squareup.kotlinpoet.TypeName
 import com.squareup.kotlinpoet.TypeSpec
 import entkt.codegen.entityName
 import entkt.codegen.kotlinpoet.MUST_USE_RETURN_VALUES
 import entkt.codegen.kotlinpoet.annotation
+import entkt.codegen.kotlinpoet.body
 import entkt.codegen.kotlinpoet.classType
 import entkt.codegen.kotlinpoet.codeBlock
 import entkt.codegen.kotlinpoet.function
@@ -73,6 +76,13 @@ internal class ReadClientGenerator(
     private val packageName: String,
     private val viewer: ClassName,
 ) {
+    companion object {
+        private val PREDICATE = ClassName("entkt.query", "Predicate")
+        private val OP = ClassName("entkt.query", "Op")
+        private val READ_OPERATION = ClassName("entkt.runtime.query", "ReadOperation")
+        private val READ_RESULT = ClassName("entkt.runtime.result", "ReadResult")
+    }
+
     private val viewerContext = viewerContextType(viewer)
 
     fun generateFileSpec(schemas: List<EntSchema>): FileSpec {
@@ -159,7 +169,7 @@ internal class ReadClientGenerator(
             if (indexHelperTree(schema) != null) {
                 addProperty(buildIndexesProperty(indexesClass, clientRef = "runtime"))
             }
-            addFunction(buildFindById(entityClass, queryClass, idType, viewerContext, clientRef = "runtime"))
+            addFunction(buildFindById(entityClass, queryClass, idType, viewerContext))
         }
     }
 
@@ -241,6 +251,43 @@ internal class ReadClientGenerator(
             function("checkReadExecution") {
                 addModifiers(KModifier.OVERRIDE)
                 statement("transactionBinding.checkClientOperation()")
+            }
+        }
+    }
+
+    /**
+     * `findById(id): ReadResult<Entity?>` — the canonical primary-key
+     * lookup. `Success(entity)` is presence, `Success(null)` is
+     * authoritative absence, and a selected-but-denied row is
+     * `Failed(EntPrivacyDeniedException(Root, listOf(denial)))`.
+     * Privacy-as-absence is the explicit `visibleOrNull()` projection on
+     * the result; throwing behavior is `getOrThrow()`. The name follows
+     * Kotlin's nullable `find()` convention: the `ReadResult<Entity?>`
+     * signature states that absence is a successful null payload.
+     */
+    private fun buildFindById(
+        entityClass: ClassName,
+        queryClass: ClassName,
+        idType: TypeName,
+        viewerContext: TypeName,
+    ): FunSpec {
+        val resultType = READ_RESULT.parameterizedBy(entityClass.copy(nullable = true))
+        return function("findById", returnType = resultType) {
+            parameter("viewerContext", viewerContext)
+            parameter("id", idType)
+            body {
+                add("val query = %T(driver, runtime)\n", queryClass)
+                add("return query.readOne(\n")
+                add("  viewerContext = viewerContext,\n")
+                add("  operation = %T.BY_ID,\n", READ_OPERATION)
+                add(
+                    "  structuralPredicates = listOf(%T.Leaf<%T>(%S, %T.EQ, id)),\n",
+                    PREDICATE,
+                    entityClass,
+                    "id",
+                    OP,
+                )
+                add(")\n")
             }
         }
     }
