@@ -16,12 +16,12 @@ import entkt.runtime.privacy.ViewerContext
 class ValidationRuleContext<out Client : EntRuleClient>(
     val client: Client,
 ) {
-    /** Explicit privileged context for reads performed while validating invariants. */
-    val readViewerContext: ViewerContext.PrivacyBypass
-        get() = VALIDATION_READ_VIEWER_CONTEXT
+    /** Pass this context to reads through [client] to bypass LOAD privacy when checking an invariant. */
+    val privacyBypassForReads: ViewerContext.PrivacyBypass
+        get() = VALIDATION_READ_BYPASS
 
     private companion object {
-        val VALIDATION_READ_VIEWER_CONTEXT: ViewerContext.PrivacyBypass =
+        val VALIDATION_READ_BYPASS: ViewerContext.PrivacyBypass =
             ViewerContext.privacyBypass_DANGEROUS("validation read")
     }
 }

@@ -82,11 +82,11 @@ class PrivacyReadClientCompileTest {
             generatedSources() + ruleSnippet(
                 """
                 val concrete: ReadOnlyEntClient = ctx.client
-                ctx.client.cars.query { }.firstOrNull(ctx.viewerContext)
-                ctx.client.cars.query { }.all(ctx.viewerContext).getOrThrow()
-                ctx.client.users.findById(ctx.viewerContext, UUID.randomUUID()).getOrThrow()
-                ctx.client.users.findById(ctx.viewerContext, UUID.randomUUID()).visibleOrNull()
-                ctx.client.users.indexes.email("a@b.c").find(ctx.viewerContext)
+                ctx.client.cars.query { }.firstOrNull(ctx.callerViewerContext)
+                ctx.client.cars.query { }.all(ctx.callerViewerContext).getOrThrow()
+                ctx.client.users.findById(ctx.callerViewerContext, UUID.randomUUID()).getOrThrow()
+                ctx.client.users.findById(ctx.callerViewerContext, UUID.randomUUID()).visibleOrNull()
+                ctx.client.users.indexes.email("a@b.c").find(ctx.callerViewerContext)
                 """.trimIndent(),
             ),
         )
@@ -253,7 +253,7 @@ class PrivacyReadClientCompileTest {
 
     @Test
     fun `privacy read client does not expose withViewerContext`() {
-        assertUnresolved("withViewerContext", "ctx.client.withViewerContext(ctx.viewerContext) { }")
+        assertUnresolved("withViewerContext", "ctx.client.withViewerContext(ctx.callerViewerContext) { }")
     }
 
     @Test
@@ -267,7 +267,7 @@ class PrivacyReadClientCompileTest {
         // members on the read client, so each probe fails the same
         // unresolved-reference way.
         assertUnresolved("transactionRequirement", "ctx.client.transactionRequirement = null")
-        assertUnresolved("viewerContextProvider", "ctx.client.viewerContextProvider = { ctx.viewerContext }")
+        assertUnresolved("viewerContextProvider", "ctx.client.viewerContextProvider = { ctx.callerViewerContext }")
         assertUnresolved("defaultUpdateConsistency", "ctx.client.defaultUpdateConsistency = null")
         assertUnresolved("defaultRelationshipLocking", "ctx.client.defaultRelationshipLocking = null")
     }

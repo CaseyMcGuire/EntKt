@@ -18,7 +18,7 @@ class ContextPrivacyRuleTest {
         val seen = mutableListOf<PrivacyRuleContext<TestViewer, EntRuleClient>>()
         val shared = ContextPrivacyRule<TestViewer, EntRuleClient> { received ->
             seen += received
-            if (received.viewerContext.viewer is TestViewer.Anonymous) {
+            if (received.callerViewerContext.viewer is TestViewer.Anonymous) {
                 PrivacyDecision.Deny("authentication required")
             } else {
                 PrivacyDecision.Allow
@@ -44,7 +44,7 @@ class ContextPrivacyRuleTest {
         var contextCalls = 0
         val reachedScalar = mutableListOf<Int>()
         val shared = ContextPrivacyRule<TestViewer, TestRuleClient> { received ->
-            assertSame(context.viewerContext, received.viewerContext)
+            assertSame(context.callerViewerContext, received.callerViewerContext)
             assertSame(context.client, received.client)
             when (contextCalls++) {
                 0 -> PrivacyDecision.Continue
@@ -115,7 +115,7 @@ class ContextPrivacyRuleTest {
         val rule = ContextPrivacyRule<TestViewer, TestRuleClient> { PrivacyDecision.Continue }
         val items = listOf(7)
         val evaluation = PrivacyEvaluator<TestViewer, TestRuleClient, Int>("test", PrivacyOperation.LOAD, listOf(rule))
-            .evaluate(context.viewerContext, context.client, items)
+            .evaluate(context.callerViewerContext, context.client, items)
 
         assertEquals(emptyList(), evaluation.allowedSubjects())
         assertEquals("no load rule allowed access", evaluation.deniedOutcomes().single().reason)

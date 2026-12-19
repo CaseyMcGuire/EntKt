@@ -13,7 +13,7 @@ import kotlin.test.assertEquals
 /**
  * Compile-time proof that validation contexts expose `ReadOnlyEntClient`
  * and support query terminals, ID lookups, and index helpers using the
- * validation context's read viewer.
+ * validator's explicit privacy bypass.
  *
  * Forbidden write members on the shared client are covered by
  * [PrivacyReadClientCompileTest]. [ReadOnlyEntClientCompileTest] verifies
@@ -55,12 +55,12 @@ class ValidationReadClientCompileTest {
             generatedSources() + validatorSnippet(
                 """
                 val concrete: ReadOnlyEntClient = ctx.client
-                ctx.client.cars.query { }.all(ctx.readViewerContext)
-                ctx.client.cars.query { }.firstOrNull(ctx.readViewerContext)
-                ctx.client.users.findById(ctx.readViewerContext, UUID.randomUUID()).getOrThrow()
-                ctx.client.users.findById(ctx.readViewerContext, UUID.randomUUID()).visibleOrNull()
-                ctx.client.users.indexes.email("a@b.c").find(ctx.readViewerContext)
-                ctx.client.users.indexes.name("n").email("a@b.c").find(ctx.readViewerContext).getOrThrow()
+                ctx.client.cars.query { }.all(ctx.privacyBypassForReads)
+                ctx.client.cars.query { }.firstOrNull(ctx.privacyBypassForReads)
+                ctx.client.users.findById(ctx.privacyBypassForReads, UUID.randomUUID()).getOrThrow()
+                ctx.client.users.findById(ctx.privacyBypassForReads, UUID.randomUUID()).visibleOrNull()
+                ctx.client.users.indexes.email("a@b.c").find(ctx.privacyBypassForReads)
+                ctx.client.users.indexes.name("n").email("a@b.c").find(ctx.privacyBypassForReads).getOrThrow()
                 """.trimIndent(),
             ),
         )

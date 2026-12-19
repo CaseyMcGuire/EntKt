@@ -224,7 +224,7 @@ class CreateResultVariantsIntegrationTest : PostgresTestBase() {
     @Test
     fun `save returns Failed(EntMutationPrivacyDeniedException) when CREATE privacy denies`() {
         val requireAuth = PrivacyRule<TestViewer, ReadOnlyEntClient, ArticleWriteCandidate> { context, _ ->
-            if (context.viewerContext.viewer is TestViewer.Anonymous) PrivacyDecision.Deny("authentication required")
+            if (context.callerViewerContext.viewer is TestViewer.Anonymous) PrivacyDecision.Deny("authentication required")
             else PrivacyDecision.Allow
         }
         val policy = object : EntityPolicy<Article, ArticlePolicyScope> {

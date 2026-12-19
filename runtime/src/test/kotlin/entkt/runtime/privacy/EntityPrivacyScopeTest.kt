@@ -60,7 +60,7 @@ class EntityPrivacyScopeTest {
         val seen = mutableListOf<PrivacyRuleContext<TestViewer, EntRuleClient>>()
         val shared = ContextPrivacyRule<TestViewer, EntRuleClient> { context ->
             seen += context
-            if (context.viewerContext.viewer is TestViewer.Anonymous) {
+            if (context.callerViewerContext.viewer is TestViewer.Anonymous) {
                 PrivacyDecision.Deny("authentication required")
             } else {
                 PrivacyDecision.Allow
@@ -93,7 +93,7 @@ class EntityPrivacyScopeTest {
         val expected = listOf(signedIn, signedIn, anonymous, signedIn, anonymous)
         assertEquals(expected.size, seen.size)
         expected.forEachIndexed { index, context ->
-            assertSame(context.viewerContext, seen[index].viewerContext)
+            assertSame(context.callerViewerContext, seen[index].callerViewerContext)
             assertSame(context.client, seen[index].client)
         }
         assertSame(seen[0], seen[1], "Both items of one LOAD phase share a rule context")

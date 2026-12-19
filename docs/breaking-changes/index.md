@@ -29,6 +29,13 @@ above it.
 
 ## Unreleased
 
+- **Name the read contexts supplied to privacy and validation rules** (`runtime`)
+  Privacy rules receive the operation's original `AsViewer`. Validators
+  receive a `PrivacyBypass` for reads that check data invariants.
+  _Migration:_ rename `PrivacyRuleContext.viewerContext` to
+  `callerViewerContext` and `ValidationRuleContext.readViewerContext` to
+  `privacyBypassForReads` at rule call sites.
+
 - **Replace `MutationRuntime` with `ClientTransactionBinding`** (`runtime`, `codegen`)
   `MutationRuntime` is removed. The generated client no longer implements
   it, and loses `checkMutationExecution()`,

@@ -237,7 +237,7 @@ Example generated helper:
 object CommentPrivacy {
     fun requireCanReadTopic(): PrivacyRule<AppViewer, ReadOnlyEntClient, CommentWriteCandidate> =
         require("viewer can read Comment.topic") { ctx, item ->
-            ctx.client.topics.findById(ctx.viewerContext, item.topicId)
+            ctx.client.topics.findById(ctx.callerViewerContext, item.topicId)
                 .visibleOrNull().getOrThrow() != null
         }
 }
@@ -275,7 +275,7 @@ object OrganizationPrivacy {
             ctx.client.employments.query()
                 .where(Employment.userId eq viewerId)
                 .where(Employment.organizationId eq item.id)
-                .firstOrNull(ctx.viewerContext)
+                .firstOrNull(ctx.callerViewerContext)
                 .visibleOrNull().getOrThrow() != null
         }
 }

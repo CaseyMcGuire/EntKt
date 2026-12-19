@@ -56,12 +56,12 @@ class ReadOnlyEntClientCompileTest {
 
                 val validation = ValidationRule<ReadOnlyEntClient, CarWriteCandidate> { ctx, _ ->
                     val client: ReadOnlyEntClient = clientFrom(ctx)
-                    anyCarExists(client, ctx.readViewerContext)
+                    anyCarExists(client, ctx.privacyBypassForReads)
                     ValidationDecision.Valid
                 }
                 val privacy = PrivacyRule<AppViewer, ReadOnlyEntClient, Car> { ctx, _ ->
                     val client: ReadOnlyEntClient = clientFrom(ctx)
-                    anyCarExists(client, ctx.viewerContext)
+                    anyCarExists(client, ctx.callerViewerContext)
                     PrivacyDecision.Continue
                 }
                 """.trimIndent(),
