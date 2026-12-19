@@ -28,7 +28,7 @@ import kotlin.test.assertSame
 class BatchLifecycleEvaluationTest {
 
     private val viewerContext = PrivacyRuleContext(
-        viewerContext = ViewerContext.AsViewer(TestViewer.User(7)),
+        callerViewerContext = ViewerContext.AsViewer(TestViewer.User(7)),
         client = TestRuleClient("privacy-client"),
     )
     private val validationContext = ValidationRuleContext(client = TestRuleClient("validation-client"))
@@ -103,7 +103,7 @@ class BatchLifecycleEvaluationTest {
         assertSame(input, seen[0])
         assertSame(input, seen[1])
         assertSame(seenContexts[0], seenContexts[1])
-        assertSame(viewerContext.viewerContext, seenContexts[0].viewerContext)
+        assertSame(viewerContext.callerViewerContext, seenContexts[0].callerViewerContext)
         assertSame(viewerContext.client, seenContexts[0].client)
     }
 

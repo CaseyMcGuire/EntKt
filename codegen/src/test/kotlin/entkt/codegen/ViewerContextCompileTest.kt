@@ -37,7 +37,7 @@ class ViewerContextCompileTest {
                 }
 
             fun ruleViewers(context: PrivacyRuleContext<AppViewer, EntRuleClient>): List<AppViewer> =
-                listOf(context.viewer, context.viewerContext.viewer)
+                listOf(context.viewer, context.callerViewerContext.viewer)
 
             // Rules and interceptors that ignore the viewer fit slots typed for a specific viewer.
             val anyViewerRule: PrivacyRule<Any, EntRuleClient, Any?> =

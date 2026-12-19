@@ -78,7 +78,7 @@ class PrivacyEvaluatorTest {
         assertEquals(3, contexts.size)
         contexts.forEach { context ->
             assertSame(contexts.first(), context)
-            assertSame(viewerContext, context.viewerContext)
+            assertSame(viewerContext, context.callerViewerContext)
             assertSame(ruleClient, context.client)
         }
     }
@@ -210,14 +210,14 @@ class PrivacyEvaluatorTest {
         evaluator = evaluator(
             PrivacyOperation.LOAD,
             batchPrivacyRule { context, batch ->
-                if (context.viewerContext === viewerContext) {
+                if (context.callerViewerContext === viewerContext) {
                     outerContext = context
                     val nested = evaluator.evaluate(nestedViewerContext, nestedClient, listOf(nestedRecord, nestedRecord))
                     assertEquals(listOf(nestedRecord, nestedRecord), nested.allowedSubjects())
                     assertEquals(outerRecords, batch)
                     batch.decideEach { PrivacyDecision.Continue }
                 } else {
-                    assertSame(nestedViewerContext, context.viewerContext)
+                    assertSame(nestedViewerContext, context.callerViewerContext)
                     assertSame(nestedClient, context.client)
                     batch.allowAll()
                 }
@@ -254,9 +254,9 @@ class PrivacyEvaluatorTest {
         evaluator.evaluate(secondViewerContext, secondClient, listOf(Record(1)))
 
         assertEquals(2, contexts.size)
-        assertSame(viewerContext, contexts[0].viewerContext)
+        assertSame(viewerContext, contexts[0].callerViewerContext)
         assertSame(ruleClient, contexts[0].client)
-        assertSame(secondViewerContext, contexts[1].viewerContext)
+        assertSame(secondViewerContext, contexts[1].callerViewerContext)
         assertSame(secondClient, contexts[1].client)
     }
 }

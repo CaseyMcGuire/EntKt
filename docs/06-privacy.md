@@ -129,7 +129,7 @@ to the type named by `viewerType`, so generated terminals take
 compile. A `PrivacyBypass` is a `ViewerContext<Nothing>`, which every terminal
 accepts.
 
-Privacy rules never run for a bypass, so `PrivacyRuleContext.viewerContext` is
+Privacy rules never run for a bypass, so `PrivacyRuleContext.callerViewerContext` is
 always an `AsViewer`, and `context.viewer` is its viewer. Hooks and query
 interceptors do run for a bypass. They receive the context as it was supplied
 and branch on the two cases:
@@ -169,10 +169,10 @@ already does, so rule contexts retain their schema-specific read APIs.
 import entkt.runtime.rule.EntRuleClient
 
 class PrivacyRuleContext<out Viewer : Any, out Client : EntRuleClient>(
-    val viewerContext: ViewerContext.AsViewer<Viewer>,
+    val callerViewerContext: ViewerContext.AsViewer<Viewer>,
     val client: Client,
 ) {
-    val viewer: Viewer
+    val viewer: Viewer get() = callerViewerContext.viewer
 }
 
 fun interface PrivacyRule<in Viewer : Any, in Client : EntRuleClient, in Item> :
@@ -641,25 +641,19 @@ returns `MutationResult.Failed(EntMutationPrivacyDeniedException)` with
 ## Operation Contexts
 
 Every privacy rule receives one shared `PrivacyRuleContext` parameter.
-Item-aware and batch rules also receive their item or item batch; context-only
-rules receive just the context. Its `client` is an
-`ReadOnlyEntClient`: a stable read-only client shared with validation rules.
-Rules normally pass the
-**caller's** `context.viewerContext` when querying the graph to decide (ownership
-walks, parent-visibility checks). Every row those reads **materialize** then
-passes that viewer's LOAD privacy. The read client is stable and contextless:
-it does not bind or validate a viewer context, and the context supplied to each
-terminal determines the read's privacy behavior. Nested rule reads that should
-retain the outer operation's viewer explicitly pass `context.viewerContext`,
-preserving that exact instance. Privacy rules are trusted authorization code
-and may deliberately supply another context, including an explicit
-`ViewerContext.privacyBypass_DANGEROUS(reason)`. Writes, transactions, and
-configuration do not exist on the client type, so a rule that tries to write
-through `context.client` does not compile:
+Context-only rules receive that parameter alone. Item-aware and batch rules
+also receive their item or item batch. The context's `client` is the same
+stable `ReadOnlyEntClient` that validation rules use.
+For an ownership or parent-visibility check, pass `context.callerViewerContext`
+to the read. It is the exact `AsViewer` supplied to the outer operation, so
+the referenced entity's LOAD rules run for that caller. A trusted privacy
+rule can explicitly supply a different context, including
+`ViewerContext.privacyBypass_DANGEROUS(reason)`. The rule client exposes
+only read operations.
 
 ```kotlin
 val author = context.client.users
-    .findById(context.viewerContext, item.authorId)
+    .findById(context.callerViewerContext, item.authorId)
     .getOrThrow()
 ```
 
@@ -670,25 +664,20 @@ sharing configuration scopes and runtime execution with full-client queries.
 or inside a transaction.
 See [Query Types](04-queries.md#full-client-and-rule-client-query-types).
 
-Rule reads made with `context.viewerContext` evaluate LOAD privacy like any
-other read: a rule loading a
-row its viewer cannot see gets the denial
-(`findById(context.viewerContext, id)` returns
-`Failed(EntPrivacyDeniedException)`; chaining
-`.visibleOrNull()` collapses that root denial to `Success(null)`),
-never the row. Validation rules receive the same client and normally pass their framework-provided
-`readViewerContext`, which is privacy-bypassing, so invariant checks can
-materialize every row. The client type deliberately carries no privacy
-posture: the `ViewerContext` supplied to each terminal determines that read's
-behavior. Helpers accept `ReadOnlyEntClient` and should also take or document
-the context they expect.
+When a rule calls `findById(context.callerViewerContext, id)` for a row the
+caller cannot see, it gets `Failed(EntPrivacyDeniedException)`. Chaining
+`.visibleOrNull()` converts that root denial to `Success(null)`.
+Validation rules normally pass `context.privacyBypassForReads`
+so they can check invariants even for rows the caller cannot load. A shared
+read helper should accept an explicit `ViewerContext` so each rule can pass
+the context its check requires.
 
 Generated clients do not expose privacy-skipping count, existence, or aggregate
 terminals. Privacy rules that deliberately need storage-wide facts may supply
 `ViewerContext.privacyBypass_DANGEROUS(reason)` to `findById`, `firstOrNull`, or
 `all`, then calculate over the returned entity or collection in Kotlin. The
 bypass is explicit at the operation boundary, and read interceptors still run.
-Use `context.viewerContext` instead when the referenced entity's visibility
+Use `context.callerViewerContext` instead when the referenced entity's visibility
 must participate in the decision.
 
 LOAD privacy applies to returned entities, not related entities used only to
@@ -700,8 +689,8 @@ with `findById` or `firstOrNull` so its LOAD policy runs. See
 
 ## Rule Inputs
 
-Shared `viewerContext` and `client` values live on `PrivacyRuleContext`; generated
-rule inputs contain only values that differ per entity or candidate. Mutation
+`PrivacyRuleContext` holds the shared `callerViewerContext` and `client`.
+Generated rule inputs contain only values that differ per entity or candidate. Mutation
 privacy and validation share the same generated input type for each operation. One
 phase constructs one rule context and passes that exact instance to every
 reached rule. Rules share their input values without per-rule defensive copies;
@@ -1154,7 +1143,7 @@ For each schema with a policy, entkt provides:
 | Public type | Purpose |
 |-------------|---------|
 | `{Entity}WriteCandidate` | Shared writable-field values; direct input for CREATE privacy and validation rules |
-| `PrivacyRuleContext<Viewer, Client>` | Shared supplied `viewerContext` and stable privacy read client |
+| `PrivacyRuleContext<Viewer, Client>` | Shared supplied `callerViewerContext` and stable privacy read client |
 | `ContextPrivacyRule<Viewer, Client>` | Reusable runtime rule that only receives the shared context, with no item type |
 | `{Entity}` | Direct input for scalar LOAD rules and each item in batch LOAD rules |
 | `{Entity}UpdateRuleInput` | Shared per-entity input for UPDATE privacy and validation rules |

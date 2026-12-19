@@ -67,7 +67,7 @@ class ReadRuntimeNameCollisionCompileTest {
                             entities(object : EntityPolicy<Item, ItemPolicyScope> {
                                 override fun configure(scope: ItemPolicyScope) = scope.privacy {
                                     load(PrivacyRule { context, item ->
-                                        check(context.viewerContext === viewer)
+                                        check(context.callerViewerContext === viewer)
                                         calls += "item:" + item.id
                                         PrivacyDecision.Allow
                                     })
@@ -76,7 +76,7 @@ class ReadRuntimeNameCollisionCompileTest {
                             entity(object : EntityPolicy<Record, RecordPolicyScope> {
                                 override fun configure(scope: RecordPolicyScope) = scope.privacy {
                                     load(PrivacyRule { context, record ->
-                                        check(context.viewerContext === viewer)
+                                        check(context.callerViewerContext === viewer)
                                         calls += "record:" + record.id
                                         PrivacyDecision.Deny("record denied")
                                     })
@@ -85,7 +85,7 @@ class ReadRuntimeNameCollisionCompileTest {
                             viewerContext(object : EntityPolicy<Document, DocumentPolicyScope> {
                                 override fun configure(scope: DocumentPolicyScope) = scope.privacy {
                                     load(PrivacyRule { context, document ->
-                                        check(context.viewerContext === viewer)
+                                        check(context.callerViewerContext === viewer)
                                         calls += "document:" + document.id
                                         PrivacyDecision.Allow
                                     })
