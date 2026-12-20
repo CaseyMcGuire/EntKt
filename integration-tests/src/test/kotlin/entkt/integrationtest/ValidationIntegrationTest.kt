@@ -82,7 +82,7 @@ private val CannotDeletePublished = ValidationRule<ReadOnlyEntClient, ArticleDel
 private val AllowAllLoads = PrivacyRule<TestViewer, ReadOnlyEntClient, Article> { _, _ -> PrivacyDecision.Allow }
 private val AllowAllUserLoads = PrivacyRule<TestViewer, ReadOnlyEntClient, User> { _, _ -> PrivacyDecision.Allow }
 private val RequireAuthForCreate = PrivacyRule<TestViewer, ReadOnlyEntClient, ArticleWriteCandidate> { context, _ ->
-    if (context.callerViewerContext.viewer is TestViewer.Anonymous) PrivacyDecision.Deny("authentication required")
+    if (context.viewerContext.viewer is TestViewer.Anonymous) PrivacyDecision.Deny("authentication required")
     else PrivacyDecision.Allow
 }
 

@@ -22,7 +22,7 @@ class PrivacyEvaluationTest {
             }
         }))
 
-        val evaluation = evaluator.evaluate(context.callerViewerContext, context.client, listOf(first, equalButDistinct))
+        val evaluation = evaluator.evaluate(context.viewerContext, context.client, listOf(first, equalButDistinct))
 
         assertEquals(2, evaluation.size)
         assertSame(first, evaluation.allowedSubjects().single())
@@ -37,7 +37,7 @@ class PrivacyEvaluationTest {
         val subject = Subject(1)
         val evaluator = PrivacyEvaluator("Subject", PrivacyOperation.LOAD, listOf(PrivacyRule<TestViewer, TestRuleClient, Subject> { _, _ -> PrivacyDecision.Continue }))
 
-        val evaluation = evaluator.evaluate(context.callerViewerContext, context.client, listOf(subject))
+        val evaluation = evaluator.evaluate(context.viewerContext, context.client, listOf(subject))
 
         val denied = evaluation.firstDeniedOrNull()
         assertIs<PrivacyOutcome.Denied<Subject>>(denied)

@@ -270,7 +270,7 @@ class DeleteManyIntegrationTest : PostgresTestBase() {
             privacy {
                 delete(batchPrivacyRule<TestViewer, ReadOnlyEntClient, UserDeleteRuleInput> { context, batch ->
                     assertEquals(0, driver.probe.deleteManyByIdsCalls)
-                    assertSame(capturedPrivacy, context.callerViewerContext)
+                    assertSame(capturedPrivacy, context.viewerContext)
                     driver.probe.events +=
                         "privacy:${batch.joinToString { it.entity.name }}"
                     batch.decideEach { PrivacyDecision.Allow }

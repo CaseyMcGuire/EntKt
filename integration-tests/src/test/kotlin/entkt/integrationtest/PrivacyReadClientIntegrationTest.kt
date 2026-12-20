@@ -38,7 +38,7 @@ import kotlin.test.assertTrue
 
 /** Users readable by authenticated viewers only (fail-closed otherwise). */
 private val AllowUserLoadsForAuthenticated = PrivacyRule<TestViewer, ReadOnlyEntClient, User> { context, _ ->
-    if (context.callerViewerContext.viewer is TestViewer.User) PrivacyDecision.Allow else PrivacyDecision.Continue
+    if (context.viewerContext.viewer is TestViewer.User) PrivacyDecision.Allow else PrivacyDecision.Continue
 }
 
 private val AllowAllUserCreates = PrivacyRule<TestViewer, ReadOnlyEntClient, UserWriteCandidate> { _, _ ->
@@ -57,13 +57,13 @@ private val AllowAllArticleLoads = PrivacyRule<TestViewer, ReadOnlyEntClient, Ar
  */
 private val AllowIfAuthorReadable = PrivacyRule<TestViewer, ReadOnlyEntClient, Article> { context, item ->
     val client: ReadOnlyEntClient = context.client
-    if (client.users.findById(context.callerViewerContext, item.authorId).getOrThrow() != null) PrivacyDecision.Allow
+    if (client.users.findById(context.viewerContext, item.authorId).getOrThrow() != null) PrivacyDecision.Allow
     else PrivacyDecision.Continue
 }
 
 /** Same invariant on the filtering projection: root denial collapses to null. */
 private val AllowIfAuthorVisiblyReadable = PrivacyRule<TestViewer, ReadOnlyEntClient, Article> { context, item ->
-    if (context.client.users.findById(context.callerViewerContext, item.authorId).visibleOrNull().getOrThrow() != null) {
+    if (context.client.users.findById(context.viewerContext, item.authorId).visibleOrNull().getOrThrow() != null) {
         PrivacyDecision.Allow
     } else {
         PrivacyDecision.Continue
@@ -72,7 +72,7 @@ private val AllowIfAuthorVisiblyReadable = PrivacyRule<TestViewer, ReadOnlyEntCl
 
 /** Create rule that reads the graph — the transaction-scoping probe. */
 private val AuthorRowMustExist = PrivacyRule<TestViewer, ReadOnlyEntClient, ArticleWriteCandidate> { context, item ->
-    if (context.client.users.findById(context.callerViewerContext, item.authorId).getOrThrow() != null) PrivacyDecision.Allow
+    if (context.client.users.findById(context.viewerContext, item.authorId).getOrThrow() != null) PrivacyDecision.Allow
     else PrivacyDecision.Deny("author row not found")
 }
 
@@ -87,9 +87,9 @@ private val AuthorRowMustExist = PrivacyRule<TestViewer, ReadOnlyEntClient, Arti
  * structural and never materialize.)
  */
 private val MembersReachableViaEdgesUnlockArticles = PrivacyRule<TestViewer, ReadOnlyEntClient, Article> { context, _ ->
-    val memberships = context.client.memberships.query { loadUser() }.all(context.callerViewerContext).getOrThrow()
-    val traversedMember = context.client.groups.query { }.queryUsers().firstOrNull(context.callerViewerContext).getOrThrow()
-    val indexedMember = context.client.users.indexes.email("alice@test.com").find(context.callerViewerContext).getOrThrow()
+    val memberships = context.client.memberships.query { loadUser() }.all(context.viewerContext).getOrThrow()
+    val traversedMember = context.client.groups.query { }.queryUsers().firstOrNull(context.viewerContext).getOrThrow()
+    val indexedMember = context.client.users.indexes.email("alice@test.com").find(context.viewerContext).getOrThrow()
     if (memberships.any { it.edges.user.requireLoaded() != null } && traversedMember != null && indexedMember != null) {
         PrivacyDecision.Allow
     } else {
@@ -172,7 +172,7 @@ private val AllowAllMembershipLoads = PrivacyRule<TestViewer, ReadOnlyEntClient,
 private val SecretMemberEmailUnlocksArticles = PrivacyRule<TestViewer, ReadOnlyEntClient, Article> { context, _ ->
     val secretMembership = context.client.memberships.query {
         where(Membership.user.has { where(User.email.eq("alice@test.com")) })
-    }.firstOrNull(context.callerViewerContext).getOrThrow()
+    }.firstOrNull(context.viewerContext).getOrThrow()
     if (secretMembership != null) PrivacyDecision.Allow else PrivacyDecision.Continue
 }
 
@@ -190,7 +190,7 @@ private object SecretMemberGateArticlePolicy : EntityPolicy<Article, ArticlePoli
 
 /**
  * End-to-end semantics of the stable `ReadOnlyEntClient`: rule reads are
- * explicitly viewer-scoped with `context.callerViewerContext` (asserted on
+ * explicitly viewer-scoped with `context.viewerContext` (asserted on
  * both denial projections — the rethrowing `getOrThrow` and the
  * null-collapsing `visibleOrNull`), transaction-scoped, and still pass
  * through read interceptors under the caller's viewer. Rules that need
@@ -452,7 +452,7 @@ class PrivacyReadClientIntegrationTest : PostgresTestBase() {
             c.articles.findById(testViewerContext, article.id).getOrThrow()
         }
 
-        // The interceptor receives the callerViewerContext that the privacy rule passed to its user lookup.
+        // The interceptor receives the viewerContext that the privacy rule passed to its user lookup.
         assertTrue(
             seenContexts.any { it is ViewerContext.AsViewer && it.viewer == TestViewer.User(author.id) },
             "Expected the rule's user read to run through the users interceptor " +
@@ -472,7 +472,7 @@ class PrivacyReadClientIntegrationTest : PostgresTestBase() {
         val seenContexts = ConcurrentLinkedQueue<ViewerContext<TestViewer>>()
         val concurrentRule = PrivacyRule<TestViewer, ReadOnlyEntClient, Article> { context, _ ->
             seenClients.add(context.client)
-            seenContexts.add(context.callerViewerContext)
+            seenContexts.add(context.viewerContext)
             ready.countDown()
             check(release.await(10, TimeUnit.SECONDS)) { "concurrent privacy reads did not overlap" }
             PrivacyDecision.Allow

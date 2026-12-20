@@ -232,12 +232,12 @@ class CreateManyIntegrationTest : PostgresTestBase() {
                 privacy {
                     create(batchPrivacyRule<TestViewer, ReadOnlyEntClient, UserWriteCandidate> { context, batch ->
                         assertEquals(0, recording.callCount("insertMany:users"))
-                        createPrivacy = context.callerViewerContext
+                        createPrivacy = context.viewerContext
                         events += "createPrivacy:${batch.joinToString { it.name }}"
                         batch.decideEach { PrivacyDecision.Allow }
                     })
                     load(batchPrivacyRule<TestViewer, ReadOnlyEntClient, User> { context, batch ->
-                        loadPrivacy = context.callerViewerContext
+                        loadPrivacy = context.viewerContext
                         events += "loadPrivacy:${batch.joinToString { it.name }}"
                         batch.decideEach { PrivacyDecision.Allow }
                     })
@@ -759,7 +759,7 @@ class CreateManyIntegrationTest : PostgresTestBase() {
                     load(batchPrivacyRule<TestViewer, ReadOnlyEntClient, User> { context, batch ->
                         context.client.users.query {
                             where(Predicate.Leaf<User>("missing_column", Op.EQ, 1))
-                        }.firstOrNull(context.callerViewerContext).getOrThrow()
+                        }.firstOrNull(context.viewerContext).getOrThrow()
                         batch.decideEach { PrivacyDecision.Allow }
                     })
                 }
@@ -793,7 +793,7 @@ class CreateManyIntegrationTest : PostgresTestBase() {
                         // aborted, so the owned boundary confirms rollback.
                         val _ = context.client.users.query {
                             where(Predicate.Leaf<User>("missing_column", Op.EQ, 1))
-                        }.firstOrNull(context.callerViewerContext)
+                        }.firstOrNull(context.viewerContext)
                         batch.decideEach { PrivacyDecision.Deny("LOAD dependency unavailable") }
                     })
                 }

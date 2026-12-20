@@ -82,7 +82,7 @@ class ReadInterceptorRound3FixesIntegrationTest : PostgresTestBase() {
                     override fun configure(scope: entkt.integrationtest.ent.UserPolicyScope) = scope.run {
                         privacy {
                             load(entkt.runtime.privacy.PrivacyRule { context, _ ->
-                                loadContexts += context.callerViewerContext
+                                loadContexts += context.viewerContext
                                 entkt.runtime.privacy.PrivacyDecision.Allow
                             })
                         }
@@ -92,7 +92,7 @@ class ReadInterceptorRound3FixesIntegrationTest : PostgresTestBase() {
                     override fun configure(scope: entkt.integrationtest.ent.ArticlePolicyScope) = scope.run {
                         privacy {
                             load(entkt.runtime.privacy.PrivacyRule { context, _ ->
-                                loadContexts += context.callerViewerContext
+                                loadContexts += context.viewerContext
                                 entkt.runtime.privacy.PrivacyDecision.Allow
                             })
                         }

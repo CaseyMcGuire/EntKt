@@ -192,7 +192,7 @@ class UpdateMutationOperationTest {
             loadRules = listOf(
                 batchPrivacyRule<TestViewer, TestRuleClient, Widget> { context, widgets ->
                     events += "load-privacy"
-                    receivedContexts += context.callerViewerContext
+                    receivedContexts += context.viewerContext
                     receivedClients += context.client
                     widgets.decideEach { loadDecision }
                 },
@@ -206,7 +206,7 @@ class UpdateMutationOperationTest {
             updateRules = listOf(
                 batchPrivacyRule<TestViewer, TestRuleClient, State> { context, states ->
                     events += "privacy:${states.single().name}"
-                    receivedContexts += context.callerViewerContext
+                    receivedContexts += context.viewerContext
                     receivedClients += context.client
                     receivedRuleInputs += states.single()
                     states.decideEach { privacyDecision }

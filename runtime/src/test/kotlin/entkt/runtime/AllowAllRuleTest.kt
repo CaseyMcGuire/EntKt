@@ -17,7 +17,7 @@ class AllowAllRuleTest {
     private data class FakeLoadCtx(val id: Int)
     private data class FakeCreateCtx(val name: String)
     private val context = PrivacyRuleContext(
-        callerViewerContext = ViewerContext.AsViewer(TestViewer.Anonymous),
+        viewerContext = ViewerContext.AsViewer(TestViewer.Anonymous),
         client = TestRuleClient("client"),
     )
 

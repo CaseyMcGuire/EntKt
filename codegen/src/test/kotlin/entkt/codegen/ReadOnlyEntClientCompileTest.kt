@@ -61,7 +61,7 @@ class ReadOnlyEntClientCompileTest {
                 }
                 val privacy = PrivacyRule<AppViewer, ReadOnlyEntClient, Car> { ctx, _ ->
                     val client: ReadOnlyEntClient = clientFrom(ctx)
-                    anyCarExists(client, ctx.callerViewerContext)
+                    anyCarExists(client, ctx.viewerContext)
                     PrivacyDecision.Continue
                 }
                 """.trimIndent(),

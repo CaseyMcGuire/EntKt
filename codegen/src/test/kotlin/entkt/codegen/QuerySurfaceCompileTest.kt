@@ -114,7 +114,7 @@ class QuerySurfaceCompileTest {
 
             val privacy = PrivacyRule<AppViewer, ReadOnlyEntClient, Car> { ctx, _ ->
                 val query: UserReadQuery = ctx.client.cars.query().queryUser()
-                query.firstOrNull(ctx.callerViewerContext)
+                query.firstOrNull(ctx.viewerContext)
                 PrivacyDecision.Continue
             }
             val validation = ValidationRule<ReadOnlyEntClient, CarWriteCandidate> { ctx, _ ->

@@ -57,19 +57,19 @@ private val AllowPublished = PrivacyRule<TestViewer, ReadOnlyEntClient, Article>
 }
 
 private val AllowAuthorLoad = PrivacyRule<TestViewer, ReadOnlyEntClient, Article> { context, item ->
-    val viewer = context.callerViewerContext.viewer as? TestViewer.User ?: return@PrivacyRule PrivacyDecision.Continue
+    val viewer = context.viewerContext.viewer as? TestViewer.User ?: return@PrivacyRule PrivacyDecision.Continue
     if (viewer.id == item.authorId) PrivacyDecision.Allow else PrivacyDecision.Continue
 }
 
 private val RequireAuth = PrivacyRule<TestViewer, ReadOnlyEntClient, ArticleWriteCandidate> { context, _ ->
     // Fail-closed: an authenticated viewer must be explicitly allowed, not left
     // to fall through (which would now deny).
-    if (context.callerViewerContext.viewer is TestViewer.Anonymous) PrivacyDecision.Deny("authentication required")
+    if (context.viewerContext.viewer is TestViewer.Anonymous) PrivacyDecision.Deny("authentication required")
     else PrivacyDecision.Allow
 }
 
 private val OwnerCanDelete = PrivacyRule<TestViewer, ReadOnlyEntClient, ArticleDeleteRuleInput> { context, item ->
-    val viewer = context.callerViewerContext.viewer as? TestViewer.User
+    val viewer = context.viewerContext.viewer as? TestViewer.User
         ?: return@PrivacyRule PrivacyDecision.Deny("authentication required")
     if (viewer.id == item.entity.authorId) PrivacyDecision.Allow
     else PrivacyDecision.Deny("only the author can delete")
@@ -95,7 +95,7 @@ object RestrictiveUserPolicy : EntityPolicy<User, UserPolicyScope> {
 
 /** Only the author can update their article. */
 private val OwnerCanUpdate = PrivacyRule<TestViewer, ReadOnlyEntClient, ArticleUpdateRuleInput> { context, item ->
-    val viewer = context.callerViewerContext.viewer as? TestViewer.User
+    val viewer = context.viewerContext.viewer as? TestViewer.User
         ?: return@PrivacyRule PrivacyDecision.Deny("authentication required")
     if (viewer.id == item.before.authorId) PrivacyDecision.Allow
     else PrivacyDecision.Deny("only the author can update")
@@ -124,7 +124,7 @@ object ArticlePolicyWithCreateOnly : EntityPolicy<Article, ArticlePolicyScope> {
 }
 
 private val AllowSelfOnly = PrivacyRule<TestViewer, ReadOnlyEntClient, User> { context, item ->
-    val viewer = context.callerViewerContext.viewer as? TestViewer.User ?: return@PrivacyRule PrivacyDecision.Continue
+    val viewer = context.viewerContext.viewer as? TestViewer.User ?: return@PrivacyRule PrivacyDecision.Continue
     if (viewer.id == item.id) PrivacyDecision.Allow else PrivacyDecision.Continue
 }
 

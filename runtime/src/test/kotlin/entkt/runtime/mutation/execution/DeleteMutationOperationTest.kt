@@ -218,7 +218,7 @@ class DeleteMutationOperationTest {
             deleteRules = listOf(
                 batchPrivacyRule<TestViewer, TestRuleClient, DeleteRuleInput<Widget, Candidate>> { context, batch ->
                     events += "privacy:${batch.joinToString { it.entity.id.toString() }}"
-                    receivedViewerContexts += context.callerViewerContext
+                    receivedViewerContexts += context.viewerContext
                     receivedRuleClients += context.client
                     privacyRuleInputs += batch
                     batch.decideEachIndexed { index, _ ->

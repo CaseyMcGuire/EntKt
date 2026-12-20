@@ -126,7 +126,7 @@ class EntityRepositoryTest {
                 assertEquals("hidden", denial.reason)
                 assertEquals(2, contexts.size)
                 contexts.forEach { context ->
-                    assertSame(viewerContext, context.callerViewerContext)
+                    assertSame(viewerContext, context.viewerContext)
                     assertSame(ruleClient, context.client)
                 }
                 assertEquals(1, fixture.clientResolutions)

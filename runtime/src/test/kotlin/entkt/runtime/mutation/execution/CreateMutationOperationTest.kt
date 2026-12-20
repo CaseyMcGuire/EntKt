@@ -157,14 +157,14 @@ class CreateMutationOperationTest {
                 batchPrivacyRule<TestViewer, TestRuleClient, Widget> { context, batch ->
                     events += "load-privacy"
                     loadFailure?.let { throw it }
-                    receivedViewerContexts += context.callerViewerContext
+                    receivedViewerContexts += context.viewerContext
                     batch.decideEach { loadDecision }
                 },
             ),
             createRules = listOf(
                 batchPrivacyRule<TestViewer, TestRuleClient, Candidate> { context, batch ->
                     events += "create-privacy"
-                    receivedViewerContexts += context.callerViewerContext
+                    receivedViewerContexts += context.viewerContext
                     batch.decideEach { createDecision }
                 },
             ),

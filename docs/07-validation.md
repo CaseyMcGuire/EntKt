@@ -452,7 +452,7 @@ an explicit context to the read.
 
 | Rule | Question | Author lookup |
 | --- | --- | --- |
-| Privacy | Can the caller see the author? | `context.client.users.findById(context.callerViewerContext, authorId)` |
+| Privacy | Can the caller see the author? | `context.client.users.findById(context.viewerContext, authorId)` |
 | Validation | Does the author exist, even if the caller cannot see them? | `context.client.users.findById(context.privacyBypassForReads, authorId)` |
 
 EntKt supplies `privacyBypassForReads` as a `ViewerContext.PrivacyBypass`
