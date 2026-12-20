@@ -89,7 +89,7 @@ class ValidationEvaluatorTest {
 
         for (context in contexts) {
             assertEquals(listOf("invalid"), evaluator.evaluate(context, listOf(Input(1))).single().map(Invalid::message))
-            assertEquals("validation read", context.readViewerContext.reason)
+            assertEquals("validation read", context.privacyBypassForReads.reason)
         }
 
         assertEquals(2, seenContexts.size)

@@ -56,8 +56,8 @@ sealed interface ViewerContext<out Viewer : Any> {
  * and batch rules receive the same item shape. The framework passes the exact
  * same instance to every reached rule in that phase.
  *
- * Privacy rules are never evaluated for a privacy bypass, so [viewerContext]
- * is always the [ViewerContext.AsViewer] the operation was given.
+ * Pass [viewerContext] to reads through [client] to apply the caller's LOAD privacy.
+ * It is the original [ViewerContext.AsViewer] supplied to the operation.
  *
  * `Viewer` is the application's viewer type. Rules read it through [viewer],
  * and generated rule aliases bind it.

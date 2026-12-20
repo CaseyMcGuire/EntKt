@@ -44,7 +44,7 @@ private val CLIENT_TRANSACTION_BINDING = ClassName("entkt.runtime.result", "Clie
  * Privacy and validation rules receive the same stable, contextless client.
  * Every nested terminal takes a `ViewerContext` explicitly: privacy rules
  * normally pass `context.viewerContext`, while validation rules normally pass
- * `context.readViewerContext`. The client type intentionally does not enforce
+ * `context.privacyBypassForReads`. The client type intentionally does not enforce
  * that convention because callers may explicitly choose another context.
  *
  * Each read repo exposes the read surface only — the byId family, the

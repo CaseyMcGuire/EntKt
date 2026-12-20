@@ -240,7 +240,7 @@ class PrivacyReadClientIntegrationTest : PostgresTestBase() {
         // getOrThrow rethrows the users LOAD denial, and the article's
         // root terminal captures it — the Failed names "User", not
         // "Article", proving the inner read was viewer-scoped. A
-        // bypass-scoped read using `readViewerContext` would
+        // bypass-scoped read using `privacyBypassForReads` would
         // have returned the row and allowed the article.
         val failed = assertIs<ReadResult.Failed>(client.articles.findById(anonymousViewerContext, article.id))
         val ex = assertIs<EntPrivacyDeniedException>(failed.exception)
@@ -452,10 +452,7 @@ class PrivacyReadClientIntegrationTest : PostgresTestBase() {
             c.articles.findById(testViewerContext, article.id).getOrThrow()
         }
 
-        // The rule's user read passed through the interceptor chain with
-        // the CALLER's viewer — not a bypass. Validation rules normally pass
-        // their explicit `readViewerContext`; privacy rule reads normally pass
-        // `viewerContext`.
+        // The interceptor receives the viewerContext that the privacy rule passed to its user lookup.
         assertTrue(
             seenContexts.any { it is ViewerContext.AsViewer && it.viewer == TestViewer.User(author.id) },
             "Expected the rule's user read to run through the users interceptor " +

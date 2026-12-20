@@ -171,13 +171,11 @@ encounter order.
 
 `Client` must implement the runtime `EntRuleClient` marker. Generated `ReadOnlyEntClient`
 already does, so rule contexts retain their schema-specific read APIs.
+`ValidationRuleContext<Client>` exposes `client: Client`
+and `privacyBypassForReads: ViewerContext.PrivacyBypass`.
 
 ```kotlin
 import entkt.runtime.rule.EntRuleClient
-
-class ValidationRuleContext<out Client : EntRuleClient>(
-    val client: Client,
-)
 
 fun interface ValidationRule<in Client : EntRuleClient, in Item> :
     BatchValidationRule<Client, Item> {
@@ -447,27 +445,21 @@ data class DeleteRuleInput<Entity, Candidate>(
 )
 ```
 
-Validation rule contexts do **not** include the caller's `ViewerContext`.
-Privacy has already been enforced by the time validators run — validators are
-viewer-agnostic. If a rule cares about who is performing the operation, it
-belongs in privacy, not validation. They instead expose
-`readViewerContext`, initialized by the framework as
-`ViewerContext.privacyBypass_DANGEROUS("validation read")`, solely for
-explicit reads through the shared read-only client.
+EntKt checks mutation privacy before running entity validators. Privacy rules
+receive the caller's viewer context. Validators check data invariants independently
+of the caller. Both rule types use the same `ReadOnlyEntClient`, and each passes
+an explicit context to the read.
 
-The `ReadOnlyEntClient` in `ValidationRuleContext` is read-only and its
-materializing reads bypass LOAD privacy when passed `context.readViewerContext`,
-allowing invariant checks such as uniqueness and referential integrity to
-inspect all relevant rows. Read interceptors still apply, and validation
-performed inside `withTransaction` sees earlier writes from the same transaction.
+| Rule | Question | Author lookup |
+| --- | --- | --- |
+| Privacy | Can the caller see the author? | `context.client.users.findById(context.viewerContext, authorId)` |
+| Validation | Does the author exist, even if the caller cannot see them? | `context.client.users.findById(context.privacyBypassForReads, authorId)` |
 
-`PrivacyRuleContext` exposes `ReadOnlyEntClient` and `viewerContext`
-instead; nested terminals normally pass that caller context explicitly. Both
-rule contexts expose the same stable client type. The context passed to a
-terminal—not the client type—determines LOAD privacy. Generated queries expose
-only entity terminals. Helpers that require bypassed
-materialization should take an explicit `ViewerContext` and callers should pass
-`context.readViewerContext`.
+EntKt supplies `privacyBypassForReads` as a `ViewerContext.PrivacyBypass`
+with the reason `"validation read"`. It bypasses LOAD privacy. Read
+interceptors still run, and a validator inside `withTransaction` sees earlier
+writes from the same transaction. Shared helpers that materialize entities
+should accept an explicit `ViewerContext` so each rule can pass its context.
 See [Privacy → Rule Inputs](06-privacy.md#rule-inputs).
 
 ### WriteCandidate
@@ -567,7 +559,7 @@ leaks through validation errors (e.g. "slug already exists" or "recipient not fo
 ## Validators That Query
 
 Validators can query without being blocked by LOAD privacy by explicitly
-passing `context.readViewerContext`.
+passing `context.privacyBypassForReads`.
 
 **Validators are read-only — by type, not by convention.** The context
 exposes `ReadOnlyEntClient`, whose per-entity repos carry
@@ -600,7 +592,7 @@ class UniqueSlug : ValidationRule<ReadOnlyEntClient, PostWriteCandidate> {
     ): ValidationDecision {
         val existing = context.client.posts.query {
             where(Post.slug eq item.slug)
-        }.firstOrNull(context.readViewerContext).getOrThrow()
+        }.firstOrNull(context.privacyBypassForReads).getOrThrow()
         return if (existing != null) ValidationDecision.Invalid("slug already taken")
         else ValidationDecision.Valid
     }
@@ -612,7 +604,7 @@ class AuthorExists : ValidationRule<ReadOnlyEntClient, PostWriteCandidate> {
         item: PostWriteCandidate,
     ): ValidationDecision {
         val author = context.client.users
-            .findById(context.readViewerContext, item.authorId)
+            .findById(context.privacyBypassForReads, item.authorId)
             .getOrThrow()
         return if (author == null) ValidationDecision.Invalid("author does not exist")
         else ValidationDecision.Valid
@@ -633,7 +625,7 @@ class UniqueEmail : ValidationRule<ReadOnlyEntClient, UserWriteCandidate> {
         item: UserWriteCandidate,
     ): ValidationDecision =
         if (context.client.users.indexes.email(item.email)
-                .find(context.readViewerContext).getOrThrow() != null
+                .find(context.privacyBypassForReads).getOrThrow() != null
         ) {
             ValidationDecision.Invalid("email already taken", field = "email")
         } else {
@@ -765,7 +757,7 @@ class CannotDeleteWithOpenInvoices : ValidationRule<ReadOnlyEntClient, UserDelet
     ): ValidationDecision {
         val openCount = context.client.invoices.query {
             where(Invoice.userId eq item.entity.id and (Invoice.status eq Status.OPEN))
-        }.all(context.readViewerContext).getOrThrow().size
+        }.all(context.privacyBypassForReads).getOrThrow().size
         return if (openCount > 0) {
             ValidationDecision.Invalid("user has $openCount open invoice(s)")
         } else {

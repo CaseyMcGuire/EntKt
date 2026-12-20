@@ -41,7 +41,7 @@ import kotlin.test.assertTrue
 private val UniqueEmailViaQuery = ValidationRule<ReadOnlyEntClient, UserWriteCandidate> { context, item ->
     val client: ReadOnlyEntClient = context.client
     val taken = client.users.query { where(User.email.eq(item.email)) }
-        .firstOrNull(context.readViewerContext)
+        .firstOrNull(context.privacyBypassForReads)
         .getOrThrow() != null
     if (taken) ValidationDecision.Invalid("email already taken", field = "email")
     else ValidationDecision.Valid
@@ -49,7 +49,7 @@ private val UniqueEmailViaQuery = ValidationRule<ReadOnlyEntClient, UserWriteCan
 
 /** Same invariant through the staged index helpers (unique `find()` terminal). */
 private val UniqueEmailViaIndex = ValidationRule<ReadOnlyEntClient, UserWriteCandidate> { context, item ->
-    if (context.client.users.indexes.email(item.email).find(context.readViewerContext).getOrThrow() != null) {
+    if (context.client.users.indexes.email(item.email).find(context.privacyBypassForReads).getOrThrow() != null) {
         ValidationDecision.Invalid("email already taken", field = "email")
     } else {
         ValidationDecision.Valid
@@ -58,7 +58,7 @@ private val UniqueEmailViaIndex = ValidationRule<ReadOnlyEntClient, UserWriteCan
 
 /** Existence check via findById on a *different* entity's repo. */
 private val AuthorMustExist = ValidationRule<ReadOnlyEntClient, ArticleWriteCandidate> { context, item ->
-    if (context.client.users.findById(context.readViewerContext, item.authorId).getOrThrow() == null) {
+    if (context.client.users.findById(context.privacyBypassForReads, item.authorId).getOrThrow() == null) {
         ValidationDecision.Invalid("author does not exist", field = "authorId")
     } else {
         ValidationDecision.Valid
@@ -67,7 +67,7 @@ private val AuthorMustExist = ValidationRule<ReadOnlyEntClient, ArticleWriteCand
 
 /**
  * Invariant check across edges: the `loadAuthor()` eager load and the
- * `queryAuthor()` traversal both run under `context.readViewerContext`,
+ * `queryAuthor()` traversal both run under `context.privacyBypassForReads`,
  * so author rows LOAD privacy hides from the
  * caller are still visible to the invariant check.
  */
@@ -75,9 +75,9 @@ private val AuthorReachableViaEdges = ValidationRule<ReadOnlyEntClient, ArticleW
     val prior = context.client.articles.query {
         where(Article.authorId eq item.authorId)
         loadAuthor()
-    }.all(context.readViewerContext).getOrThrow()
+    }.all(context.privacyBypassForReads).getOrThrow()
     val traversed = context.client.articles.query { where(Article.authorId eq item.authorId) }
-        .queryAuthor().all(context.readViewerContext).getOrThrow()
+        .queryAuthor().all(context.privacyBypassForReads).getOrThrow()
     if (prior.all { it.edges.author.requireLoaded() != null } && (prior.isEmpty() || traversed.isNotEmpty())) {
         ValidationDecision.Valid
     } else {
@@ -141,7 +141,7 @@ private object EdgeCheckedArticlePolicy : EntityPolicy<Article, ArticlePolicySco
 
 /**
  * End-to-end semantics of the stable `ReadOnlyEntClient`, used with
- * `context.readViewerContext` (`PrivacyBypass("validation read")`): validator
+ * `context.privacyBypassForReads` (`PrivacyBypass("validation read")`): validator
  * reads work across the whole
  * read surface — including raw terminals, which skip LOAD privacy under every
  * context — run bypass-scoped for materialized reads, use the
@@ -331,7 +331,7 @@ class ValidationReadClientIntegrationTest : PostgresTestBase() {
         client.users.create { name = "Alice"; email = "alice@test.com" }.save(testViewerContext).getOrThrow()
 
         // The validator's uniqueness query passed through the interceptor
-        // chain with the validator's explicit readViewerContext.
+        // chain with the validator's explicit privacyBypassForReads.
         assertTrue(
             seenContexts.any { it is ViewerContext.PrivacyBypass && it.reason == "validation read" },
             "Expected the validation read to run through the users interceptor " +

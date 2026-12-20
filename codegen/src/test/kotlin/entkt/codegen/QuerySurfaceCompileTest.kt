@@ -119,7 +119,7 @@ class QuerySurfaceCompileTest {
             }
             val validation = ValidationRule<ReadOnlyEntClient, CarWriteCandidate> { ctx, _ ->
                 val query: CarReadQuery = ctx.client.users.indexes.email("a@b.c").query().queryCars()
-                query.all(ctx.readViewerContext)
+                query.all(ctx.privacyBypassForReads)
                 ValidationDecision.Valid
             }
         """.trimIndent()))
