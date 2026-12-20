@@ -12,9 +12,6 @@ import entkt.codegen.kotlinpoet.primaryConstructor
 import entkt.codegen.kotlinpoet.property
 import entkt.codegen.kotlinpoet.typeAlias
 
-private val UPDATE_RULE_INPUT = ClassName("entkt.runtime.mutation", "UpdateRuleInput")
-private val DELETE_RULE_INPUT = ClassName("entkt.runtime.mutation", "DeleteRuleInput")
-
 internal const val RULE_INPUT_KDOC =
     "Rule inputs share their values without per-rule defensive copies.\n" +
         "Treat all properties and nested values as read-only.\n"
@@ -28,6 +25,11 @@ internal const val RULE_INPUT_KDOC =
 internal class LifecycleRuleInputGenerator(
     private val packageName: String,
 ) {
+    companion object {
+        private val UPDATE_RULE_INPUT = ClassName("entkt.runtime.mutation", "UpdateRuleInput")
+        private val DELETE_RULE_INPUT = ClassName("entkt.runtime.mutation", "DeleteRuleInput")
+    }
+
     fun generateFileSpecs(entityName: String): List<FileSpec> {
         val entity = ClassName(packageName, entityName)
         val candidate = ClassName(packageName, "${entityName}WriteCandidate")

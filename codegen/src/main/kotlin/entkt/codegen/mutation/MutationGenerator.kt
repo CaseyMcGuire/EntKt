@@ -21,19 +21,21 @@ import entkt.codegen.metadata.toTypeName
 import entkt.codegen.metadata.viewerContextType
 import entkt.schema.EntSchema
 
-private val FIELD_PATCH = ClassName("entkt.runtime.mutation", "FieldPatch")
-private val BEFORE_SAVE_HOOK_STATE =
-    ClassName("entkt.runtime.mutation", "BeforeSaveHookState")
-private val BEFORE_CREATE_HOOK_STATE =
-    ClassName("entkt.runtime.mutation", "BeforeCreateHookState")
-private val BEFORE_UPDATE_HOOK_STATE =
-    ClassName("entkt.runtime.mutation", "BeforeUpdateHookState")
-
 /** Generates the immutable, schema-typed states transformed by before hooks. */
 internal class MutationGenerator(
     private val packageName: String,
     viewer: ClassName,
 ) {
+    companion object {
+        private val FIELD_PATCH = ClassName("entkt.runtime.mutation", "FieldPatch")
+        private val BEFORE_SAVE_HOOK_STATE =
+            ClassName("entkt.runtime.mutation", "BeforeSaveHookState")
+        private val BEFORE_CREATE_HOOK_STATE =
+            ClassName("entkt.runtime.mutation", "BeforeCreateHookState")
+        private val BEFORE_UPDATE_HOOK_STATE =
+            ClassName("entkt.runtime.mutation", "BeforeUpdateHookState")
+    }
+
     private val viewerContext = viewerContextType(viewer)
     fun generateFileSpecs(schema: EntSchema): List<FileSpec> {
         val entityName = schema.entityName

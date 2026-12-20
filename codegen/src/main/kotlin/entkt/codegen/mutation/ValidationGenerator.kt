@@ -14,8 +14,6 @@ import entkt.codegen.kotlinpoet.primaryConstructor
 import entkt.codegen.metadata.entityValidationConfigType
 import entkt.schema.EntSchema
 
-private val ENTITY_VALIDATION_SCOPE = ClassName("entkt.runtime.validation", "EntityValidationScope")
-
 /**
  * Emits per-entity validation infrastructure:
  *
@@ -29,6 +27,9 @@ private val ENTITY_VALIDATION_SCOPE = ClassName("entkt.runtime.validation", "Ent
 internal class ValidationGenerator(
     private val packageName: String,
 ) {
+    companion object {
+        private val ENTITY_VALIDATION_SCOPE = ClassName("entkt.runtime.validation", "EntityValidationScope")
+    }
 
     fun generateFileSpec(schema: EntSchema): FileSpec {
         val entityName = schema.entityName

@@ -39,19 +39,21 @@ import entkt.schema.EntSchema
 import entkt.schema.Field
 import entkt.schema.FieldType
 
-private val EDGE_REF = ClassName("entkt.query", "EdgeRef")
 private val EDGE_STATE = ClassName("entkt.runtime.query", "EdgeState")
-private val ENT_ENTITY = ClassName("entkt.runtime.entity", "EntEntity")
-private val ENTKT_INTERNAL = ClassName("entkt.query", "EntktInternal")
-private val NOOP_DRIVER = ClassName("entkt.runtime.driver", "NoopDriver")
-private val ANY_NULLABLE = Any::class.asTypeName().copy(nullable = true)
-private val ROW_TYPE = ClassName("kotlin.collections", "Map")
-    .parameterizedBy(STRING, ANY_NULLABLE)
 
 internal class EntityGenerator(
     private val packageName: String,
     private val jsonMapper: String = entkt.runtime.driver.JsonMapperIds.KOTLINX,
 ) {
+    companion object {
+        private val EDGE_REF = ClassName("entkt.query", "EdgeRef")
+        private val ENT_ENTITY = ClassName("entkt.runtime.entity", "EntEntity")
+        private val ENTKT_INTERNAL = ClassName("entkt.query", "EntktInternal")
+        private val NOOP_DRIVER = ClassName("entkt.runtime.driver", "NoopDriver")
+        private val ANY_NULLABLE = Any::class.asTypeName().copy(nullable = true)
+        private val ROW_TYPE = ClassName("kotlin.collections", "Map")
+            .parameterizedBy(STRING, ANY_NULLABLE)
+    }
 
     fun generateFileSpec(schema: EntSchema): FileSpec {
         val entityName = schema.entityName

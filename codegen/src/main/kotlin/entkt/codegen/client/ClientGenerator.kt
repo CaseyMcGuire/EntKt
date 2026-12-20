@@ -35,16 +35,6 @@ import entkt.codegen.metadata.entityPrivacyConfigType
 import entkt.codegen.metadata.entityValidationConfigType
 import entkt.schema.EntSchema
 
-private val DRIVER = ClassName("entkt.runtime.driver", "DatabaseDriver")
-private val ENTKT_DSL = ClassName("entkt.schema", "EntktDsl")
-private val MUTATION_EXECUTOR = ClassName("entkt.runtime.mutation.execution", "MutationExecutor")
-private val ENTITY_POLICY = ClassName("entkt.runtime.privacy", "EntityPolicy")
-private val TRANSACTION_REQUIREMENT = ClassName("entkt.runtime.mutation", "TransactionRequirement")
-private val UPDATE_CONSISTENCY = ClassName("entkt.runtime.mutation", "UpdateConsistency")
-private val RELATIONSHIP_LOCKING = ClassName("entkt.runtime.mutation", "RelationshipLocking")
-private val CLIENT_TRANSACTION_BINDING = ClassName("entkt.runtime.result", "ClientTransactionBinding")
-private val ENT_INTERCEPTORS_CONFIG = ClassName("entkt.runtime.query", "EntInterceptorsConfig")
-
 /**
  * Emits the top-level `EntClient` that wires every per-schema repo together,
  * plus one same-named file for each generated client-support type.
@@ -70,6 +60,17 @@ internal class ClientGenerator(
     private val packageName: String,
     private val viewer: ClassName,
 ) {
+    companion object {
+        private val DRIVER = ClassName("entkt.runtime.driver", "DatabaseDriver")
+        private val ENTKT_DSL = ClassName("entkt.schema", "EntktDsl")
+        private val MUTATION_EXECUTOR = ClassName("entkt.runtime.mutation.execution", "MutationExecutor")
+        private val ENTITY_POLICY = ClassName("entkt.runtime.privacy", "EntityPolicy")
+        private val TRANSACTION_REQUIREMENT = ClassName("entkt.runtime.mutation", "TransactionRequirement")
+        private val UPDATE_CONSISTENCY = ClassName("entkt.runtime.mutation", "UpdateConsistency")
+        private val RELATIONSHIP_LOCKING = ClassName("entkt.runtime.mutation", "RelationshipLocking")
+        private val CLIENT_TRANSACTION_BINDING = ClassName("entkt.runtime.result", "ClientTransactionBinding")
+        private val ENT_INTERCEPTORS_CONFIG = ClassName("entkt.runtime.query", "EntInterceptorsConfig")
+    }
 
     fun generateFileSpecs(schemas: List<EntSchema>): List<FileSpec> {
         // Sort schemas so that FK dependencies are registered before

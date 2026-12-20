@@ -21,25 +21,6 @@ import entkt.schema.Field
 import entkt.schema.FieldType
 import entkt.schema.UpdateDefault
 
-private val FIELD_PATCH = ClassName("entkt.runtime.mutation", "FieldPatch")
-private val FIELD_PATCH_OR_ELSE = MemberName("entkt.runtime.mutation", "orElse")
-private val RELATIONSHIP_LOCK_KEY = ClassName("entkt.runtime.mutation", "RelationshipLockKey")
-private val PREDICATE = ClassName("entkt.query", "Predicate")
-private val OP_CLASS = ClassName("entkt.query", "Op")
-private val UUID_CLASS = ClassName("java.util", "UUID")
-private val UPDATE_MUTATION_REQUEST =
-    ClassName("entkt.runtime.mutation", "UpdateMutationRequest")
-private val PREPARED_UPDATE =
-    ClassName("entkt.runtime.mutation.execution", "PreparedUpdate")
-private val UPDATE_PREPARATION =
-    ClassName("entkt.runtime.mutation.execution", "UpdatePreparation")
-private val UPDATE_PREPARATION_SCOPE =
-    ClassName("entkt.runtime.mutation.execution", "UpdatePreparationScope")
-private val UPDATE_WRITE_TRACKER =
-    ClassName("entkt.runtime.mutation.execution", "UpdateWriteTracker")
-private val UPDATE_RELATIONSHIP_REQUIREMENTS =
-    ClassName("entkt.runtime.mutation.execution", "UpdateRelationshipRequirements")
-
 /** Emits only schema-specific UPDATE adapters; runtime owns lifecycle sequencing. */
 internal class UpdateSaveEmitter(
     private val packageName: String,
@@ -49,6 +30,27 @@ internal class UpdateSaveEmitter(
     private val allEdgeFks: List<EdgeFk>,
     private val helperEligibleEdges: List<HelperEligibleM2M>,
 ) {
+    companion object {
+        private val FIELD_PATCH = ClassName("entkt.runtime.mutation", "FieldPatch")
+        private val FIELD_PATCH_OR_ELSE = MemberName("entkt.runtime.mutation", "orElse")
+        private val RELATIONSHIP_LOCK_KEY = ClassName("entkt.runtime.mutation", "RelationshipLockKey")
+        private val PREDICATE = ClassName("entkt.query", "Predicate")
+        private val OP_CLASS = ClassName("entkt.query", "Op")
+        private val UUID_CLASS = ClassName("java.util", "UUID")
+        private val UPDATE_MUTATION_REQUEST =
+            ClassName("entkt.runtime.mutation", "UpdateMutationRequest")
+        private val PREPARED_UPDATE =
+            ClassName("entkt.runtime.mutation.execution", "PreparedUpdate")
+        private val UPDATE_PREPARATION =
+            ClassName("entkt.runtime.mutation.execution", "UpdatePreparation")
+        private val UPDATE_PREPARATION_SCOPE =
+            ClassName("entkt.runtime.mutation.execution", "UpdatePreparationScope")
+        private val UPDATE_WRITE_TRACKER =
+            ClassName("entkt.runtime.mutation.execution", "UpdateWriteTracker")
+        private val UPDATE_RELATIONSHIP_REQUIREMENTS =
+            ClassName("entkt.runtime.mutation.execution", "UpdateRelationshipRequirements")
+    }
+
     private val entityClass = ClassName(packageName, entityName)
     private val patchClass = ClassName(packageName, "${entityName}UpdatePatch")
     private val draftClass = ClassName(packageName, "${entityName}UpdateDraft")

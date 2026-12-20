@@ -18,17 +18,6 @@ import entkt.schema.FieldType
 import java.sql.Connection
 import java.sql.ResultSet
 
-// Aggregate metric-column type compatibility (mirrors the generated column
-// markers): sum/avg are numeric-only; min/max are over comparable scalars.
-private val NUMERIC_FIELD_TYPES =
-    setOf(FieldType.INT, FieldType.LONG, FieldType.FLOAT, FieldType.DOUBLE)
-private val COMPARABLE_FIELD_TYPES =
-    NUMERIC_FIELD_TYPES + setOf(FieldType.STRING, FieldType.INSTANT, FieldType.DATE)
-// Group keys add the non-comparable scalars (bool/uuid/enum); bytes, pgvector,
-// and JSON are excluded (they have no group-key meaning).
-private val GROUPABLE_FIELD_TYPES =
-    COMPARABLE_FIELD_TYPES + setOf(FieldType.BOOL, FieldType.UUID, FieldType.ENUM)
-
 /**
  * Reject a rendered statement whose FINAL bind-parameter count exceeds
  * PostgreSQL's protocol limit — deterministically, before the statement
@@ -83,6 +72,18 @@ internal class PostgresOperations(
     private val registry: Map<String, EntitySchema>,
     private val codec: PostgresValueCodec,
 ) {
+    companion object {
+        // Aggregate metric-column type compatibility (mirrors the generated column
+        // markers): sum/avg are numeric-only; min/max are over comparable scalars.
+        private val NUMERIC_FIELD_TYPES =
+            setOf(FieldType.INT, FieldType.LONG, FieldType.FLOAT, FieldType.DOUBLE)
+        private val COMPARABLE_FIELD_TYPES =
+            NUMERIC_FIELD_TYPES + setOf(FieldType.STRING, FieldType.INSTANT, FieldType.DATE)
+        // Group keys add the non-comparable scalars (bool/uuid/enum); bytes, pgvector,
+        // and JSON are excluded (they have no group-key meaning).
+        private val GROUPABLE_FIELD_TYPES =
+            COMPARABLE_FIELD_TYPES + setOf(FieldType.BOOL, FieldType.UUID, FieldType.ENUM)
+    }
 
     private fun schemaFor(table: String): EntitySchema =
         registry[table] ?: error("Unregistered table: $table")

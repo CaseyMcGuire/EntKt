@@ -37,22 +37,6 @@ import entkt.codegen.metadata.toTypeName
 import entkt.codegen.query.indexHelperTree
 import entkt.schema.EntSchema
 
-private val DRIVER = ClassName("entkt.runtime.driver", "DatabaseDriver")
-private val ENT_CLIENT_NAME = "EntClient"
-private val BUILD_CREATE_OPERATIONS =
-    MemberName("entkt.runtime.mutation.execution", "buildCreateOperations")
-private val BUILD_UPDATE_OPERATION =
-    MemberName("entkt.runtime.mutation.execution", "buildUpdateOperation")
-private val BUILD_DELETE_MUTATION_OPERATION =
-    MemberName("entkt.runtime.mutation.execution", "buildDeleteMutationOperation")
-private val BUILD_DELETE_MANY_MUTATION_OPERATION =
-    MemberName("entkt.runtime.mutation.execution", "buildDeleteManyMutationOperation")
-private val GENERATED_ID_REPOSITORY = ClassName("entkt.runtime.repository", "GeneratedIdRepository")
-private val EXPLICIT_ID_REPOSITORY = ClassName("entkt.runtime.repository", "ExplicitIdRepository")
-private val TRANSACTION_SCOPE = ClassName("entkt.runtime.result", "TransactionScope")
-private val TRANSACTION_RESULT = ClassName("entkt.runtime.result", "TransactionResult")
-private val PENDING_CREATE_MUTATION = ClassName("entkt.runtime.mutation", "PendingCreateMutation")
-
 /**
  * Wires a schema's objects into its ID-specific runtime repository base.
  * Common entry points, pending-mutation binding, and executor invocation are inherited;
@@ -67,6 +51,23 @@ internal class RepoGenerator(
     private val packageName: String,
     private val viewer: ClassName,
 ) {
+    companion object {
+        private val DRIVER = ClassName("entkt.runtime.driver", "DatabaseDriver")
+        private val ENT_CLIENT_NAME = "EntClient"
+        private val BUILD_CREATE_OPERATIONS =
+            MemberName("entkt.runtime.mutation.execution", "buildCreateOperations")
+        private val BUILD_UPDATE_OPERATION =
+            MemberName("entkt.runtime.mutation.execution", "buildUpdateOperation")
+        private val BUILD_DELETE_MUTATION_OPERATION =
+            MemberName("entkt.runtime.mutation.execution", "buildDeleteMutationOperation")
+        private val BUILD_DELETE_MANY_MUTATION_OPERATION =
+            MemberName("entkt.runtime.mutation.execution", "buildDeleteManyMutationOperation")
+        private val GENERATED_ID_REPOSITORY = ClassName("entkt.runtime.repository", "GeneratedIdRepository")
+        private val EXPLICIT_ID_REPOSITORY = ClassName("entkt.runtime.repository", "ExplicitIdRepository")
+        private val TRANSACTION_SCOPE = ClassName("entkt.runtime.result", "TransactionScope")
+        private val TRANSACTION_RESULT = ClassName("entkt.runtime.result", "TransactionResult")
+        private val PENDING_CREATE_MUTATION = ClassName("entkt.runtime.mutation", "PendingCreateMutation")
+    }
 
     fun generateFileSpec(schema: EntSchema): FileSpec {
         val entityName = schema.entityName

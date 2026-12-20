@@ -37,29 +37,31 @@ import entkt.codegen.kotlinpoet.statement
 import entkt.schema.EntSchema
 import entkt.schema.Field
 
-private val ENTKT_DSL = ClassName("entkt.schema", "EntktDsl")
-private val DRIVER = ClassName("entkt.runtime.driver", "DatabaseDriver")
-private val FIELD_PATCH = ClassName("entkt.runtime.mutation", "FieldPatch")
-private val UPDATE_MUTATION_DRAFT =
-    ClassName("entkt.runtime.mutation", "UpdateMutationDraft")
-private val MUTABLE_LIST = ClassName("kotlin.collections", "MutableList")
-private val ILLEGAL_STATE_EXCEPTION = ClassName("kotlin", "IllegalStateException")
-private val PENDING_EDGE_OPS = ClassName("entkt.runtime.mutation", "PendingEdgeOps")
-private val COMPUTE_EDGE_CHANGES = MemberName("entkt.runtime.mutation", "computeEdgeChanges")
-private val IMMUTABLE_SET_SNAPSHOT =
-    MemberName("entkt.runtime.mutation", "immutableSetSnapshotForInternalUse")
-private val PREDICATE = ClassName("entkt.query", "Predicate")
-private val OP_CLASS = ClassName("entkt.query", "Op")
-private val UPDATE_MUTATION_ADAPTER =
-    ClassName("entkt.runtime.mutation.execution", "UpdateMutationAdapter")
-private val UPDATE_MUTATION_HOOK_STATE_CONVERTER =
-    ClassName("entkt.runtime.mutation.execution", "UpdateMutationHookStateConverter")
-
 
 internal class UpdateGenerator(
     private val packageName: String,
     private val viewer: ClassName,
 ) {
+    companion object {
+        private val ENTKT_DSL = ClassName("entkt.schema", "EntktDsl")
+        private val DRIVER = ClassName("entkt.runtime.driver", "DatabaseDriver")
+        private val FIELD_PATCH = ClassName("entkt.runtime.mutation", "FieldPatch")
+        private val UPDATE_MUTATION_DRAFT =
+            ClassName("entkt.runtime.mutation", "UpdateMutationDraft")
+        private val MUTABLE_LIST = ClassName("kotlin.collections", "MutableList")
+        private val ILLEGAL_STATE_EXCEPTION = ClassName("kotlin", "IllegalStateException")
+        private val PENDING_EDGE_OPS = ClassName("entkt.runtime.mutation", "PendingEdgeOps")
+        private val COMPUTE_EDGE_CHANGES = MemberName("entkt.runtime.mutation", "computeEdgeChanges")
+        private val IMMUTABLE_SET_SNAPSHOT =
+            MemberName("entkt.runtime.mutation", "immutableSetSnapshotForInternalUse")
+        private val PREDICATE = ClassName("entkt.query", "Predicate")
+        private val OP_CLASS = ClassName("entkt.query", "Op")
+        private val UPDATE_MUTATION_ADAPTER =
+            ClassName("entkt.runtime.mutation.execution", "UpdateMutationAdapter")
+        private val UPDATE_MUTATION_HOOK_STATE_CONVERTER =
+            ClassName("entkt.runtime.mutation.execution", "UpdateMutationHookStateConverter")
+    }
+
     private val viewerContext = viewerContextType(viewer)
 
     fun generateFileSpec(schema: EntSchema): FileSpec {

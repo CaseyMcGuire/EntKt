@@ -22,17 +22,19 @@ import entkt.codegen.kotlinpoet.property
 import entkt.codegen.kotlinpoet.statement
 import entkt.schema.EntSchema
 
-private val DRIVER = ClassName("entkt.runtime.driver", "DatabaseDriver")
-private val ENTITY_QUERY_BUILDER = ClassName("entkt.runtime.query", "EntityQueryBuilder")
-private val ENTITY_QUERY = ClassName("entkt.runtime.query", "EntityQuery")
-private val FOR_UPDATE_QUERY = ClassName("entkt.runtime.query", "ForUpdateQuery")
-
 /** Wires typed immutable queries into the shared runtime configuration and execution paths. */
 internal class QueryGenerator(
     private val packageName: String,
     private val viewer: ClassName,
     private val surface: QuerySurface = QuerySurface.Full,
 ) {
+    companion object {
+        private val DRIVER = ClassName("entkt.runtime.driver", "DatabaseDriver")
+        private val ENTITY_QUERY_BUILDER = ClassName("entkt.runtime.query", "EntityQueryBuilder")
+        private val ENTITY_QUERY = ClassName("entkt.runtime.query", "EntityQuery")
+        private val FOR_UPDATE_QUERY = ClassName("entkt.runtime.query", "ForUpdateQuery")
+    }
+
     fun generateFileSpec(schema: EntSchema): FileSpec {
         val entityName = schema.entityName
         val resolved = resolveQuerySchema(packageName, schema, surface)

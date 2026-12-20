@@ -15,11 +15,13 @@ import entkt.codegen.metadata.computeEdgeFks
 import entkt.codegen.metadata.scalarFields
 import entkt.schema.EntSchema
 
-private val DELETE_MUTATION_CONVERTER =
-    ClassName("entkt.runtime.mutation.execution", "DeleteMutationConverter")
-
 /** Map loaded entities to DELETE rule candidates without repository callbacks. */
 internal class DeleteConverterGenerator(private val packageName: String) {
+    companion object {
+        private val DELETE_MUTATION_CONVERTER =
+            ClassName("entkt.runtime.mutation.execution", "DeleteMutationConverter")
+    }
+
     fun generateFileSpec(schema: EntSchema): FileSpec {
         val entityName = schema.entityName
         val className = "${entityName}DeleteConverter"

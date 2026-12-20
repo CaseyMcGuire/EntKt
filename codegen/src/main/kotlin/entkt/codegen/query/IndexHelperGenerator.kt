@@ -37,17 +37,6 @@ import entkt.schema.EntSchema
 import entkt.schema.FieldType
 import entkt.schema.Index
 
-private val DRIVER = ClassName("entkt.runtime.driver", "DatabaseDriver")
-private val PREDICATE = ClassName("entkt.query", "Predicate")
-private val READ_RESULT = ClassName("entkt.runtime.result", "ReadResult")
-private val INDEX_RANGE_BUILDER = ClassName("entkt.query", "IndexRangeBuilder")
-private val LIST = ClassName("kotlin.collections", "List")
-
-// Index stages carry the read-runtime contract, not the full EntClient —
-// otherwise the validation read repos could not expose `indexes` without
-// smuggling a full client into validator-reachable objects.
-private const val ENT_READ_RUNTIME_NAME = "EntReadRuntime"
-
 /**
  * Property names that, if used verbatim as the equality value parameter,
  * would shadow a stage member or force a backtick-escaped soft keyword.
@@ -356,6 +345,19 @@ internal class IndexHelperGenerator(
     viewer: ClassName,
     private val surface: QuerySurface = QuerySurface.Full,
 ) {
+    companion object {
+        private val DRIVER = ClassName("entkt.runtime.driver", "DatabaseDriver")
+        private val PREDICATE = ClassName("entkt.query", "Predicate")
+        private val READ_RESULT = ClassName("entkt.runtime.result", "ReadResult")
+        private val INDEX_RANGE_BUILDER = ClassName("entkt.query", "IndexRangeBuilder")
+        private val LIST = ClassName("kotlin.collections", "List")
+
+        // Index stages carry the read-runtime contract, not the full EntClient —
+        // otherwise the validation read repos could not expose `indexes` without
+        // smuggling a full client into validator-reachable objects.
+        private const val ENT_READ_RUNTIME_NAME = "EntReadRuntime"
+    }
+
     private val viewerContext = viewerContextType(viewer)
     fun generateFileSpec(schema: EntSchema): FileSpec? {
         val entityName = schema.entityName

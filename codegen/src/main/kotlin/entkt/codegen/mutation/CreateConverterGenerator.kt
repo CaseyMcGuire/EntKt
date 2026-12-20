@@ -18,18 +18,20 @@ import entkt.codegen.metadata.scalarFields
 import entkt.codegen.metadata.viewerContextType
 import entkt.schema.EntSchema
 
-private val DRIVER = ClassName("entkt.runtime.driver", "DatabaseDriver")
-private val FIELD_PATCH = ClassName("entkt.runtime.mutation", "FieldPatch")
-private val CREATE_MUTATION_CONVERTER =
-    ClassName("entkt.runtime.mutation.execution", "CreateMutationConverter")
-private val CREATE_MUTATION_HOOK_STATE_CONVERTER =
-    ClassName("entkt.runtime.mutation.execution", "CreateMutationHookStateConverter")
-
 /** Schema-specific conversions only; runtime owns hook folding, lifecycle ordering, and I/O. */
 internal class CreateConverterGenerator(
     private val packageName: String,
     private val viewer: ClassName,
 ) {
+    companion object {
+        private val DRIVER = ClassName("entkt.runtime.driver", "DatabaseDriver")
+        private val FIELD_PATCH = ClassName("entkt.runtime.mutation", "FieldPatch")
+        private val CREATE_MUTATION_CONVERTER =
+            ClassName("entkt.runtime.mutation.execution", "CreateMutationConverter")
+        private val CREATE_MUTATION_HOOK_STATE_CONVERTER =
+            ClassName("entkt.runtime.mutation.execution", "CreateMutationHookStateConverter")
+    }
+
     private val viewerContext = viewerContextType(viewer)
     private val clientScopeClass = ClassName(packageName, "EntClientScope")
 

@@ -31,9 +31,6 @@ import entkt.runtime.query.RegisteredInterceptor
 import java.util.Collections
 import kotlin.reflect.KClass
 
-/** Maximum nested edge-predicate depth before a likely interceptor cycle is rejected. */
-private const val EDGE_PREDICATE_MAX_DEPTH: Int = 32
-
 /**
  * Resolves one entity-query node into the immutable query executed by storage.
  *
@@ -52,6 +49,11 @@ class ReadQueryResolver<Viewer : Any>(
     private val driver: DatabaseDriver,
     private val registeredInterceptors: EntInterceptorsConfig<Viewer>,
 ) {
+    companion object {
+        /** Maximum nested edge-predicate depth before a likely interceptor cycle is rejected. */
+        private const val EDGE_PREDICATE_MAX_DEPTH: Int = 32
+    }
+
     /** Apply traversal and interceptor stages at every node in [query]. */
     fun <Entity : EntEntity<*>> resolve(
         query: EntityQuery<Entity>,

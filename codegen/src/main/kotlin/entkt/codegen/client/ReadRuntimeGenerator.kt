@@ -21,14 +21,6 @@ import entkt.codegen.kotlinpoet.property
 import entkt.codegen.metadata.viewerContextType
 import entkt.schema.EntSchema
 
-private val PRIVACY_EVALUATION = ClassName("entkt.runtime.privacy", "PrivacyEvaluation")
-private val LIST = ClassName("kotlin.collections", "List")
-private val ENTKT_INTERNAL = ClassName("entkt.query", "EntktInternal")
-private val ENT_ENTITY = ClassName("entkt.runtime.entity", "EntEntity")
-private val ENTITY_MAPPING = ClassName("entkt.runtime.entity", "EntityMapping")
-private val READ_QUERY_EXECUTION_HOST =
-    ClassName("entkt.runtime.query.execution", "ReadQueryExecutionHost")
-
 /**
  * Emits the generated read-runtime contract: `EntReadRuntime` plus one
  * `${Entity}ReadSurface` interface per schema.
@@ -54,6 +46,16 @@ internal class ReadRuntimeGenerator(
     private val packageName: String,
     private val viewer: ClassName,
 ) {
+    companion object {
+        private val PRIVACY_EVALUATION = ClassName("entkt.runtime.privacy", "PrivacyEvaluation")
+        private val LIST = ClassName("kotlin.collections", "List")
+        private val ENTKT_INTERNAL = ClassName("entkt.query", "EntktInternal")
+        private val ENT_ENTITY = ClassName("entkt.runtime.entity", "EntEntity")
+        private val ENTITY_MAPPING = ClassName("entkt.runtime.entity", "EntityMapping")
+        private val READ_QUERY_EXECUTION_HOST =
+            ClassName("entkt.runtime.query.execution", "ReadQueryExecutionHost")
+    }
+
     private val viewerContext = viewerContextType(viewer)
 
     fun generateFileSpec(schemas: List<EntSchema>): FileSpec {

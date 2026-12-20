@@ -36,13 +36,6 @@ import entkt.schema.EntSchema
 import entkt.schema.Field
 import entkt.schema.FieldType
 
-private val ENTKT_DSL = ClassName("entkt.schema", "EntktDsl")
-private val UUID_CLASS = ClassName("java.util", "UUID")
-private val CREATE_MUTATION_DRAFT =
-    ClassName("entkt.runtime.mutation", "CreateMutationDraft")
-private val FIELD_PATCH = ClassName("entkt.runtime.mutation", "FieldPatch")
-private val PATCH_OR_ELSE = MemberName("entkt.runtime.mutation", "orElse")
-
 internal val MUTATION_VALIDATION_VIOLATION = ClassName("entkt.runtime.result", "ValidationViolation")
 internal val ENTKT_INTERNAL = ClassName("entkt.query", "EntktInternal")
 internal val PREPARED_CREATE = ClassName("entkt.runtime.mutation", "PreparedCreate")
@@ -57,6 +50,14 @@ internal fun entktInternalFileOptIn(): AnnotationSpec =
 internal class CreateGenerator(
     private val packageName: String,
 ) {
+    companion object {
+        private val ENTKT_DSL = ClassName("entkt.schema", "EntktDsl")
+        private val UUID_CLASS = ClassName("java.util", "UUID")
+        private val CREATE_MUTATION_DRAFT =
+            ClassName("entkt.runtime.mutation", "CreateMutationDraft")
+        private val FIELD_PATCH = ClassName("entkt.runtime.mutation", "FieldPatch")
+        private val PATCH_OR_ELSE = MemberName("entkt.runtime.mutation", "orElse")
+    }
 
     fun generateFileSpec(schema: EntSchema): FileSpec {
         val entityName = schema.entityName

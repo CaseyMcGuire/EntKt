@@ -30,14 +30,6 @@ import entkt.codegen.mutation.entktInternalFileOptIn
 import entkt.schema.EntSchema
 import entkt.schema.Field
 
-private val ENTITY_PRIVACY_SCOPE = ClassName("entkt.runtime.privacy", "EntityPrivacyScope")
-private val FIELD_PATCH = ClassName("entkt.runtime.mutation", "FieldPatch")
-private val WRITE_CANDIDATE = ClassName("entkt.runtime.mutation", "WriteCandidate")
-private val PENDING_EDGE_OPS = ClassName("entkt.runtime.mutation", "PendingEdgeOps")
-private val UPDATE_PENDING_EDGES =
-    ClassName("entkt.runtime.mutation", "UpdatePendingEdges")
-private val EDGE_CHANGES = ClassName("entkt.runtime.mutation", "EdgeChanges")
-
 /**
  * Emits per-entity privacy infrastructure:
  *
@@ -52,6 +44,15 @@ internal class PrivacyGenerator(
     private val packageName: String,
     private val viewer: ClassName,
 ) {
+    companion object {
+        private val ENTITY_PRIVACY_SCOPE = ClassName("entkt.runtime.privacy", "EntityPrivacyScope")
+        private val FIELD_PATCH = ClassName("entkt.runtime.mutation", "FieldPatch")
+        private val WRITE_CANDIDATE = ClassName("entkt.runtime.mutation", "WriteCandidate")
+        private val PENDING_EDGE_OPS = ClassName("entkt.runtime.mutation", "PendingEdgeOps")
+        private val UPDATE_PENDING_EDGES =
+            ClassName("entkt.runtime.mutation", "UpdatePendingEdges")
+        private val EDGE_CHANGES = ClassName("entkt.runtime.mutation", "EdgeChanges")
+    }
 
     fun generateFileSpec(schema: EntSchema): FileSpec {
         val entityName = schema.entityName

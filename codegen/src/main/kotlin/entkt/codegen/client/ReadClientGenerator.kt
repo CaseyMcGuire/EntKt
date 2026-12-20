@@ -27,14 +27,6 @@ import entkt.codegen.query.indexHelperTree
 import entkt.codegen.query.QuerySurface
 import entkt.schema.EntSchema
 
-private val DRIVER = ClassName("entkt.runtime.driver", "DatabaseDriver")
-private val PRIVACY_EVALUATION = ClassName("entkt.runtime.privacy", "PrivacyEvaluation")
-private val LIST = ClassName("kotlin.collections", "List")
-private val ENT_INTERCEPTORS_CONFIG = ClassName("entkt.runtime.query", "EntInterceptorsConfig")
-private val ENTKT_INTERNAL = ClassName("entkt.query", "EntktInternal")
-private val ENT_RULE_CLIENT = ClassName("entkt.runtime.rule", "EntRuleClient")
-private val CLIENT_TRANSACTION_BINDING = ClassName("entkt.runtime.result", "ClientTransactionBinding")
-
 /**
  * Emits the read-only client surface shared validation and privacy rule
  * contexts expose to rule code: the `ReadOnlyEntClient` interface, its
@@ -77,6 +69,13 @@ internal class ReadClientGenerator(
     private val viewer: ClassName,
 ) {
     companion object {
+        private val DRIVER = ClassName("entkt.runtime.driver", "DatabaseDriver")
+        private val PRIVACY_EVALUATION = ClassName("entkt.runtime.privacy", "PrivacyEvaluation")
+        private val LIST = ClassName("kotlin.collections", "List")
+        private val ENT_INTERCEPTORS_CONFIG = ClassName("entkt.runtime.query", "EntInterceptorsConfig")
+        private val ENTKT_INTERNAL = ClassName("entkt.query", "EntktInternal")
+        private val ENT_RULE_CLIENT = ClassName("entkt.runtime.rule", "EntRuleClient")
+        private val CLIENT_TRANSACTION_BINDING = ClassName("entkt.runtime.result", "ClientTransactionBinding")
         private val PREDICATE = ClassName("entkt.query", "Predicate")
         private val OP = ClassName("entkt.query", "Op")
         private val READ_OPERATION = ClassName("entkt.runtime.query", "ReadOperation")

@@ -28,23 +28,6 @@ import entkt.schema.EdgeKind
 import entkt.schema.EntSchema
 import entkt.schema.FieldType
 
-private val EXPLORER_ENTITY = ClassName("entkt.explorer", "EntExplorerEntity")
-private val EXPLORER_COLUMN = ClassName("entkt.explorer", "EntExplorerColumn")
-private val EXPLORER_EDGE = ClassName("entkt.explorer", "EntExplorerEdge")
-private val EXPLORER_ROW = ClassName("entkt.explorer", "EntExplorerRow")
-private val EXPLORER_VALUE = ClassName("entkt.explorer", "EntExplorerValue")
-private val EXPLORER_LIST_REQUEST = ClassName("entkt.explorer", "EntExplorerListRequest")
-private val EXPLORER_LIST_RESULT = ClassName("entkt.explorer", "EntExplorerListResult")
-private val EXPLORER_FILTER = ClassName("entkt.explorer", "EntExplorerFilter")
-private val EXPLORER_FILTERS = ClassName("entkt.explorer", "EntExplorerFilters")
-private val EXPLORER_BAD_REQUEST = ClassName("entkt.explorer", "EntExplorerBadRequestException")
-private val PREDICATE = ClassName("entkt.query", "Predicate")
-private val ORDER_FIELD = ClassName("entkt.query", "OrderField")
-private val ORDER_DIRECTION = ClassName("entkt.query", "OrderDirection")
-private val ENT_PRIVACY_DENIED = ClassName("entkt.runtime.result", "EntPrivacyDeniedException")
-private val LOAD_DENIAL_ORIGIN = ClassName("entkt.runtime.result", "LoadDenialOrigin")
-private val VISIBLE_OR_NULL = com.squareup.kotlinpoet.MemberName("entkt.runtime.result", "visibleOrNull")
-
 /**
  * Emits the opt-in Ent Explorer adapters (`entkt { generateEntExplorer.set(true) }`): one
  * `<Name>ExplorerEntity` object per entity plus `GeneratedEntExplorerRegistry`.
@@ -61,6 +44,25 @@ internal class EntExplorerGenerator(
     private val packageName: String,
     private val viewer: ClassName,
 ) {
+    companion object {
+        private val EXPLORER_ENTITY = ClassName("entkt.explorer", "EntExplorerEntity")
+        private val EXPLORER_COLUMN = ClassName("entkt.explorer", "EntExplorerColumn")
+        private val EXPLORER_EDGE = ClassName("entkt.explorer", "EntExplorerEdge")
+        private val EXPLORER_ROW = ClassName("entkt.explorer", "EntExplorerRow")
+        private val EXPLORER_VALUE = ClassName("entkt.explorer", "EntExplorerValue")
+        private val EXPLORER_LIST_REQUEST = ClassName("entkt.explorer", "EntExplorerListRequest")
+        private val EXPLORER_LIST_RESULT = ClassName("entkt.explorer", "EntExplorerListResult")
+        private val EXPLORER_FILTER = ClassName("entkt.explorer", "EntExplorerFilter")
+        private val EXPLORER_FILTERS = ClassName("entkt.explorer", "EntExplorerFilters")
+        private val EXPLORER_BAD_REQUEST = ClassName("entkt.explorer", "EntExplorerBadRequestException")
+        private val PREDICATE = ClassName("entkt.query", "Predicate")
+        private val ORDER_FIELD = ClassName("entkt.query", "OrderField")
+        private val ORDER_DIRECTION = ClassName("entkt.query", "OrderDirection")
+        private val ENT_PRIVACY_DENIED = ClassName("entkt.runtime.result", "EntPrivacyDeniedException")
+        private val LOAD_DENIAL_ORIGIN = ClassName("entkt.runtime.result", "LoadDenialOrigin")
+        private val VISIBLE_OR_NULL = com.squareup.kotlinpoet.MemberName("entkt.runtime.result", "visibleOrNull")
+    }
+
     private val viewerContext = viewerContextType(viewer)
 
     fun generateFileSpecs(schemas: List<EntSchema>): List<FileSpec> {
