@@ -3,6 +3,7 @@ package entkt.codegen
 import com.squareup.kotlinpoet.TypeSpec
 import entkt.codegen.entity.EntityGenerator
 import entkt.codegen.entity.PrivacyGenerator
+import entkt.codegen.metadata.GeneratedEntitySpec
 import entkt.codegen.metadata.columnMetadataFor
 import entkt.codegen.metadata.resolveEdgeJoin
 import entkt.codegen.mutation.CreateGenerator
@@ -359,11 +360,11 @@ private class LinkPostTag : EntSchema("link_post_tags", clientName = "linkPostTa
 class EdgeCodegenTest {
 
     private fun createResolution(schema: EntSchema): String = CreateGenerator("com.example.ent")
-        .buildResolveFunction(schema)
+        .buildResolveFunction(GeneratedEntitySpec.from(schema))
         .toString()
 
     private fun createRequiredInputViolations(schema: EntSchema): String = CreateGenerator("com.example.ent")
-        .buildRequiredInputViolationsFunction(schema)
+        .buildRequiredInputViolationsFunction(GeneratedEntitySpec.from(schema))
         .toString()
 
     private fun createAllSchemas(): Map<String, EntSchema> {
@@ -407,7 +408,7 @@ class EdgeCodegenTest {
     fun `create draft gets FK property without entity setter for unique edge`() {
         val byName = createAllSchemas()
         val output = CreateGenerator("com.example.ent")
-            .generateFileSpec(byName["Pet"]!!).toString()
+            .generateFileSpec(GeneratedEntitySpec.from(byName["Pet"]!!)).toString()
 
         assert(output.contains("var ownerId: Long?")) {
             "Should have ownerId: Long? property\n$output"
@@ -434,7 +435,7 @@ class EdgeCodegenTest {
     fun `update builder gets FK property without entity setter for unique edge`() {
         val byName = createAllSchemas()
         val output = UpdateGenerator("com.example.ent", TEST_VIEWER)
-            .generateFileSpec(byName["Pet"]!!).toString()
+            .generateFileSpec(GeneratedEntitySpec.from(byName["Pet"]!!)).toString()
 
         assert(output.contains("var ownerId: Long?")) {
             "Should have ownerId: Long? property\n$output"
@@ -448,7 +449,7 @@ class EdgeCodegenTest {
     fun `update builder save lowers edge FK dirty tracking to FieldPatch`() {
         val byName = createAllSchemas()
         val output = UpdateGenerator("com.example.ent", TEST_VIEWER)
-            .generateFileSpec(byName["Pet"]!!).toString()
+            .generateFileSpec(GeneratedEntitySpec.from(byName["Pet"]!!)).toString()
 
         // Optional edge FK: Set(this.ownerId) — Set(null) is an explicit clear.
         assert(
@@ -468,7 +469,7 @@ class EdgeCodegenTest {
     fun `update builder edge FK setter tracks dirty state`() {
         val byName = createAllSchemas()
         val output = UpdateGenerator("com.example.ent", TEST_VIEWER)
-            .generateFileSpec(byName["Pet"]!!).toString()
+            .generateFileSpec(GeneratedEntitySpec.from(byName["Pet"]!!)).toString()
 
         assert(output.contains("dirtyFields.add(\"ownerId\")")) {
             "Setting ownerId should add to dirtyFields\n$output"
@@ -479,7 +480,7 @@ class EdgeCodegenTest {
     fun `create draft required FK getter throws until assigned`() {
         val byName = createAllSchemas()
         val output = CreateGenerator("com.example.ent")
-            .generateFileSpec(byName["RequiredPet"]!!).toString()
+            .generateFileSpec(GeneratedEntitySpec.from(byName["RequiredPet"]!!)).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("var ownerId: Long ")) {
@@ -492,7 +493,7 @@ class EdgeCodegenTest {
     fun `create draft nullable FK getter returns null on unassigned read`() {
         val byName = createAllSchemas()
         val output = CreateGenerator("com.example.ent")
-            .generateFileSpec(byName["Pet"]!!).toString()
+            .generateFileSpec(GeneratedEntitySpec.from(byName["Pet"]!!)).toString()
             .replace("\\s+".toRegex(), " ")
 
         // On create drafts for nullable relationships, reading
@@ -514,19 +515,19 @@ class EdgeCodegenTest {
         }
 
         val createOutput = CreateGenerator("com.example.ent")
-            .generateFileSpec(byName["RequiredPet"]!!).toString()
+            .generateFileSpec(GeneratedEntitySpec.from(byName["RequiredPet"]!!)).toString()
         assert(!createOutput.contains("/**")) {
             "Create builder FK property should not carry framework KDoc\n$createOutput"
         }
 
         val updateOutput = UpdateGenerator("com.example.ent", TEST_VIEWER)
-            .generateFileSpec(byName["RequiredPet"]!!).toString()
+            .generateFileSpec(GeneratedEntitySpec.from(byName["RequiredPet"]!!)).toString()
         assert(!updateOutput.contains("/**")) {
             "Update builder FK property should not carry framework KDoc\n$updateOutput"
         }
 
         val mutationOutput = MutationGenerator("com.example.ent", TEST_VIEWER)
-            .generateFileSpecs(byName["RequiredPet"]!!).toString()
+            .generateFileSpecs(GeneratedEntitySpec.from(byName["RequiredPet"]!!)).toString()
         assert(!mutationOutput.contains("FK to")) {
             "Hook-state FK property should not invent framework KDoc\n$mutationOutput"
         }
@@ -543,17 +544,20 @@ class EdgeCodegenTest {
             "Entity FK property should pick up the backing field's comment as KDoc\n$entityOutput"
         }
 
-        val createOutput = CreateGenerator("com.example.ent").generateFileSpec(child).toString()
+        val createOutput = CreateGenerator("com.example.ent")
+            .generateFileSpec(GeneratedEntitySpec.from(child)).toString()
         assert(createOutput.contains("FK to the owning user")) {
             "Create builder FK property should pick up the backing field's comment as KDoc\n$createOutput"
         }
 
-        val updateOutput = UpdateGenerator("com.example.ent", TEST_VIEWER).generateFileSpec(child).toString()
+        val updateOutput = UpdateGenerator("com.example.ent", TEST_VIEWER)
+            .generateFileSpec(GeneratedEntitySpec.from(child)).toString()
         assert(updateOutput.contains("FK to the owning user")) {
             "Update builder FK property should pick up the backing field's comment as KDoc\n$updateOutput"
         }
 
-        val mutationOutput = MutationGenerator("com.example.ent", TEST_VIEWER).generateFileSpecs(child).toString()
+        val mutationOutput = MutationGenerator("com.example.ent", TEST_VIEWER)
+            .generateFileSpecs(GeneratedEntitySpec.from(child)).toString()
         assert(mutationOutput.contains("FK to the owning user")) {
             "Mutation interface FK property should pick up the backing field's comment as KDoc\n$mutationOutput"
         }
@@ -597,14 +601,14 @@ class EdgeCodegenTest {
         EntSchema.resolveEdges(listOf(parent, child))
 
         val createOutput = CreateGenerator("com.example.ent")
-            .generateFileSpec(child).toString()
+            .generateFileSpec(GeneratedEntitySpec.from(child)).toString()
         // Create still exposes the FK so callers can set it on insert.
         assert(createOutput.contains("var ownerId: Long\n")) {
             "Create should still expose the immutable FK on its draft\n$createOutput"
         }
 
         val updateOutput = UpdateGenerator("com.example.ent", TEST_VIEWER)
-            .generateFileSpec(child).toString()
+            .generateFileSpec(GeneratedEntitySpec.from(child)).toString()
         // Update must not expose the FK at all — no setter, no staging,
         // no patch entry, no values-map line.
         assert(!updateOutput.contains("override var ownerId")) {
@@ -640,7 +644,7 @@ class EdgeCodegenTest {
         }
 
         val stateFiles = MutationGenerator("com.example.ent", TEST_VIEWER)
-            .generateFileSpecs(child).associateBy { it.name }
+            .generateFileSpecs(GeneratedEntitySpec.from(child)).associateBy { it.name }
         assert(stateFiles.getValue("ImmutableFkChildBeforeCreateState").toString().contains("ownerId: FieldPatch"))
         assert(!stateFiles.getValue("ImmutableFkChildBeforeSaveState").toString().contains("ownerId: FieldPatch"))
         assert(!stateFiles.getValue("ImmutableFkChildBeforeUpdateState").toString().contains("ownerId: FieldPatch"))
@@ -654,7 +658,7 @@ class EdgeCodegenTest {
             .replace("\\s+".toRegex(), " ")
 
         val converter = entkt.codegen.mutation.CreateConverterGenerator("com.example.ent", TEST_VIEWER)
-            .generateFileSpec(byName["Pet"]!!).toString()
+            .generateFileSpec(GeneratedEntitySpec.from(byName["Pet"]!!)).toString()
             .replace("\\s+".toRegex(), " ")
         assert(converter.contains("internal class PetCreateConverter"))
         assert(converter.contains("CreateMutationHookStateConverter<AppViewer, PetCreateDraft, Pet, PetBeforeSaveState, PetBeforeCreateState>"))
@@ -687,7 +691,7 @@ class EdgeCodegenTest {
     fun `MutationGenerator emits separate immutable lifecycle state files`() {
         val byName = createAllSchemas()
         val files = MutationGenerator("com.example.ent", TEST_VIEWER)
-            .generateFileSpecs(byName["Pet"]!!)
+            .generateFileSpecs(GeneratedEntitySpec.from(byName["Pet"]!!))
         val output = files.joinToString("\n").replace("\\s+".toRegex(), " ")
 
         assertEquals(
@@ -722,7 +726,7 @@ class EdgeCodegenTest {
         val child = NullableFkWithDefaultChild()
         EntSchema.resolveEdges(listOf(parent, child))
         val draftOutput = CreateGenerator("com.example.ent")
-            .generateFileSpec(child).toString()
+            .generateFileSpec(GeneratedEntitySpec.from(child)).toString()
             .replace("\\s+".toRegex(), " ")
         val output = createResolution(child)
             .replace("\\s+".toRegex(), " ")
@@ -742,7 +746,7 @@ class EdgeCodegenTest {
     fun `create draft applies required-FK semantics to field-backed FKs`() {
         val byName = createAllSchemas()
         val output = CreateGenerator("com.example.ent")
-            .generateFileSpec(byName["TeamMember"]!!).toString()
+            .generateFileSpec(GeneratedEntitySpec.from(byName["TeamMember"]!!)).toString()
 
         // TeamMember has `val teamId = int("team_id"); val team =
         // belongsTo<Team>("team_id").field(teamId)`. A
@@ -756,7 +760,7 @@ class EdgeCodegenTest {
     fun `update builder applies required-FK semantics to field-backed FKs`() {
         val byName = createAllSchemas()
         val output = UpdateGenerator("com.example.ent", TEST_VIEWER)
-            .generateFileSpec(byName["TeamMember"]!!).toString()
+            .generateFileSpec(GeneratedEntitySpec.from(byName["TeamMember"]!!)).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("var teamId: Int ")) {
@@ -793,7 +797,7 @@ class EdgeCodegenTest {
     fun `create draft required FK property is non-null typed`() {
         val byName = createAllSchemas()
         val output = CreateGenerator("com.example.ent")
-            .generateFileSpec(byName["RequiredPet"]!!).toString()
+            .generateFileSpec(GeneratedEntitySpec.from(byName["RequiredPet"]!!)).toString()
 
         assert(output.contains("var ownerId: Long\n")) {
             "Required create-draft FK should reject null assignments\n$output"
@@ -804,7 +808,7 @@ class EdgeCodegenTest {
     fun `update builder required FK property is non-null typed`() {
         val byName = createAllSchemas()
         val output = UpdateGenerator("com.example.ent", TEST_VIEWER)
-            .generateFileSpec(byName["RequiredPet"]!!).toString()
+            .generateFileSpec(GeneratedEntitySpec.from(byName["RequiredPet"]!!)).toString()
 
         assert(output.contains("var ownerId: Long\n")) {
             "Required Update FK property should be non-null typed (Long, not Long?)\n$output"
@@ -818,7 +822,7 @@ class EdgeCodegenTest {
     fun `create draft required FK setter records assignment`() {
         val byName = createAllSchemas()
         val output = CreateGenerator("com.example.ent")
-            .generateFileSpec(byName["RequiredPet"]!!).toString()
+            .generateFileSpec(GeneratedEntitySpec.from(byName["RequiredPet"]!!)).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("assignedFields.mark(RequiredPet.ownerId)")) {
@@ -831,7 +835,7 @@ class EdgeCodegenTest {
     fun `update builder required FK setter rejects null at entry`() {
         val byName = createAllSchemas()
         val output = UpdateGenerator("com.example.ent", TEST_VIEWER)
-            .generateFileSpec(byName["RequiredPet"]!!).toString()
+            .generateFileSpec(GeneratedEntitySpec.from(byName["RequiredPet"]!!)).toString()
             .replace("\\s+".toRegex(), " ")
 
         // Same defensive entry-time check on the update builder so
@@ -845,7 +849,7 @@ class EdgeCodegenTest {
     fun `update builder edge FK getter throws on untouched read`() {
         val byName = createAllSchemas()
         val output = UpdateGenerator("com.example.ent", TEST_VIEWER)
-            .generateFileSpec(byName["Pet"]!!).toString()
+            .generateFileSpec(GeneratedEntitySpec.from(byName["Pet"]!!)).toString()
             .replace("\\s+".toRegex(), " ")
 
         // Reading an untouched edge FK on the update builder must throw

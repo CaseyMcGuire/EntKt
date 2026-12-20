@@ -2,6 +2,7 @@ package entkt.codegen
 
 import entkt.codegen.fixtures.Car
 import entkt.codegen.fixtures.User
+import entkt.codegen.metadata.GeneratedEntitySpec
 import entkt.codegen.mutation.CreateGenerator
 import entkt.codegen.validation.SchemaValidationResult
 import entkt.schema.EntId
@@ -60,7 +61,7 @@ class CreateGeneratorTest {
         val car = Car()
         EntSchema.resolveEdges(listOf(car, User()))
 
-        val output = generator.generateFileSpec(car).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(car)).toString()
 
         assertTrue(output.contains("class CarCreateDraft"), output)
         assertTrue(output.contains("CreateMutationDraft<Car>"), output)
@@ -75,7 +76,7 @@ class CreateGeneratorTest {
         val car = Car()
         EntSchema.resolveEdges(listOf(car, User()))
 
-        val output = generator.generateFileSpec(car).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(car)).toString()
 
         assertTrue(!output.contains("EntClient"), output)
         assertTrue(!output.contains("MutationExecutor"), output)
@@ -161,7 +162,7 @@ class CreateGeneratorTest {
         val session = Session()
         EntSchema.resolveEdges(listOf(session))
 
-        val draft = generator.generateFileSpec(session).toString()
+        val draft = generator.generateFileSpec(GeneratedEntitySpec.from(session)).toString()
         val resolver = resolve(session)
 
         assertTrue(draft.contains("class SessionCreateDraft @EntktInternal constructor("), draft)
@@ -171,11 +172,11 @@ class CreateGeneratorTest {
     }
 
     private fun resolve(schema: EntSchema): String =
-        generator.buildResolveFunction(schema).toString()
+        generator.buildResolveFunction(GeneratedEntitySpec.from(schema)).toString()
 
     private fun requiredInputViolations(schema: EntSchema): String =
-        generator.buildRequiredInputViolationsFunction(schema).toString()
+        generator.buildRequiredInputViolationsFunction(GeneratedEntitySpec.from(schema)).toString()
 
     private fun fieldViolations(schema: EntSchema): String =
-        generator.buildCreateFieldViolationsFunction(schema).toString()
+        generator.buildCreateFieldViolationsFunction(GeneratedEntitySpec.from(schema)).toString()
 }

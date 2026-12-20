@@ -13,13 +13,11 @@ import com.squareup.kotlinpoet.PropertySpec
 import com.squareup.kotlinpoet.STRING
 import com.squareup.kotlinpoet.TypeSpec
 import com.squareup.kotlinpoet.asClassName
-import entkt.codegen.entityName
 import entkt.codegen.metadata.EdgeFk
+import entkt.codegen.metadata.GeneratedEntitySpec
 import entkt.codegen.metadata.HelperEligibleM2M
-import entkt.codegen.metadata.computeEdgeFks
 import entkt.codegen.metadata.helperEligibleM2MEdges
 import entkt.codegen.metadata.resolvedTypeName
-import entkt.codegen.metadata.scalarFields
 import entkt.codegen.metadata.stagingFieldName
 import entkt.codegen.metadata.toTypeName
 import entkt.codegen.metadata.viewerContextType
@@ -34,7 +32,6 @@ import entkt.codegen.kotlinpoet.primaryConstructor
 import entkt.codegen.kotlinpoet.property
 import entkt.codegen.kotlinpoet.setter
 import entkt.codegen.kotlinpoet.statement
-import entkt.schema.EntSchema
 import entkt.schema.Field
 
 
@@ -64,19 +61,19 @@ internal class UpdateGenerator(
 
     private val viewerContext = viewerContextType(viewer)
 
-    fun generateFileSpec(schema: EntSchema): FileSpec {
-        val entityName = schema.entityName
+    fun generateFileSpec(entitySpec: GeneratedEntitySpec): FileSpec {
+        val entityName = entitySpec.entityName
         val className = "${entityName}UpdateDraft"
         // Backing FK columns are emitted via `edgeFks` so they pick up
         // relationship-FK semantics (non-null type, throw-on-untouched,
         // setter null-reject). Don't double-emit them as scalar fields.
-        val allFields = scalarFields(schema)
+        val allFields = entitySpec.scalarFields
         val mutableFields = allFields.filter { !it.immutable }
         // Immutable FKs are create-only — the update draft, the
         // hook-facing view, and the patch must not expose a write path
         // for them. `allEdgeFks` is used only for candidate construction
         // (which carries the unchanged value from the loaded entity).
-        val allEdgeFks = computeEdgeFks(schema)
+        val allEdgeFks = entitySpec.edgeFks
         val edgeFks = allEdgeFks.filter { !it.immutable }
 
         val entityClass = ClassName(packageName, entityName)
@@ -90,7 +87,7 @@ internal class UpdateGenerator(
         // Helper-eligible link-table M2M edges. Each gets a nested mutator
         // class on the update draft. Before-update hook states expose the
         // captured operations through their read-only pendingEdges property.
-        val helperEligibleEdges = helperEligibleM2MEdges(schema)
+        val helperEligibleEdges = helperEligibleM2MEdges(entitySpec.schema)
         val saveFunctions = UpdateSaveEmitter(
             packageName = packageName,
             entityName = entityName,

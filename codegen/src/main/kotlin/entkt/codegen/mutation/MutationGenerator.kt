@@ -6,7 +6,6 @@ import com.squareup.kotlinpoet.KModifier
 import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
 import com.squareup.kotlinpoet.TypeName
 import entkt.codegen.apiName
-import entkt.codegen.entityName
 import entkt.codegen.kotlinpoet.classType
 import entkt.codegen.kotlinpoet.codeBlock
 import entkt.codegen.kotlinpoet.function
@@ -14,12 +13,10 @@ import entkt.codegen.kotlinpoet.kotlinFile
 import entkt.codegen.kotlinpoet.parameter
 import entkt.codegen.kotlinpoet.primaryConstructor
 import entkt.codegen.kotlinpoet.property
-import entkt.codegen.metadata.computeEdgeFks
+import entkt.codegen.metadata.GeneratedEntitySpec
 import entkt.codegen.metadata.resolvedTypeName
-import entkt.codegen.metadata.scalarFields
 import entkt.codegen.metadata.toTypeName
 import entkt.codegen.metadata.viewerContextType
-import entkt.schema.EntSchema
 
 /** Generates the immutable, schema-typed states transformed by before hooks. */
 internal class MutationGenerator(
@@ -37,10 +34,10 @@ internal class MutationGenerator(
     }
 
     private val viewerContext = viewerContextType(viewer)
-    fun generateFileSpecs(schema: EntSchema): List<FileSpec> {
-        val entityName = schema.entityName
-        val fields = scalarFields(schema)
-        val edgeFks = computeEdgeFks(schema)
+    fun generateFileSpecs(entitySpec: GeneratedEntitySpec): List<FileSpec> {
+        val entityName = entitySpec.entityName
+        val fields = entitySpec.scalarFields
+        val edgeFks = entitySpec.edgeFks
         val mutableAssignments = buildList {
             fields.filterNot { it.immutable }.forEach { field ->
                 add(

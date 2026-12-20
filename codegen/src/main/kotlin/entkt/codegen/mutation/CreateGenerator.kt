@@ -13,7 +13,6 @@ import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
 import com.squareup.kotlinpoet.PropertySpec
 import com.squareup.kotlinpoet.asClassName
 import entkt.codegen.columnName
-import entkt.codegen.entityName
 import entkt.codegen.kotlinpoet.annotation
 import entkt.codegen.kotlinpoet.classType
 import entkt.codegen.kotlinpoet.codeBlock
@@ -26,13 +25,10 @@ import entkt.codegen.kotlinpoet.property
 import entkt.codegen.kotlinpoet.setter
 import entkt.codegen.kotlinpoet.statement
 import entkt.codegen.metadata.EdgeFk
-import entkt.codegen.metadata.computeEdgeFks
-import entkt.codegen.metadata.idStrategyName
+import entkt.codegen.metadata.GeneratedEntitySpec
 import entkt.codegen.metadata.resolvedTypeName
-import entkt.codegen.metadata.scalarFields
 import entkt.codegen.metadata.stagingFieldName
 import entkt.codegen.metadata.toTypeName
-import entkt.schema.EntSchema
 import entkt.schema.Field
 import entkt.schema.FieldType
 
@@ -59,18 +55,18 @@ internal class CreateGenerator(
         private val PATCH_OR_ELSE = MemberName("entkt.runtime.mutation", "orElse")
     }
 
-    fun generateFileSpec(schema: EntSchema): FileSpec {
-        val entityName = schema.entityName
+    fun generateFileSpec(entitySpec: GeneratedEntitySpec): FileSpec {
+        val entityName = entitySpec.entityName
         val className = "${entityName}CreateDraft"
         // Backing FK columns are emitted via `edgeFks` so their generated
         // API name and assignment token come from the relationship. Don't
         // double-emit them as scalar fields.
-        val allFields = scalarFields(schema)
-        val edgeFks = computeEdgeFks(schema)
+        val allFields = entitySpec.scalarFields
+        val edgeFks = entitySpec.edgeFks
 
         val entityClass = ClassName(packageName, entityName)
-        val idStrategy = idStrategyName(schema)
-        val idType = schema.id.type.toTypeName()
+        val idStrategy = entitySpec.idStrategyName
+        val idType = entitySpec.schema.id.type.toTypeName()
 
         val assignedFieldsType = ClassName("entkt.runtime.mutation", "AssignedFields")
         val typeSpec = classType(className) {
@@ -176,11 +172,11 @@ internal class CreateGenerator(
         }
 
     /** Describe required inputs in the final before-create hook state. */
-    fun buildRequiredInputViolationsFunction(schema: EntSchema): FunSpec {
-        val entityName = schema.entityName
+    fun buildRequiredInputViolationsFunction(entitySpec: GeneratedEntitySpec): FunSpec {
+        val entityName = entitySpec.entityName
         val stateClass = ClassName(packageName, "${entityName}BeforeCreateState")
-        val allFields = scalarFields(schema)
-        val edgeFks = computeEdgeFks(schema)
+        val allFields = entitySpec.scalarFields
+        val edgeFks = entitySpec.edgeFks
         return function(
             "requiredInputViolations",
             returnType = List::class.asClassName().parameterizedBy(MUTATION_VALIDATION_VIOLATION),
@@ -220,13 +216,13 @@ internal class CreateGenerator(
     }
 
     /** Resolve final hook fields directly; the original draft supplies only an explicit ID. */
-    fun buildResolveFunction(schema: EntSchema): FunSpec {
-        val entityName = schema.entityName
+    fun buildResolveFunction(entitySpec: GeneratedEntitySpec): FunSpec {
+        val entityName = entitySpec.entityName
         val draftClass = ClassName(packageName, "${entityName}CreateDraft")
         val stateClass = ClassName(packageName, "${entityName}BeforeCreateState")
         val candidateClass = ClassName(packageName, "${entityName}WriteCandidate")
-        val allFields = scalarFields(schema)
-        val edgeFks = computeEdgeFks(schema)
+        val allFields = entitySpec.scalarFields
+        val edgeFks = entitySpec.edgeFks
         return function(
             "resolve",
             returnType = PREPARED_CREATE.parameterizedBy(candidateClass),
@@ -234,7 +230,7 @@ internal class CreateGenerator(
             addModifiers(KModifier.OVERRIDE)
             parameter("originalDraft", draftClass)
             parameter("state", stateClass)
-            addCode(buildResolvedCreateStatements(schema, allFields, edgeFks))
+            addCode(buildResolvedCreateStatements(entitySpec))
             val candidateArgs = buildCandidateArgs(allFields, edgeFks)
             addStatement("val candidate = %T(${candidateArgs.joinToString(", ")})", candidateClass)
             addCode(codeBlock {
@@ -247,10 +243,10 @@ internal class CreateGenerator(
     }
 
     /** Check storage shape on the stable resolved candidate; policy rules own field validation. */
-    fun buildCreateFieldViolationsFunction(schema: EntSchema): FunSpec {
-        val entityName = schema.entityName
+    fun buildCreateFieldViolationsFunction(entitySpec: GeneratedEntitySpec): FunSpec {
+        val entityName = entitySpec.entityName
         val candidateClass = ClassName(packageName, "${entityName}WriteCandidate")
-        val allFields = scalarFields(schema)
+        val allFields = entitySpec.scalarFields
         return function(
             "fieldViolations",
             returnType = List::class.asClassName().parameterizedBy(MUTATION_VALIDATION_VIOLATION),
@@ -297,14 +293,12 @@ internal class CreateGenerator(
      * `values` map. Hooks, validation, entity rules, privacy, and I/O are
      * deliberately absent.
      */
-    private fun buildResolvedCreateStatements(
-        schema: EntSchema,
-        allFields: List<Field>,
-        edgeFks: List<EdgeFk>,
-    ): CodeBlock {
+    private fun buildResolvedCreateStatements(entitySpec: GeneratedEntitySpec): CodeBlock {
         val builder = CodeBlock.builder()
-        val entityName = schema.entityName
-        val idStrategy = idStrategyName(schema)
+        val entityName = entitySpec.entityName
+        val allFields = entitySpec.scalarFields
+        val edgeFks = entitySpec.edgeFks
+        val idStrategy = entitySpec.idStrategyName
         val preparedValueNames = preparedCreateValueNames(allFields, edgeFks)
 
         // ---- Bind each property to a local. ----

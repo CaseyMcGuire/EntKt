@@ -6,13 +6,12 @@ import com.squareup.kotlinpoet.KModifier
 import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
 import com.squareup.kotlinpoet.TypeName
 import com.squareup.kotlinpoet.TypeSpec
-import entkt.codegen.entityName
 import entkt.codegen.kotlinpoet.classType
 import entkt.codegen.kotlinpoet.kotlinFile
 import entkt.codegen.kotlinpoet.parameter
 import entkt.codegen.kotlinpoet.primaryConstructor
+import entkt.codegen.metadata.GeneratedEntitySpec
 import entkt.codegen.metadata.entityValidationConfigType
-import entkt.schema.EntSchema
 
 /**
  * Emits per-entity validation infrastructure:
@@ -31,8 +30,8 @@ internal class ValidationGenerator(
         private val ENTITY_VALIDATION_SCOPE = ClassName("entkt.runtime.validation", "EntityValidationScope")
     }
 
-    fun generateFileSpec(schema: EntSchema): FileSpec {
-        val entityName = schema.entityName
+    fun generateFileSpec(entitySpec: GeneratedEntitySpec): FileSpec {
+        val entityName = entitySpec.entityName
         // The shared ValidationRuleContext exposes the stable read-only client,
         // not the full EntClient — validator writes are compile errors,
         // not a documentation convention. Generated evaluators reuse the

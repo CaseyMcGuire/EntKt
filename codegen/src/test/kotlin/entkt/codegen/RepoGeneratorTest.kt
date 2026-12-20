@@ -3,6 +3,7 @@ package entkt.codegen
 import entkt.codegen.client.RepoGenerator
 import entkt.codegen.fixtures.Car
 import entkt.codegen.fixtures.User
+import entkt.codegen.metadata.GeneratedEntitySpec
 import entkt.schema.EntSchema
 import kotlin.test.Test
 
@@ -249,7 +250,7 @@ class RepoGeneratorTest {
         assert(operation.contains("buildUpdateOperation( entity = UserDescriptor, privacy = configuredPrivacy, validation = configuredValidation,"))
         val preparedUpdate = "PreparedUpdate( state = UserUpdateRuleInput( before = before, requestedPatch = requestedPatch, effectivePatch = effectivePatch, candidate = candidate, edgeChanges = edgeChanges, ), values = values, isNoOp = false, )"
         val adapter = entkt.codegen.mutation.UpdateGenerator("com.example.ent", TEST_VIEWER)
-            .generateFileSpec(user).toString().replace("\\s+".toRegex(), " ")
+            .generateFileSpec(GeneratedEntitySpec.from(user)).toString().replace("\\s+".toRegex(), " ")
         assert(adapter.contains(preparedUpdate)) {
             "The adapter should prepare only the rule input, built from all prepared values, and the owner values\n$adapter"
         }
@@ -609,7 +610,7 @@ class RepoGeneratorTest {
         assert(Regex("buildDeleteMutationOperation\\(").findAll(output).count() == 1)
         assert(!output.contains("ruleInput ="))
         val converter = entkt.codegen.mutation.DeleteConverterGenerator("com.example.ent")
-            .generateFileSpec(car).toString().replace("\\s+".toRegex(), " ")
+            .generateFileSpec(GeneratedEntitySpec.from(car)).toString().replace("\\s+".toRegex(), " ")
         assert(!converter.contains("RuleInput")) {
             "The delete converter should only build candidates; runtime pairs them with the entity\n$converter"
         }

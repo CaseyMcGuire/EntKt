@@ -4,6 +4,7 @@ package entkt.codegen
 
 import com.tschuchort.compiletesting.KotlinCompilation
 import com.tschuchort.compiletesting.SourceFile
+import entkt.codegen.metadata.GeneratedEntitySpec
 import entkt.codegen.mutation.MutationGenerator
 import entkt.schema.EntId
 import entkt.schema.EntSchema
@@ -29,7 +30,7 @@ class HookStateCopyCompileTest {
         val schemas = listOf(Owner(), record)
         EntSchema.resolveEdges(schemas)
         val generated = MutationGenerator("com.example.ent", TEST_VIEWER)
-            .generateFileSpecs(record)
+            .generateFileSpecs(GeneratedEntitySpec.from(record))
             .toCompileTestSources()
         val probe = SourceFile.kotlin(
             "HookStateCopyProbe.kt",

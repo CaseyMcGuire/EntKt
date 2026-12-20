@@ -11,6 +11,7 @@ import entkt.codegen.client.RepoGenerator
 import entkt.codegen.entity.EntityGenerator
 import entkt.codegen.entity.PrivacyGenerator
 import entkt.codegen.entity.EntExplorerGenerator
+import entkt.codegen.metadata.GeneratedEntitySpec
 import entkt.codegen.mutation.CreateGenerator
 import entkt.codegen.mutation.CreateConverterGenerator
 import entkt.codegen.mutation.DeleteConverterGenerator
@@ -78,7 +79,8 @@ class EntGenerator(
 
     fun generateFileSpecs(schemas: List<EntSchema>): List<FileSpec> {
         SchemaValidator.validateOrThrow(schemas)
-        val entityFileSpecs = schemas.flatMap { schema -> generateEntityFileSpecs(schema) }
+        val entitySpecs = schemas.map { schema -> GeneratedEntitySpec.from(schema) }
+        val entityFileSpecs = entitySpecs.flatMap { entitySpec -> generateEntityFileSpecs(entitySpec) }
         val fileSpecs = entityFileSpecs + generateClientFileSpecs(schemas) + generateExplorerFileSpecs(schemas)
 
         // A schema name can collide with a name generated for another schema, which only the
@@ -88,14 +90,16 @@ class EntGenerator(
         return fileSpecs
     }
 
-    private fun generateEntityFileSpecs(schema: EntSchema): List<FileSpec> {
+    private fun generateEntityFileSpecs(entitySpec: GeneratedEntitySpec): List<FileSpec> {
+        val schema = entitySpec.schema
+
         return buildList {
             add(entityGenerator.generateFileSpec(schema))
-            addAll(mutationGenerator.generateFileSpecs(schema))
-            add(createGenerator.generateFileSpec(schema))
-            add(createConverterGenerator.generateFileSpec(schema))
-            add(deleteConverterGenerator.generateFileSpec(schema))
-            add(updateGenerator.generateFileSpec(schema))
+            addAll(mutationGenerator.generateFileSpecs(entitySpec))
+            add(createGenerator.generateFileSpec(entitySpec))
+            add(createConverterGenerator.generateFileSpec(entitySpec))
+            add(deleteConverterGenerator.generateFileSpec(entitySpec))
+            add(updateGenerator.generateFileSpec(entitySpec))
             addAll(entityDescriptorGenerator.generateFileSpecs(schema))
             add(queryGenerator.generateFileSpec(schema))
             add(readQueryGenerator.generateFileSpec(schema))
@@ -105,8 +109,8 @@ class EntGenerator(
             indexHelperGenerator.generateFileSpec(schema)?.let { add(it) }
             readIndexHelperGenerator.generateFileSpec(schema)?.let { add(it) }
             add(privacyGenerator.generateFileSpec(schema))
-            add(validationGenerator.generateFileSpec(schema))
-            addAll(lifecycleRuleInputGenerator.generateFileSpecs(schema.entityName))
+            add(validationGenerator.generateFileSpec(entitySpec))
+            addAll(lifecycleRuleInputGenerator.generateFileSpecs(entitySpec.entityName))
         }
     }
 

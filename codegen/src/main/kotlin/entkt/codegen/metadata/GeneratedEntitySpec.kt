@@ -1,0 +1,34 @@
+package entkt.codegen.metadata
+
+import entkt.codegen.entityName
+import entkt.schema.EntSchema
+import entkt.schema.Field
+
+/**
+ * One entity of the generated API, worked out once from its schema. Generators read these values
+ * instead of each deriving them from the schema.
+ */
+internal class GeneratedEntitySpec private constructor(
+    /** The schema the entity was declared with, for what this spec does not hold yet. */
+    val schema: EntSchema,
+    /** The name of the generated entity class, and the prefix of its other generated types. */
+    val entityName: String,
+    /** The fields that are not the backing column of a `belongsTo` edge. */
+    val scalarFields: List<Field>,
+    /** One foreign key for each `belongsTo` edge. */
+    val edgeFks: List<EdgeFk>,
+    /** The name of the runtime `IdStrategy` value for the entity's id. */
+    val idStrategyName: String,
+) {
+    companion object {
+        /** Builds the spec of a schema that has passed validation. */
+        fun from(schema: EntSchema): GeneratedEntitySpec =
+            GeneratedEntitySpec(
+                schema = schema,
+                entityName = schema.entityName,
+                scalarFields = scalarFields(schema),
+                edgeFks = computeEdgeFks(schema),
+                idStrategyName = idStrategyName(schema),
+            )
+    }
+}

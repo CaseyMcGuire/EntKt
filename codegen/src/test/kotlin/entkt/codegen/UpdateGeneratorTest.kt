@@ -5,6 +5,7 @@ import entkt.codegen.fixtures.Ticket
 import entkt.codegen.fixtures.User
 import entkt.codegen.mutation.UpdateGenerator
 import entkt.codegen.client.RepoGenerator
+import entkt.codegen.metadata.GeneratedEntitySpec
 import entkt.schema.EntId
 import entkt.schema.EntSchema
 import kotlin.test.Test
@@ -31,7 +32,7 @@ class UpdateGeneratorTest {
     fun `long owner value assignment never wraps before equals`() {
         val schema = LongUpdateAssignmentEntity()
         EntSchema.resolveEdges(listOf(schema))
-        val output = generator.generateFileSpec(schema).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(schema)).toString()
 
         assert(
             output.contains(
@@ -46,7 +47,7 @@ class UpdateGeneratorTest {
     fun `generates update draft with mutable properties for mutable fields`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
-        val output = generator.generateFileSpec(user).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(user)).toString()
 
         assert(output.contains("class UserUpdateDraft")) { "Should generate UserUpdateDraft class\n$output" }
         assert(output.contains("var name: String\n")) { "Should have name var\n$output" }
@@ -57,7 +58,7 @@ class UpdateGeneratorTest {
     fun `prepared update state is the rule input`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
-        val output = generator.generateFileSpec(user).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(user)).toString()
 
         assert(output.contains("UpdatePreparation<UserUpdateRuleInput>")) {
             "Preparation should produce the rule input as its state\n$output"
@@ -71,7 +72,7 @@ class UpdateGeneratorTest {
     fun `update draft is annotated as DSL scope`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
-        val output = generator.generateFileSpec(user).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(user)).toString()
 
         assert(output.contains("@EntktDsl")) { "Should be annotated @EntktDsl\n$output" }
     }
@@ -80,7 +81,7 @@ class UpdateGeneratorTest {
     fun `excludes immutable fields from mutable properties`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
-        val output = generator.generateFileSpec(user).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(user)).toString()
 
         assert(!output.contains("var createdAt")) { "Should not have mutable createdAt\n$output" }
     }
@@ -89,7 +90,7 @@ class UpdateGeneratorTest {
     fun `save preserves immutable fields from entity`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
-        val output = generator.generateFileSpec(user).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(user)).toString()
 
         assert(output.contains("createdAt = before.createdAt")) { "Should preserve immutable createdAt\n$output" }
     }
@@ -98,7 +99,7 @@ class UpdateGeneratorTest {
     fun `save lowers dirty tracking to FieldPatch entries`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
-        val output = generator.generateFileSpec(user).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(user)).toString()
             .replace("\\s+".toRegex(), " ")
 
         // Required assignments retain their non-null value in hook state.
@@ -125,7 +126,7 @@ class UpdateGeneratorTest {
     fun `required assignments flow directly into the canonical typed patch`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
-        val output = generator.generateFileSpec(user).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(user)).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(
@@ -150,7 +151,7 @@ class UpdateGeneratorTest {
     fun `generated beforeUpdate values retain typed assignments without nullable conversion`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
-        val output = generator.generateFileSpec(user).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(user)).toString()
             .replace("\\s+".toRegex(), " ")
 
         val repo = RepoGenerator("com.example.ent", TEST_VIEWER).generateFileSpec(user).toString()
@@ -172,7 +173,7 @@ class UpdateGeneratorTest {
     fun `update draft has dirtyFields set`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
-        val output = generator.generateFileSpec(user).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(user)).toString()
 
         assert(output.contains("dirtyFields: MutableSet<String> = mutableSetOf()")) {
             "Should have dirtyFields set\n$output"
@@ -183,7 +184,7 @@ class UpdateGeneratorTest {
     fun `mutable property getter throws on untouched read`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
-        val output = generator.generateFileSpec(user).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(user)).toString()
             .replace("\\s+".toRegex(), " ")
 
         // Reading an untouched update property must throw —
@@ -210,7 +211,7 @@ class UpdateGeneratorTest {
     fun `mutable property setter tracks dirty state`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
-        val output = generator.generateFileSpec(user).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(user)).toString()
 
         assert(output.contains("dirtyFields.add(\"name\")")) {
             "Setting name should add to dirtyFields\n$output"
@@ -221,7 +222,7 @@ class UpdateGeneratorTest {
     fun `draft and stable adapter retain no mutation request`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
-        val output = generator.generateFileSpec(user).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(user)).toString()
 
         assert(output.contains("class UserUpdateDraft @EntktInternal constructor()")) {
             "The draft should contain only configurable update state\n$output"
@@ -240,7 +241,7 @@ class UpdateGeneratorTest {
     fun `prepared update has one empty field-assignment branch`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
-        val output = generator.generateFileSpec(user).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(user)).toString()
             .replace("\\s+".toRegex(), " ")
 
         val emptyCount = Regex(Regex.escape("if (!hasFieldAssignments)")).findAll(output).count()
@@ -253,7 +254,7 @@ class UpdateGeneratorTest {
     fun `beforeUpdate hooks receive immutable state converted from beforeSave state`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
-        val output = generator.generateFileSpec(user).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(user)).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("override fun toBeforeSaveState(draft: UserUpdateDraft): UserBeforeSaveState = draft._buildBeforeSaveState()"))
@@ -268,7 +269,7 @@ class UpdateGeneratorTest {
     fun `unset is absent from the mutable draft and represented by immutable hook state`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
-        val output = generator.generateFileSpec(user).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(user)).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(!output.contains("fun unsetName()") && !output.contains("_unsetFieldForInternalUse"))
@@ -279,7 +280,7 @@ class UpdateGeneratorTest {
     fun `update draft implements only its runtime draft contract`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
-        val output = generator.generateFileSpec(user).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(user)).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(
@@ -295,7 +296,7 @@ class UpdateGeneratorTest {
     fun `hook-cleared empty patch prepares a no-op state for runtime rule evaluation`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
-        val output = generator.generateFileSpec(user).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(user)).toString()
             .replace("\\s+".toRegex(), " ")
 
         val emptyCheck = output.indexOf(
@@ -330,7 +331,7 @@ class UpdateGeneratorTest {
         // assignment already exists.)
         val schema = UpdateDefaultEntity()
         EntSchema.resolveEdges(listOf(schema))
-        val output = generator.generateFileSpec(schema).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(schema)).toString()
             .replace("\\s+".toRegex(), " ")
 
         // The hook-cleared branch must run BEFORE buildEffectivePatchConstructionStatement
@@ -366,8 +367,8 @@ class UpdateGeneratorTest {
         // Cover both scalar-only and relationship-capable adapters. Junction
         // reads and writes are schema-specific; owner access and policy are not.
         for (file in listOf(
-            generator.generateFileSpec(user),
-            generator.generateFileSpec(post),
+            generator.generateFileSpec(GeneratedEntitySpec.from(user)),
+            generator.generateFileSpec(GeneratedEntitySpec.from(post)),
         )) {
             val output = file.toString()
             for (runtimeOwned in listOf(
@@ -397,7 +398,7 @@ class UpdateGeneratorTest {
     fun `update draft emits no legacy save terminals`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
-        val output = generator.generateFileSpec(user).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(user)).toString()
             .replace("\\s+".toRegex(), " ")
 
         // Throwing and nullable projections belong to result types.
@@ -410,7 +411,7 @@ class UpdateGeneratorTest {
     fun `implements the update draft contract without a mutable hook interface`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
-        val output = generator.generateFileSpec(user).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(user)).toString()
 
         assert(output.contains("UpdateMutationDraft<User>"))
         assert(!output.contains("UserMutation"))
@@ -420,7 +421,7 @@ class UpdateGeneratorTest {
     fun `loaded entity remains an explicit method input`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
-        val output = generator.generateFileSpec(user).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(user)).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(!output.contains("lateinit var entity") &&
@@ -433,7 +434,7 @@ class UpdateGeneratorTest {
     fun `adapter takes only the driver and hook client scope`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
-        val output = generator.generateFileSpec(user).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(user)).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("internal class UserUpdateAdapter( private val driver: DatabaseDriver, private val client: EntClientScope, )")) {
@@ -449,7 +450,7 @@ class UpdateGeneratorTest {
     fun `draft stays client-free and adapter does not retain the full client`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
-        val output = generator.generateFileSpec(user).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(user)).toString()
 
         val draft = output.substringAfter("class UserUpdateDraft").substringBefore("internal class UserUpdateAdapter")
         assert(!draft.contains("EntClientScope") && !draft.contains("client:")) {
@@ -464,7 +465,7 @@ class UpdateGeneratorTest {
     fun `save uses typed hook state without emitting policy field rules`() {
         val schema = ValidatedEntity()
         EntSchema.resolveEdges(listOf(schema))
-        val output = generator.generateFileSpec(schema).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(schema)).toString()
 
         assert(output.contains("buildRequestedPatch(hookState)")) { output }
         assert(!output.contains("name_v") && !output.contains("nickname_v")) { output }
@@ -475,7 +476,7 @@ class UpdateGeneratorTest {
     fun `typed enum property uses the Kotlin enum type`() {
         val ticket = Ticket()
         EntSchema.resolveEdges(listOf(ticket))
-        val output = generator.generateFileSpec(ticket).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(ticket)).toString()
 
         assert(output.contains("var priority: Priority\n")) {
             "Should use the Kotlin enum type on the update property\n$output"
@@ -486,7 +487,7 @@ class UpdateGeneratorTest {
     fun `typed enum save converts to name for the row map`() {
         val ticket = Ticket()
         EntSchema.resolveEdges(listOf(ticket))
-        val output = generator.generateFileSpec(ticket).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(ticket)).toString()
 
         // Effective patch entries are unwrapped through `as? FieldPatch.Set`;
         // for enums, the value is converted to its name when added to the
@@ -507,7 +508,7 @@ class UpdateGeneratorTest {
     fun `effective patch is prepared before the driver write set`() {
         val schema = ValidatedEntity()
         EntSchema.resolveEdges(listOf(schema))
-        val output = generator.generateFileSpec(schema).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(schema)).toString()
 
         val patchPos = output.indexOf("val effectivePatch")
         val rowMapPos = output.indexOf("val values = mutableMapOf<String, Any?>")
@@ -523,7 +524,7 @@ class UpdateGeneratorTest {
     fun `updateDefault time field is applied to the effective patch when unset`() {
         val schema = UpdateDefaultEntity()
         EntSchema.resolveEdges(listOf(schema))
-        val output = generator.generateFileSpec(schema).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(schema)).toString()
             .replace("\\s+".toRegex(), " ")
 
         // The effective patch fills in Instant.now() when the requested
@@ -542,7 +543,7 @@ class UpdateGeneratorTest {
     fun `fields without updateDefault pass requested patch entry through untouched`() {
         val schema = UpdateDefaultEntity()
         EntSchema.resolveEdges(listOf(schema))
-        val output = generator.generateFileSpec(schema).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(schema)).toString()
 
         // For fields with no updateDefault, the effective patch entry is
         // exactly the requested patch entry.
@@ -560,7 +561,7 @@ class UpdateGeneratorTest {
     @Test
     fun `update draft for schema with throughLink M2M edge gets a nested mutator class`() {
         val post = makeLinkM2MSchemas().post
-        val output = generator.generateFileSpec(post).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(post)).toString()
             .replace("\\s+".toRegex(), " ")
 
         // Nested mutator class is emitted on the update draft.
@@ -577,7 +578,7 @@ class UpdateGeneratorTest {
     @Test
     fun `mutator exposes id-only add remove set with the target id type`() {
         val post = makeLinkM2MSchemas().post
-        val output = generator.generateFileSpec(post).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(post)).toString()
             .replace("\\s+".toRegex(), " ")
 
         // Target id is UUID (from EntId.uuid() on M2MTag). The mutator
@@ -603,7 +604,7 @@ class UpdateGeneratorTest {
     @Test
     fun `mutator fail-fast rejects mixed replacement and delta at the call site`() {
         val post = makeLinkM2MSchemas().post
-        val output = generator.generateFileSpec(post).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(post)).toString()
             .replace("\\s+".toRegex(), " ")
 
         // add() / remove() reject if requestedSet was already populated.
@@ -626,7 +627,7 @@ class UpdateGeneratorTest {
     @Test
     fun `mutator fail-fast rejects same-id mixed-direction delta at the call site`() {
         val (post, _, _) = makeLinkM2MSchemas()
-        val output = generator.generateFileSpec(post).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(post)).toString()
             .replace("\\s+".toRegex(), " ")
 
         // link-table M2M helpers same-id mixed-direction rule: add(x) after remove(x)
@@ -655,7 +656,7 @@ class UpdateGeneratorTest {
         // silently change the persisted relationship since the
         // mutator aliased the caller's list.
         val (post, _, _) = makeLinkM2MSchemas()
-        val output = generator.generateFileSpec(post).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(post)).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("_requestedSet = ids.toList()")) {
@@ -675,7 +676,7 @@ class UpdateGeneratorTest {
         // by writing tags._adds.add(...) directly. Downstream codegen
         // uses the internal snapshot and pending-operation accessors.
         val post = makeLinkM2MSchemas().post
-        val output = generator.generateFileSpec(post).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(post)).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("private var _requestedSet: List<UUID>?")) {
@@ -716,7 +717,7 @@ class UpdateGeneratorTest {
     fun `update rule items share prepared values including edge changes`() {
         val (post, _, _) = makeLinkM2MSchemas()
         val output = generator
-            .generateFileSpec(post)
+            .generateFileSpec(GeneratedEntitySpec.from(post))
             .toString()
             .replace("\\s+".toRegex(), " ")
 
@@ -735,7 +736,7 @@ class UpdateGeneratorTest {
     @Test
     fun `throughEntity M2M edge does NOT get a mutator`() {
         val team = makeEntityM2MSchemas().team
-        val output = generator.generateFileSpec(team).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(team)).toString()
             .replace("\\s+".toRegex(), " ")
 
         // throughEntity edges are mutated through the junction repo, not
@@ -752,7 +753,7 @@ class UpdateGeneratorTest {
     fun `update draft without any M2M edges has no mutator scaffolding`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
-        val output = generator.generateFileSpec(user).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(user)).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(!output.contains("EdgeMutator")) {
@@ -763,7 +764,7 @@ class UpdateGeneratorTest {
     @Test
     fun `beforeUpdate hook state exposes pending edge snapshots but not edge mutators`() {
         val post = makeLinkM2MSchemas().post
-        val output = generator.generateFileSpec(post).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(post)).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("M2MPostBeforeUpdateState("))
@@ -777,7 +778,7 @@ class UpdateGeneratorTest {
     @Test
     fun `two helper-eligible M2M edges on one schema each get their own mutator class`() {
         val doc = makeMultiEdgeSchemas().doc
-        val output = generator.generateFileSpec(doc).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(doc)).toString()
             .replace("\\s+".toRegex(), " ")
 
         // Both mutator classes are generated as separate nested classes.
@@ -806,7 +807,7 @@ class UpdateGeneratorTest {
         // internal `snapshotOps()` accessor, which performs the dedup
         // internally and returns the immutable PendingEdgeOps<ID>.
         val (post, _, _) = makeLinkM2MSchemas()
-        val output = generator.generateFileSpec(post).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(post)).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("internal fun _buildPendingEdgeOps(): M2MPostPendingEdgeOps")) {
@@ -829,7 +830,7 @@ class UpdateGeneratorTest {
     fun `_buildPendingEdgeOps short-circuits to empty aggregator for schemas without helper-eligible edges`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
-        val output = generator.generateFileSpec(user).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(user)).toString()
             .replace("\\s+".toRegex(), " ")
 
         // Schema has no helper-eligible M2M edges, so the helper just
@@ -849,7 +850,7 @@ class UpdateGeneratorTest {
     @Test
     fun `update adapter implements the typed runtime adapter contract`() {
         val (post, _, _) = makeLinkM2MSchemas()
-        val output = generator.generateFileSpec(post).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(post)).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("UpdateMutationAdapter<M2MPostUpdateDraft, M2MPost, M2MPostPendingEdgeOps, M2MPostBeforeUpdateState, M2MPostUpdateRuleInput>") &&
@@ -880,7 +881,7 @@ class UpdateGeneratorTest {
     @Test
     fun `beforeSave on M2M-capable update receives field state without edge mutators`() {
         val (post, _, _) = makeLinkM2MSchemas()
-        val output = generator.generateFileSpec(post).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(post)).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("override fun toBeforeSaveState(draft: M2MPostUpdateDraft): M2MPostBeforeSaveState = draft._buildBeforeSaveState()"))
@@ -898,7 +899,7 @@ class UpdateGeneratorTest {
         // change the hook surface.
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
-        val output = generator.generateFileSpec(user).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(user)).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("override fun toBeforeSaveState(draft: UserUpdateDraft): UserBeforeSaveState = draft._buildBeforeSaveState()"))
@@ -907,7 +908,7 @@ class UpdateGeneratorTest {
     @Test
     fun `_buildBeforeSaveState contains only shared field assignments`() {
         val (post, _, _) = makeLinkM2MSchemas()
-        val output = generator.generateFileSpec(post).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(post)).toString()
             .replace("\\s+".toRegex(), " ")
 
         val start = output.indexOf("internal fun _buildBeforeSaveState")
@@ -921,7 +922,7 @@ class UpdateGeneratorTest {
     @Test
     fun `beforeUpdate state constructor receives pendingEdges`() {
         val (post, _, _) = makeLinkM2MSchemas()
-        val output = generator.generateFileSpec(post).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(post)).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("M2MPostBeforeUpdateState("))
@@ -931,7 +932,7 @@ class UpdateGeneratorTest {
     @Test
     fun `beforeUpdate state receives the runtime-owned pending-edge snapshot`() {
         val (post, _, _) = makeLinkM2MSchemas()
-        val output = generator.generateFileSpec(post).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(post)).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("pendingEdges = pendingEdges"))
@@ -942,14 +943,14 @@ class UpdateGeneratorTest {
     fun `update class carries no mutable pending-edge snapshot field`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
-        val userOutput = generator.generateFileSpec(user).toString()
+        val userOutput = generator.generateFileSpec(GeneratedEntitySpec.from(user)).toString()
             .replace("\\s+".toRegex(), " ")
         assert(!userOutput.contains("_capturedPendingEdges")) {
             "Non-M2M schemas should not store pending-edge lifecycle state\n$userOutput"
         }
 
         val (post, _, _) = makeLinkM2MSchemas()
-        val postOutput = generator.generateFileSpec(post).toString()
+        val postOutput = generator.generateFileSpec(GeneratedEntitySpec.from(post)).toString()
             .replace("\\s+".toRegex(), " ")
         assert(!postOutput.contains("_capturedPendingEdges")) {
             "M2M-capable schemas should not store pending-edge lifecycle state\n$postOutput"
@@ -959,7 +960,7 @@ class UpdateGeneratorTest {
     @Test
     fun `capture adapter returns pending edges to the runtime`() {
         val (post, _, _) = makeLinkM2MSchemas()
-        val output = generator.generateFileSpec(post).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(post)).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("override fun capturePendingEdges(draft: M2MPostUpdateDraft): M2MPostPendingEdgeOps = draft._buildPendingEdgeOps()")) {
@@ -975,7 +976,7 @@ class UpdateGeneratorTest {
     @Test
     fun `generated update has no pending-edge cleanup callback`() {
         val (post, _, _) = makeLinkM2MSchemas()
-        val output = generator.generateFileSpec(post).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(post)).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(!output.contains("_endUpdate") && !output.contains("end = ::")) {
@@ -983,7 +984,7 @@ class UpdateGeneratorTest {
         }
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
-        val userOutput = generator.generateFileSpec(user).toString()
+        val userOutput = generator.generateFileSpec(GeneratedEntitySpec.from(user)).toString()
             .replace("\\s+".toRegex(), " ")
         assert(!userOutput.contains("_endUpdate") && !userOutput.contains("_capturedPendingEdges")) {
             "Non-M2M schemas should also have no cleanup machinery\n$userOutput"
@@ -995,7 +996,7 @@ class UpdateGeneratorTest {
     @Test
     fun `update draft emits _hasPendingLinkTableM2MOps that ORs mutator hasOps flags`() {
         val (doc, _, _, _) = makeMultiEdgeSchemas()
-        val output = generator.generateFileSpec(doc).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(doc)).toString()
             .replace("\\s+".toRegex(), " ")
 
         // Two helper-eligible edges → ORed across both mutators.
@@ -1013,7 +1014,7 @@ class UpdateGeneratorTest {
     @Test
     fun `update draft emits _hasPendingLinkTableM2MInserts that ORs mutator hasInserts flags`() {
         val (doc, _, _, _) = makeMultiEdgeSchemas()
-        val output = generator.generateFileSpec(doc).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(doc)).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("internal fun _hasPendingLinkTableM2MInserts(): Boolean")) {
@@ -1028,7 +1029,7 @@ class UpdateGeneratorTest {
     @Test
     fun `edge mutator exposes hasInserts that is true only for a pending add or set`() {
         val (post, _, _) = makeLinkM2MSchemas()
-        val output = generator.generateFileSpec(post).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(post)).toString()
             .replace("\\s+".toRegex(), " ")
 
         // Anchor on the function name so this can't accidentally match the
@@ -1043,7 +1044,7 @@ class UpdateGeneratorTest {
     @Test
     fun `relationship requirements report whether pending writes need insertIgnore`() {
         val (post, _, _) = makeLinkM2MSchemas()
-        val output = generator.generateFileSpec(post).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(post)).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("requiresInsertIgnore = draft._hasPendingLinkTableM2MInserts()")) {
@@ -1059,7 +1060,7 @@ class UpdateGeneratorTest {
     @Test
     fun `typed adapter exposes relationship requirements to the executor`() {
         val (post, _, _) = makeLinkM2MSchemas()
-        val output = generator.generateFileSpec(post).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(post)).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("override fun relationshipRequirements(draft: M2MPostUpdateDraft): UpdateRelationshipRequirements")) {
@@ -1073,7 +1074,7 @@ class UpdateGeneratorTest {
     @Test
     fun `generated requirements contain canonical relationship keys`() {
         val (post, _, _) = makeLinkM2MSchemas()
-        val output = generator.generateFileSpec(post).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(post)).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(output.contains(
@@ -1089,7 +1090,7 @@ class UpdateGeneratorTest {
     @Test
     fun `relationship requirements guard canonical keys by pending edge operations`() {
         val (post, _, _) = makeLinkM2MSchemas()
-        val output = generator.generateFileSpec(post).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(post)).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(output.contains(
@@ -1106,7 +1107,7 @@ class UpdateGeneratorTest {
     @Test
     fun `multi-relationship canonical locks are emitted in ascending key order`() {
         val (doc, _, _, _) = makeMultiEdgeSchemas()
-        val output = generator.generateFileSpec(doc).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(doc)).toString()
             .replace("\\s+".toRegex(), " ")
 
         // Junction tables sort m2m_doc_labels < m2m_doc_tags, so the labels
@@ -1124,7 +1125,7 @@ class UpdateGeneratorTest {
     @Test
     fun `two edges to the same junction collapse to one relationship lock`() {
         val doc = makeDupJunctionSchemas()
-        val output = generator.generateFileSpec(doc).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(doc)).toString()
             .replace("\\s+".toRegex(), " ")
 
         // the de-dup must produce ONE lock for the shared junction,
@@ -1144,7 +1145,7 @@ class UpdateGeneratorTest {
     @Test
     fun `mixed-mode invariants stay at the mutator call sites without a save callback`() {
         val (post, _, _) = makeLinkM2MSchemas()
-        val output = generator.generateFileSpec(post).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(post)).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("edge 'tags': cannot mix replacement (set) and delta (add/remove)")) {
@@ -1162,7 +1163,7 @@ class UpdateGeneratorTest {
     @Test
     fun `relationship requirements contain only schema-specific facts`() {
         val (post, _, _) = makeLinkM2MSchemas()
-        val output = generator.generateFileSpec(post).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(post)).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("hasPendingWrites = draft._hasPendingLinkTableM2MOps()") &&
@@ -1181,7 +1182,7 @@ class UpdateGeneratorTest {
     fun `schemas without helper-eligible M2M edges emit no relationship requirements helper`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
-        val output = generator.generateFileSpec(user).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(user)).toString()
             .replace("\\s+".toRegex(), " ")
 
         // No mutator scaffolding means there is nothing schema-specific
@@ -1197,7 +1198,7 @@ class UpdateGeneratorTest {
     @Test
     fun `multi-edge schemas retain per-edge mutator call-site checks`() {
         val (doc, _, _, _) = makeMultiEdgeSchemas()
-        val output = generator.generateFileSpec(doc).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(doc)).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("edge 'tags': cannot mix")) {
@@ -1213,7 +1214,7 @@ class UpdateGeneratorTest {
     @Test
     fun `_buildEdgeChanges reads junction state per edge and delegates to runtime computeEdgeChanges`() {
         val (post, _, _) = makeLinkM2MSchemas()
-        val output = generator.generateFileSpec(post).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(post)).toString()
             .replace("\\s+".toRegex(), " ")
 
         // Helper signature: takes the captured pendingEdges snapshot,
@@ -1250,7 +1251,7 @@ class UpdateGeneratorTest {
     fun `_buildEdgeChanges short-circuits to empty view when schema has no helper-eligible edges`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
-        val output = generator.generateFileSpec(user).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(user)).toString()
             .replace("\\s+".toRegex(), " ")
 
         // No junction reads, no computeEdgeChanges calls, just an empty view.
@@ -1272,7 +1273,7 @@ class UpdateGeneratorTest {
     @Test
     fun `prepare adapter computes edgeChanges between requestedPatch and the empty-branch check`() {
         val (post, _, _) = makeLinkM2MSchemas()
-        val output = generator.generateFileSpec(post).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(post)).toString()
             .replace("\\s+".toRegex(), " ")
 
         val patchIdx = output.indexOf("val requestedPatch = buildRequestedPatch(hookState)")
@@ -1299,7 +1300,7 @@ class UpdateGeneratorTest {
     @Test
     fun `relationship writes use the edge changes that rules received`() {
         val (post, _, _) = makeLinkM2MSchemas()
-        val output = generator.generateFileSpec(post).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(post)).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("state: M2MPostUpdateRuleInput, writes: UpdateWriteTracker")) {
@@ -1315,7 +1316,7 @@ class UpdateGeneratorTest {
     @Test
     fun `M2M-only update proceeds to the junction writes — the sole empty branch gates on M2M pending`() {
         val (post, _, _) = makeLinkM2MSchemas()
-        val output = generator.generateFileSpec(post).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(post)).toString()
             .replace("\\s+".toRegex(), " ")
 
         // Pending relationship operations must prevent preparation from
@@ -1338,7 +1339,7 @@ class UpdateGeneratorTest {
         // so non-M2M flow is untouched.
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
-        val userOutput = generator.generateFileSpec(user).toString()
+        val userOutput = generator.generateFileSpec(GeneratedEntitySpec.from(user)).toString()
             .replace("\\s+".toRegex(), " ")
         assert(userOutput.contains("if (!hasFieldAssignments) {")) {
             "Non-M2M schemas should keep the field-assignment-only no-op check\n$userOutput"
@@ -1351,7 +1352,7 @@ class UpdateGeneratorTest {
     @Test
     fun `M2M-capable preparation delegates owner and relationship writes to runtime`() {
         val (post, _, _) = makeLinkM2MSchemas()
-        val output = generator.generateFileSpec(post).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(post)).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("values = values, isNoOp = false") &&
@@ -1364,7 +1365,7 @@ class UpdateGeneratorTest {
     fun `non-M2M schemas use the same runtime owner-write contract`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
-        val output = generator.generateFileSpec(user).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(user)).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("values = values, isNoOp = false") &&
@@ -1376,7 +1377,7 @@ class UpdateGeneratorTest {
     @Test
     fun `junction inserts iterate added per-edge and use sourceCol+targetCol shape — AUTO_LONG junction omits id key`() {
         val (post, _, _) = makeLinkM2MSchemas()
-        val output = generator.generateFileSpec(post).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(post)).toString()
             .replace("\\s+".toRegex(), " ")
 
         // The test junction (M2MPostTag) uses EntId.long() = AUTO_LONG,
@@ -1392,7 +1393,7 @@ class UpdateGeneratorTest {
     @Test
     fun `junction deletes use one deleteMany per edge with AND-paired source EQ and target IN predicates`() {
         val (post, _, _) = makeLinkM2MSchemas()
-        val output = generator.generateFileSpec(post).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(post)).toString()
             .replace("\\s+".toRegex(), " ")
 
         // One round-trip per edge: deleteMany(table, [sourceCol=ownerId, targetCol IN removed]).
@@ -1407,7 +1408,7 @@ class UpdateGeneratorTest {
     @Test
     fun `CLIENT_UUID junction insert mints id client-side via UUID randomUUID`() {
         val (post, _, _) = makeClientUuidJunctionSchemas()
-        val output = generator.generateFileSpec(post).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(post)).toString()
             .replace("\\s+".toRegex(), " ")
 
         // CLIENT_UUID junction → values map carries an "id" key with
@@ -1422,7 +1423,7 @@ class UpdateGeneratorTest {
     @Test
     fun `multi-edge schema emits independent junction writes per edge`() {
         val (doc, _, _, _) = makeMultiEdgeSchemas()
-        val output = generator.generateFileSpec(doc).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(doc)).toString()
             .replace("\\s+".toRegex(), " ")
 
         // Each helper-eligible edge gets its own insert + deleteMany
@@ -1445,7 +1446,7 @@ class UpdateGeneratorTest {
     fun `non-M2M schemas emit no junction writes`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
-        val output = generator.generateFileSpec(user).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(user)).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(!output.contains("edgeChanges.")) {

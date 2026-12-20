@@ -5,15 +5,12 @@ import com.squareup.kotlinpoet.FileSpec
 import com.squareup.kotlinpoet.KModifier
 import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
 import entkt.codegen.apiName
-import entkt.codegen.entityName
 import entkt.codegen.kotlinpoet.codeBlock
 import entkt.codegen.kotlinpoet.function
 import entkt.codegen.kotlinpoet.kotlinFile
 import entkt.codegen.kotlinpoet.objectType
 import entkt.codegen.kotlinpoet.parameter
-import entkt.codegen.metadata.computeEdgeFks
-import entkt.codegen.metadata.scalarFields
-import entkt.schema.EntSchema
+import entkt.codegen.metadata.GeneratedEntitySpec
 
 /** Map loaded entities to DELETE rule candidates without repository callbacks. */
 internal class DeleteConverterGenerator(private val packageName: String) {
@@ -22,8 +19,8 @@ internal class DeleteConverterGenerator(private val packageName: String) {
             ClassName("entkt.runtime.mutation.execution", "DeleteMutationConverter")
     }
 
-    fun generateFileSpec(schema: EntSchema): FileSpec {
-        val entityName = schema.entityName
+    fun generateFileSpec(entitySpec: GeneratedEntitySpec): FileSpec {
+        val entityName = entitySpec.entityName
         val className = "${entityName}DeleteConverter"
         val entityClass = ClassName(packageName, entityName)
         val candidateClass = ClassName(packageName, "${entityName}WriteCandidate")
@@ -37,10 +34,10 @@ internal class DeleteConverterGenerator(private val packageName: String) {
                 addCode(codeBlock {
                     add("return %T(\n", candidateClass)
                     indent()
-                    for (field in scalarFields(schema)) {
+                    for (field in entitySpec.scalarFields) {
                         add("%L = entity.%L,\n", field.apiName, field.apiName)
                     }
-                    for (fk in computeEdgeFks(schema)) {
+                    for (fk in entitySpec.edgeFks) {
                         add("%L = entity.%L,\n", fk.propertyName, fk.propertyName)
                     }
                     unindent()

@@ -5,7 +5,6 @@ import com.squareup.kotlinpoet.FileSpec
 import com.squareup.kotlinpoet.KModifier
 import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
 import entkt.codegen.apiName
-import entkt.codegen.entityName
 import entkt.codegen.kotlinpoet.classType
 import entkt.codegen.kotlinpoet.codeBlock
 import entkt.codegen.kotlinpoet.function
@@ -13,10 +12,8 @@ import entkt.codegen.kotlinpoet.kotlinFile
 import entkt.codegen.kotlinpoet.parameter
 import entkt.codegen.kotlinpoet.primaryConstructor
 import entkt.codegen.kotlinpoet.property
-import entkt.codegen.metadata.computeEdgeFks
-import entkt.codegen.metadata.scalarFields
+import entkt.codegen.metadata.GeneratedEntitySpec
 import entkt.codegen.metadata.viewerContextType
-import entkt.schema.EntSchema
 
 /** Schema-specific conversions only; runtime owns hook folding, lifecycle ordering, and I/O. */
 internal class CreateConverterGenerator(
@@ -35,16 +32,16 @@ internal class CreateConverterGenerator(
     private val viewerContext = viewerContextType(viewer)
     private val clientScopeClass = ClassName(packageName, "EntClientScope")
 
-    fun generateFileSpec(schema: EntSchema): FileSpec {
-        val entityName = schema.entityName
+    fun generateFileSpec(entitySpec: GeneratedEntitySpec): FileSpec {
+        val entityName = entitySpec.entityName
         val className = "${entityName}CreateConverter"
         val createDraftClass = ClassName(packageName, "${entityName}CreateDraft")
         val entityClass = ClassName(packageName, entityName)
         val candidateClass = ClassName(packageName, "${entityName}WriteCandidate")
         val beforeSaveStateClass = ClassName(packageName, "${entityName}BeforeSaveState")
         val beforeCreateStateClass = ClassName(packageName, "${entityName}BeforeCreateState")
-        val fields = scalarFields(schema)
-        val edgeFks = computeEdgeFks(schema)
+        val fields = entitySpec.scalarFields
+        val edgeFks = entitySpec.edgeFks
         val mutableFields = fields.filterNot { it.immutable }
         val mutableEdgeFks = edgeFks.filterNot { it.immutable }
         val converterType = CREATE_MUTATION_HOOK_STATE_CONVERTER.parameterizedBy(
@@ -153,9 +150,9 @@ internal class CreateConverterGenerator(
                 })
             }
             val createGenerator = CreateGenerator(packageName)
-            addFunction(createGenerator.buildRequiredInputViolationsFunction(schema))
-            addFunction(createGenerator.buildResolveFunction(schema))
-            addFunction(createGenerator.buildCreateFieldViolationsFunction(schema))
+            addFunction(createGenerator.buildRequiredInputViolationsFunction(entitySpec))
+            addFunction(createGenerator.buildResolveFunction(entitySpec))
+            addFunction(createGenerator.buildCreateFieldViolationsFunction(entitySpec))
         }
         return kotlinFile(packageName, className) {
             addAnnotation(entktInternalFileOptIn())
