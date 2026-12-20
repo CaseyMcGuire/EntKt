@@ -16,11 +16,16 @@ import entkt.runtime.query.EntityQuery
 import entkt.runtime.query.QuerySource
 import entkt.runtime.query.ReadOperation
 import entkt.runtime.query.execution.ReadQueryExecutor
+import entkt.runtime.result.EntMutationPrivacyDeniedException
 import entkt.runtime.result.EntOperation
 import entkt.runtime.result.EntUnexpectedMutationException
+import entkt.runtime.result.EntValidationException
+import entkt.runtime.result.EntityKey
 import entkt.runtime.result.MutationWriteState
+import entkt.runtime.result.toValidationViolation
 import entkt.runtime.rule.EntRuleClient
 import entkt.runtime.validation.ValidationEvaluator
+import entkt.runtime.validation.ValidationRuleContext
 import java.util.concurrent.CancellationException
 
 /** Select, authorize, and persist one atomic DELETE batch with correlated acknowledgements. */
@@ -65,15 +70,8 @@ class DeleteManyMutationOperation<Viewer : Any, RuleClient : EntRuleClient, Enti
         val ruleInputs = entities.map { entity ->
             DeleteRuleInput(entity, converter.toCandidate(entity))
         }
-        evaluateDeleteRules(
-            execution = execution,
-            ruleClient = ruleClient,
-            entityName = entity.entityName,
-            viewerContext = viewerContext,
-            ruleInputs = ruleInputs,
-            privacyEvaluator = privacyEvaluator,
-            validationEvaluator = validationEvaluator,
-        )
+        evaluatePrivacy(execution, viewerContext, ruleClient, ruleInputs)
+        evaluateValidation(execution, ruleClient, ruleInputs)
         runActionHooks(entities, beforeDelete)
 
         val approvedIds = entities.map { it.id }
@@ -153,6 +151,47 @@ class DeleteManyMutationOperation<Viewer : Any, RuleClient : EntRuleClient, Enti
         return DeleteSelection(
             entities = rows.map(entity::decode),
             effectivePredicates = effectivePredicates,
+        )
+    }
+
+    private fun evaluatePrivacy(
+        execution: MutationExecution,
+        viewerContext: ViewerContext<Viewer>,
+        ruleClient: RuleClient,
+        ruleInputs: List<DeleteRuleInput<Entity, Candidate>>,
+    ) {
+        val evaluation = privacyEvaluator.evaluate(
+            viewerContext = viewerContext,
+            client = ruleClient,
+            inputs = ruleInputs,
+        )
+        val denial = evaluation.firstDeniedOrNull() ?: return
+
+        execution.reject(
+            EntMutationPrivacyDeniedException(
+                writeState = MutationWriteState.NotPersisted,
+                entityType = entity.entityName,
+                operation = EntOperation.DELETE,
+                entityKey = EntityKey("id", denial.subject.entity.id),
+                reason = denial.reason,
+            ),
+        )
+    }
+
+    private fun evaluateValidation(
+        execution: MutationExecution,
+        ruleClient: RuleClient,
+        ruleInputs: List<DeleteRuleInput<Entity, Candidate>>,
+    ) {
+        val violationsPerRuleInput = validationEvaluator.evaluate(ValidationRuleContext(ruleClient), ruleInputs)
+        val firstViolations = violationsPerRuleInput.firstOrNull { violations -> violations.isNotEmpty() } ?: return
+
+        execution.reject(
+            EntValidationException(
+                entityType = entity.entityName,
+                operation = EntOperation.DELETE,
+                violations = firstViolations.map { violation -> violation.toValidationViolation() },
+            ),
         )
     }
 

@@ -11,6 +11,7 @@ import entkt.runtime.entity.EntEntity
 import entkt.runtime.privacy.ViewerContext
 import entkt.runtime.query.execution.ReadQueryExecutionHost
 import entkt.runtime.query.execution.ReadQueryExecutor
+import entkt.runtime.result.EntQueryConfigurationException
 import entkt.runtime.result.ReadResult
 import entkt.runtime.result.ReadCollectionResult
 
@@ -94,13 +95,25 @@ abstract class EntityQueryBuilder<
         edge: EdgeMapping<Entity, Target>,
         operation: String,
     ): EntityQuery<Target> {
-        entityQuery.requireNoSelectedEdges(
-            operation,
-            "traversal changes the result root and cannot carry the source query's selected " +
+        requireNoSelectedEdges(operation)
+        return EntityQuery(edge.target, QuerySource.Traversal(entityQuery, edge))
+    }
+
+    /** Rejects a traversal from a query with selected edge loads, which the target query cannot carry. */
+    private fun requireNoSelectedEdges(operation: String) {
+        if (entityQuery.edges.isEmpty()) {
+            return
+        }
+
+        val entityName = entityQuery.entity.entityName
+        val selected = entityQuery.edges.joinToString { selection -> "$entityName.${selection.edge.name}" }
+        throw EntQueryConfigurationException(
+            entityName,
+            "$operation on ${entityName}Query is incompatible with the selected edge loads [$selected]: " +
+                "traversal changes the result root and cannot carry the source query's selected " +
                 "graph; traverse first and select edge loads on the target query, or " +
                 "materialize the source graph with an entity terminal",
         )
-        return EntityQuery(edge.target, QuerySource.Traversal(entityQuery, edge))
     }
 
     private fun checkBindCapacity(additionalPredicates: List<Predicate<Entity>>) {

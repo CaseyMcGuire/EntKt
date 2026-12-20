@@ -29,6 +29,16 @@ above it.
 
 ## Unreleased
 
+- **Make `findConstraintNameClashes` a member of `EntitySchema`** (`runtime`)
+  `findConstraintNameClashes(normalizeIdentifier)` is a member of
+  `EntitySchema` where it was an extension, so it is no longer imported.
+  `requireNoSelectedEdges`, an `@EntktInternal` extension of `EntityQuery`
+  that generated code did not call, is now private to `EntityQueryBuilder`.
+  The clashes reported, and the traversal rejection and its message, are
+  unchanged.
+  _Migration:_ delete the `entkt.runtime.driver.findConstraintNameClashes`
+  import.
+
 - **Replace `MutationRuntime` with `ClientTransactionBinding`** (`runtime`, `codegen`)
   `MutationRuntime` is removed. The generated client no longer implements
   it, and loses `checkMutationExecution()`,

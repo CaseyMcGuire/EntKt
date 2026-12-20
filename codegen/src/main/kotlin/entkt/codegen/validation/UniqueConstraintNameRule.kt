@@ -3,7 +3,6 @@ package entkt.codegen.validation
 import entkt.codegen.EntitySchemaBuilder
 import entkt.codegen.entityName
 import entkt.codegen.normalizeIdentifier
-import entkt.runtime.driver.findConstraintNameClashes
 import entkt.schema.EntSchema
 
 /** A table's primary key, foreign keys and required `hasOne` reverse keys cannot share a constraint name. */

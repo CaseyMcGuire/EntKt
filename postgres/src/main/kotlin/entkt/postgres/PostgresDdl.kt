@@ -2,7 +2,6 @@ package entkt.postgres
 
 import entkt.runtime.driver.ColumnMetadata
 import entkt.runtime.driver.EntitySchema
-import entkt.runtime.driver.findConstraintNameClashes
 import entkt.runtime.driver.IdStrategy
 
 /**

@@ -2,7 +2,6 @@ package entkt.migrations
 
 import entkt.runtime.driver.EntitySchema
 import entkt.runtime.driver.IdStrategy
-import entkt.runtime.driver.findConstraintNameClashes
 import entkt.schema.FieldType
 import entkt.schema.OnDelete
 import entkt.schema.OnUpdate

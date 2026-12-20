@@ -5,7 +5,6 @@ import entkt.runtime.driver.EntitySchema
 import entkt.runtime.driver.ForeignKeyRef
 import entkt.runtime.driver.IdStrategy
 import entkt.runtime.driver.RequiredOneConstraint
-import entkt.runtime.driver.findConstraintNameClashes
 import entkt.schema.FieldType
 import kotlin.test.Test
 import kotlin.test.assertEquals

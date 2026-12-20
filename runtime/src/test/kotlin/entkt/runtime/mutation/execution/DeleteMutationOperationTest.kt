@@ -314,6 +314,7 @@ class DeleteMutationOperationTest {
             val failure = assertIs<EntMutationPrivacyDeniedException>(
                 assertIs<MutationResult.Failed>(result).exception,
             )
+            assertEquals("Widget", failure.entityType)
             assertEquals(EntOperation.DELETE, failure.operation)
             assertEquals(MutationWriteState.NotPersisted, failure.writeState)
             assertEquals(EntityKey("id", if (bulk) 2L else 1L), failure.entityKey)
@@ -396,20 +397,29 @@ class DeleteMutationOperationTest {
     }
 
     @Test
-    fun `validation failure is typed and records the same exception`() {
-        val fixture = Fixture(inTransaction = true)
-        fixture.validationDecisions = listOf(
-            listOf(ValidationDecision.Invalid("still referenced", field = "id")),
-        )
+    fun `scalar and bulk delete report the first invalid row's validation failure and record it`() {
+        for (bulk in listOf(false, true)) {
+            val fixture = Fixture(inTransaction = true)
+            // The bulk delete selects two rows and both are invalid; the scalar delete sees only the first.
+            fixture.validationDecisions = listOf(
+                listOf(ValidationDecision.Invalid("still referenced", field = "id")),
+                listOf(ValidationDecision.Invalid("second row", field = "id")),
+            )
 
-        val result = fixture.deleteById(fixture.viewerContext, 1L)
+            val result = if (bulk) {
+                fixture.deleteMany(fixture.viewerContext, emptyList())
+            } else {
+                fixture.deleteById(fixture.viewerContext, 1L)
+            }
 
-        val failure = assertIs<MutationResult.Failed>(result).exception
-        val validation = assertIs<EntValidationException>(failure)
-        assertEquals(EntOperation.DELETE, validation.operation)
-        assertEquals("still referenced", validation.violations.single().message)
-        assertSame(validation, fixture.transaction.recordedFailures().single())
-        assertFalse(fixture.events.any { it.startsWith("before") || it.startsWith("delete:") })
+            val failure = assertIs<MutationResult.Failed>(result).exception
+            val validation = assertIs<EntValidationException>(failure)
+            assertEquals("Widget", validation.entityType)
+            assertEquals(EntOperation.DELETE, validation.operation)
+            assertEquals("still referenced", validation.violations.single().message)
+            assertSame(validation, fixture.transaction.recordedFailures().single())
+            assertFalse(fixture.events.any { it.startsWith("before") || it.startsWith("delete") })
+        }
     }
 
     @Test
