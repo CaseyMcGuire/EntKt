@@ -9,6 +9,7 @@ import com.squareup.kotlinpoet.KModifier
 import com.squareup.kotlinpoet.LambdaTypeName
 import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
 import com.squareup.kotlinpoet.UNIT
+import entkt.codegen.GeneratedClassNames
 import entkt.codegen.kotlinpoet.MUST_USE_RETURN_VALUES
 import entkt.codegen.kotlinpoet.annotation
 import entkt.codegen.kotlinpoet.classType
@@ -35,13 +36,15 @@ internal class QueryGenerator(
         private val FOR_UPDATE_QUERY = ClassName("entkt.runtime.query", "ForUpdateQuery")
     }
 
+    private val classNames = GeneratedClassNames(packageName)
+
     fun generateFileSpec(entitySpec: EntityGenerationSpec): FileSpec {
         val entityName = entitySpec.entityName
-        val entityClass = ClassName(packageName, entityName)
-        val entityDescriptorClass = ClassName(packageName, "${entityName}Descriptor")
-        val queryClass = surface.queryClass(packageName, entityName)
-        val scopeClass = ClassName(packageName, "${entityName}QueryScope")
-        val clientClass = ClassName(packageName, "EntReadRuntime").copy(nullable = true)
+        val entityClass = classNames.entity(entityName)
+        val entityDescriptorClass = classNames.descriptor(entityName)
+        val queryClass = classNames.query(entityName, surface)
+        val scopeClass = classNames.queryScope(entityName)
+        val clientClass = classNames.entReadRuntime.copy(nullable = true)
         val descriptionType = ENTITY_QUERY.parameterizedBy(entityClass)
         val type = classType(queryClass) {
             addAnnotation(ClassName("entkt.schema", "EntktDsl"))
@@ -119,10 +122,10 @@ internal class QueryGenerator(
     }
 
     private fun buildTraversalMethod(edge: EdgeGenerationSpec): FunSpec {
-        val targetQueryClass = surface.queryClass(packageName, edge.targetName)
-        val edgeDescriptorClass = ClassName(packageName, edge.descriptorClassName)
+        val targetQueryClass = classNames.query(edge.targetName, surface)
+        val edgeDescriptorClass = classNames.edgeDescriptor(edge)
         val block = LambdaTypeName.get(
-            receiver = ClassName(packageName, "${edge.targetName}QueryScope"),
+            receiver = classNames.queryScope(edge.targetName),
             returnType = UNIT,
         )
 

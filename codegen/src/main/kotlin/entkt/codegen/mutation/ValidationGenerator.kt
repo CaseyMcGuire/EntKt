@@ -6,6 +6,7 @@ import com.squareup.kotlinpoet.KModifier
 import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
 import com.squareup.kotlinpoet.TypeName
 import com.squareup.kotlinpoet.TypeSpec
+import entkt.codegen.GeneratedClassNames
 import entkt.codegen.kotlinpoet.classType
 import entkt.codegen.kotlinpoet.kotlinFile
 import entkt.codegen.kotlinpoet.parameter
@@ -30,6 +31,8 @@ internal class ValidationGenerator(
         private val ENTITY_VALIDATION_SCOPE = ClassName("entkt.runtime.validation", "EntityValidationScope")
     }
 
+    private val classNames = GeneratedClassNames(packageName)
+
     fun generateFileSpec(entitySpec: EntityGenerationSpec): FileSpec {
         val entityName = entitySpec.entityName
         // The shared ValidationRuleContext exposes the stable read-only client,
@@ -39,13 +42,13 @@ internal class ValidationGenerator(
         // the explicit PrivacyBypass("validation read") context. The concrete
         // type makes the privacy-bypass read posture visible in helper
         // signatures.
-        val clientClass = ClassName(packageName, "ReadOnlyEntClient")
-        val configType = entityValidationConfigType(packageName, entityName)
-        val scopeClass = ClassName(packageName, "${entityName}ValidationScope")
+        val clientClass = classNames.readOnlyEntClient
+        val configType = entityValidationConfigType(classNames, entityName)
+        val scopeClass = classNames.validationScope(entityName)
 
-        val candidateClass = ClassName(packageName, "${entityName}WriteCandidate")
-        val updateInput = ClassName(packageName, "${entityName}UpdateRuleInput")
-        val deleteInput = ClassName(packageName, "${entityName}DeleteRuleInput")
+        val candidateClass = classNames.writeCandidate(entityName)
+        val updateInput = classNames.updateRuleInput(entityName)
+        val deleteInput = classNames.deleteRuleInput(entityName)
 
         return kotlinFile(packageName, "${entityName}Validation") {
             addType(

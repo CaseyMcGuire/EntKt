@@ -5,6 +5,7 @@ import com.squareup.kotlinpoet.FileSpec
 import com.squareup.kotlinpoet.KModifier
 import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
 import com.squareup.kotlinpoet.TypeName
+import entkt.codegen.GeneratedClassNames
 import entkt.codegen.apiName
 import entkt.codegen.kotlinpoet.classType
 import entkt.codegen.kotlinpoet.codeBlock
@@ -33,6 +34,7 @@ internal class MutationGenerator(
             ClassName("entkt.runtime.mutation", "BeforeUpdateHookState")
     }
 
+    private val classNames = GeneratedClassNames(packageName)
     private val viewerContext = viewerContextType(viewer)
     fun generateFileSpecs(entitySpec: EntityGenerationSpec): List<FileSpec> {
         val entityName = entitySpec.entityName
@@ -79,10 +81,10 @@ internal class MutationGenerator(
             }
         }
 
-        val beforeSaveClass = ClassName(packageName, "${entityName}BeforeSaveState")
-        val beforeCreateClass = ClassName(packageName, "${entityName}BeforeCreateState")
-        val beforeUpdateClass = ClassName(packageName, "${entityName}BeforeUpdateState")
-        val entityClass = ClassName(packageName, entityName)
+        val beforeSaveClass = classNames.beforeSaveState(entityName)
+        val beforeCreateClass = classNames.beforeCreateState(entityName)
+        val beforeUpdateClass = classNames.beforeUpdateState(entityName)
+        val entityClass = classNames.entity(entityName)
 
         return listOf(
             stateFile(
@@ -95,7 +97,7 @@ internal class MutationGenerator(
                 stateClass = beforeCreateClass,
                 marker = BEFORE_CREATE_HOOK_STATE.parameterizedBy(entityClass),
                 context = listOf(
-                    StateProperty("client", ClassName(packageName, "EntClientScope")),
+                    StateProperty("client", classNames.entClientScope),
                     StateProperty("viewerContext", viewerContext),
                 ),
                 assignments = createAssignments,
@@ -104,12 +106,12 @@ internal class MutationGenerator(
                 stateClass = beforeUpdateClass,
                 marker = BEFORE_UPDATE_HOOK_STATE.parameterizedBy(entityClass),
                 context = listOf(
-                    StateProperty("client", ClassName(packageName, "EntClientScope")),
+                    StateProperty("client", classNames.entClientScope),
                     StateProperty("viewerContext", viewerContext),
                     StateProperty("before", entityClass),
                     StateProperty(
                         "pendingEdges",
-                        ClassName(packageName, "${entityName}PendingEdgeOps"),
+                        classNames.pendingEdgeOps(entityName),
                     ),
                 ),
                 assignments = mutableAssignments,

@@ -10,6 +10,7 @@ import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
 import com.squareup.kotlinpoet.TypeSpec
 import com.squareup.kotlinpoet.TypeVariableName
 import com.squareup.kotlinpoet.STAR
+import entkt.codegen.GeneratedClassNames
 import entkt.codegen.entityName
 import entkt.codegen.kotlinpoet.annotation
 import entkt.codegen.kotlinpoet.codeBlock
@@ -56,13 +57,14 @@ internal class ReadRuntimeGenerator(
             ClassName("entkt.runtime.query.execution", "ReadQueryExecutionHost")
     }
 
+    private val classNames = GeneratedClassNames(packageName)
     private val viewerContext = viewerContextType(viewer)
 
     fun generateFileSpec(schemas: List<EntSchema>): FileSpec {
         // Same accessor order as EntClient's repo properties.
         val sorted = topologicalSort(schemas)
 
-        return kotlinFile(packageName, "EntReadRuntime") {
+        return kotlinFile(packageName, classNames.entReadRuntime.simpleName) {
             // The declarations below reference each other and are all
             // `@EntktInternal`-marked; the file-level OptIn covers the
             // marked-type usages without re-marking every member.
@@ -80,8 +82,8 @@ internal class ReadRuntimeGenerator(
     }
 
     private fun buildReadSurface(schema: EntSchema): TypeSpec {
-        val entityClass = ClassName(packageName, schema.entityName)
-        return interfaceType("${schema.entityName}ReadSurface") {
+        val entityClass = classNames.entity(schema.entityName)
+        return interfaceType(classNames.readSurface(schema.entityName)) {
             addAnnotation(ENTKT_INTERNAL)
             function(
                 "evaluateLoadPrivacy",
@@ -95,13 +97,13 @@ internal class ReadRuntimeGenerator(
     }
 
     private fun buildReadRuntime(sorted: List<EntSchema>): TypeSpec {
-        return interfaceType("EntReadRuntime") {
+        return interfaceType(classNames.entReadRuntime) {
             addAnnotation(ENTKT_INTERNAL)
             addSuperinterface(READ_QUERY_EXECUTION_HOST.parameterizedBy(viewer))
             addFunction(buildEvaluateLoadPrivacy(sorted))
 
             for (schema in sorted) {
-                property(schema.clientName, ClassName(packageName, "${schema.entityName}ReadSurface")) {
+                property(schema.clientName, classNames.readSurface(schema.entityName)) {
                     addModifiers(KModifier.ABSTRACT)
                 }
             }
@@ -125,10 +127,10 @@ internal class ReadRuntimeGenerator(
                         "    viewerContext,\n" +
                         "    entities as %T<%T>,\n" +
                         "  ) as %T<%L>\n",
-                    ClassName(packageName, "${schema.entityName}Descriptor"),
+                    classNames.descriptor(schema.entityName),
                     schema.clientName,
                     LIST,
-                    ClassName(packageName, schema.entityName),
+                    classNames.entity(schema.entityName),
                     PRIVACY_EVALUATION,
                     entityType,
                 )

@@ -4,6 +4,7 @@ import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.FileSpec
 import com.squareup.kotlinpoet.KModifier
 import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
+import entkt.codegen.GeneratedClassNames
 import entkt.codegen.apiName
 import entkt.codegen.kotlinpoet.codeBlock
 import entkt.codegen.kotlinpoet.function
@@ -19,11 +20,13 @@ internal class DeleteConverterGenerator(private val packageName: String) {
             ClassName("entkt.runtime.mutation.execution", "DeleteMutationConverter")
     }
 
+    private val classNames = GeneratedClassNames(packageName)
+
     fun generateFileSpec(entitySpec: EntityGenerationSpec): FileSpec {
         val entityName = entitySpec.entityName
-        val className = "${entityName}DeleteConverter"
-        val entityClass = ClassName(packageName, entityName)
-        val candidateClass = ClassName(packageName, "${entityName}WriteCandidate")
+        val className = classNames.deleteConverter(entityName).simpleName
+        val entityClass = classNames.entity(entityName)
+        val candidateClass = classNames.writeCandidate(entityName)
         val typeSpec = objectType(className) {
             addModifiers(KModifier.INTERNAL)
             addAnnotation(ENTKT_INTERNAL)

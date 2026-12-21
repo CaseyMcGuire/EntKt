@@ -5,6 +5,7 @@ import com.squareup.kotlinpoet.FileSpec
 import com.squareup.kotlinpoet.KModifier
 import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
 import com.squareup.kotlinpoet.TypeName
+import entkt.codegen.GeneratedClassNames
 import entkt.codegen.kotlinpoet.classType
 import entkt.codegen.kotlinpoet.kotlinFile
 import entkt.codegen.kotlinpoet.parameter
@@ -30,15 +31,18 @@ internal class LifecycleRuleInputGenerator(
         private val DELETE_RULE_INPUT = ClassName("entkt.runtime.mutation", "DeleteRuleInput")
     }
 
+    private val classNames = GeneratedClassNames(packageName)
+
     fun generateFileSpecs(entityName: String): List<FileSpec> {
-        val entity = ClassName(packageName, entityName)
-        val candidate = ClassName(packageName, "${entityName}WriteCandidate")
-        val patch = ClassName(packageName, "${entityName}UpdatePatch")
-        val edgeChanges = ClassName(packageName, "${entityName}EdgeChangesView")
+        val entity = classNames.entity(entityName)
+        val candidate = classNames.writeCandidate(entityName)
+        val patch = classNames.updatePatch(entityName)
+        val edgeChanges = classNames.edgeChangesView(entityName)
+        val deleteRuleInputName = classNames.deleteRuleInput(entityName).simpleName
 
         return listOf(
             ruleInputFile(
-                ClassName(packageName, "${entityName}UpdateRuleInput"),
+                classNames.updateRuleInput(entityName),
                 UPDATE_RULE_INPUT.parameterizedBy(entity),
                 "before" to entity,
                 "requestedPatch" to patch,
@@ -46,8 +50,8 @@ internal class LifecycleRuleInputGenerator(
                 "candidate" to candidate,
                 "edgeChanges" to edgeChanges,
             ),
-            kotlinFile(packageName, "${entityName}DeleteRuleInput") {
-                typeAlias("${entityName}DeleteRuleInput", DELETE_RULE_INPUT.parameterizedBy(entity, candidate)) {
+            kotlinFile(packageName, deleteRuleInputName) {
+                typeAlias(deleteRuleInputName, DELETE_RULE_INPUT.parameterizedBy(entity, candidate)) {
                     addKdoc(RULE_INPUT_KDOC)
                 }
             },

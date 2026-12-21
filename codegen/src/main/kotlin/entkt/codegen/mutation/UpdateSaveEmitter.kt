@@ -8,6 +8,7 @@ import com.squareup.kotlinpoet.KModifier
 import com.squareup.kotlinpoet.MemberName
 import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
 import com.squareup.kotlinpoet.asClassName
+import entkt.codegen.GeneratedClassNames
 import entkt.codegen.apiName
 import entkt.codegen.columnName
 import entkt.codegen.kotlinpoet.codeBlock
@@ -51,13 +52,14 @@ internal class UpdateSaveEmitter(
             ClassName("entkt.runtime.mutation.execution", "UpdateRelationshipRequirements")
     }
 
-    private val entityClass = ClassName(packageName, entityName)
-    private val patchClass = ClassName(packageName, "${entityName}UpdatePatch")
-    private val draftClass = ClassName(packageName, "${entityName}UpdateDraft")
-    private val pendingEdgesClass = ClassName(packageName, "${entityName}PendingEdgeOps")
-    private val beforeUpdateStateClass = ClassName(packageName, "${entityName}BeforeUpdateState")
-    private val candidateClass = ClassName(packageName, "${entityName}WriteCandidate")
-    private val ruleInputClass = ClassName(packageName, "${entityName}UpdateRuleInput")
+    private val classNames = GeneratedClassNames(packageName)
+    private val entityClass = classNames.entity(entityName)
+    private val patchClass = classNames.updatePatch(entityName)
+    private val draftClass = classNames.updateDraft(entityName)
+    private val pendingEdgesClass = classNames.pendingEdgeOps(entityName)
+    private val beforeUpdateStateClass = classNames.beforeUpdateState(entityName)
+    private val candidateClass = classNames.writeCandidate(entityName)
+    private val ruleInputClass = classNames.updateRuleInput(entityName)
     private val mutableFields = allFields.filterNot { it.immutable }
 
     fun build(): List<FunSpec> = buildList {

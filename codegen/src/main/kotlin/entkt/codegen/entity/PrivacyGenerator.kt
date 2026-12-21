@@ -1,5 +1,6 @@
 package entkt.codegen.entity
 
+import entkt.codegen.GeneratedClassNames
 import entkt.codegen.apiName
 import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.FileSpec
@@ -51,22 +52,24 @@ internal class PrivacyGenerator(
         private val EDGE_CHANGES = ClassName("entkt.runtime.mutation", "EdgeChanges")
     }
 
+    private val classNames = GeneratedClassNames(packageName)
+
     fun generateFileSpec(entitySpec: EntityGenerationSpec): FileSpec {
         val schema = entitySpec.schema
         val entityName = entitySpec.entityName
-        val entityClass = ClassName(packageName, entityName)
+        val entityClass = classNames.entity(entityName)
         // Privacy rule contexts get the stable read-only client plus the caller's explicit
         // viewerContext — rule writes are compile errors, and nested rule reads
         // pass that context to their terminals. The concrete type makes the
         // viewer-scoped read posture visible in helper signatures.
-        val readClientClass = ClassName(packageName, "ReadOnlyEntClient")
-        val configType = entityPrivacyConfigType(packageName, entityName, viewer)
-        val privacyScopeClass = ClassName(packageName, "${entityName}PrivacyScope")
-        val policyScopeClass = ClassName(packageName, "${entityName}PolicyScope")
-        val candidateClass = ClassName(packageName, "${entityName}WriteCandidate")
-        val patchClass = ClassName(packageName, "${entityName}UpdatePatch")
-        val pendingEdgeOpsClass = ClassName(packageName, "${entityName}PendingEdgeOps")
-        val edgeChangesViewClass = ClassName(packageName, "${entityName}EdgeChangesView")
+        val readClientClass = classNames.readOnlyEntClient
+        val configType = entityPrivacyConfigType(classNames, entityName, viewer)
+        val privacyScopeClass = classNames.privacyScope(entityName)
+        val policyScopeClass = classNames.policyScope(entityName)
+        val candidateClass = classNames.writeCandidate(entityName)
+        val patchClass = classNames.updatePatch(entityName)
+        val pendingEdgeOpsClass = classNames.pendingEdgeOps(entityName)
+        val edgeChangesViewClass = classNames.edgeChangesView(entityName)
 
         // Backing FK columns flow through `edgeFks` for write candidates
         // and update patches so their type/nullability come from the
@@ -82,8 +85,8 @@ internal class PrivacyGenerator(
 
         // Operation input class names. The runtime PrivacyRuleContext holds
         // privacy/client state once for the whole evaluation phase.
-        val updateInput = ClassName(packageName, "${entityName}UpdateRuleInput")
-        val deleteInput = ClassName(packageName, "${entityName}DeleteRuleInput")
+        val updateInput = classNames.updateRuleInput(entityName)
+        val deleteInput = classNames.deleteRuleInput(entityName)
 
         return kotlinFile(packageName, "${entityName}Privacy") {
             // The write candidate and pending edge classes implement interfaces that require the opt-in.
@@ -330,8 +333,8 @@ internal class PrivacyGenerator(
         privacyScopeClass: ClassName,
         configType: TypeName,
     ): TypeSpec {
-        val validationConfigType = entityValidationConfigType(packageName, entityName)
-        val validationScopeClass = ClassName(packageName, "${entityName}ValidationScope")
+        val validationConfigType = entityValidationConfigType(classNames, entityName)
+        val validationScopeClass = classNames.validationScope(entityName)
         val privacyBlockLambda = com.squareup.kotlinpoet.LambdaTypeName.get(
             receiver = privacyScopeClass,
             returnType = UNIT,

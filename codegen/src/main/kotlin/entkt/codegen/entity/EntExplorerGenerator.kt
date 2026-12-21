@@ -1,5 +1,6 @@
 package entkt.codegen.entity
 
+import entkt.codegen.GeneratedClassNames
 import entkt.codegen.apiName
 import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.CodeBlock
@@ -63,6 +64,7 @@ internal class EntExplorerGenerator(
         private val VISIBLE_OR_NULL = com.squareup.kotlinpoet.MemberName("entkt.runtime.result", "visibleOrNull")
     }
 
+    private val classNames = GeneratedClassNames(packageName)
     private val viewerContext = viewerContextType(viewer)
 
     fun generateFileSpecs(schemas: List<EntSchema>): List<FileSpec> {
@@ -73,9 +75,9 @@ internal class EntExplorerGenerator(
 
     private fun generateAdapter(schema: EntSchema): FileSpec {
         val entityName = schema.entityName
-        val entityClass = ClassName(packageName, entityName)
-        val clientClass = ClassName(packageName, "EntClient")
-        val objectName = "${entityName}ExplorerEntity"
+        val entityClass = classNames.entity(entityName)
+        val clientClass = classNames.entClient
+        val objectName = classNames.explorerEntity(entityName).simpleName
         val repoProp = schema.clientName
 
         val columns = columnMetadataFor(schema)
@@ -383,11 +385,11 @@ internal class EntExplorerGenerator(
         }
 
     private fun generateRegistry(schemas: List<EntSchema>): FileSpec {
-        val clientClass = ClassName(packageName, "EntClient")
-        val entityList = schemas.joinToString(", ") { "${it.entityName}ExplorerEntity" }
-        return kotlinFile(packageName, "GeneratedEntExplorerRegistry") {
+        val clientClass = classNames.entClient
+        val entityList = schemas.joinToString(", ") { classNames.explorerEntity(it.entityName).simpleName }
+        return kotlinFile(packageName, classNames.entExplorerRegistry.simpleName) {
             property(
-                    "GeneratedEntExplorerRegistry",
+                    classNames.entExplorerRegistry.simpleName,
                     ClassName("kotlin.collections", "List")
                         .parameterizedBy(EXPLORER_ENTITY.parameterizedBy(viewer, clientClass)),
                 ) {

@@ -15,6 +15,7 @@ import com.squareup.kotlinpoet.TypeSpec
 import com.squareup.kotlinpoet.TypeVariableName
 import com.squareup.kotlinpoet.UNIT
 import com.squareup.kotlinpoet.asClassName
+import entkt.codegen.GeneratedClassNames
 import entkt.codegen.entityName
 import entkt.codegen.kotlinpoet.MUST_USE_RETURN_VALUES
 import entkt.codegen.kotlinpoet.annotation
@@ -72,18 +73,20 @@ internal class ClientGenerator(
         private val ENT_INTERCEPTORS_CONFIG = ClassName("entkt.runtime.query", "EntInterceptorsConfig")
     }
 
+    private val classNames = GeneratedClassNames(packageName)
+
     fun generateFileSpecs(schemas: List<EntSchema>): List<FileSpec> {
         // Sort schemas so that FK dependencies are registered before
         // dependents — e.g. User before Friendship (which references User).
         val sorted = topologicalSort(schemas)
 
-        val clientClass = ClassName(packageName, "EntClient")
-        val clientScopeClass = ClassName(packageName, "EntClientScope")
-        val transactionClientClass = ClassName(packageName, "EntTransactionClient")
-        val hookClientScopeFacadeClass = ClassName(packageName, "_EntHookClientScope")
+        val clientClass = classNames.entClient
+        val clientScopeClass = classNames.entClientScope
+        val transactionClientClass = classNames.entTransactionClient
+        val hookClientScopeFacadeClass = classNames.hookClientScope
         val newHookClientScope = MemberName(packageName, "newEntHookClientScopeForInternalUse")
-        val configClass = ClassName(packageName, "EntClientConfig")
-        val hooksClass = ClassName(packageName, "EntClientHooks")
+        val configClass = classNames.entClientConfig
+        val hooksClass = classNames.entClientHooks
         val t = TypeVariableName("T")
 
         // Generated EntClient reads / writes the
@@ -98,11 +101,11 @@ internal class ClientGenerator(
         val hooksType = buildHooksClass(hooksClass, schemas)
 
         // Generate EntClientPolicies
-        val policiesClass = ClassName(packageName, "EntClientPolicies")
+        val policiesClass = classNames.entClientPolicies
         val policiesType = buildPoliciesClass(policiesClass, schemas)
 
         // Generate EntClientInterceptors (per-entity + global registration DSL)
-        val interceptorsClass = ClassName(packageName, "EntClientInterceptors")
+        val interceptorsClass = classNames.entClientInterceptors
         val interceptorsType = buildInterceptorsClass(interceptorsClass, schemas)
 
         // Generate EntClientConfig
@@ -119,13 +122,13 @@ internal class ClientGenerator(
             returnType = UNIT,
         )
 
-        val typeSpec = classType("EntClient") {
+        val typeSpec = classType(classNames.entClient) {
             addAnnotation(MUST_USE_RETURN_VALUES)
             // EntClient satisfies the generated read-runtime contract, so
             // repos construct queries exactly as before the contract
             // existed — the query constructors' `EntReadRuntime?` accepts
             // the full client by upcast.
-            addSuperinterface(ClassName(packageName, "EntReadRuntime"))
+            addSuperinterface(classNames.entReadRuntime)
             addSuperinterface(clientScopeClass)
             primaryConstructor {
                 addModifiers(KModifier.PRIVATE)
@@ -288,7 +291,7 @@ internal class ClientGenerator(
         return classType(hooksClass) {
             addAnnotation(annotation(ENTKT_DSL))
             for (schema in schemas) {
-                val entityHooks = entityHooksType(packageName, schema.entityName)
+                val entityHooks = entityHooksType(classNames, schema.entityName)
                 val propName = schema.clientName
                 property(propName, entityHooks) {
                     addModifiers(KModifier.INTERNAL)
@@ -486,7 +489,7 @@ internal class ClientGenerator(
     ): TypeSpec {
         return interfaceType(clientScopeClass) {
             for (schema in schemas) {
-                property(schema.clientName, ClassName(packageName, "${schema.entityName}Repo")) {
+                property(schema.clientName, classNames.repo(schema.entityName)) {
                     addModifiers(KModifier.ABSTRACT)
                 }
             }
@@ -531,7 +534,7 @@ internal class ClientGenerator(
             add("listOf(\n")
             for ((index, schema) in schemas.withIndex()) {
                 val suffix = if (index < schemas.lastIndex) "," else ""
-                add("  %T.SCHEMA$suffix\n", ClassName(packageName, schema.entityName))
+                add("  %T.SCHEMA$suffix\n", classNames.entity(schema.entityName))
             }
             add(")")
         }
@@ -600,7 +603,7 @@ internal class ClientGenerator(
 
         // Per-entity DSL methods: `posts(interceptor, name = "...")`.
         for (schema in schemas) {
-            val entityClass = ClassName(packageName, schema.entityName)
+            val entityClass = classNames.entity(schema.entityName)
             val propName = schema.clientName
             val interceptorType = QUERY_INTERCEPTOR.parameterizedBy(viewer, entityClass)
             function(propName) {
@@ -640,10 +643,10 @@ internal class ClientGenerator(
         return classType(policiesClass) {
             addAnnotation(annotation(ENTKT_DSL))
             for (schema in schemas) {
-                val entityClass = ClassName(packageName, schema.entityName)
-                val policyScopeClass = ClassName(packageName, "${schema.entityName}PolicyScope")
-                val privacyConfigType = entityPrivacyConfigType(packageName, schema.entityName, viewer)
-                val validationConfigType = entityValidationConfigType(packageName, schema.entityName)
+                val entityClass = classNames.entity(schema.entityName)
+                val policyScopeClass = classNames.policyScope(schema.entityName)
+                val privacyConfigType = entityPrivacyConfigType(classNames, schema.entityName, viewer)
+                val validationConfigType = entityValidationConfigType(classNames, schema.entityName)
                 val propName = schema.clientName
                 val policyType = ENTITY_POLICY.parameterizedBy(entityClass, policyScopeClass)
 
@@ -697,7 +700,7 @@ internal class ClientGenerator(
     }
 
     private fun buildRepoProperty(schema: EntSchema): PropertySpec {
-        val repoClass = ClassName(packageName, "${schema.entityName}Repo")
+        val repoClass = classNames.repo(schema.entityName)
         val propertyName = schema.clientName
         // Covariant override of EntReadRuntime's `${prop}: ${Entity}ReadSurface`
         // accessor — the repo IS the entity's read surface, narrowed to the
@@ -722,8 +725,8 @@ internal class ClientGenerator(
 
     /** One stable, contextless read-only client shared by every rule context. */
     private fun buildReadOnlyClientProperty(schemas: List<EntSchema>): PropertySpec {
-        val clientClass = ClassName(packageName, "ReadOnlyEntClient")
-        val implClass = ClassName(packageName, "ReadOnlyEntClientImpl")
+        val clientClass = classNames.readOnlyEntClient
+        val implClass = classNames.readOnlyEntClientImpl
         val body = codeBlock {
             add("lazy { %T(\n", implClass)
             add("  driver,\n")

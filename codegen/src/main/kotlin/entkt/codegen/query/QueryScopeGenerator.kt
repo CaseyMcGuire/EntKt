@@ -8,6 +8,7 @@ import com.squareup.kotlinpoet.KModifier
 import com.squareup.kotlinpoet.LambdaTypeName
 import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
 import com.squareup.kotlinpoet.UNIT
+import entkt.codegen.GeneratedClassNames
 import entkt.codegen.kotlinpoet.annotation
 import entkt.codegen.kotlinpoet.classType
 import entkt.codegen.kotlinpoet.function
@@ -22,13 +23,15 @@ import entkt.codegen.metadata.EntityGenerationSpec
 
 /** Generates only the schema-specific configuration surface, never query execution. */
 internal class QueryScopeGenerator(private val packageName: String) {
+    private val classNames = GeneratedClassNames(packageName)
+
     fun generateFileSpec(entitySpec: EntityGenerationSpec): FileSpec {
         val entityName = entitySpec.entityName
-        val entityClass = ClassName(packageName, entityName)
-        val entityDescriptorClass = ClassName(packageName, "${entityName}Descriptor")
-        val scopeClass = ClassName(packageName, "${entityName}QueryScope")
+        val entityClass = classNames.entity(entityName)
+        val entityDescriptorClass = classNames.descriptor(entityName)
+        val scopeClass = classNames.queryScope(entityName)
         val driverClass = ClassName("entkt.runtime.driver", "DatabaseDriver")
-        val clientClass = ClassName(packageName, "EntReadRuntime").copy(nullable = true)
+        val clientClass = classNames.entReadRuntime.copy(nullable = true)
         val descriptionClass = ClassName("entkt.runtime.query", "EntityQuery")
         val type = classType(scopeClass) {
             addAnnotation(ClassName("entkt.schema", "EntktDsl"))
@@ -73,8 +76,8 @@ internal class QueryScopeGenerator(private val packageName: String) {
         edge: EdgeGenerationSpec,
         scopeClass: ClassName,
     ): FunSpec {
-        val targetScope = ClassName(scopeClass.packageName, "${edge.targetName}QueryScope")
-        val edgeDescriptorClass = ClassName(scopeClass.packageName, edge.descriptorClassName)
+        val targetScope = classNames.queryScope(edge.targetName)
+        val edgeDescriptorClass = classNames.edgeDescriptor(edge)
 
         return function(
             edge.loadMethodName,

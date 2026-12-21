@@ -1,5 +1,6 @@
 package entkt.codegen.mutation
 
+import entkt.codegen.GeneratedClassNames
 import entkt.codegen.apiName
 import com.squareup.kotlinpoet.BOOLEAN
 import com.squareup.kotlinpoet.ClassName
@@ -59,11 +60,13 @@ internal class UpdateGenerator(
             ClassName("entkt.runtime.mutation.execution", "UpdateMutationHookStateConverter")
     }
 
+    private val classNames = GeneratedClassNames(packageName)
     private val viewerContext = viewerContextType(viewer)
 
     fun generateFileSpec(entitySpec: EntityGenerationSpec): FileSpec {
         val entityName = entitySpec.entityName
-        val className = "${entityName}UpdateDraft"
+        val draftClass = classNames.updateDraft(entityName)
+        val className = draftClass.simpleName
         // Backing FK columns are emitted via `edgeFks` so they pick up
         // relationship-FK semantics (non-null type, throw-on-untouched,
         // setter null-reject). Don't double-emit them as scalar fields.
@@ -76,13 +79,12 @@ internal class UpdateGenerator(
         val allEdgeFks = entitySpec.edgeFks
         val edgeFks = allEdgeFks.filter { !it.immutable }
 
-        val entityClass = ClassName(packageName, entityName)
-        val draftClass = ClassName(packageName, className)
-        val adapterClass = ClassName(packageName, "${entityName}UpdateAdapter")
-        val beforeSaveStateClass = ClassName(packageName, "${entityName}BeforeSaveState")
-        val beforeUpdateStateClass = ClassName(packageName, "${entityName}BeforeUpdateState")
-        val ruleInputClass = ClassName(packageName, "${entityName}UpdateRuleInput")
-        val clientScopeClass = ClassName(packageName, "EntClientScope")
+        val entityClass = classNames.entity(entityName)
+        val adapterClass = classNames.updateAdapter(entityName)
+        val beforeSaveStateClass = classNames.beforeSaveState(entityName)
+        val beforeUpdateStateClass = classNames.beforeUpdateState(entityName)
+        val ruleInputClass = classNames.updateRuleInput(entityName)
+        val clientScopeClass = classNames.entClientScope
 
         // Helper-eligible link-table M2M edges. Each gets a nested mutator
         // class on the update draft. Before-update hook states expose the
@@ -147,7 +149,7 @@ internal class UpdateGenerator(
             }
         }
 
-        val pendingEdgeOpsClass = ClassName(packageName, "${entityName}PendingEdgeOps")
+        val pendingEdgeOpsClass = classNames.pendingEdgeOps(entityName)
         val adapterType = classType(adapterClass.simpleName) {
             addModifiers(KModifier.INTERNAL)
             addSuperinterface(
@@ -203,13 +205,13 @@ internal class UpdateGenerator(
         mutableFields: List<Field>,
         edgeFks: List<EdgeFk>,
     ): FunSpec {
-        val beforeUpdateStateClass = ClassName(packageName, "${entityName}BeforeUpdateState")
+        val beforeUpdateStateClass = classNames.beforeUpdateState(entityName)
         return function("toBeforeUpdateState", beforeUpdateStateClass) {
             addModifiers(KModifier.OVERRIDE)
             parameter("viewerContext", viewerContext)
-            parameter("before", ClassName(packageName, entityName))
-            parameter("pendingEdges", ClassName(packageName, "${entityName}PendingEdgeOps"))
-            parameter("beforeSaveState", ClassName(packageName, "${entityName}BeforeSaveState"))
+            parameter("before", classNames.entity(entityName))
+            parameter("pendingEdges", classNames.pendingEdgeOps(entityName))
+            parameter("beforeSaveState", classNames.beforeSaveState(entityName))
             addCode(codeBlock {
                 add("return %T(\n", beforeUpdateStateClass)
                 indent()
@@ -338,7 +340,7 @@ internal class UpdateGenerator(
         mutableFields: List<Field>,
         edgeFks: List<EdgeFk>,
     ): FunSpec {
-        val stateClass = ClassName(packageName, "${entityName}BeforeSaveState")
+        val stateClass = classNames.beforeSaveState(entityName)
         return function("_buildBeforeSaveState", stateClass) {
             addModifiers(KModifier.INTERNAL)
             addCode(codeBlock {
@@ -578,7 +580,7 @@ internal class UpdateGenerator(
         entityName: String,
         helperEligibleEdges: List<HelperEligibleM2M>,
     ): FunSpec {
-        val pendingEdgeOpsClass = ClassName(packageName, "${entityName}PendingEdgeOps")
+        val pendingEdgeOpsClass = classNames.pendingEdgeOps(entityName)
         if (helperEligibleEdges.isEmpty()) {
             return function("_buildPendingEdgeOps", pendingEdgeOpsClass) {
                 addModifiers(KModifier.INTERNAL)
@@ -623,8 +625,8 @@ internal class UpdateGenerator(
         entityName: String,
         helperEligibleEdges: List<HelperEligibleM2M>,
     ): FunSpec {
-        val edgeChangesViewClass = ClassName(packageName, "${entityName}EdgeChangesView")
-        val pendingEdgeOpsClass = ClassName(packageName, "${entityName}PendingEdgeOps")
+        val edgeChangesViewClass = classNames.edgeChangesView(entityName)
+        val pendingEdgeOpsClass = classNames.pendingEdgeOps(entityName)
         if (helperEligibleEdges.isEmpty()) {
             return function("_buildEdgeChanges", edgeChangesViewClass) {
                 addModifiers(KModifier.PRIVATE)

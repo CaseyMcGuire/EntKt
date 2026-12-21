@@ -21,8 +21,7 @@ import entkt.codegen.kotlinpoet.statement
 // ------------------------------------------------------------------
 
 /** `query(block)` entry point using the caller's query family and the entity's shared scope. */
-internal fun buildQueryEntry(entityClass: ClassName, queryClass: ClassName, clientRef: String): FunSpec {
-    val scopeClass = ClassName(entityClass.packageName, "${entityClass.simpleName}QueryScope")
+internal fun buildQueryEntry(scopeClass: ClassName, queryClass: ClassName, clientRef: String): FunSpec {
     val queryLambda = LambdaTypeName.get(receiver = scopeClass, returnType = UNIT)
     return function("query", returnType = queryClass) {
         parameter("block", queryLambda) {

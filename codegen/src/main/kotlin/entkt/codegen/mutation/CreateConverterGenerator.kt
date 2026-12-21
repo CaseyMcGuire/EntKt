@@ -4,6 +4,7 @@ import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.FileSpec
 import com.squareup.kotlinpoet.KModifier
 import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
+import entkt.codegen.GeneratedClassNames
 import entkt.codegen.apiName
 import entkt.codegen.kotlinpoet.classType
 import entkt.codegen.kotlinpoet.codeBlock
@@ -29,17 +30,18 @@ internal class CreateConverterGenerator(
             ClassName("entkt.runtime.mutation.execution", "CreateMutationHookStateConverter")
     }
 
+    private val classNames = GeneratedClassNames(packageName)
     private val viewerContext = viewerContextType(viewer)
-    private val clientScopeClass = ClassName(packageName, "EntClientScope")
+    private val clientScopeClass = classNames.entClientScope
 
     fun generateFileSpec(entitySpec: EntityGenerationSpec): FileSpec {
         val entityName = entitySpec.entityName
-        val className = "${entityName}CreateConverter"
-        val createDraftClass = ClassName(packageName, "${entityName}CreateDraft")
-        val entityClass = ClassName(packageName, entityName)
-        val candidateClass = ClassName(packageName, "${entityName}WriteCandidate")
-        val beforeSaveStateClass = ClassName(packageName, "${entityName}BeforeSaveState")
-        val beforeCreateStateClass = ClassName(packageName, "${entityName}BeforeCreateState")
+        val className = classNames.createConverter(entityName).simpleName
+        val createDraftClass = classNames.createDraft(entityName)
+        val entityClass = classNames.entity(entityName)
+        val candidateClass = classNames.writeCandidate(entityName)
+        val beforeSaveStateClass = classNames.beforeSaveState(entityName)
+        val beforeCreateStateClass = classNames.beforeCreateState(entityName)
         val fields = entitySpec.scalarFields
         val edgeFks = entitySpec.edgeFks
         val mutableFields = fields.filterNot { it.immutable }

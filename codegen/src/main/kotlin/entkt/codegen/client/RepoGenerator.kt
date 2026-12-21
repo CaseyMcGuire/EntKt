@@ -14,6 +14,7 @@ import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
 import com.squareup.kotlinpoet.TypeName
 import com.squareup.kotlinpoet.TypeVariableName
 import com.squareup.kotlinpoet.UNIT
+import entkt.codegen.GeneratedClassNames
 import entkt.codegen.apiName
 import entkt.codegen.kotlinpoet.MUST_USE_RETURN_VALUES
 import entkt.codegen.kotlinpoet.annotation
@@ -31,6 +32,7 @@ import entkt.codegen.metadata.entityPrivacyConfigType
 import entkt.codegen.metadata.entityValidationConfigType
 import entkt.codegen.metadata.resolvedTypeName
 import entkt.codegen.metadata.toTypeName
+import entkt.codegen.query.QuerySurface
 import entkt.codegen.query.indexHelperTree
 
 /**
@@ -49,7 +51,6 @@ internal class RepoGenerator(
 ) {
     companion object {
         private val DRIVER = ClassName("entkt.runtime.driver", "DatabaseDriver")
-        private val ENT_CLIENT_NAME = "EntClient"
         private val BUILD_CREATE_OPERATIONS =
             MemberName("entkt.runtime.mutation.execution", "buildCreateOperations")
         private val BUILD_UPDATE_OPERATION =
@@ -65,21 +66,23 @@ internal class RepoGenerator(
         private val PENDING_CREATE_MUTATION = ClassName("entkt.runtime.mutation", "PendingCreateMutation")
     }
 
+    private val classNames = GeneratedClassNames(packageName)
+
     fun generateFileSpec(entitySpec: EntityGenerationSpec): FileSpec {
         val schema = entitySpec.schema
         val entityName = entitySpec.entityName
-        val className = "${entityName}Repo"
-        val entityClass = ClassName(packageName, entityName)
-        val createDraftClass = ClassName(packageName, "${entityName}CreateDraft")
-        val updateDraftClass = ClassName(packageName, "${entityName}UpdateDraft")
-        val entityDescriptorClass = ClassName(packageName, "${entityName}Descriptor")
-        val queryClass = ClassName(packageName, "${entityName}Query")
-        val indexesClass = ClassName(packageName, "${entityName}Indexes")
-        val hooksType = entityHooksType(packageName, entityName)
-        val privacyConfigType = entityPrivacyConfigType(packageName, entityName, viewer)
-        val validationConfigType = entityValidationConfigType(packageName, entityName)
-        val clientClass = ClassName(packageName, ENT_CLIENT_NAME)
-        val ruleClientClass = ClassName(packageName, "ReadOnlyEntClient")
+        val className = classNames.repo(entityName).simpleName
+        val entityClass = classNames.entity(entityName)
+        val createDraftClass = classNames.createDraft(entityName)
+        val updateDraftClass = classNames.updateDraft(entityName)
+        val entityDescriptorClass = classNames.descriptor(entityName)
+        val queryClass = classNames.query(entityName, QuerySurface.Full)
+        val indexesClass = classNames.indexes(entityName, QuerySurface.Full)
+        val hooksType = entityHooksType(classNames, entityName)
+        val privacyConfigType = entityPrivacyConfigType(classNames, entityName, viewer)
+        val validationConfigType = entityValidationConfigType(classNames, entityName)
+        val clientClass = classNames.entClient
+        val ruleClientClass = classNames.readOnlyEntClient
         val idType = schema.id.type.toTypeName()
         val generatedId = entitySpec.idStrategyName != "EXPLICIT"
         val repositoryBase = (if (generatedId) GENERATED_ID_REPOSITORY else EXPLICIT_ID_REPOSITORY).parameterizedBy(
@@ -110,7 +113,7 @@ internal class RepoGenerator(
             // `evaluateLoadPrivacy(...)` through the
             // EntReadRuntime contract's `${prop}: ${Entity}ReadSurface`
             // accessor, which EntClient overrides with this repo.
-            addSuperinterface(ClassName(packageName, "${entityName}ReadSurface"))
+            addSuperinterface(classNames.readSurface(entityName))
             primaryConstructor {
                 addModifiers(KModifier.INTERNAL)
                 parameter("driver", DRIVER)
@@ -144,7 +147,7 @@ internal class RepoGenerator(
                 addModifiers(KModifier.PROTECTED, KModifier.OVERRIDE)
                 statement("return %T(driver, client)", queryClass)
             }
-            addFunction(buildQueryEntry(entityClass, queryClass, clientRef = "client"))
+            addFunction(buildQueryEntry(classNames.queryScope(entityName), queryClass, clientRef = "client"))
             function("newUpdateDraft", updateDraftClass) {
                 addModifiers(KModifier.PROTECTED, KModifier.OVERRIDE)
                 statement("return %T()", updateDraftClass)
@@ -178,8 +181,8 @@ internal class RepoGenerator(
     /** Supply schema-required values, then delegate draft construction and execution binding. */
     private fun buildRequiredCreateEntry(entitySpec: EntityGenerationSpec): FunSpec {
         val entityName = entitySpec.entityName
-        val entityClass = ClassName(packageName, entityName)
-        val draftClass = ClassName(packageName, "${entityName}CreateDraft")
+        val entityClass = classNames.entity(entityName)
+        val draftClass = classNames.createDraft(entityName)
         val explicitId = entitySpec.idStrategyName == "EXPLICIT"
         val requiredFields = entitySpec.scalarFields
             .filter { !it.nullable && it.default == null }
@@ -230,11 +233,11 @@ internal class RepoGenerator(
     }
 
     private fun updateOperationExpression(entityName: String): CodeBlock {
-        val adapterClass = ClassName(packageName, "${entityName}UpdateAdapter")
+        val adapterClass = classNames.updateAdapter(entityName)
         return codeBlock {
             add("%M(\n", BUILD_UPDATE_OPERATION)
             indent()
-            add("entity = %T,\n", ClassName(packageName, "${entityName}Descriptor"))
+            add("entity = %T,\n", classNames.descriptor(entityName))
             add("privacy = configuredPrivacy,\n")
             add("validation = configuredValidation,\n")
             add("adapter = %T(driver, client.hookClientScopeForInternalUse),\n", adapterClass)
@@ -249,8 +252,8 @@ internal class RepoGenerator(
     private fun deleteOperationExpression(entityName: String, many: Boolean): CodeBlock = codeBlock {
         add("%M(\n", if (many) BUILD_DELETE_MANY_MUTATION_OPERATION else BUILD_DELETE_MUTATION_OPERATION)
         indent()
-        add("entity = %T,\n", ClassName(packageName, "${entityName}Descriptor"))
-        add("converter = %T,\n", ClassName(packageName, "${entityName}DeleteConverter"))
+        add("entity = %T,\n", classNames.descriptor(entityName))
+        add("converter = %T,\n", classNames.deleteConverter(entityName))
         add("privacy = configuredPrivacy,\n")
         add("validation = configuredValidation,\n")
         if (many) {
@@ -288,8 +291,8 @@ internal class RepoGenerator(
     private fun createOperationsExpression(entityName: String): CodeBlock = codeBlock {
         add("%M(\n", BUILD_CREATE_OPERATIONS)
         indent()
-        add("entity = %T,\n", ClassName(packageName, "${entityName}Descriptor"))
-        add("converter = %T(driver, client.hookClientScopeForInternalUse),\n", ClassName(packageName, "${entityName}CreateConverter"))
+        add("entity = %T,\n", classNames.descriptor(entityName))
+        add("converter = %T(driver, client.hookClientScopeForInternalUse),\n", classNames.createConverter(entityName))
         add("privacy = configuredPrivacy,\n")
         add("validation = configuredValidation,\n")
         add("beforeSave = configuredHooks.beforeSave.hooks,\n")

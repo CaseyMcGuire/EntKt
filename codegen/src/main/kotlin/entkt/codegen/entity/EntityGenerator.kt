@@ -1,5 +1,6 @@
 package entkt.codegen.entity
 
+import entkt.codegen.GeneratedClassNames
 import entkt.codegen.apiName
 import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.FileSpec
@@ -54,6 +55,8 @@ internal class EntityGenerator(
             .parameterizedBy(STRING, ANY_NULLABLE)
     }
 
+    private val classNames = GeneratedClassNames(packageName)
+
     fun generateFileSpec(entitySpec: EntityGenerationSpec): FileSpec {
         val schema = entitySpec.schema
         val entityName = entitySpec.entityName
@@ -65,7 +68,7 @@ internal class EntityGenerator(
         val allFields = entitySpec.scalarFields
         val edgeFks = entitySpec.edgeFks
 
-        val entityClass = ClassName(packageName, className)
+        val entityClass = classNames.entity(entityName)
         val columnRefs = buildList {
             add(buildIdColumnRef(schema, entityClass))
             addAll(allFields.map { buildFieldColumnRef(it, entityClass) })
@@ -84,7 +87,7 @@ internal class EntityGenerator(
         val fromRowFn = buildFromRowFunction(entityClass, entitySpec)
 
         val edgeDescriptors = schema.edges().map { edge ->
-            val targetClass = ClassName(packageName, edge.target.entityName)
+            val targetClass = classNames.entity(edge.target.entityName)
             EdgeDescriptor(edge.apiName, targetClass, edge.kind is EdgeKind.BelongsTo || edge.kind is EdgeKind.HasOne, edge.comment)
         }
         val edgesClass = if (edgeDescriptors.isNotEmpty()) buildEdgesClass(edgeDescriptors) else null
@@ -311,8 +314,8 @@ internal class EntityGenerator(
         sourceEntity: ClassName,
     ): PropertySpec {
         val targetName = edge.target.entityName
-        val targetEntity = ClassName(packageName, targetName)
-        val targetScope = ClassName(packageName, "${targetName}QueryScope")
+        val targetEntity = classNames.entity(targetName)
+        val targetScope = classNames.queryScope(targetName)
         val edgeRefType = EDGE_REF.parameterizedBy(sourceEntity, targetEntity, targetScope)
         val propertyName = edge.apiName
         // Edge predicates accumulate in a configuration-only scope. No query

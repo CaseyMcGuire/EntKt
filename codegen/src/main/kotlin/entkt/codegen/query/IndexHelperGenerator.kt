@@ -1,5 +1,6 @@
 package entkt.codegen.query
 
+import entkt.codegen.GeneratedClassNames
 import entkt.codegen.apiName
 import com.squareup.kotlinpoet.AnnotationSpec
 import com.squareup.kotlinpoet.ClassName
@@ -351,23 +352,22 @@ internal class IndexHelperGenerator(
         private val READ_RESULT = ClassName("entkt.runtime.result", "ReadResult")
         private val INDEX_RANGE_BUILDER = ClassName("entkt.query", "IndexRangeBuilder")
         private val LIST = ClassName("kotlin.collections", "List")
-
-        // Index stages carry the read-runtime contract, not the full EntClient —
-        // otherwise the validation read repos could not expose `indexes` without
-        // smuggling a full client into validator-reachable objects.
-        private const val ENT_READ_RUNTIME_NAME = "EntReadRuntime"
     }
 
+    private val classNames = GeneratedClassNames(packageName)
     private val viewerContext = viewerContextType(viewer)
     fun generateFileSpec(schema: EntSchema): FileSpec? {
         val entityName = schema.entityName
         val root = indexHelperTree(schema) ?: return null
         val namedIndexes = eligibleResolvedIndexes(schema).filter { it.declarationName != null }
 
-        val entityClass = ClassName(packageName, entityName)
-        val queryClass = surface.queryClass(packageName, entityName)
-        val indexesClass = surface.indexesClass(packageName, entityName)
-        val clientClass = ClassName(packageName, ENT_READ_RUNTIME_NAME)
+        val entityClass = classNames.entity(entityName)
+        val queryClass = classNames.query(entityName, surface)
+        val indexesClass = classNames.indexes(entityName, surface)
+        // Index stages carry the read-runtime contract, not the full EntClient —
+        // otherwise the validation read repos could not expose `indexes` without
+        // smuggling a full client into validator-reachable objects.
+        val clientClass = classNames.entReadRuntime
         val emitter = Emitter(entityClass, queryClass, indexesClass, clientClass)
 
         val indexesType = classType(indexesClass) {
@@ -496,7 +496,7 @@ internal class IndexHelperGenerator(
         }
 
         private fun queryMethod(): FunSpec {
-            val scopeClass = ClassName(packageName, "${entityClass.simpleName}QueryScope")
+            val scopeClass = classNames.queryScope(entityClass.simpleName)
             val queryLambda = LambdaTypeName.get(receiver = scopeClass, returnType = UNIT)
             return function("query", returnType = queryClass) {
                 parameter("block", queryLambda) { defaultValue("{}") }

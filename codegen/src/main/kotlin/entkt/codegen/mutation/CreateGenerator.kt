@@ -1,5 +1,6 @@
 package entkt.codegen.mutation
 
+import entkt.codegen.GeneratedClassNames
 import entkt.codegen.apiName
 import com.squareup.kotlinpoet.AnnotationSpec
 import com.squareup.kotlinpoet.BOOLEAN
@@ -55,16 +56,18 @@ internal class CreateGenerator(
         private val PATCH_OR_ELSE = MemberName("entkt.runtime.mutation", "orElse")
     }
 
+    private val classNames = GeneratedClassNames(packageName)
+
     fun generateFileSpec(entitySpec: EntityGenerationSpec): FileSpec {
         val entityName = entitySpec.entityName
-        val className = "${entityName}CreateDraft"
+        val className = classNames.createDraft(entityName).simpleName
         // Backing FK columns are emitted via `edgeFks` so their generated
         // API name and assignment token come from the relationship. Don't
         // double-emit them as scalar fields.
         val allFields = entitySpec.scalarFields
         val edgeFks = entitySpec.edgeFks
 
-        val entityClass = ClassName(packageName, entityName)
+        val entityClass = classNames.entity(entityName)
         val idStrategy = entitySpec.idStrategyName
         val idType = entitySpec.schema.id.type.toTypeName()
 
@@ -174,7 +177,7 @@ internal class CreateGenerator(
     /** Describe required inputs in the final before-create hook state. */
     fun buildRequiredInputViolationsFunction(entitySpec: EntityGenerationSpec): FunSpec {
         val entityName = entitySpec.entityName
-        val stateClass = ClassName(packageName, "${entityName}BeforeCreateState")
+        val stateClass = classNames.beforeCreateState(entityName)
         val allFields = entitySpec.scalarFields
         val edgeFks = entitySpec.edgeFks
         return function(
@@ -218,9 +221,9 @@ internal class CreateGenerator(
     /** Resolve final hook fields directly; the original draft supplies only an explicit ID. */
     fun buildResolveFunction(entitySpec: EntityGenerationSpec): FunSpec {
         val entityName = entitySpec.entityName
-        val draftClass = ClassName(packageName, "${entityName}CreateDraft")
-        val stateClass = ClassName(packageName, "${entityName}BeforeCreateState")
-        val candidateClass = ClassName(packageName, "${entityName}WriteCandidate")
+        val draftClass = classNames.createDraft(entityName)
+        val stateClass = classNames.beforeCreateState(entityName)
+        val candidateClass = classNames.writeCandidate(entityName)
         val allFields = entitySpec.scalarFields
         val edgeFks = entitySpec.edgeFks
         return function(
@@ -245,7 +248,7 @@ internal class CreateGenerator(
     /** Check storage shape on the stable resolved candidate; policy rules own field validation. */
     fun buildCreateFieldViolationsFunction(entitySpec: EntityGenerationSpec): FunSpec {
         val entityName = entitySpec.entityName
-        val candidateClass = ClassName(packageName, "${entityName}WriteCandidate")
+        val candidateClass = classNames.writeCandidate(entityName)
         val allFields = entitySpec.scalarFields
         return function(
             "fieldViolations",
@@ -377,7 +380,7 @@ internal class CreateGenerator(
         // Privacy and validation rules must treat it as read-only.
         // A callback that retained the caller's original JSON graph
         // therefore cannot change a later rule's input or the pending write.
-        val entityClass = ClassName(packageName, entityName)
+        val entityClass = classNames.entity(entityName)
         for (field in allFields) {
             if (field.type != FieldType.JSON) {
                 continue
