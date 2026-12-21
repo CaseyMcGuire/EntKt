@@ -14,7 +14,7 @@ import com.squareup.kotlinpoet.STRING
 import com.squareup.kotlinpoet.TypeSpec
 import com.squareup.kotlinpoet.asClassName
 import entkt.codegen.metadata.EdgeFk
-import entkt.codegen.metadata.GeneratedEntitySpec
+import entkt.codegen.metadata.EntityGenerationSpec
 import entkt.codegen.metadata.HelperEligibleM2M
 import entkt.codegen.metadata.helperEligibleM2MEdges
 import entkt.codegen.metadata.resolvedTypeName
@@ -61,7 +61,7 @@ internal class UpdateGenerator(
 
     private val viewerContext = viewerContextType(viewer)
 
-    fun generateFileSpec(entitySpec: GeneratedEntitySpec): FileSpec {
+    fun generateFileSpec(entitySpec: EntityGenerationSpec): FileSpec {
         val entityName = entitySpec.entityName
         val className = "${entityName}UpdateDraft"
         // Backing FK columns are emitted via `edgeFks` so they pick up

@@ -10,7 +10,7 @@ import entkt.codegen.kotlinpoet.classType
 import entkt.codegen.kotlinpoet.kotlinFile
 import entkt.codegen.kotlinpoet.parameter
 import entkt.codegen.kotlinpoet.primaryConstructor
-import entkt.codegen.metadata.GeneratedEntitySpec
+import entkt.codegen.metadata.EntityGenerationSpec
 import entkt.codegen.metadata.entityValidationConfigType
 
 /**
@@ -30,7 +30,7 @@ internal class ValidationGenerator(
         private val ENTITY_VALIDATION_SCOPE = ClassName("entkt.runtime.validation", "EntityValidationScope")
     }
 
-    fun generateFileSpec(entitySpec: GeneratedEntitySpec): FileSpec {
+    fun generateFileSpec(entitySpec: EntityGenerationSpec): FileSpec {
         val entityName = entitySpec.entityName
         // The shared ValidationRuleContext exposes the stable read-only client,
         // not the full EntClient — validator writes are compile errors,

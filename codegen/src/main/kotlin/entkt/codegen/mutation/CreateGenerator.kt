@@ -25,7 +25,7 @@ import entkt.codegen.kotlinpoet.property
 import entkt.codegen.kotlinpoet.setter
 import entkt.codegen.kotlinpoet.statement
 import entkt.codegen.metadata.EdgeFk
-import entkt.codegen.metadata.GeneratedEntitySpec
+import entkt.codegen.metadata.EntityGenerationSpec
 import entkt.codegen.metadata.resolvedTypeName
 import entkt.codegen.metadata.stagingFieldName
 import entkt.codegen.metadata.toTypeName
@@ -55,7 +55,7 @@ internal class CreateGenerator(
         private val PATCH_OR_ELSE = MemberName("entkt.runtime.mutation", "orElse")
     }
 
-    fun generateFileSpec(entitySpec: GeneratedEntitySpec): FileSpec {
+    fun generateFileSpec(entitySpec: EntityGenerationSpec): FileSpec {
         val entityName = entitySpec.entityName
         val className = "${entityName}CreateDraft"
         // Backing FK columns are emitted via `edgeFks` so their generated
@@ -172,7 +172,7 @@ internal class CreateGenerator(
         }
 
     /** Describe required inputs in the final before-create hook state. */
-    fun buildRequiredInputViolationsFunction(entitySpec: GeneratedEntitySpec): FunSpec {
+    fun buildRequiredInputViolationsFunction(entitySpec: EntityGenerationSpec): FunSpec {
         val entityName = entitySpec.entityName
         val stateClass = ClassName(packageName, "${entityName}BeforeCreateState")
         val allFields = entitySpec.scalarFields
@@ -216,7 +216,7 @@ internal class CreateGenerator(
     }
 
     /** Resolve final hook fields directly; the original draft supplies only an explicit ID. */
-    fun buildResolveFunction(entitySpec: GeneratedEntitySpec): FunSpec {
+    fun buildResolveFunction(entitySpec: EntityGenerationSpec): FunSpec {
         val entityName = entitySpec.entityName
         val draftClass = ClassName(packageName, "${entityName}CreateDraft")
         val stateClass = ClassName(packageName, "${entityName}BeforeCreateState")
@@ -243,7 +243,7 @@ internal class CreateGenerator(
     }
 
     /** Check storage shape on the stable resolved candidate; policy rules own field validation. */
-    fun buildCreateFieldViolationsFunction(entitySpec: GeneratedEntitySpec): FunSpec {
+    fun buildCreateFieldViolationsFunction(entitySpec: EntityGenerationSpec): FunSpec {
         val entityName = entitySpec.entityName
         val candidateClass = ClassName(packageName, "${entityName}WriteCandidate")
         val allFields = entitySpec.scalarFields
@@ -293,7 +293,7 @@ internal class CreateGenerator(
      * `values` map. Hooks, validation, entity rules, privacy, and I/O are
      * deliberately absent.
      */
-    private fun buildResolvedCreateStatements(entitySpec: GeneratedEntitySpec): CodeBlock {
+    private fun buildResolvedCreateStatements(entitySpec: EntityGenerationSpec): CodeBlock {
         val builder = CodeBlock.builder()
         val entityName = entitySpec.entityName
         val allFields = entitySpec.scalarFields

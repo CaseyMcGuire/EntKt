@@ -10,7 +10,7 @@ import entkt.codegen.kotlinpoet.function
 import entkt.codegen.kotlinpoet.kotlinFile
 import entkt.codegen.kotlinpoet.objectType
 import entkt.codegen.kotlinpoet.parameter
-import entkt.codegen.metadata.GeneratedEntitySpec
+import entkt.codegen.metadata.EntityGenerationSpec
 
 /** Map loaded entities to DELETE rule candidates without repository callbacks. */
 internal class DeleteConverterGenerator(private val packageName: String) {
@@ -19,7 +19,7 @@ internal class DeleteConverterGenerator(private val packageName: String) {
             ClassName("entkt.runtime.mutation.execution", "DeleteMutationConverter")
     }
 
-    fun generateFileSpec(entitySpec: GeneratedEntitySpec): FileSpec {
+    fun generateFileSpec(entitySpec: EntityGenerationSpec): FileSpec {
         val entityName = entitySpec.entityName
         val className = "${entityName}DeleteConverter"
         val entityClass = ClassName(packageName, entityName)

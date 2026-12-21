@@ -13,7 +13,7 @@ import entkt.codegen.kotlinpoet.kotlinFile
 import entkt.codegen.kotlinpoet.parameter
 import entkt.codegen.kotlinpoet.primaryConstructor
 import entkt.codegen.kotlinpoet.property
-import entkt.codegen.metadata.GeneratedEntitySpec
+import entkt.codegen.metadata.EntityGenerationSpec
 import entkt.codegen.metadata.resolvedTypeName
 import entkt.codegen.metadata.toTypeName
 import entkt.codegen.metadata.viewerContextType
@@ -34,7 +34,7 @@ internal class MutationGenerator(
     }
 
     private val viewerContext = viewerContextType(viewer)
-    fun generateFileSpecs(entitySpec: GeneratedEntitySpec): List<FileSpec> {
+    fun generateFileSpecs(entitySpec: EntityGenerationSpec): List<FileSpec> {
         val entityName = entitySpec.entityName
         val fields = entitySpec.scalarFields
         val edgeFks = entitySpec.edgeFks

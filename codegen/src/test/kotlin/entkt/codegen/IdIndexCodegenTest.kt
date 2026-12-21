@@ -1,7 +1,7 @@
 package entkt.codegen
 
 import entkt.codegen.entity.EntityGenerator
-import entkt.codegen.metadata.GeneratedEntitySpec
+import entkt.codegen.metadata.EntityGenerationSpec
 import entkt.codegen.query.IndexHelperGenerator
 import entkt.codegen.validation.SchemaValidationResult
 import entkt.schema.EntId
@@ -72,7 +72,7 @@ class IdIndexCodegenTest {
         EntSchema.resolveEdges(listOf(chat, message))
 
         val output = EntityGenerator("com.example.ent")
-            .generateFileSpec(GeneratedEntitySpec.from(message))
+            .generateFileSpec(EntityGenerationSpec.from(message))
             .toString()
 
         assertContains(output, "IndexMetadata(columnNames = listOf(\"chat_id\", \"id\")")

@@ -5,10 +5,10 @@ import entkt.schema.EntSchema
 import entkt.schema.Field
 
 /**
- * One entity of the generated API, worked out once from its schema. Generators read these values
- * instead of each deriving them from the schema.
+ * What the generators need to generate one entity, worked out once from its schema. They read
+ * these values instead of each deriving them from the schema.
  */
-internal class GeneratedEntitySpec private constructor(
+internal class EntityGenerationSpec private constructor(
     /** The schema the entity was declared with, for what this spec does not hold yet. */
     val schema: EntSchema,
     /** The name of the generated entity class, and the prefix of its other generated types. */
@@ -22,8 +22,8 @@ internal class GeneratedEntitySpec private constructor(
 ) {
     companion object {
         /** Builds the spec of a schema that has passed validation. */
-        fun from(schema: EntSchema): GeneratedEntitySpec =
-            GeneratedEntitySpec(
+        fun from(schema: EntSchema): EntityGenerationSpec =
+            EntityGenerationSpec(
                 schema = schema,
                 entityName = schema.entityName,
                 scalarFields = scalarFields(schema),

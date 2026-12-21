@@ -5,7 +5,7 @@ package entkt.codegen
 import com.tschuchort.compiletesting.KotlinCompilation
 import com.tschuchort.compiletesting.SourceFile
 import entkt.codegen.entity.PrivacyGenerator
-import entkt.codegen.metadata.GeneratedEntitySpec
+import entkt.codegen.metadata.EntityGenerationSpec
 import entkt.codegen.mutation.ValidationGenerator
 import entkt.schema.EntId
 import entkt.schema.EntSchema
@@ -21,8 +21,8 @@ class PrivacyScopeCompileTest {
     private fun generatedSources(): List<SourceFile> {
         val schema = Entity()
         return listOf(
-            PrivacyGenerator("com.example.ent", TEST_VIEWER).generateFileSpec(GeneratedEntitySpec.from(schema)),
-            ValidationGenerator("com.example.ent").generateFileSpec(GeneratedEntitySpec.from(schema)),
+            PrivacyGenerator("com.example.ent", TEST_VIEWER).generateFileSpec(EntityGenerationSpec.from(schema)),
+            ValidationGenerator("com.example.ent").generateFileSpec(EntityGenerationSpec.from(schema)),
         ).toCompileTestSources() + SourceFile.kotlin(
             "PrivacyInputs.kt",
             """

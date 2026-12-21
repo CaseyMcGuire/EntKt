@@ -26,7 +26,7 @@ import entkt.codegen.kotlinpoet.primaryConstructor
 import entkt.codegen.kotlinpoet.property
 import entkt.codegen.metadata.ENTITY_SCHEMA
 import entkt.codegen.metadata.EdgeFk
-import entkt.codegen.metadata.GeneratedEntitySpec
+import entkt.codegen.metadata.EntityGenerationSpec
 import entkt.codegen.metadata.entitySchemaCodeBlock
 import entkt.codegen.metadata.kotlinxJsonSerializerOptIns
 import entkt.codegen.metadata.resolvedTypeName
@@ -54,7 +54,7 @@ internal class EntityGenerator(
             .parameterizedBy(STRING, ANY_NULLABLE)
     }
 
-    fun generateFileSpec(entitySpec: GeneratedEntitySpec): FileSpec {
+    fun generateFileSpec(entitySpec: EntityGenerationSpec): FileSpec {
         val schema = entitySpec.schema
         val entityName = entitySpec.entityName
         val className = entityName
@@ -140,7 +140,7 @@ internal class EntityGenerator(
      */
     private fun buildFromRowFunction(
         entityClass: ClassName,
-        entitySpec: GeneratedEntitySpec,
+        entitySpec: EntityGenerationSpec,
     ): FunSpec {
         val allFields = entitySpec.scalarFields
         val edgeFks = entitySpec.edgeFks

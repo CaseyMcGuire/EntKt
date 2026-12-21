@@ -12,7 +12,7 @@ import entkt.codegen.kotlinpoet.kotlinFile
 import entkt.codegen.kotlinpoet.parameter
 import entkt.codegen.kotlinpoet.primaryConstructor
 import entkt.codegen.kotlinpoet.property
-import entkt.codegen.metadata.GeneratedEntitySpec
+import entkt.codegen.metadata.EntityGenerationSpec
 import entkt.codegen.metadata.viewerContextType
 
 /** Schema-specific conversions only; runtime owns hook folding, lifecycle ordering, and I/O. */
@@ -32,7 +32,7 @@ internal class CreateConverterGenerator(
     private val viewerContext = viewerContextType(viewer)
     private val clientScopeClass = ClassName(packageName, "EntClientScope")
 
-    fun generateFileSpec(entitySpec: GeneratedEntitySpec): FileSpec {
+    fun generateFileSpec(entitySpec: EntityGenerationSpec): FileSpec {
         val entityName = entitySpec.entityName
         val className = "${entityName}CreateConverter"
         val createDraftClass = ClassName(packageName, "${entityName}CreateDraft")

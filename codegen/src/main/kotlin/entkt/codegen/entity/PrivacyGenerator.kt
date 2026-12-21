@@ -9,7 +9,7 @@ import com.squareup.kotlinpoet.TypeName
 import com.squareup.kotlinpoet.TypeSpec
 import com.squareup.kotlinpoet.UNIT
 import entkt.codegen.metadata.EdgeFk
-import entkt.codegen.metadata.GeneratedEntitySpec
+import entkt.codegen.metadata.EntityGenerationSpec
 import entkt.codegen.kotlinpoet.classType
 import entkt.codegen.kotlinpoet.function
 import entkt.codegen.kotlinpoet.kotlinFile
@@ -51,7 +51,7 @@ internal class PrivacyGenerator(
         private val EDGE_CHANGES = ClassName("entkt.runtime.mutation", "EdgeChanges")
     }
 
-    fun generateFileSpec(entitySpec: GeneratedEntitySpec): FileSpec {
+    fun generateFileSpec(entitySpec: EntityGenerationSpec): FileSpec {
         val schema = entitySpec.schema
         val entityName = entitySpec.entityName
         val entityClass = ClassName(packageName, entityName)

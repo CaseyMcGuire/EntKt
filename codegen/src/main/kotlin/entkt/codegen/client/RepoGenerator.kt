@@ -26,7 +26,7 @@ import entkt.codegen.kotlinpoet.parameter
 import entkt.codegen.kotlinpoet.primaryConstructor
 import entkt.codegen.kotlinpoet.property
 import entkt.codegen.kotlinpoet.statement
-import entkt.codegen.metadata.GeneratedEntitySpec
+import entkt.codegen.metadata.EntityGenerationSpec
 import entkt.codegen.metadata.entityPrivacyConfigType
 import entkt.codegen.metadata.entityValidationConfigType
 import entkt.codegen.metadata.resolvedTypeName
@@ -65,7 +65,7 @@ internal class RepoGenerator(
         private val PENDING_CREATE_MUTATION = ClassName("entkt.runtime.mutation", "PendingCreateMutation")
     }
 
-    fun generateFileSpec(entitySpec: GeneratedEntitySpec): FileSpec {
+    fun generateFileSpec(entitySpec: EntityGenerationSpec): FileSpec {
         val schema = entitySpec.schema
         val entityName = entitySpec.entityName
         val className = "${entityName}Repo"
@@ -176,7 +176,7 @@ internal class RepoGenerator(
     }
 
     /** Supply schema-required values, then delegate draft construction and execution binding. */
-    private fun buildRequiredCreateEntry(entitySpec: GeneratedEntitySpec): FunSpec {
+    private fun buildRequiredCreateEntry(entitySpec: EntityGenerationSpec): FunSpec {
         val entityName = entitySpec.entityName
         val entityClass = ClassName(packageName, entityName)
         val draftClass = ClassName(packageName, "${entityName}CreateDraft")

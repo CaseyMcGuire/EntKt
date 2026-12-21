@@ -11,7 +11,7 @@ import entkt.codegen.client.RepoGenerator
 import entkt.codegen.entity.EntityGenerator
 import entkt.codegen.entity.PrivacyGenerator
 import entkt.codegen.entity.EntExplorerGenerator
-import entkt.codegen.metadata.GeneratedEntitySpec
+import entkt.codegen.metadata.EntityGenerationSpec
 import entkt.codegen.mutation.CreateGenerator
 import entkt.codegen.mutation.CreateConverterGenerator
 import entkt.codegen.mutation.DeleteConverterGenerator
@@ -79,7 +79,7 @@ class EntGenerator(
 
     fun generateFileSpecs(schemas: List<EntSchema>): List<FileSpec> {
         SchemaValidator.validateOrThrow(schemas)
-        val entitySpecs = schemas.map { schema -> GeneratedEntitySpec.from(schema) }
+        val entitySpecs = schemas.map { schema -> EntityGenerationSpec.from(schema) }
         val entityFileSpecs = entitySpecs.flatMap { entitySpec -> generateEntityFileSpecs(entitySpec) }
         val fileSpecs = entityFileSpecs + generateClientFileSpecs(schemas) + generateExplorerFileSpecs(schemas)
 
@@ -90,7 +90,7 @@ class EntGenerator(
         return fileSpecs
     }
 
-    private fun generateEntityFileSpecs(entitySpec: GeneratedEntitySpec): List<FileSpec> {
+    private fun generateEntityFileSpecs(entitySpec: EntityGenerationSpec): List<FileSpec> {
         val schema = entitySpec.schema
 
         return buildList {
