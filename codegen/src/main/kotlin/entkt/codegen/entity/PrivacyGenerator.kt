@@ -8,8 +8,8 @@ import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
 import com.squareup.kotlinpoet.TypeName
 import com.squareup.kotlinpoet.TypeSpec
 import com.squareup.kotlinpoet.UNIT
-import entkt.codegen.entityName
 import entkt.codegen.metadata.EdgeFk
+import entkt.codegen.metadata.GeneratedEntitySpec
 import entkt.codegen.kotlinpoet.classType
 import entkt.codegen.kotlinpoet.function
 import entkt.codegen.kotlinpoet.kotlinFile
@@ -18,16 +18,13 @@ import entkt.codegen.kotlinpoet.primaryConstructor
 import entkt.codegen.kotlinpoet.property
 import entkt.codegen.kotlinpoet.statement
 import entkt.codegen.metadata.HelperEligibleM2M
-import entkt.codegen.metadata.computeEdgeFks
 import entkt.codegen.metadata.entityPrivacyConfigType
 import entkt.codegen.metadata.entityValidationConfigType
 import entkt.codegen.metadata.helperEligibleM2MEdges
 import entkt.codegen.metadata.resolvedTypeName
-import entkt.codegen.metadata.scalarFields
 import entkt.codegen.metadata.toTypeName
 import entkt.codegen.mutation.RULE_INPUT_KDOC
 import entkt.codegen.mutation.entktInternalFileOptIn
-import entkt.schema.EntSchema
 import entkt.schema.Field
 
 /**
@@ -54,8 +51,9 @@ internal class PrivacyGenerator(
         private val EDGE_CHANGES = ClassName("entkt.runtime.mutation", "EdgeChanges")
     }
 
-    fun generateFileSpec(schema: EntSchema): FileSpec {
-        val entityName = schema.entityName
+    fun generateFileSpec(entitySpec: GeneratedEntitySpec): FileSpec {
+        val schema = entitySpec.schema
+        val entityName = entitySpec.entityName
         val entityClass = ClassName(packageName, entityName)
         // Privacy rule contexts get the stable read-only client plus the caller's explicit
         // viewerContext — rule writes are compile errors, and nested rule reads
@@ -73,8 +71,8 @@ internal class PrivacyGenerator(
         // Backing FK columns flow through `edgeFks` for write candidates
         // and update patches so their type/nullability come from the
         // relationship, not the scalar field declaration.
-        val fields = scalarFields(schema)
-        val edgeFks = computeEdgeFks(schema)
+        val fields = entitySpec.scalarFields
+        val edgeFks = entitySpec.edgeFks
 
         // Helper-eligible link-table M2M edges. Each
         // contributes a typed `PendingEdgeOps<ID>` field on the per-entity

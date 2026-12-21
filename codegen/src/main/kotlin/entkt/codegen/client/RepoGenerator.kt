@@ -15,7 +15,6 @@ import com.squareup.kotlinpoet.TypeName
 import com.squareup.kotlinpoet.TypeVariableName
 import com.squareup.kotlinpoet.UNIT
 import entkt.codegen.apiName
-import entkt.codegen.entityName
 import entkt.codegen.kotlinpoet.MUST_USE_RETURN_VALUES
 import entkt.codegen.kotlinpoet.annotation
 import entkt.codegen.kotlinpoet.classType
@@ -27,15 +26,12 @@ import entkt.codegen.kotlinpoet.parameter
 import entkt.codegen.kotlinpoet.primaryConstructor
 import entkt.codegen.kotlinpoet.property
 import entkt.codegen.kotlinpoet.statement
-import entkt.codegen.metadata.computeEdgeFks
+import entkt.codegen.metadata.GeneratedEntitySpec
 import entkt.codegen.metadata.entityPrivacyConfigType
 import entkt.codegen.metadata.entityValidationConfigType
-import entkt.codegen.metadata.idStrategyName
 import entkt.codegen.metadata.resolvedTypeName
-import entkt.codegen.metadata.scalarFields
 import entkt.codegen.metadata.toTypeName
 import entkt.codegen.query.indexHelperTree
-import entkt.schema.EntSchema
 
 /**
  * Wires a schema's objects into its ID-specific runtime repository base.
@@ -69,8 +65,9 @@ internal class RepoGenerator(
         private val PENDING_CREATE_MUTATION = ClassName("entkt.runtime.mutation", "PendingCreateMutation")
     }
 
-    fun generateFileSpec(schema: EntSchema): FileSpec {
-        val entityName = schema.entityName
+    fun generateFileSpec(entitySpec: GeneratedEntitySpec): FileSpec {
+        val schema = entitySpec.schema
+        val entityName = entitySpec.entityName
         val className = "${entityName}Repo"
         val entityClass = ClassName(packageName, entityName)
         val createDraftClass = ClassName(packageName, "${entityName}CreateDraft")
@@ -84,7 +81,7 @@ internal class RepoGenerator(
         val clientClass = ClassName(packageName, ENT_CLIENT_NAME)
         val ruleClientClass = ClassName(packageName, "ReadOnlyEntClient")
         val idType = schema.id.type.toTypeName()
-        val generatedId = idStrategyName(schema) != "EXPLICIT"
+        val generatedId = entitySpec.idStrategyName != "EXPLICIT"
         val repositoryBase = (if (generatedId) GENERATED_ID_REPOSITORY else EXPLICIT_ID_REPOSITORY).parameterizedBy(
             viewer, entityClass, idType, createDraftClass, updateDraftClass, queryClass, ruleClientClass,
         )
@@ -161,7 +158,7 @@ internal class RepoGenerator(
                     statement("return %T(id = id)", createDraftClass)
                 }
             }
-            addFunction(buildRequiredCreateEntry(schema))
+            addFunction(buildRequiredCreateEntry(entitySpec))
             addFunction(buildWithTransaction(repositoryBase, entityName, schema.clientName))
         }
 
@@ -179,15 +176,15 @@ internal class RepoGenerator(
     }
 
     /** Supply schema-required values, then delegate draft construction and execution binding. */
-    private fun buildRequiredCreateEntry(schema: EntSchema): FunSpec {
-        val entityName = schema.entityName
+    private fun buildRequiredCreateEntry(entitySpec: GeneratedEntitySpec): FunSpec {
+        val entityName = entitySpec.entityName
         val entityClass = ClassName(packageName, entityName)
         val draftClass = ClassName(packageName, "${entityName}CreateDraft")
-        val explicitId = idStrategyName(schema) == "EXPLICIT"
-        val requiredFields = scalarFields(schema)
+        val explicitId = entitySpec.idStrategyName == "EXPLICIT"
+        val requiredFields = entitySpec.scalarFields
             .filter { !it.nullable && it.default == null }
             .map { parameter(it.apiName, it.resolvedTypeName()) } +
-            computeEdgeFks(schema)
+            entitySpec.edgeFks
                 .filter { it.required && it.default == null }
                 .map { parameter(it.propertyName, it.idType.toTypeName()) }
 
@@ -197,7 +194,7 @@ internal class RepoGenerator(
                     "Defaults, hooks, privacy, and validation run when the mutation is saved.\n",
             )
             if (explicitId) {
-                parameter("id", schema.id.type.toTypeName())
+                parameter("id", entitySpec.schema.id.type.toTypeName())
             }
             addParameters(requiredFields)
 

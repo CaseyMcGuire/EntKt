@@ -5,6 +5,7 @@ import entkt.codegen.entity.EntityGenerator
 import entkt.codegen.fixtures.Car
 import entkt.codegen.fixtures.Ticket
 import entkt.codegen.fixtures.User
+import entkt.codegen.metadata.GeneratedEntitySpec
 import entkt.runtime.entity.EntEntity
 import entkt.schema.EntId
 import entkt.schema.EntSchema
@@ -66,7 +67,7 @@ class EntityGeneratorTest {
     fun `generates entity data class with fields`() {
         val car = Car()
         EntSchema.resolveEdges(listOf(car, User()))
-        val output = generator.generateFileSpec(car).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(car)).toString()
 
         assert(output.contains("data class Car")) { "Should generate data class\n$output" }
         assert(output.contains("val id: Int")) { "Should have int id\n$output" }
@@ -79,7 +80,7 @@ class EntityGeneratorTest {
     fun `generates entity with UUID id`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
-        val output = generator.generateFileSpec(user).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(user)).toString()
 
         assert(output.contains("val id: UUID")) { "Should have UUID id\n$output" }
     }
@@ -124,7 +125,7 @@ class EntityGeneratorTest {
             val schema = IdRecord(factoryName, entId)
             EntSchema.resolveEdges(listOf(schema))
 
-            val output = generator.generateFileSpec(schema).toString()
+            val output = generator.generateFileSpec(GeneratedEntitySpec.from(schema)).toString()
             val contract = contractsByType.getValue(entId.type)
 
             assert(output.contains("EntEntity.${contract.simpleName}")) {
@@ -137,7 +138,7 @@ class EntityGeneratorTest {
     fun `generates entity with inherited fields`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
-        val output = generator.generateFileSpec(user).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(user)).toString()
 
         assert(output.contains("val createdAt: Instant")) { "Should have createdAt\n$output" }
         assert(output.contains("val updatedAt: Instant")) { "Should have updatedAt\n$output" }
@@ -147,7 +148,7 @@ class EntityGeneratorTest {
     fun `converts snake_case fields to camelCase Kotlin properties`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
-        val output = generator.generateFileSpec(user).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(user)).toString()
 
         // Kotlin property names use camelCase...
         assert(output.contains("val createdAt: Instant")) { "Should convert created_at to createdAt\n$output" }
@@ -163,7 +164,7 @@ class EntityGeneratorTest {
     fun `optional fields are nullable with default null`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
-        val output = generator.generateFileSpec(user).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(user)).toString()
 
         assert(output.contains("val age: Int? = null")) { "Should have nullable age with default null\n$output" }
     }
@@ -172,7 +173,7 @@ class EntityGeneratorTest {
     fun `generates correct package`() {
         val car = Car()
         EntSchema.resolveEdges(listOf(car, User()))
-        val file = generator.generateFileSpec(car)
+        val file = generator.generateFileSpec(GeneratedEntitySpec.from(car))
         assertEquals("com.example.ent", file.packageName)
     }
 
@@ -180,7 +181,7 @@ class EntityGeneratorTest {
     fun `entity companion has no I_O entry points (those live on the repo)`() {
         val car = Car()
         EntSchema.resolveEdges(listOf(car, User()))
-        val output = generator.generateFileSpec(car).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(car)).toString()
 
         assert(output.contains("companion object")) { "Should still have companion object for column refs\n$output" }
         assert(!output.contains("fun create(")) {
@@ -195,7 +196,7 @@ class EntityGeneratorTest {
     fun `entity has no instance update method (it lives on the repo)`() {
         val car = Car()
         EntSchema.resolveEdges(listOf(car, User()))
-        val output = generator.generateFileSpec(car).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(car)).toString()
 
         assert(!output.contains("fun update(")) {
             "update() should live on CarRepo, not on the entity instance\n$output"
@@ -210,7 +211,7 @@ class EntityGeneratorTest {
         // schema's `id` declaration.
         val car = Car()
         EntSchema.resolveEdges(listOf(car, User()))
-        val output = generator.generateFileSpec(car).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(car)).toString()
 
         // Car uses EntId.int() so the column ref is IntegralColumn<Int>
         assert(output.contains("val id: IntegralColumn<Car, Int> = IntegralColumn<Car, Int>(\"id\")")) {
@@ -224,7 +225,7 @@ class EntityGeneratorTest {
         // groups, and is not a ComparableColumn.
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
-        val output = generator.generateFileSpec(user).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(user)).toString()
 
         assert(output.contains("val id: OrderedColumn<User, UUID> = OrderedColumn<User, UUID>(\"id\")")) {
             "Should emit OrderedColumn<User, UUID> for id on User (which declares EntId.uuid())\n$output"
@@ -236,7 +237,7 @@ class EntityGeneratorTest {
         val user = User()
         val car = Car()
         EntSchema.resolveEdges(listOf(user, car))
-        val output = generator.generateFileSpec(car).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(car)).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("val userId: OrderedColumn<Car, UUID> = OrderedColumn<Car, UUID>(\"user_id\")")) {
@@ -248,7 +249,7 @@ class EntityGeneratorTest {
     fun `emits typed column refs on the companion for each field`() {
         val car = Car()
         EntSchema.resolveEdges(listOf(car, User()))
-        val output = generator.generateFileSpec(car).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(car)).toString()
 
         assert(output.contains("val model: StringColumn<Car> = StringColumn<Car>(\"model\")")) {
             "Should have StringColumn<Car> for model\n$output"
@@ -272,7 +273,7 @@ class EntityGeneratorTest {
     fun `emits GroupableScalarColumn (non-comparable) for bool fields`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
-        val output = generator.generateFileSpec(user).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(user)).toString()
 
         // GroupableScalarColumn<User, Boolean> is long enough that KotlinPoet wraps
         // the `= ` onto the next line, so check the decl and initializer separately.
@@ -288,7 +289,7 @@ class EntityGeneratorTest {
     fun `column refs use snake_case for the column name`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
-        val output = generator.generateFileSpec(user).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(user)).toString()
 
         // Property name is camelCase, but the column name carried into
         // the Predicate should be the raw field name.
@@ -309,7 +310,8 @@ class EntityGeneratorTest {
         val user = User()
         val car = Car()
         EntSchema.resolveEdges(listOf(user, car))
-        val output = generator.generateFileSpec(user).toString().replace("\\s+".toRegex(), " ")
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(user)).toString()
+            .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("import entkt.query.EdgeRef")) {
             "Should import EdgeRef\n$output"
@@ -323,7 +325,7 @@ class EntityGeneratorTest {
     fun `generated SCHEMA includes unique flag on unique columns`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
-        val output = generator.generateFileSpec(user).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(user)).toString()
 
         // email is declared .uniqueIndex() so the generated ColumnMetadata should carry hasUniqueIndex = true
         assert(output.contains("hasUniqueIndex = true")) {
@@ -335,7 +337,7 @@ class EntityGeneratorTest {
     fun `generated SCHEMA includes indexes from the schema`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
-        val output = generator.generateFileSpec(user).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(user)).toString()
 
         assert(output.contains("IndexMetadata")) {
             "Should emit IndexMetadata entries\n$output"
@@ -353,7 +355,7 @@ class EntityGeneratorTest {
     fun `generated SCHEMA includes where clause for partial indexes`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
-        val output = generator.generateFileSpec(user).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(user)).toString()
 
         assert(Regex("""whereClause\s*=\s*"active = true"""").containsMatchIn(output)) {
             "Should emit where clause for partial index\n$output"
@@ -365,7 +367,7 @@ class EntityGeneratorTest {
         val user = User()
         val car = Car()
         EntSchema.resolveEdges(listOf(user, car))
-        val output = generator.generateFileSpec(user).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(user)).toString()
 
         assert(output.contains("data class Edges")) {
             "Should generate inner Edges data class\n$output"
@@ -380,7 +382,7 @@ class EntityGeneratorTest {
         val user = User()
         val car = Car()
         EntSchema.resolveEdges(listOf(user, car))
-        val output = generator.generateFileSpec(user).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(user)).toString()
 
         assert(output.contains("val cars: EdgeState<List<Car>> = EdgeState.Unloaded")) {
             "To-many edge should produce an EdgeState list property defaulting to Unloaded\n$output"
@@ -394,7 +396,7 @@ class EntityGeneratorTest {
     fun `entity without edges does not get Edges class`() {
         val ticket = Ticket()
         EntSchema.resolveEdges(listOf(ticket))
-        val output = generator.generateFileSpec(ticket).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(ticket)).toString()
 
         assert(!output.contains("data class Edges")) {
             "Entity with no edges should not have Edges class\n$output"
@@ -408,7 +410,7 @@ class EntityGeneratorTest {
     fun `typed enum field emits the Kotlin enum type on the entity`() {
         val ticket = Ticket()
         EntSchema.resolveEdges(listOf(ticket))
-        val output = generator.generateFileSpec(ticket).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(ticket)).toString()
 
         assert(output.contains("val priority: Priority")) {
             "Should use the Kotlin enum type\n$output"
@@ -419,7 +421,7 @@ class EntityGeneratorTest {
     fun `typed enum column ref uses EnumColumn`() {
         val ticket = Ticket()
         EntSchema.resolveEdges(listOf(ticket))
-        val output = generator.generateFileSpec(ticket).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(ticket)).toString()
 
         assert(output.contains("val priority: EnumColumn<Ticket, Priority> = EnumColumn<Ticket, Priority>(\"priority\")")) {
             "Should emit EnumColumn parameterized with entity and enum classes\n$output"
@@ -435,7 +437,7 @@ class EntityGeneratorTest {
     fun `typed enum fromRow uses valueOf`() {
         val ticket = Ticket()
         EntSchema.resolveEdges(listOf(ticket))
-        val output = generator.generateFileSpec(ticket).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(ticket)).toString()
 
         assert(output.contains("priority = Priority.valueOf(row[\"priority\"] as String)")) {
             "Should convert via valueOf in fromRow\n$output"
@@ -446,7 +448,7 @@ class EntityGeneratorTest {
     fun `second typed enum also uses enum type and EnumColumn`() {
         val ticket = Ticket()
         EntSchema.resolveEdges(listOf(ticket))
-        val output = generator.generateFileSpec(ticket).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(ticket)).toString()
 
         assert(output.contains("val category: Category")) {
             "Second typed enum should use the Kotlin enum type\n$output"
@@ -461,7 +463,7 @@ class EntityGeneratorTest {
         val user = User()
         val car = Car()
         EntSchema.resolveEdges(listOf(user, car))
-        val output = generator.generateFileSpec(user).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(user)).toString()
 
         val fromRowBlock = output.substringAfter("fun fromRow").substringBefore("}")
         assert(!fromRowBlock.contains("edges")) {
@@ -475,7 +477,7 @@ class EntityGeneratorTest {
         val child = IdxChildSchema()
         EntSchema.resolveEdges(listOf(parent, child))
         // Should not throw — author_id is a synthesized edge FK column
-        val output = generator.generateFileSpec(child).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(child)).toString()
         assert(output.contains("IndexMetadata(columnNames = listOf(\"author_id\")")) {
             "Should emit IndexMetadata for the .fk index on synthesized FK column\n$output"
         }
@@ -490,7 +492,7 @@ class EntityGeneratorTest {
         }
         val schema = Account()
         EntSchema.resolveEdges(listOf(schema))
-        val output = generator.generateFileSpec(schema).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(schema)).toString()
 
         assert(output.contains("override fun toString(): String")) {
             "Should generate explicit toString override\n$output"
@@ -533,7 +535,7 @@ class EntityGeneratorTest {
     fun `no toString override when no sensitive fields`() {
         val car = Car()
         EntSchema.resolveEdges(listOf(car, User()))
-        val output = generator.generateFileSpec(car).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(car)).toString()
 
         assert(!output.contains("override fun toString()")) {
             "Should not generate toString when no fields are sensitive\n$output"
@@ -548,7 +550,7 @@ class EntityGeneratorTest {
         }
         val schema = Commented()
         EntSchema.resolveEdges(listOf(schema))
-        val output = generator.generateFileSpec(schema).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(schema)).toString()
 
         assert(output.contains("The user's display name")) {
             "Should emit field comment as KDoc\n$output"
@@ -560,7 +562,7 @@ class EntityGeneratorTest {
         val author = CommentAuthorSchema()
         val post = CommentPostSchema()
         EntSchema.resolveEdges(listOf(author, post))
-        val output = generator.generateFileSpec(author).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(author)).toString()
 
         assert(output.contains("All posts authored by this user")) {
             "Should emit edge comment as KDoc\n$output"
@@ -571,7 +573,7 @@ class EntityGeneratorTest {
     fun `no KDoc when field has no comment`() {
         val car = Car()
         EntSchema.resolveEdges(listOf(car, User()))
-        val output = generator.generateFileSpec(car).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(car)).toString()
 
         // Car.model has no comment — should not have any KDoc markers
         val modelLine = output.lines().indexOfFirst { "val model:" in it }
@@ -589,7 +591,7 @@ class EntityGeneratorTest {
         }
         val schema = Commented()
         EntSchema.resolveEdges(listOf(schema))
-        val output = generator.generateFileSpec(schema).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(schema)).toString()
 
         assert(output.contains("""comment = "The user's display name"""")) {
             "ColumnMetadata should carry field comment\n$output"
@@ -601,7 +603,7 @@ class EntityGeneratorTest {
         val target = EdgeCommentTargetSchema()
         val source = EdgeCommentSourceSchema()
         EntSchema.resolveEdges(listOf(source, target))
-        val output = generator.generateFileSpec(source).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(source)).toString()
 
         assert(output.contains("""comment = "The author of this post"""")) {
             "EdgeMetadata should carry edge comment\n$output"
@@ -612,7 +614,7 @@ class EntityGeneratorTest {
     fun `no comment field in ColumnMetadata when field has no comment`() {
         val car = Car()
         EntSchema.resolveEdges(listOf(car, User()))
-        val output = generator.generateFileSpec(car).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(car)).toString()
 
         // ColumnMetadata for "model" should not have a comment parameter
         val schemaBlock = output.substringAfter("SCHEMA")
@@ -626,7 +628,7 @@ class EntityGeneratorTest {
     fun `bytes fields use the shared value type and normal data-class equality`() {
         val blob = BlobSchema()
         EntSchema.resolveEdges(listOf(blob))
-        val output = generator.generateFileSpec(blob).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(blob)).toString()
 
         assert(output.contains("import entkt.types.Bytes")) { output }
         assert(output.contains("val payload: Bytes")) { output }
@@ -639,7 +641,7 @@ class EntityGeneratorTest {
     fun `entities without bytes fields keep data-class equality`() {
         val car = Car()
         EntSchema.resolveEdges(listOf(car, User()))
-        val output = generator.generateFileSpec(car).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(car)).toString()
 
         assert(!output.contains("override fun equals")) { "Should not override equals\n$output" }
         assert(!output.contains("override fun hashCode")) { "Should not override hashCode\n$output" }

@@ -1,6 +1,7 @@
 package entkt.codegen
 
 import entkt.codegen.client.RepoGenerator
+import entkt.codegen.metadata.GeneratedEntitySpec
 import entkt.codegen.query.IndexHelperGenerator
 import entkt.codegen.query.eligibleResolvedIndexes
 import entkt.codegen.query.indexHelperPathsByName
@@ -166,7 +167,7 @@ class IndexHelperGeneratorTest {
     fun `repo with eligible indexes exposes an indexes namespace`() {
         val post = IdxPost(); val author = IdxAuthor()
         EntSchema.resolveEdges(listOf(post, author))
-        val repoOut = repo.generateFileSpec(post).toString().flat()
+        val repoOut = repo.generateFileSpec(GeneratedEntitySpec.from(post)).toString().flat()
         assertTrue("val indexes: IdxPostIndexes" in repoOut, repoOut)
         assertTrue("IdxPostIndexes(driver, client)" in repoOut, repoOut)
     }
@@ -174,7 +175,7 @@ class IndexHelperGeneratorTest {
     @Test
     fun `repo without eligible indexes has no indexes namespace and no file`() {
         val s = IdxNoIndex(); EntSchema.resolveEdges(listOf(s))
-        val repoOut = repo.generateFileSpec(s).toString()
+        val repoOut = repo.generateFileSpec(GeneratedEntitySpec.from(s)).toString()
         assertTrue("public val indexes:" !in repoOut, repoOut)
         assertNull(gen.generateFileSpec(s), "no eligible index → no Indexes file")
     }

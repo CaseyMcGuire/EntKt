@@ -26,11 +26,10 @@ import entkt.codegen.kotlinpoet.primaryConstructor
 import entkt.codegen.kotlinpoet.property
 import entkt.codegen.metadata.ENTITY_SCHEMA
 import entkt.codegen.metadata.EdgeFk
-import entkt.codegen.metadata.computeEdgeFks
+import entkt.codegen.metadata.GeneratedEntitySpec
 import entkt.codegen.metadata.entitySchemaCodeBlock
 import entkt.codegen.metadata.kotlinxJsonSerializerOptIns
 import entkt.codegen.metadata.resolvedTypeName
-import entkt.codegen.metadata.scalarFields
 import entkt.codegen.metadata.toTypeName
 import entkt.runtime.driver.JsonMapperIds
 import entkt.schema.Edge
@@ -55,15 +54,16 @@ internal class EntityGenerator(
             .parameterizedBy(STRING, ANY_NULLABLE)
     }
 
-    fun generateFileSpec(schema: EntSchema): FileSpec {
-        val entityName = schema.entityName
+    fun generateFileSpec(entitySpec: GeneratedEntitySpec): FileSpec {
+        val schema = entitySpec.schema
+        val entityName = entitySpec.entityName
         val className = entityName
         val idField = buildIdProperty(schema)
         // Backing FK columns flow through `edgeFks` so the relationship's
         // nullability and unique flags drive the generated property, not
         // the scalar field declaration.
-        val allFields = scalarFields(schema)
-        val edgeFks = computeEdgeFks(schema)
+        val allFields = entitySpec.scalarFields
+        val edgeFks = entitySpec.edgeFks
 
         val entityClass = ClassName(packageName, className)
         val columnRefs = buildList {
@@ -81,7 +81,7 @@ internal class EntityGenerator(
         val schemaProperty = property("SCHEMA", ENTITY_SCHEMA) {
             initializer(entitySchemaCodeBlock(schema, jsonMapper))
         }
-        val fromRowFn = buildFromRowFunction(entityClass, schema)
+        val fromRowFn = buildFromRowFunction(entityClass, entitySpec)
 
         val edgeDescriptors = schema.edges().map { edge ->
             val targetClass = ClassName(packageName, edge.target.entityName)
@@ -140,11 +140,11 @@ internal class EntityGenerator(
      */
     private fun buildFromRowFunction(
         entityClass: ClassName,
-        schema: EntSchema,
+        entitySpec: GeneratedEntitySpec,
     ): FunSpec {
-        val allFields = scalarFields(schema)
-        val edgeFks = computeEdgeFks(schema)
-        val idType = schema.id.type.toTypeName()
+        val allFields = entitySpec.scalarFields
+        val edgeFks = entitySpec.edgeFks
+        val idType = entitySpec.schema.id.type.toTypeName()
 
         val body = codeBlock {
             add("return %T(\n", entityClass)

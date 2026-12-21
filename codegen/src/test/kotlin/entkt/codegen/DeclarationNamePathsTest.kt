@@ -1,6 +1,7 @@
 package entkt.codegen
 
 import entkt.codegen.entity.EntityGenerator
+import entkt.codegen.metadata.GeneratedEntitySpec
 import entkt.codegen.query.EntityDescriptorGenerator
 import entkt.codegen.query.QueryGenerator
 import entkt.schema.EntId
@@ -81,7 +82,7 @@ class DeclarationNamePathsTest {
     fun `predicate dispatch and edge refs use the relationship name`() {
         val (_, dir) = fixture()
         val entity = EntityGenerator("com.example.ent")
-            .generateFileSpec(dir)
+            .generateFileSpec(GeneratedEntitySpec.from(dir))
             .toString().replace("\\s+".toRegex(), " ")
 
         assertTrue(

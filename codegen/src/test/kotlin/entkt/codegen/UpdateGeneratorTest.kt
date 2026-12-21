@@ -154,7 +154,8 @@ class UpdateGeneratorTest {
         val output = generator.generateFileSpec(GeneratedEntitySpec.from(user)).toString()
             .replace("\\s+".toRegex(), " ")
 
-        val repo = RepoGenerator("com.example.ent", TEST_VIEWER).generateFileSpec(user).toString()
+        val repo = RepoGenerator("com.example.ent", TEST_VIEWER)
+            .generateFileSpec(GeneratedEntitySpec.from(user)).toString()
             .replace("\\s+".toRegex(), " ")
         assert(repo.contains("adapter = UserUpdateAdapter(driver, client.hookClientScopeForInternalUse)"))
         assert(
@@ -861,7 +862,8 @@ class UpdateGeneratorTest {
         assert(output.contains("UpdatePreparation<M2MPostUpdateRuleInput>")) {
             "Preparation should expose the typed rule input\n$output"
         }
-        val repo = RepoGenerator("com.example.ent", TEST_VIEWER).generateFileSpec(post).toString()
+        val repo = RepoGenerator("com.example.ent", TEST_VIEWER)
+            .generateFileSpec(GeneratedEntitySpec.from(post)).toString()
             .replace("\\s+".toRegex(), " ")
         assert(output.contains("UpdateMutationHookStateConverter<AppViewer, M2MPostUpdateDraft, M2MPost, M2MPostPendingEdgeOps, M2MPostBeforeSaveState, M2MPostBeforeUpdateState>") &&
             repo.contains("adapter = M2MPostUpdateAdapter(driver, client.hookClientScopeForInternalUse)")) {
@@ -966,7 +968,8 @@ class UpdateGeneratorTest {
         assert(output.contains("override fun capturePendingEdges(draft: M2MPostUpdateDraft): M2MPostPendingEdgeOps = draft._buildPendingEdgeOps()")) {
             "the capture adapter should return the snapshot to runtime\n$output"
         }
-        val repo = RepoGenerator("com.example.ent", TEST_VIEWER).generateFileSpec(post).toString()
+        val repo = RepoGenerator("com.example.ent", TEST_VIEWER)
+            .generateFileSpec(GeneratedEntitySpec.from(post)).toString()
             .replace("\\s+".toRegex(), " ")
         assert(repo.contains("adapter = M2MPostUpdateAdapter(driver, client.hookClientScopeForInternalUse)")) {
             "The repository should inject the typed adapter into the operation\n$repo"

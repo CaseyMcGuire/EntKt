@@ -21,7 +21,7 @@ class RepoGeneratorTest {
     fun `repo wires typed create and delete rule values without generated copies`() {
         val schema = RepoBytesRecord()
         EntSchema.resolveEdges(listOf(schema))
-        val output = generator.generateFileSpec(schema).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(schema)).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(
@@ -56,7 +56,7 @@ class RepoGeneratorTest {
     fun `generates repo class`() {
         val car = Car()
         EntSchema.resolveEdges(listOf(car, User()))
-        val output = generator.generateFileSpec(car).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(car)).toString()
 
         assert(output.contains("class CarRepo")) { "Should generate CarRepo\n$output" }
     }
@@ -65,7 +65,7 @@ class RepoGeneratorTest {
     fun `repo takes a DatabaseDriver in its constructor`() {
         val car = Car()
         EntSchema.resolveEdges(listOf(car, User()))
-        val output = generator.generateFileSpec(car).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(car)).toString()
 
         assert(output.contains("import entkt.runtime.driver.DatabaseDriver")) { "Should import DatabaseDriver\n$output" }
         assert(output.contains("driver: DatabaseDriver")) { "Should take DatabaseDriver in constructor\n$output" }
@@ -75,7 +75,7 @@ class RepoGeneratorTest {
     fun `repo holds the driver as a private property`() {
         val car = Car()
         EntSchema.resolveEdges(listOf(car, User()))
-        val output = generator.generateFileSpec(car).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(car)).toString()
 
         assert(output.contains("private val driver: DatabaseDriver")) {
             "DatabaseDriver should be a private val\n$output"
@@ -93,7 +93,7 @@ class RepoGeneratorTest {
             Triple(session, "ExplicitIdRepository", "String"),
         )) {
             val name = schema::class.simpleName!!
-            val output = generator.generateFileSpec(schema).toString()
+            val output = generator.generateFileSpec(GeneratedEntitySpec.from(schema)).toString()
             val expected = """
                 $superclass<AppViewer, $name, $idType, ${name}CreateDraft, ${name}UpdateDraft, ${name}Query, ReadOnlyEntClient>(
                       entity = ${name}Descriptor,
@@ -128,7 +128,7 @@ class RepoGeneratorTest {
     fun `generated ID repo inherits the typed runtime entry points`() {
         val car = Car()
         EntSchema.resolveEdges(listOf(car, User()))
-        val output = generator.generateFileSpec(car).toString().replace("\\s+".toRegex(), " ")
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(car)).toString().replace("\\s+".toRegex(), " ")
 
         assert(output.contains("GeneratedIdRepository<AppViewer, Car, Int, CarCreateDraft, CarUpdateDraft, CarQuery, ReadOnlyEntClient>")) {
             "The base should retain concrete entity, ID, drafts, query, and rule client types\n$output"
@@ -147,7 +147,8 @@ class RepoGeneratorTest {
     fun `repo binds the schema ID type for inherited lookup and deletion`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
-        val output = generator.generateFileSpec(user).toString().replace("\\s+".toRegex(), " ")
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(user)).toString()
+            .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("GeneratedIdRepository<AppViewer, User, UUID, UserCreateDraft, UserUpdateDraft, UserQuery, ReadOnlyEntClient>")) {
             "Inherited ID parameters should use the schema's UUID type\n$output"
@@ -159,7 +160,7 @@ class RepoGeneratorTest {
     fun `repo supplies a query constructor without generating read execution`() {
         val car = Car()
         EntSchema.resolveEdges(listOf(car, User()))
-        val output = generator.generateFileSpec(car).toString().replace("\\s+".toRegex(), " ")
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(car)).toString().replace("\\s+".toRegex(), " ")
 
         assert(output.contains("protected override fun newQuery(): CarQuery = CarQuery(driver, client)")) {
             "The base should construct each query with this repository's driver and client\n$output"
@@ -174,7 +175,7 @@ class RepoGeneratorTest {
     fun `legacy result-variant surface is removed`() {
         val car = Car()
         EntSchema.resolveEdges(listOf(car, User()))
-        val output = generator.generateFileSpec(car).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(car)).toString()
 
         // Compact absence pin for the whole pre-algebra surface. One
         // assertion per removed family, not per removed name.
@@ -199,7 +200,7 @@ class RepoGeneratorTest {
     fun `repo supplies fresh draft constructors without binding pending mutations`() {
         val car = Car()
         EntSchema.resolveEdges(listOf(car, User()))
-        val output = generator.generateFileSpec(car).toString().replace("\\s+".toRegex(), " ")
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(car)).toString().replace("\\s+".toRegex(), " ")
 
         assert(output.contains("protected override fun newCreateDraft(): CarCreateDraft = CarCreateDraft()"))
         assert(output.contains("protected override fun newUpdateDraft(): CarUpdateDraft = CarUpdateDraft()"))
@@ -213,7 +214,7 @@ class RepoGeneratorTest {
     fun `repo constructor injects completed operations and runtime dependencies`() {
         val car = Car()
         EntSchema.resolveEdges(listOf(car, User()))
-        val output = generator.generateFileSpec(car).toString().replace("\\s+".toRegex(), " ")
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(car)).toString().replace("\\s+".toRegex(), " ")
 
         assert(output.contains("driver = driver, mutationExecutor = client.mutationExecutor, loadPrivacyRules = configuredPrivacy.loadRules,")) {
             "The base should receive its execution dependencies and LOAD rules\n$output"
@@ -244,7 +245,8 @@ class RepoGeneratorTest {
     fun `update delegates rule input construction to its typed adapter`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
-        val output = generator.generateFileSpec(user).toString().replace("\\s+".toRegex(), " ")
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(user)).toString()
+            .replace("\\s+".toRegex(), " ")
         val operation = output.substringAfter("updateOperation =")
             .substringBefore("deleteOperation =")
         assert(operation.contains("buildUpdateOperation( entity = UserDescriptor, privacy = configuredPrivacy, validation = configuredValidation,"))
@@ -275,7 +277,7 @@ class RepoGeneratorTest {
     fun `repo delegates update hook assembly to the runtime factory`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
-        val output = generator.generateFileSpec(user).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(user)).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(
@@ -297,7 +299,7 @@ class RepoGeneratorTest {
     fun `repo receives its private client backlink in the constructor`() {
         val car = Car()
         EntSchema.resolveEdges(listOf(car, User()))
-        val output = generator.generateFileSpec(car).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(car)).toString()
 
         assert(output.contains("private val client: EntClient")) {
             "The full client backlink must not escape through a transaction facade's repo\n$output"
@@ -315,7 +317,7 @@ class RepoGeneratorTest {
 
         for (schema in listOf(car, session)) {
             val name = schema::class.simpleName!!
-            val output = generator.generateFileSpec(schema).toString()
+            val output = generator.generateFileSpec(GeneratedEntitySpec.from(schema)).toString()
 
             assert(output.contains("entity = ${name}Descriptor,") && output.contains("driver = driver,")) {
                 "Both repository bases should receive the descriptor and driver\n$output"
@@ -330,7 +332,7 @@ class RepoGeneratorTest {
     fun `repo reads the configured hooks directly during construction`() {
         val car = Car()
         EntSchema.resolveEdges(listOf(car, User()))
-        val output = generator.generateFileSpec(car).toString().replace("\\s+".toRegex(), " ")
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(car)).toString().replace("\\s+".toRegex(), " ")
 
         assert(output.contains("configuredHooks: EntityHooks<CarBeforeSaveState, CarBeforeCreateState, CarBeforeUpdateState, Car>")) {
             "The constructor should receive the entity's hooks\n$output"
@@ -352,7 +354,7 @@ class RepoGeneratorTest {
     fun `repo does not expose hook registration methods`() {
         val car = Car()
         EntSchema.resolveEdges(listOf(car, User()))
-        val output = generator.generateFileSpec(car).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(car)).toString()
 
         assert(!output.contains("fun onBeforeSave")) {
             "Should not have onBeforeSave — hooks are registered via client config DSL\n$output"
@@ -366,7 +368,7 @@ class RepoGeneratorTest {
     fun `repo binds shared scalar and bulk create lifecycle without generating it`() {
         val car = Car()
         EntSchema.resolveEdges(listOf(car, User()))
-        val output = generator.generateFileSpec(car).toString().replace("\\s+".toRegex(), " ")
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(car)).toString().replace("\\s+".toRegex(), " ")
 
         assert(output.contains("createOperations = buildCreateOperations("))
         assert(Regex("buildCreateOperations\\(").findAll(output).count() == 1) {
@@ -379,7 +381,7 @@ class RepoGeneratorTest {
     fun `all bulk terminals share one protected transaction repository binding`() {
         val car = Car()
         EntSchema.resolveEdges(listOf(car, User()))
-        val output = generator.generateFileSpec(car).toString().replace("\\s+".toRegex(), " ")
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(car)).toString().replace("\\s+".toRegex(), " ")
 
         assert(output.contains("protected override fun <Result> withTransaction(block: TransactionScope.(GeneratedIdRepository<AppViewer, Car, Int, CarCreateDraft, CarUpdateDraft, CarQuery, ReadOnlyEntClient>) -> Result): TransactionResult<Result>"))
         assert(output.contains("client.withTransaction { tx -> block(tx.cars) }"))
@@ -392,7 +394,7 @@ class RepoGeneratorTest {
     fun `repo binds typed scalar and bulk delete operations directly`() {
         val car = Car()
         EntSchema.resolveEdges(listOf(car, User()))
-        val output = generator.generateFileSpec(car).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(car)).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("deleteOperation = buildDeleteMutationOperation(") && !output.contains("DeleteOperation")) {
@@ -428,7 +430,7 @@ class RepoGeneratorTest {
     fun `repo uses privacy constructor input without retaining a configuration property`() {
         val car = Car()
         EntSchema.resolveEdges(listOf(car, User()))
-        val output = generator.generateFileSpec(car).toString().replace("\\s+".toRegex(), " ")
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(car)).toString().replace("\\s+".toRegex(), " ")
 
         assert(!output.contains("val privacyConfig") && !output.contains("val configuredPrivacy")) {
             "Privacy configuration should only be a constructor input\n$output"
@@ -443,7 +445,7 @@ class RepoGeneratorTest {
     fun `repo receives privacy configuration in its constructor`() {
         val car = Car()
         EntSchema.resolveEdges(listOf(car, User()))
-        val output = generator.generateFileSpec(car).toString().replace("\\s+".toRegex(), " ")
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(car)).toString().replace("\\s+".toRegex(), " ")
 
         val type = "EntityPrivacyConfig<AppViewer, ReadOnlyEntClient, Car, CarWriteCandidate, CarUpdateRuleInput, CarDeleteRuleInput>"
         assert(output.contains("configuredPrivacy: $type")) {
@@ -457,7 +459,7 @@ class RepoGeneratorTest {
     fun `repo inherits fail-closed LOAD enforcement through its read surface`() {
         val car = Car()
         EntSchema.resolveEdges(listOf(car, User()))
-        val output = generator.generateFileSpec(car).toString().replace("\\s+".toRegex(), " ")
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(car)).toString().replace("\\s+".toRegex(), " ")
 
         assert(output.contains("CarReadSurface"))
         assert(output.contains("loadPrivacyRules = configuredPrivacy.loadRules,"))
@@ -476,7 +478,7 @@ class RepoGeneratorTest {
         EntSchema.resolveEdges(listOf(car, User(), session))
 
         for ((entityName, schema) in listOf("Car" to car, "Session" to session)) {
-            val output = generator.generateFileSpec(schema).toString()
+            val output = generator.generateFileSpec(GeneratedEntitySpec.from(schema)).toString()
             for (runtimeOwned in listOf(
                 "driver.byId(",
                 "driver.query(",
@@ -522,7 +524,7 @@ class RepoGeneratorTest {
     fun `delete factory receives its converter execution dependencies and rules directly`() {
         val car = Car()
         EntSchema.resolveEdges(listOf(car, User()))
-        val output = generator.generateFileSpec(car).toString()
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(car)).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("converter = CarDeleteConverter")) {
@@ -543,7 +545,8 @@ class RepoGeneratorTest {
     fun `explicit ID repo selects the ID-required runtime base`() {
         val session = Session()
         EntSchema.resolveEdges(listOf(session))
-        val output = generator.generateFileSpec(session).toString().replace("\\s+".toRegex(), " ")
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(session)).toString()
+            .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("ExplicitIdRepository<AppViewer, Session, String, SessionCreateDraft, SessionUpdateDraft, SessionQuery, ReadOnlyEntClient>"))
         assert(!output.contains("GeneratedIdRepository"))
@@ -555,7 +558,8 @@ class RepoGeneratorTest {
     fun `explicit ID draft constructor requires and preserves the ID`() {
         val session = Session()
         EntSchema.resolveEdges(listOf(session))
-        val output = generator.generateFileSpec(session).toString().replace("\\s+".toRegex(), " ")
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(session)).toString()
+            .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("protected override fun newCreateDraft(id: String): SessionCreateDraft = SessionCreateDraft(id = id)"))
         assert(!output.contains("fun newCreateDraft()"))
@@ -565,7 +569,8 @@ class RepoGeneratorTest {
     fun `explicit ID repo binds the CREATE pair without exposing batch creation`() {
         val session = Session()
         EntSchema.resolveEdges(listOf(session))
-        val output = generator.generateFileSpec(session).toString().replace("\\s+".toRegex(), " ")
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(session)).toString()
+            .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("createOperations = buildCreateOperations("))
         assert(output.contains("buildCreateOperations( entity = SessionDescriptor, converter = SessionCreateConverter(driver, client.hookClientScopeForInternalUse),"))
@@ -577,7 +582,7 @@ class RepoGeneratorTest {
     fun `repo uses validation constructor input without retaining a configuration property`() {
         val car = Car()
         EntSchema.resolveEdges(listOf(car, User()))
-        val output = generator.generateFileSpec(car).toString().replace("\\s+".toRegex(), " ")
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(car)).toString().replace("\\s+".toRegex(), " ")
 
         assert(!output.contains("val validationConfig") && !output.contains("val configuredValidation")) {
             "Validation configuration should only be a constructor input\n$output"
@@ -591,7 +596,7 @@ class RepoGeneratorTest {
     fun `repo receives validation configuration in its constructor`() {
         val car = Car()
         EntSchema.resolveEdges(listOf(car, User()))
-        val output = generator.generateFileSpec(car).toString().replace("\\s+".toRegex(), " ")
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(car)).toString().replace("\\s+".toRegex(), " ")
 
         val type = "EntityValidationConfig<ReadOnlyEntClient, CarWriteCandidate, CarUpdateRuleInput, CarDeleteRuleInput>"
         assert(output.contains("configuredValidation: $type")) {
@@ -605,7 +610,7 @@ class RepoGeneratorTest {
     fun `delete operations are constructed independently by runtime factories`() {
         val car = Car()
         EntSchema.resolveEdges(listOf(car, User()))
-        val output = generator.generateFileSpec(car).toString().replace("\\s+".toRegex(), " ")
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(car)).toString().replace("\\s+".toRegex(), " ")
 
         assert(Regex("buildDeleteMutationOperation\\(").findAll(output).count() == 1)
         assert(!output.contains("ruleInput ="))
@@ -622,7 +627,7 @@ class RepoGeneratorTest {
     fun `repo resolves its concrete rule client only through a protected getter`() {
         val car = Car()
         EntSchema.resolveEdges(listOf(car, User()))
-        val output = generator.generateFileSpec(car).toString().replace("\\s+".toRegex(), " ")
+        val output = generator.generateFileSpec(GeneratedEntitySpec.from(car)).toString().replace("\\s+".toRegex(), " ")
 
         assert(output.contains("protected override val ruleClient: ReadOnlyEntClient get() = client.readOnlyClient"))
         assert(Regex("client.readOnlyClient").findAll(output).count() == 1) {
