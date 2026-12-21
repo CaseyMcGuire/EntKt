@@ -19,6 +19,8 @@ internal class EntityGenerationSpec private constructor(
     val edgeFks: List<EdgeFk>,
     /** The name of the runtime `IdStrategy` value for the entity's id. */
     val idStrategyName: String,
+    /** One spec for each edge, in the order the schema declares them. */
+    val edges: List<EdgeGenerationSpec>,
 ) {
     companion object {
         /** Builds the spec of a schema that has passed validation. */
@@ -29,6 +31,7 @@ internal class EntityGenerationSpec private constructor(
                 scalarFields = scalarFields(schema),
                 edgeFks = computeEdgeFks(schema),
                 idStrategyName = idStrategyName(schema),
+                edges = schema.edges().map { edge -> EdgeGenerationSpec.from(edge, schema) },
             )
     }
 }

@@ -3,6 +3,7 @@ package entkt.codegen
 import entkt.codegen.fixtures.Car
 import entkt.codegen.fixtures.Ticket
 import entkt.codegen.fixtures.User
+import entkt.codegen.metadata.EntityGenerationSpec
 import entkt.codegen.query.EntityDescriptorGenerator
 import entkt.codegen.query.QueryGenerator
 import entkt.codegen.query.QueryScopeGenerator
@@ -19,7 +20,7 @@ class QueryGeneratorTest {
     fun `does not generate storage aggregate terminals`() {
         val car = Car()
         EntSchema.resolveEdges(listOf(car, User()))
-        val output = generator.generateFileSpec(car).toString()
+        val output = generator.generateFileSpec(EntityGenerationSpec.from(car)).toString()
 
         for (removed in listOf(
             "rawCount",
@@ -39,7 +40,7 @@ class QueryGeneratorTest {
     fun `generates query builder class`() {
         val car = Car()
         EntSchema.resolveEdges(listOf(car, User()))
-        val output = generator.generateFileSpec(car).toString()
+        val output = generator.generateFileSpec(EntityGenerationSpec.from(car)).toString()
 
         assert(output.contains("class CarQuery")) { "Should generate CarQuery\n$output" }
         assert(!output.contains("/**")) {
@@ -52,7 +53,8 @@ class QueryGeneratorTest {
     fun `query inherits immutable state and terminals from runtime base`() {
         val car = Car()
         EntSchema.resolveEdges(listOf(car, User()))
-        val output = generator.generateFileSpec(car).toString().replace("\\s+".toRegex(), " ")
+        val output = generator.generateFileSpec(EntityGenerationSpec.from(car)).toString()
+            .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("EntityQueryBuilder<AppViewer, Car, CarQuery>"))
         assert(output.contains("driver = driver, executionHost = client, entityQuery = query")) { output }
@@ -67,7 +69,7 @@ class QueryGeneratorTest {
     fun `query builder is annotated as DSL scope`() {
         val car = Car()
         EntSchema.resolveEdges(listOf(car, User()))
-        val output = generator.generateFileSpec(car).toString()
+        val output = generator.generateFileSpec(EntityGenerationSpec.from(car)).toString()
 
         assert(output.contains("@EntktDsl")) { "Should be annotated @EntktDsl\n$output" }
     }
@@ -76,7 +78,7 @@ class QueryGeneratorTest {
     fun `runtime-owned query DSL and execution members are not re-emitted`() {
         val car = Car()
         EntSchema.resolveEdges(listOf(car, User()))
-        val output = generator.generateFileSpec(car).toString()
+        val output = generator.generateFileSpec(EntityGenerationSpec.from(car)).toString()
 
         for (runtimeOwned in listOf(
             "fun `where`(",
@@ -128,7 +130,7 @@ class QueryGeneratorTest {
     fun `does not emit per-field predicate methods`() {
         val car = Car()
         EntSchema.resolveEdges(listOf(car, User()))
-        val output = generator.generateFileSpec(car).toString()
+        val output = generator.generateFileSpec(EntityGenerationSpec.from(car)).toString()
 
         // All predicate construction is done via typed column refs on
         // the entity's companion object; the reusable builder DSL is inherited.
@@ -143,7 +145,8 @@ class QueryGeneratorTest {
         val car = Car()
         val user = User()
         EntSchema.resolveEdges(listOf(car, user))
-        val output = scopeGenerator.generateFileSpec(user).toString().replace("\\s+".toRegex(), " ")
+        val output = scopeGenerator.generateFileSpec(EntityGenerationSpec.from(user)).toString()
+            .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("EntityQueryScope<User, UserQueryScope>")) { output }
         assert(output.contains("initialQuery = query, edgeOrder = UserDescriptor.edgesByStorageName.values")) { output }
@@ -158,7 +161,7 @@ class QueryGeneratorTest {
         val car = Car()
         val user = User()
         EntSchema.resolveEdges(listOf(car, user))
-        val output = descriptorGenerator.generateFileSpecs(user).joinToString("\n")
+        val output = descriptorGenerator.generateFileSpecs(EntityGenerationSpec.from(user)).joinToString("\n")
             .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("internal object UserDescriptor : EntityDescriptor<User, UUID>")) {
@@ -199,7 +202,8 @@ class QueryGeneratorTest {
         val car = Car()
         val user = User()
         EntSchema.resolveEdges(listOf(car, user))
-        val output = generator.generateFileSpec(user).toString().replace("\\s+".toRegex(), " ")
+        val output = generator.generateFileSpec(EntityGenerationSpec.from(user)).toString()
+            .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("queryCars(block: CarQueryScope.() -> Unit")) { output }
         assert(output.contains("traversalQuery(UserCarsEdgeDescriptor, \"queryCars()\")")) { output }
@@ -213,8 +217,8 @@ class QueryGeneratorTest {
     fun `snapshot and bind capacity algorithms are not generated`() {
         val car = Car()
         EntSchema.resolveEdges(listOf(car, User()))
-        val query = generator.generateFileSpec(car).toString()
-        val scope = scopeGenerator.generateFileSpec(car).toString()
+        val query = generator.generateFileSpec(EntityGenerationSpec.from(car)).toString()
+        val scope = scopeGenerator.generateFileSpec(EntityGenerationSpec.from(car)).toString()
         assert(query.contains("configureQuery(CarQueryScope(driver, client, entityQuery), block)")) { query }
         for (output in listOf(query, scope)) {
             assert(!output.contains("requireBindCapacity")) { output }
@@ -229,7 +233,7 @@ class QueryGeneratorTest {
         val pet = Pet()
         val owner = Owner()
         EntSchema.resolveEdges(listOf(team, member, pet, owner))
-        val output = descriptorGenerator.generateFileSpecs(team).joinToString("\n")
+        val output = descriptorGenerator.generateFileSpecs(EntityGenerationSpec.from(team)).joinToString("\n")
             .replace("\\s+".toRegex(), " ")
 
         assert(
@@ -256,7 +260,7 @@ class QueryGeneratorTest {
     fun `does not emit traversal methods for schemas with no edges`() {
         val ticket = Ticket()
         EntSchema.resolveEdges(listOf(ticket))
-        val output = generator.generateFileSpec(ticket).toString()
+        val output = generator.generateFileSpec(EntityGenerationSpec.from(ticket)).toString()
 
         assert(!output.contains("traversalQuery(")) { "Ticket has no edges -> no traversal\n$output" }
     }
@@ -267,7 +271,7 @@ class QueryGeneratorTest {
         val car = Car()
         val user = User()
         EntSchema.resolveEdges(listOf(car, user))
-        val output = generator.generateFileSpec(car)
+        val output = generator.generateFileSpec(EntityGenerationSpec.from(car))
             .toString().replace("\\s+".toRegex(), " ")
 
         assert(output.contains("traversalQuery(CarUserEdgeDescriptor, \"queryUser()\")")) { output }
@@ -279,7 +283,8 @@ class QueryGeneratorTest {
         val car = Car()
         val user = User()
         EntSchema.resolveEdges(listOf(car, user))
-        val output = generator.generateFileSpec(car).toString().replace("\\s+".toRegex(), " ")
+        val output = generator.generateFileSpec(EntityGenerationSpec.from(car)).toString()
+            .replace("\\s+".toRegex(), " ")
 
         assert(!output.contains("activeTerminals")) {
             "captured immutable graphs should not need a generated in-flight counter\n$output"
@@ -299,7 +304,7 @@ class QueryGeneratorTest {
     fun `no selected-edge guard is emitted for queries without load-capable edges`() {
         val ticket = Ticket()
         EntSchema.resolveEdges(listOf(ticket))
-        val output = generator.generateFileSpec(ticket).toString()
+        val output = generator.generateFileSpec(EntityGenerationSpec.from(ticket)).toString()
 
         assert(!output.contains("requireNoSelectedEdges")) {
             "Guard should not exist when nothing can be selected\n$output"
@@ -319,7 +324,7 @@ class QueryGeneratorTest {
     fun `does not emit a generated graph executor for schemas with no edges`() {
         val car = Car()
         EntSchema.resolveEdges(listOf(car, User()))
-        val output = generator.generateFileSpec(car).toString()
+        val output = generator.generateFileSpec(EntityGenerationSpec.from(car)).toString()
 
         assert(!output.contains("internal fun loadEdges(")) {
             "selected graph execution should remain runtime-owned\n$output"
@@ -343,7 +348,7 @@ class QueryGeneratorTest {
         // and no terminal keeps OrError/OrThrow/OrNull variant twins.
         val car = Car()
         EntSchema.resolveEdges(listOf(car, User()))
-        val output = generator.generateFileSpec(car).toString()
+        val output = generator.generateFileSpec(EntityGenerationSpec.from(car)).toString()
 
         for (legacy in listOf(
             "visibleCount",
@@ -371,7 +376,8 @@ class QueryGeneratorTest {
     fun `query builders do not expose an explain API`() {
         val car = Car()
         EntSchema.resolveEdges(listOf(car, User()))
-        val output = generator.generateFileSpec(car).toString().replace("\\s+".toRegex(), " ")
+        val output = generator.generateFileSpec(EntityGenerationSpec.from(car)).toString()
+            .replace("\\s+".toRegex(), " ")
 
         val explainMethods = Regex("public fun explain\\w*\\(").findAll(output).count()
         assert(explainMethods == 0) {
@@ -385,8 +391,9 @@ class QueryGeneratorTest {
         val car = Car()
         val user = User()
         EntSchema.resolveEdges(listOf(car, user))
-        val query = generator.generateFileSpec(user).toString()
-        val scope = scopeGenerator.generateFileSpec(user).toString().replace("\\s+".toRegex(), " ")
+        val query = generator.generateFileSpec(EntityGenerationSpec.from(user)).toString()
+        val scope = scopeGenerator.generateFileSpec(EntityGenerationSpec.from(user)).toString()
+            .replace("\\s+".toRegex(), " ")
 
         assert(!query.contains("fun loadCars")) { query }
         assert(query.contains("configure(block: UserQueryScope.() -> Unit)")) { query }

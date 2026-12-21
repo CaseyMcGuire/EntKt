@@ -100,10 +100,10 @@ class EntGenerator(
             add(createConverterGenerator.generateFileSpec(entitySpec))
             add(deleteConverterGenerator.generateFileSpec(entitySpec))
             add(updateGenerator.generateFileSpec(entitySpec))
-            addAll(entityDescriptorGenerator.generateFileSpecs(schema))
-            add(queryGenerator.generateFileSpec(schema))
-            add(readQueryGenerator.generateFileSpec(schema))
-            add(queryScopeGenerator.generateFileSpec(schema))
+            addAll(entityDescriptorGenerator.generateFileSpecs(entitySpec))
+            add(queryGenerator.generateFileSpec(entitySpec))
+            add(readQueryGenerator.generateFileSpec(entitySpec))
+            add(queryScopeGenerator.generateFileSpec(entitySpec))
             add(repoGenerator.generateFileSpec(entitySpec))
             // A schema with no eligible index gets no index-helper files.
             indexHelperGenerator.generateFileSpec(schema)?.let { add(it) }

@@ -49,10 +49,10 @@ class DeclarationNamePathsTest {
         return buildString {
             append(
                 QueryGenerator("com.example.ent", TEST_VIEWER)
-                    .generateFileSpec(dir),
+                    .generateFileSpec(EntityGenerationSpec.from(dir)),
             )
             EntityDescriptorGenerator("com.example.ent")
-                .generateFileSpecs(dir)
+                .generateFileSpecs(EntityGenerationSpec.from(dir))
                 .forEach(::append)
         }
     }

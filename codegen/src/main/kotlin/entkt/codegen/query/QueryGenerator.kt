@@ -9,7 +9,6 @@ import com.squareup.kotlinpoet.KModifier
 import com.squareup.kotlinpoet.LambdaTypeName
 import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
 import com.squareup.kotlinpoet.UNIT
-import entkt.codegen.entityName
 import entkt.codegen.kotlinpoet.MUST_USE_RETURN_VALUES
 import entkt.codegen.kotlinpoet.annotation
 import entkt.codegen.kotlinpoet.classType
@@ -20,7 +19,8 @@ import entkt.codegen.kotlinpoet.parameter
 import entkt.codegen.kotlinpoet.primaryConstructor
 import entkt.codegen.kotlinpoet.property
 import entkt.codegen.kotlinpoet.statement
-import entkt.schema.EntSchema
+import entkt.codegen.metadata.EdgeGenerationSpec
+import entkt.codegen.metadata.EntityGenerationSpec
 
 /** Wires typed immutable queries into the shared runtime configuration and execution paths. */
 internal class QueryGenerator(
@@ -35,17 +35,18 @@ internal class QueryGenerator(
         private val FOR_UPDATE_QUERY = ClassName("entkt.runtime.query", "ForUpdateQuery")
     }
 
-    fun generateFileSpec(schema: EntSchema): FileSpec {
-        val entityName = schema.entityName
-        val resolved = resolveQuerySchema(packageName, schema, surface)
-        val queryClass = resolved.queryClass
+    fun generateFileSpec(entitySpec: EntityGenerationSpec): FileSpec {
+        val entityName = entitySpec.entityName
+        val entityClass = ClassName(packageName, entityName)
+        val entityDescriptorClass = ClassName(packageName, "${entityName}Descriptor")
+        val queryClass = surface.queryClass(packageName, entityName)
         val scopeClass = ClassName(packageName, "${entityName}QueryScope")
         val clientClass = ClassName(packageName, "EntReadRuntime").copy(nullable = true)
-        val descriptionType = ENTITY_QUERY.parameterizedBy(resolved.entityClass)
+        val descriptionType = ENTITY_QUERY.parameterizedBy(entityClass)
         val type = classType(queryClass) {
             addAnnotation(ClassName("entkt.schema", "EntktDsl"))
             addAnnotation(MUST_USE_RETURN_VALUES)
-            superclass(ENTITY_QUERY_BUILDER.parameterizedBy(viewer, resolved.entityClass, queryClass))
+            superclass(ENTITY_QUERY_BUILDER.parameterizedBy(viewer, entityClass, queryClass))
             primaryConstructor {
                 addModifiers(KModifier.INTERNAL)
                 parameter("driver", DRIVER)
@@ -61,7 +62,7 @@ internal class QueryGenerator(
                 callThisConstructor(
                     CodeBlock.of("driver"),
                     CodeBlock.of("client"),
-                    CodeBlock.of("%T(%T)", ENTITY_QUERY, resolved.entityDescriptorClass),
+                    CodeBlock.of("%T(%T)", ENTITY_QUERY, entityDescriptorClass),
                 )
             })
             property("client", clientClass) {
@@ -78,11 +79,11 @@ internal class QueryGenerator(
                 statement("return configureQuery(%T(driver, client, entityQuery), block)", scopeClass)
             }
             if (surface == QuerySurface.Full) {
-                function("forUpdate", FOR_UPDATE_QUERY.parameterizedBy(viewer, resolved.entityClass)) {
+                function("forUpdate", FOR_UPDATE_QUERY.parameterizedBy(viewer, entityClass)) {
                     statement("return %T(entityQuery, readQueryExecutor)", FOR_UPDATE_QUERY)
                 }
             }
-            for (edge in resolved.edges) {
+            for (edge in entitySpec.edges) {
                 val traversal = if (edge.isManyToMany) {
                     buildM2MTraversal(edge)
                 } else {
@@ -104,32 +105,35 @@ internal class QueryGenerator(
      * Generate a many-to-many traversal by capturing the immutable source query and
      * assigning it as the target query's relational origin.
      */
-    private fun buildM2MTraversal(edge: ResolvedQueryEdge): FunSpec = buildTraversalMethod(edge)
+    private fun buildM2MTraversal(edge: EdgeGenerationSpec): FunSpec = buildTraversalMethod(edge)
 
     /**
      * Generate a direct traversal by capturing the immutable source query and
      * assigning it as the target query's relational origin.
      */
-    private fun buildTraversal(edge: ResolvedQueryEdge): FunSpec? {
+    private fun buildTraversal(edge: EdgeGenerationSpec): FunSpec? {
         if (edge.inverse == null || edge.join == null) {
             return null
         }
         return buildTraversalMethod(edge)
     }
 
-    private fun buildTraversalMethod(edge: ResolvedQueryEdge): FunSpec {
+    private fun buildTraversalMethod(edge: EdgeGenerationSpec): FunSpec {
+        val targetQueryClass = surface.queryClass(packageName, edge.targetName)
+        val edgeDescriptorClass = ClassName(packageName, edge.descriptorClassName)
         val block = LambdaTypeName.get(
-            receiver = ClassName(edge.targetClass.packageName, "${edge.targetName}QueryScope"),
+            receiver = ClassName(packageName, "${edge.targetName}QueryScope"),
             returnType = UNIT,
         )
-        return function(edge.queryMethodName, returnType = edge.targetQueryClass) {
+
+        return function(edge.queryMethodName, returnType = targetQueryClass) {
             parameter("block", block) {
                 defaultValue("{}")
             }
             statement(
                 "return %T(driver, client, traversalQuery(%T, %S)).configure(block)",
-                edge.targetQueryClass,
-                edge.edgeDescriptorClass,
+                targetQueryClass,
+                edgeDescriptorClass,
                 "${edge.queryMethodName}()",
             )
         }

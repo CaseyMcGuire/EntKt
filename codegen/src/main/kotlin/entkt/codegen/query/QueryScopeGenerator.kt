@@ -8,7 +8,6 @@ import com.squareup.kotlinpoet.KModifier
 import com.squareup.kotlinpoet.LambdaTypeName
 import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
 import com.squareup.kotlinpoet.UNIT
-import entkt.codegen.entityName
 import entkt.codegen.kotlinpoet.annotation
 import entkt.codegen.kotlinpoet.classType
 import entkt.codegen.kotlinpoet.function
@@ -18,13 +17,15 @@ import entkt.codegen.kotlinpoet.parameter
 import entkt.codegen.kotlinpoet.primaryConstructor
 import entkt.codegen.kotlinpoet.property
 import entkt.codegen.kotlinpoet.statement
-import entkt.schema.EntSchema
+import entkt.codegen.metadata.EdgeGenerationSpec
+import entkt.codegen.metadata.EntityGenerationSpec
 
 /** Generates only the schema-specific configuration surface, never query execution. */
 internal class QueryScopeGenerator(private val packageName: String) {
-    fun generateFileSpec(schema: EntSchema): FileSpec {
-        val entityName = schema.entityName
-        val resolved = resolveQuerySchema(packageName, schema)
+    fun generateFileSpec(entitySpec: EntityGenerationSpec): FileSpec {
+        val entityName = entitySpec.entityName
+        val entityClass = ClassName(packageName, entityName)
+        val entityDescriptorClass = ClassName(packageName, "${entityName}Descriptor")
         val scopeClass = ClassName(packageName, "${entityName}QueryScope")
         val driverClass = ClassName("entkt.runtime.driver", "DatabaseDriver")
         val clientClass = ClassName(packageName, "EntReadRuntime").copy(nullable = true)
@@ -33,19 +34,19 @@ internal class QueryScopeGenerator(private val packageName: String) {
             addAnnotation(ClassName("entkt.schema", "EntktDsl"))
             superclass(
                 ClassName("entkt.runtime.query", "EntityQueryScope")
-                    .parameterizedBy(resolved.entityClass, scopeClass),
+                    .parameterizedBy(entityClass, scopeClass),
             )
             primaryConstructor {
                 addModifiers(KModifier.INTERNAL)
                 parameter("driver", driverClass)
                 parameter("client", clientClass) { defaultValue("null") }
-                parameter("query", descriptionClass.parameterizedBy(resolved.entityClass)) {
-                    defaultValue("%T(%T)", descriptionClass, resolved.entityDescriptorClass)
+                parameter("query", descriptionClass.parameterizedBy(entityClass)) {
+                    defaultValue("%T(%T)", descriptionClass, entityDescriptorClass)
                 }
             }
             addSuperclassConstructorParameter("driver = driver")
             addSuperclassConstructorParameter("initialQuery = query")
-            addSuperclassConstructorParameter("edgeOrder = %T.edgesByStorageName.values", resolved.entityDescriptorClass)
+            addSuperclassConstructorParameter("edgeOrder = %T.edgesByStorageName.values", entityDescriptorClass)
             property("client", clientClass) {
                 addModifiers(KModifier.PRIVATE)
                 initializer("client")
@@ -54,7 +55,7 @@ internal class QueryScopeGenerator(private val packageName: String) {
                 addModifiers(KModifier.PROTECTED, KModifier.OVERRIDE)
                 getter { statement("return this") }
             }
-            for (edge in resolved.edges) {
+            for (edge in entitySpec.edges) {
                 if (edge.join != null) addFunction(buildEdgeLoadMethod(edge, scopeClass))
             }
         }
@@ -69,10 +70,12 @@ internal class QueryScopeGenerator(private val packageName: String) {
 
     /** Supply schema-specific types to the runtime's edge-selection implementation. */
     private fun buildEdgeLoadMethod(
-        edge: ResolvedQueryEdge,
+        edge: EdgeGenerationSpec,
         scopeClass: ClassName,
     ): FunSpec {
         val targetScope = ClassName(scopeClass.packageName, "${edge.targetName}QueryScope")
+        val edgeDescriptorClass = ClassName(scopeClass.packageName, edge.descriptorClassName)
+
         return function(
             edge.loadMethodName,
             returnType = ClassName("entkt.runtime.query", "EdgeLoad").parameterizedBy(scopeClass),
@@ -83,7 +86,7 @@ internal class QueryScopeGenerator(private val packageName: String) {
             }
             statement(
                 "return loadEdge(%T, %T(driver, client), block)",
-                edge.edgeDescriptorClass,
+                edgeDescriptorClass,
                 targetScope,
             )
         }

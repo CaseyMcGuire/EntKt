@@ -18,10 +18,11 @@ import entkt.codegen.kotlinpoet.objectType
 import entkt.codegen.kotlinpoet.parameter
 import entkt.codegen.kotlinpoet.property
 import entkt.codegen.kotlinpoet.statement
+import entkt.codegen.metadata.EdgeGenerationSpec
 import entkt.codegen.metadata.EdgeJoin
+import entkt.codegen.metadata.EntityGenerationSpec
 import entkt.codegen.metadata.toTypeName
 import entkt.schema.EdgeKind
-import entkt.schema.EntSchema
 
 /** Generates one canonical entity descriptor and one file per typed edge descriptor. */
 internal class EntityDescriptorGenerator(
@@ -44,11 +45,12 @@ internal class EntityDescriptorGenerator(
         private val EDGE_STATE = ClassName("entkt.runtime.query", "EdgeState")
     }
 
-    fun generateFileSpecs(schema: EntSchema): List<FileSpec> {
-        val resolved = resolveQuerySchema(packageName, schema)
+    fun generateFileSpecs(entitySpec: EntityGenerationSpec): List<FileSpec> {
+        val entityDescriptorClass = buildDescriptorClassName(entitySpec.entityName)
+
         return buildList {
-            add(descriptorFile(resolved.entityDescriptorClass, buildEntityDescriptor(resolved)))
-            buildEdgeDescriptors(resolved).forEach { edgeDescriptor ->
+            add(descriptorFile(entityDescriptorClass, buildEntityDescriptor(entitySpec)))
+            buildEdgeDescriptors(entitySpec).forEach { edgeDescriptor ->
                 val name = checkNotNull(edgeDescriptor.name)
                 add(
                     descriptorFile(
@@ -59,6 +61,9 @@ internal class EntityDescriptorGenerator(
             }
         }
     }
+
+    private fun buildDescriptorClassName(entityName: String): ClassName =
+        ClassName(packageName, "${entityName}Descriptor")
 
     private fun descriptorFile(
         descriptorClass: ClassName,
@@ -74,25 +79,25 @@ internal class EntityDescriptorGenerator(
     }
 
     /** Generate the canonical entity descriptor shared by every runtime subsystem. */
-    private fun buildEntityDescriptor(resolved: ResolvedQuerySchema): TypeSpec {
-        val entityClass = resolved.entityClass
+    private fun buildEntityDescriptor(entitySpec: EntityGenerationSpec): TypeSpec {
+        val entityClass = ClassName(packageName, entitySpec.entityName)
         val edgeType = EDGE_MAPPING.parameterizedBy(entityClass, STAR)
-        return objectType(resolved.entityDescriptorClass) {
+        return objectType(buildDescriptorClassName(entitySpec.entityName)) {
             addAnnotation(ENTKT_INTERNAL)
             addModifiers(KModifier.INTERNAL)
             addSuperinterface(
                 ENTITY_DESCRIPTOR.parameterizedBy(
                     entityClass,
-                    resolved.schema.id.type.toTypeName(),
+                    entitySpec.schema.id.type.toTypeName(),
                 ),
             )
             property("entityName", String::class.asClassName()) {
                 addModifiers(KModifier.OVERRIDE)
-                initializer("%S", resolved.entityName)
+                initializer("%S", entitySpec.entityName)
             }
             property("clientName", String::class.asClassName()) {
                 addModifiers(KModifier.OVERRIDE)
-                initializer("%S", resolved.schema.clientName)
+                initializer("%S", entitySpec.schema.clientName)
             }
             property(
                 "entityClass",
@@ -118,13 +123,13 @@ internal class EntityDescriptorGenerator(
                 delegate(codeBlock {
                     add("lazy {\n")
                     indent()
-                    if (resolved.edges.isEmpty()) {
+                    if (entitySpec.edges.isEmpty()) {
                         add("emptyMap()\n")
                     } else {
                         add("mapOf<%T, %T>(\n", String::class, edgeType)
                         indent()
-                        for (edge in resolved.edges) {
-                            add("%S to %T,\n", edge.name, edge.edgeDescriptorClass)
+                        for (edge in entitySpec.edges) {
+                            add("%S to %T,\n", edge.name, ClassName(packageName, edge.descriptorClassName))
                         }
                         unindent()
                         add(")\n")
@@ -137,16 +142,16 @@ internal class EntityDescriptorGenerator(
     }
 
     /** Generate the top-level typed descriptors for this entity's relationships. */
-    private fun buildEdgeDescriptors(resolved: ResolvedQuerySchema): List<TypeSpec> =
-        resolved.edges.map { buildEdgeDescriptor(resolved, it, it.join) }
+    private fun buildEdgeDescriptors(entitySpec: EntityGenerationSpec): List<TypeSpec> =
+        entitySpec.edges.map { buildEdgeDescriptor(entitySpec, it, it.join) }
 
     private fun buildEdgeDescriptor(
-        resolved: ResolvedQuerySchema,
-        edge: ResolvedQueryEdge,
+        entitySpec: EntityGenerationSpec,
+        edge: EdgeGenerationSpec,
         join: EdgeJoin?,
     ): TypeSpec {
-        val sourceClass = resolved.entityClass
-        val targetClass = edge.targetClass
+        val sourceClass = ClassName(packageName, entitySpec.entityName)
+        val targetClass = ClassName(packageName, edge.targetName)
         val toOne = edge.edge.kind is EdgeKind.BelongsTo || edge.edge.kind is EdgeKind.HasOne
         val mappingInterface = when {
             join == null -> EDGE_MAPPING
@@ -154,13 +159,13 @@ internal class EntityDescriptorGenerator(
             else -> TO_MANY_EDGE_MAPPING
         }
 
-        return objectType(edge.edgeDescriptorClass) {
+        return objectType(ClassName(packageName, edge.descriptorClassName)) {
             addAnnotation(ENTKT_INTERNAL)
             addModifiers(KModifier.INTERNAL)
             addSuperinterface(mappingInterface.parameterizedBy(sourceClass, targetClass))
             property("name", String::class.asClassName()) {
                 addModifiers(KModifier.OVERRIDE)
-                initializer("%S", edge.publicName)
+                initializer("%S", edge.apiName)
             }
             property("storageName", String::class.asClassName()) {
                 addModifiers(KModifier.OVERRIDE)
@@ -168,11 +173,11 @@ internal class EntityDescriptorGenerator(
             }
             property("source", ENTITY_MAPPING.parameterizedBy(sourceClass)) {
                 addModifiers(KModifier.OVERRIDE)
-                initializer("%T", resolved.entityDescriptorClass)
+                initializer("%T", buildDescriptorClassName(entitySpec.entityName))
             }
             property("target", ENTITY_MAPPING.parameterizedBy(targetClass)) {
                 addModifiers(KModifier.OVERRIDE)
-                initializer("%T", edge.targetDescriptorClass)
+                initializer("%T", buildDescriptorClassName(edge.targetName))
             }
             property(
                 "traversal",
@@ -187,7 +192,7 @@ internal class EntityDescriptorGenerator(
                     EDGE_STORAGE.parameterizedBy(sourceClass, targetClass),
                 ) {
                     addModifiers(KModifier.OVERRIDE)
-                    initializer(edgeStorageInitializer(resolved, edge, join))
+                    initializer(edgeStorageInitializer(entitySpec, edge, join))
                 }
                 addFunction(buildAttachFunction(edge, sourceClass, targetClass, toOne))
             }
@@ -195,7 +200,7 @@ internal class EntityDescriptorGenerator(
     }
 
     private fun edgeTraversalInitializer(
-        edge: ResolvedQueryEdge,
+        edge: EdgeGenerationSpec,
         join: EdgeJoin?,
         sourceClass: ClassName,
     ): CodeBlock = when {
@@ -219,18 +224,18 @@ internal class EntityDescriptorGenerator(
     }
 
     private fun edgeStorageInitializer(
-        resolved: ResolvedQuerySchema,
-        edge: ResolvedQueryEdge,
+        entitySpec: EntityGenerationSpec,
+        edge: EdgeGenerationSpec,
         join: EdgeJoin,
     ): CodeBlock {
-        val sourceClass = resolved.entityClass
-        val targetClass = edge.targetClass
+        val sourceClass = ClassName(packageName, entitySpec.entityName)
+        val targetClass = ClassName(packageName, edge.targetName)
         return when (edge.edge.kind) {
             is EdgeKind.BelongsTo -> {
-                val foreignKey = resolved.edgeFks.singleOrNull { it.columnName == join.sourceColumn }
+                val foreignKey = entitySpec.edgeFks.singleOrNull { it.columnName == join.sourceColumn }
                     ?: error(
-                        "Edge '${edge.publicName}' references source column '${join.sourceColumn}', " +
-                            "which has no generated FK property on '${resolved.entityName}'.",
+                        "Edge '${edge.apiName}' references source column '${join.sourceColumn}', " +
+                            "which has no generated FK property on '${entitySpec.entityName}'.",
                     )
                 CodeBlock.of(
                     "%T.ForeignKeyOnSource<%T, %T, %T>(sourceColumn = %S, targetColumn = %S, sourceForeignKey = { it.%L }, targetKey = { it.id })",
@@ -247,7 +252,7 @@ internal class EntityDescriptorGenerator(
             is EdgeKind.HasOne, is EdgeKind.HasMany -> {
                 val foreignKey = edge.targetEdgeFks.singleOrNull { it.columnName == join.targetColumn }
                     ?: error(
-                        "Edge '${edge.publicName}' references target column '${join.targetColumn}', " +
+                        "Edge '${edge.apiName}' references target column '${join.targetColumn}', " +
                             "which has no generated FK property on '${edge.targetName}'.",
                     )
                 CodeBlock.of(
@@ -264,15 +269,16 @@ internal class EntityDescriptorGenerator(
 
             is EdgeKind.ManyToMany -> {
                 check(join is EdgeJoin.Junction)
-                val junctionEntityClass = checkNotNull(edge.junctionEntityClass)
-                val junctionDescriptorClass = checkNotNull(edge.junctionDescriptorClass)
+                val junctionEntityName = checkNotNull(edge.junctionEntityName)
+                val junctionEntityClass = ClassName(packageName, junctionEntityName)
+                val junctionDescriptorClass = buildDescriptorClassName(junctionEntityName)
                 CodeBlock.of(
                     "%T.Junction<%T, %T, %T, %T, %T>(table = %S, sourceColumn = %S, targetColumn = %S, junctionEntity = %T, sourceKey = { it.id }, targetKey = { it.id })",
                     EDGE_STORAGE,
                     sourceClass,
                     targetClass,
                     junctionEntityClass,
-                    resolved.schema.id.type.toTypeName(),
+                    entitySpec.schema.id.type.toTypeName(),
                     edge.edge.target.id.type.toTypeName(),
                     join.junctionTable,
                     join.junctionSourceColumn,
@@ -284,7 +290,7 @@ internal class EntityDescriptorGenerator(
     }
 
     private fun buildAttachFunction(
-        edge: ResolvedQueryEdge,
+        edge: EdgeGenerationSpec,
         sourceClass: ClassName,
         targetClass: ClassName,
         toOne: Boolean,
@@ -301,7 +307,7 @@ internal class EntityDescriptorGenerator(
             parameter(parameterName, targetType)
             statement(
                 "return source.copy(edges = source.edges.copy(%L = %T.Loaded(%L)))",
-                edge.edgePropName,
+                edge.apiName,
                 EDGE_STATE,
                 parameterName,
             )

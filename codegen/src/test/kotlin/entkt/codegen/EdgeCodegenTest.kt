@@ -962,7 +962,7 @@ class EdgeCodegenTest {
     fun `query gets traversal method for paired to-many edge`() {
         val byName = createAllSchemas()
         val output = QueryGenerator("com.example.ent", TEST_VIEWER)
-            .generateFileSpec(byName["Owner"]!!).toString()
+            .generateFileSpec(EntityGenerationSpec.from(byName["Owner"]!!)).toString()
 
         // Traversal methods take the same defaulted receiver block as
         // repository / index `query { ... }` helpers.
@@ -988,7 +988,7 @@ class EdgeCodegenTest {
     fun `query gets traversal method on the from-side too`() {
         val byName = createAllSchemas()
         val output = QueryGenerator("com.example.ent", TEST_VIEWER)
-            .generateFileSpec(byName["Pet"]!!).toString()
+            .generateFileSpec(EntityGenerationSpec.from(byName["Pet"]!!)).toString()
 
         assert(output.contains("fun queryOwner(block: OwnerQueryScope.() -> Unit = {}): OwnerQuery")) {
             "Should generate traversal queryOwner(block: OwnerQueryScope.() -> Unit = {})\n$output"
@@ -1006,7 +1006,7 @@ class EdgeCodegenTest {
     fun `does not emit traversal when the inverse edge cannot be resolved`() {
         val byName = createAllSchemas()
         val output = QueryGenerator("com.example.ent", TEST_VIEWER)
-            .generateFileSpec(byName["Owner"]!!).toString()
+            .generateFileSpec(EntityGenerationSpec.from(byName["Owner"]!!)).toString()
 
         assert(!output.contains("queryRequiredPets")) {
             "Should not emit traversal when there's no matching back-edge\n$output"
@@ -1074,7 +1074,7 @@ class EdgeCodegenTest {
         // name on Pet's SCHEMA is referenced.
         val byName = createAllSchemas()
         val output = QueryGenerator("com.example.ent", TEST_VIEWER)
-            .generateFileSpec(byName["Team"]!!).toString()
+            .generateFileSpec(EntityGenerationSpec.from(byName["Team"]!!)).toString()
 
         assert(output.contains("fun queryMembers(block: PetQueryScope.() -> Unit = {}): PetQuery")) {
             "Should generate M2M traversal queryMembers(block: PetQueryScope.() -> Unit = {})\n$output"
@@ -1154,7 +1154,7 @@ class EdgeCodegenTest {
             Triple("Team", "Pet", "Members"),
         )) {
             val output = QueryScopeGenerator("com.example.ent")
-                .generateFileSpec(byName[schema]!!).toString().replace("\\s+".toRegex(), " ")
+                .generateFileSpec(EntityGenerationSpec.from(byName[schema]!!)).toString().replace("\\s+".toRegex(), " ")
             assert(output.contains(
                 "load$edge(block: ${target}QueryScope.() -> Unit = {}): EdgeLoad<${schema}QueryScope>",
             )) { output }
@@ -1173,7 +1173,7 @@ class EdgeCodegenTest {
         val byName = createAllSchemas()
         for (entityName in listOf("Owner", "Pet", "Team")) {
             val output = QueryGenerator("com.example.ent", TEST_VIEWER)
-                .generateFileSpec(byName[entityName]!!).toString()
+                .generateFileSpec(EntityGenerationSpec.from(byName[entityName]!!)).toString()
             assert(!Regex("fun (with|load)[A-Z]").containsMatchIn(output)) { output }
             assert(!output.contains("eager")) { output }
             assert(!output.contains("private var")) { output }
