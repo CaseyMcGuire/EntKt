@@ -129,7 +129,7 @@ class EntExplorerTest {
     }
 
     @Test
-    fun `rejects non-GET methods — the explorer is read-only`() {
+    fun `rejects non-GET methods - the explorer is read-only`() {
         val explorer = explorer(FakeEntity("user", "User"))
         assertEquals(405, explorer.handle(EntExplorerRequest(path = "/_ent", method = "POST")).status)
     }

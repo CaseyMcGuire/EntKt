@@ -73,7 +73,7 @@ class EntExplorerIntegrationTest : PostgresTestBase() {
     }
 
     @Test
-    fun `list and detail read through the viewer context — bypass sees rows, anonymous sees none`() {
+    fun `list and detail read through the viewer context - bypass sees rows, anonymous sees none`() {
         val (sys, plain) = fresh()
         seed(sys)
         val visible = explorer(plain, testBypassContext("explorer-integration-test"))

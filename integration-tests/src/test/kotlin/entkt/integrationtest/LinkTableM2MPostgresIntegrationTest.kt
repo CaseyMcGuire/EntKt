@@ -268,7 +268,7 @@ class LinkTableM2MPostgresIntegrationTest {
     }
 
     @Test
-    fun `Postgres set replaces the link set — deleteMany removes the dropped ids`() {
+    fun `Postgres set replaces the link set - deleteMany removes the dropped ids`() {
         // Exercises the generated `driver.deleteMany(testViewerContext, junction, [sourceFk=ownerId, targetFk IN removed])`
         // call against real Postgres. Earlier codegen quirks
         // around list/array binding for IN clauses would surface here.

@@ -201,7 +201,7 @@ class SqlstateConstraintMappingPostgresIntegrationTest {
     // ---- Read-path sanity ----
 
     @Test
-    fun `findById of an absent row is Success(null) — no false constraint classification on reads`() {
+    fun `findById of an absent row is Success(null) - no false constraint classification on reads`() {
         // Read operations don't trip 23xxx (SELECT against an absent id
         // returns no rows). Verifies the read path works on real
         // Postgres without false-positive classifications.

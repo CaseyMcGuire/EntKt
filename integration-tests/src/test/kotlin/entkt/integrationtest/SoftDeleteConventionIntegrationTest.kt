@@ -140,7 +140,7 @@ class SoftDeleteConventionIntegrationTest : PostgresTestBase() {
     }
 
     @Test
-    fun `restore through the filtered client also works today — but pattern is brittle`() {
+    fun `restore through the filtered client also works today - but pattern is brittle`() {
         // Owner-row load inside update(id).save(testViewerContext) routes through
         // driver.byId(...) directly today, NOT through the
         // read-interceptor chain. So the filtered client can in
@@ -171,7 +171,7 @@ class SoftDeleteConventionIntegrationTest : PostgresTestBase() {
     // ---- Generated delete* keeps its physical-delete meaning ----
 
     @Test
-    fun `deleteById physically removes the row — not a soft delete`() {
+    fun `deleteById physically removes the row - not a soft delete`() {
         val driver = resetAndDriver()
         val filtered = filteredClient(driver)
         val unfiltered = unfilteredClient(driver)
@@ -233,7 +233,7 @@ class SoftDeleteConventionIntegrationTest : PostgresTestBase() {
     // ---- Convention-level invariants ----
 
     @Test
-    fun `soft-delete persists the timestamp — UPDATE pipeline, not DELETE pipeline`() {
+    fun `soft-delete persists the timestamp - UPDATE pipeline, not DELETE pipeline`() {
         val driver = resetAndDriver()
         val filtered = filteredClient(driver)
         val unfiltered = unfilteredClient(driver)

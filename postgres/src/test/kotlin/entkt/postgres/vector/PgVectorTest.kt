@@ -45,7 +45,7 @@ class PgVectorTest {
     }
 
     @Test
-    fun `defensive copy IN — mutating the source array does not change the vector`() {
+    fun `defensive copy IN - mutating the source array does not change the vector`() {
         val src = floatArrayOf(1f, 2f, 3f)
         val v = PgVector.of(src)
         src[0] = 99f
@@ -54,7 +54,7 @@ class PgVectorTest {
     }
 
     @Test
-    fun `defensive copy OUT — mutating toFloatArray does not change the vector`() {
+    fun `defensive copy OUT - mutating toFloatArray does not change the vector`() {
         val v = PgVector.of(floatArrayOf(1f, 2f, 3f))
         val out = v.toFloatArray()
         out[0] = 99f

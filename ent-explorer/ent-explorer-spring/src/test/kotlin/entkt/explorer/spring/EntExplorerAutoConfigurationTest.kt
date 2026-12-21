@@ -39,7 +39,7 @@ class EntExplorerAutoConfigurationTest {
         .withConfiguration(AutoConfigurations.of(EntExplorerAutoConfiguration::class.java))
 
     @Test
-    fun `no explorer bean means no routes and no resolver — the classpath alone changes nothing`() {
+    fun `no explorer bean means no routes and no resolver - the classpath alone changes nothing`() {
         runner.run { context ->
             assertFalse(context.containsBean("entExplorerRoutes"))
             assertFalse(context.containsBean("entExplorerPrincipalResolver"))

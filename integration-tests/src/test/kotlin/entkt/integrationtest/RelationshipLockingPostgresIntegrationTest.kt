@@ -140,7 +140,7 @@ class RelationshipLockingPostgresIntegrationTest {
     }
 
     @Test
-    fun `Canonical save takes the canonical relationship lock — identical key from both orientations`() {
+    fun `Canonical save takes the canonical relationship lock - identical key from both orientations`() {
         setupDb()
         val keys = Collections.synchronizedList(mutableListOf<RelationshipLockKey>())
         val client = EntClient(RecordingDriver(PostgresDriver(dataSource), keys)) {

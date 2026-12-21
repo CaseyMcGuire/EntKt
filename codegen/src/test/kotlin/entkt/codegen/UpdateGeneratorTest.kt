@@ -671,7 +671,7 @@ class UpdateGeneratorTest {
     }
 
     @Test
-    fun `mutator op log fields are private — downstream codegen consumes them through internal accessors`() {
+    fun `mutator op log fields are private - downstream codegen consumes them through internal accessors`() {
         // link-table M2M helpers op-log fields locked down to private so
         // same-module application code can't bypass per-call invariants
         // by writing tags._adds.add(...) directly. Downstream codegen
@@ -1317,7 +1317,7 @@ class UpdateGeneratorTest {
     // ---------- link-table M2M helpers junction writes + edge-only owner-UPDATE suppression ----------
 
     @Test
-    fun `M2M-only update proceeds to the junction writes — the sole empty branch gates on M2M pending`() {
+    fun `M2M-only update proceeds to the junction writes - the sole empty branch gates on M2M pending`() {
         val (post, _, _) = makeLinkM2MSchemas()
         val output = generator.generateFileSpec(EntityGenerationSpec.from(post)).toString()
             .replace("\\s+".toRegex(), " ")
@@ -1378,7 +1378,7 @@ class UpdateGeneratorTest {
     }
 
     @Test
-    fun `junction inserts iterate added per-edge and use sourceCol+targetCol shape — AUTO_LONG junction omits id key`() {
+    fun `junction inserts iterate added per-edge and use sourceCol+targetCol shape - AUTO_LONG junction omits id key`() {
         val (post, _, _) = makeLinkM2MSchemas()
         val output = generator.generateFileSpec(EntityGenerationSpec.from(post)).toString()
             .replace("\\s+".toRegex(), " ")

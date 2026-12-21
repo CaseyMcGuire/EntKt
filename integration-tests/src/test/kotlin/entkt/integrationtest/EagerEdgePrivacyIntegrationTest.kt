@@ -358,7 +358,7 @@ class EagerEdgePrivacyIntegrationTest : PostgresTestBase() {
     // ---- root privacy completes before eager loading ----
 
     @Test
-    fun `a denied root wins over a denied eager target — origins never mix`() {
+    fun `a denied root wins over a denied eager target - origins never mix`() {
         val driver = resetAndDriver()
         val client = EntClient(driver) {
 

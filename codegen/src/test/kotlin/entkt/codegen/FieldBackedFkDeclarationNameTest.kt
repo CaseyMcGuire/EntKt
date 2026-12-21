@@ -54,7 +54,7 @@ class FieldBackedFkDeclarationNameTest {
     }
 
     @Test
-    fun `implicit FK is unchanged — only field-backed FKs follow declaration names`() {
+    fun `implicit FK is unchanged - only field-backed FKs follow declaration names`() {
         class Post : EntSchema("posts", clientName = "posts") {
             override val id = EntId.long()
             val author by belongsTo<Target>("author_id") // no .field(handle)
@@ -230,7 +230,7 @@ class FieldBackedFkDeclarationNameTest {
     }
 
     @Test
-    fun `inherited backing field is rejected — binding is direct-only`() {
+    fun `inherited backing field is rejected - binding is direct-only`() {
         // The builder binds (provideDelegate runs on the superclass
         // property), so the unbound check passes. What rejects it is
         // that 'inheritedBacking' is not declared on Post itself —

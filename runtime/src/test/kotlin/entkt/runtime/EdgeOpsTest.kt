@@ -75,7 +75,7 @@ class EdgeOpsTest {
     }
 
     @Test
-    fun `PendingEdgeOps data class itself doesn't enforce disjoint-by-construction — the mutator does`() {
+    fun `PendingEdgeOps data class itself doesn't enforce disjoint-by-construction - the mutator does`() {
         // The disjoint-requestedAdds-vs-requestedRemoves invariant
         // (link-table M2M helpers) is enforced at the *mutator* call site so the data
         // class never receives a violating snapshot in normal use.
@@ -115,7 +115,7 @@ class EdgeOpsTest {
     }
 
     @Test
-    fun `EdgeChanges data class doesn't enforce disjoint-requestedAdds-vs-requestedRemoves — the mutator does`() {
+    fun `EdgeChanges data class doesn't enforce disjoint-requestedAdds-vs-requestedRemoves - the mutator does`() {
         // Same shape note as PendingEdgeOps: in normal use the
         // mutator's call-site rejection keeps requestedAdds and
         // requestedRemoves disjoint, so this combination doesn't
@@ -170,7 +170,7 @@ class EdgeOpsTest {
     // ---------- computeEdgeChanges ----------
 
     @Test
-    fun `replacement mode — added is requestedSet minus current, removed is current minus requestedSet`() {
+    fun `replacement mode - added is requestedSet minus current, removed is current minus requestedSet`() {
         // Canonical replacement example: current=[a,c],
         // tags.set([a,b]) → added=[b], removed=[c].
         val ec = computeEdgeChanges(
@@ -199,7 +199,7 @@ class EdgeOpsTest {
     }
 
     @Test
-    fun `delta mode add only — added is requestedAdds minus current`() {
+    fun `delta mode add only - added is requestedAdds minus current`() {
         val ec = computeEdgeChanges(
             PendingEdgeOps(requestedAdds = setOf("a", "b")),
             setOf("a"),
@@ -211,7 +211,7 @@ class EdgeOpsTest {
     }
 
     @Test
-    fun `delta mode remove only — removed is requestedRemoves intersect current`() {
+    fun `delta mode remove only - removed is requestedRemoves intersect current`() {
         val ec = computeEdgeChanges(
             PendingEdgeOps(requestedRemoves = setOf("a", "x")),
             setOf("a"),

@@ -38,7 +38,7 @@ class DeletedAtTest {
     }
 
     @Test
-    fun `DeletedAt is mutable — applications soft-delete and restore by updating it`() {
+    fun `DeletedAt is mutable - applications soft-delete and restore by updating it`() {
         val memo = withResolvedEdges(DeletableMemo())
         val deletedAt = memo.fields().first { it.name == "deleted_at" }
 
@@ -49,7 +49,7 @@ class DeletedAtTest {
     }
 
     @Test
-    fun `DeletedAt adds no indexes — applications declare partial-unique or lookup indexes themselves`() {
+    fun `DeletedAt adds no indexes - applications declare partial-unique or lookup indexes themselves`() {
         val memo = withResolvedEdges(DeletableMemo())
         assertEquals(emptyList(), memo.indexes())
     }
