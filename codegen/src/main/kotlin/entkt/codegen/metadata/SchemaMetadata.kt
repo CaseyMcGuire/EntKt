@@ -1,15 +1,9 @@
 package entkt.codegen.metadata
 
 import com.squareup.kotlinpoet.ClassName
-import com.squareup.kotlinpoet.CodeBlock
-import com.squareup.kotlinpoet.MemberName
 import com.squareup.kotlinpoet.ParameterizedTypeName
 import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
-import com.squareup.kotlinpoet.asClassName
-import com.squareup.kotlinpoet.asTypeName
 import entkt.codegen.columnName
-import entkt.codegen.kotlinpoet.codeBlock
-import entkt.runtime.driver.JsonMapperIds
 import entkt.runtime.driver.RequiredOneConstraint
 import entkt.schema.Edge
 import entkt.schema.EdgeKind
@@ -20,37 +14,11 @@ import entkt.schema.OnUpdate
 
 internal val ENTITY_SCHEMA = ClassName("entkt.runtime.driver", "EntitySchema")
 internal val VIEWER_CONTEXT = ClassName("entkt.runtime.privacy", "ViewerContext")
-internal val COLUMN_METADATA = ClassName("entkt.runtime.driver", "ColumnMetadata")
-internal val EDGE_METADATA = ClassName("entkt.runtime.driver", "EdgeMetadata")
-private val EDGE_METADATA_DIRECT = EDGE_METADATA.nestedClass("Direct")
-private val EDGE_METADATA_JUNCTION = EDGE_METADATA.nestedClass("Junction")
-internal val INDEX_METADATA = ClassName("entkt.runtime.driver", "IndexMetadata")
-internal val FOREIGN_KEY_REF = ClassName("entkt.runtime.driver", "ForeignKeyRef")
-private val REQUIRED_ONE_CONSTRAINT = ClassName("entkt.runtime.driver", "RequiredOneConstraint")
-internal val ID_STRATEGY = ClassName("entkt.runtime.driver", "IdStrategy")
 internal val FIELD_TYPE = ClassName("entkt.schema", "FieldType")
-internal val ON_DELETE = ClassName("entkt.schema", "OnDelete")
-internal val ON_UPDATE = ClassName("entkt.schema", "OnUpdate")
-internal val COLUMN_STORAGE_NATIVE = ClassName("entkt.schema", "ColumnStorage").nestedClass("Native")
-internal val JSON_COLUMN_METADATA = ClassName("entkt.runtime.driver", "JsonColumnMetadata")
-internal val JSON_MAPPER_IDS = ClassName("entkt.runtime.driver", "JsonMapperIds")
-private val TYPE_OF = MemberName("kotlin.reflect", "typeOf")
 
 /** The `ViewerContext` type generated code declares for the application's [viewer] type. */
 internal fun viewerContextType(viewer: ClassName): ParameterizedTypeName =
     VIEWER_CONTEXT.parameterizedBy(viewer)
-
-/**
- * Emission for a JSON column's `mapper` field: the shared constant for the
- * built-in ids, a plain string literal for third-party codec ids (codegen
- * is deliberately open to unknown ids — a typo'd one is caught by the
- * driver's register() cross-check, never a silent fallback).
- */
-private fun jsonMapperExpr(jsonMapper: String): CodeBlock = when (jsonMapper) {
-    JsonMapperIds.KOTLINX -> CodeBlock.of("%T.KOTLINX", JSON_MAPPER_IDS)
-    JsonMapperIds.JACKSON -> CodeBlock.of("%T.JACKSON", JSON_MAPPER_IDS)
-    else -> CodeBlock.of("%S", jsonMapper)
-}
 
 /**
  * The [IdStrategy] enum variant that matches this schema's id declaration.
@@ -262,204 +230,3 @@ internal fun resolveM2MEdgeJoin(edge: Edge): EdgeJoin.Junction? {
         junctionTargetColumn = targetBelongsTo.column,
     )
 }
-
-/**
- * Build the `CodeBlock` for an `EntitySchema(...)` literal — the value
- * that gets baked into the entity companion as `SCHEMA`. Driven entirely
- * by the static [entitySpec], so that no runtime introspection is needed.
- */
-internal fun entitySchemaCodeBlock(
-    entitySpec: EntityGenerationSpec,
-    /**
-     * Which JSON mapper the generated metadata targets. Stamped into every
-     * JSON column's `JsonColumnMetadata.mapperId`; kotlinx additionally emits
-     * the statically-resolved serializer expression.
-     */
-    jsonMapper: String = JsonMapperIds.KOTLINX,
-): CodeBlock {
-    val schema = entitySpec.schema
-    val table = schema.tableName
-    val columns = entitySpec.columns
-    // Note: ColumnMetadata.defaultValue is intentionally omitted from this
-    // runtime literal — it is consumed only on the migration path (which
-    // builds ColumnMetadata via buildEntitySchemas, not this literal), and
-    // the generated create() applies defaults from Field.default directly.
-    // See ColumnMetadata.defaultValue's KDoc.
-    val columnsLiteral = codeBlock {
-        add("listOf(\n")
-        for (col in columns) {
-            add(codeBlock {
-                add("  %T(name = %S, fieldType = %T.%L, isNullable = %L, isPrimaryKey = %L, hasUniqueIndex = %L",
-                        COLUMN_METADATA, col.name, FIELD_TYPE, col.type.name,
-                        col.nullable, col.primaryKey, col.unique)
-                if (col.references != null) {
-                    val (refTable, refCol) = col.references
-                    add(", foreignKey = %T(targetTableName = %S, targetColumnName = %S", FOREIGN_KEY_REF, refTable, refCol)
-                    if (col.onDelete != null) {
-                        add(", onDelete = %T.%L", ON_DELETE, col.onDelete.name)
-                    }
-                    if (col.onUpdate != null) {
-                        add(", onUpdate = %T.%L", ON_UPDATE, col.onUpdate.name)
-                    }
-                    if (col.constraintName != null) {
-                        add(", constraintName = %S", col.constraintName)
-                    }
-                    add(")")
-                }
-                if (col.comment != null) {
-                    add(", comment = %S", col.comment)
-                }
-                if (col.sensitive) {
-                    add(", isSensitive = true")
-                }
-                val storage = col.storage
-                if (storage is entkt.schema.ColumnStorage.Native) {
-                    if (storage.requiredExtension != null) {
-                        add(
-                            ", storage = %T(dialect = %S, typeName = %S, sqlType = %S, codec = %S, requiredExtension = %S, dimensions = %L)",
-                            COLUMN_STORAGE_NATIVE, storage.dialect, storage.typeName, storage.sqlType,
-                            storage.codec, storage.requiredExtension, storage.dimensions,
-                        )
-                    } else {
-                        add(
-                            ", storage = %T(dialect = %S, typeName = %S, sqlType = %S, codec = %S, requiredExtension = null, dimensions = %L)",
-                            COLUMN_STORAGE_NATIVE, storage.dialect, storage.typeName, storage.sqlType,
-                            storage.codec, storage.dimensions,
-                        )
-                    }
-                }
-                val jsonType = col.jsonType
-                if (jsonType != null) {
-                    // jsonMetadata = JsonColumnMetadata(kotlinClass = X::class, kotlinType = typeOf<...>(),
-                    //        kotlinTypeName = "...", mapperId = ..., [kotlinxSerializer = <expr>]).
-                    // kotlinClass stays the raw classifier (List::class for List<Rect>) — it backs
-                    // the driver's erased isInstance write check; kotlinType is the mapper-neutral
-                    // carrier reflective codecs (Jackson) build from; kotlinTypeName carries the
-                    // full type for diagnostics. Only the kotlinx mapper emits the serializer
-                    // expression — its statically-resolved references (X.serializer(),
-                    // ListSerializer(X.serializer()), ...) are what make a type without
-                    // kotlinx support fail at compile time; other mappers must not reference
-                    // symbols the serialization plugin would have generated.
-                    val raw = jsonType.classifier as? kotlin.reflect.KClass<*>
-                        ?: error("JSON column '${col.name}': type '$jsonType' is not a concrete class")
-                    add(
-                        ", jsonMetadata = %T(kotlinClass = %T::class, kotlinType = %M<%T>(), kotlinTypeName = %S, mapperId = %L",
-                        JSON_COLUMN_METADATA,
-                        raw.asClassName(),
-                        TYPE_OF,
-                        jsonType.asTypeName(),
-                        jsonType.toString(),
-                        jsonMapperExpr(jsonMapper),
-                    )
-                    if (jsonMapper == JsonMapperIds.KOTLINX) {
-                        add(", kotlinxSerializer = %L", jsonSerializerCodeBlock(col.name, jsonType))
-                    }
-                    add(")")
-                }
-                add("),\n")
-            })
-        }
-        add(")")
-    }
-
-    val edgeEntries = entitySpec.edges
-        .mapNotNull { edge ->
-            val join = edge.join ?: return@mapNotNull null
-            EdgeEntry(edge.name, edge.edge.target.tableName, join, edge.edge.comment)
-        }
-
-    val edgesLiteral = codeBlock {
-        if (edgeEntries.isEmpty()) {
-            add("emptyMap()")
-        } else {
-            add("mapOf(\n")
-            for (entry in edgeEntries) {
-                val join = entry.join
-                val edgeMetadataType = when (join) {
-                    is EdgeJoin.Direct -> EDGE_METADATA_DIRECT
-                    is EdgeJoin.Junction -> EDGE_METADATA_JUNCTION
-                }
-                add(codeBlock {
-                    add("  %S to %T(targetTableName = %S, sourceColumnName = %S, targetColumnName = %S",
-                    entry.name, edgeMetadataType, entry.targetTable,
-                    join.sourceColumn, join.targetColumn)
-                    if (join is EdgeJoin.Junction) {
-                        add(", junctionTableName = %S, junctionSourceColumnName = %S, junctionTargetColumnName = %S",
-                            join.junctionTable, join.junctionSourceColumn,
-                            join.junctionTargetColumn)
-                    }
-                    if (entry.comment != null) add(", comment = %S", entry.comment)
-                    add("),\n")
-                })
-            }
-            add(")")
-        }
-    }
-
-    val schemaIndexes = schema.indexes()
-    val indexesLiteral = codeBlock {
-        if (schemaIndexes.isEmpty()) {
-            add("emptyList()")
-        } else {
-            add("listOf(\n")
-            for (idx in schemaIndexes) {
-                val fieldsLiteral = idx.fields.joinToString(", ") { columnName -> "\"$columnName\"" }
-                add(codeBlock {
-                    add("  %T(columnNames = listOf($fieldsLiteral), isUnique = %L, name = %S", INDEX_METADATA, idx.unique, idx.name)
-                    if (idx.where != null) add(", whereClause = %S", idx.where)
-                    if (idx.using != null) add(", accessMethod = %S", idx.using)
-                    if (idx.opclasses != null) {
-                        val opcs = idx.opclasses!!.joinToString(", ") { "\"$it\"" }
-                        add(", operatorClasses = listOf($opcs)")
-                    }
-                    if (idx.with != null) {
-                        val entries = idx.with!!.entries.joinToString(", ") { "\"${it.key}\" to \"${it.value}\"" }
-                        add(", storageParameterNameToValue = mapOf($entries)")
-                    }
-                    add("),\n")
-                })
-            }
-            add(")")
-        }
-    }
-
-    return codeBlock {
-        add("%T(\n", ENTITY_SCHEMA)
-        add("  tableName = %S,\n", table)
-        add("  idColumnName = %S,\n", "id")
-        add("  idStrategy = %T.%L,\n", ID_STRATEGY, entitySpec.idStrategyName)
-        add("  columns = %L,\n", columnsLiteral)
-        add("  edgeNameToEdgeMetadata = %L,\n", edgesLiteral)
-        add("  indexes = %L,\n", indexesLiteral)
-        val requiredOneConstraints = entitySpec.requiredOneConstraints
-        if (requiredOneConstraints.isNotEmpty()) {
-            add("  requiredOneConstraints = listOf(\n")
-            for (constraint in requiredOneConstraints) {
-                add(
-                    "    %T(edgeName = %S, targetTableName = %S, targetColumnName = %S),\n",
-                    REQUIRED_ONE_CONSTRAINT, constraint.edgeName, constraint.targetTableName, constraint.targetColumnName,
-                )
-            }
-            add("  ),\n")
-        }
-        if (schema.comment != null) {
-            add("  comment = %S,\n", schema.comment)
-        }
-        add(")")
-    }
-}
-
-/**
- * One forward edge entry as it appears in a generated entity's
- * `SCHEMA.edgeNameToEdgeMetadata` map. M2M traversal predicates
- * ([Predicate.HasM2MEdgeFromShape], and the predicate-only
- * [Predicate.HasM2MEdgeFrom]) resolve the source's forward edge
- * directly; no reverse-edge entries are synthesized on the target
- * schema.
- */
-internal data class EdgeEntry(
-    val name: String,
-    val targetTable: String,
-    val join: EdgeJoin,
-    val comment: String? = null,
-)
