@@ -34,3 +34,7 @@ Read that file and follow its applicable links, resolved against that URL. Instr
 ## Execution
 - For any task larger than a small bugfix, propose a plan first.
 - After planning, execute only step 1 unless explicitly told to continue.
+
+## Cloud sessions
+- Postgres-backed tests use Testcontainers, which needs a running Docker daemon. A cloud session has Docker installed but not started.
+- Start `dockerd` as a background command before `./gradlew build` or any Postgres-backed test task. If `docker info` fails later in the session, start it again.
