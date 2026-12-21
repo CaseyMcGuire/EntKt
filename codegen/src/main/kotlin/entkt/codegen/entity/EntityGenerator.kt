@@ -82,7 +82,7 @@ internal class EntityGenerator(
         val tableName = schema.tableName
         val tableProperty = property("TABLE", STRING) { initializer("%S", tableName) }
         val schemaProperty = property("SCHEMA", ENTITY_SCHEMA) {
-            initializer(entitySchemaCodeBlock(schema, jsonMapper))
+            initializer(entitySchemaCodeBlock(entitySpec, jsonMapper))
         }
         val fromRowFn = buildFromRowFunction(entityClass, entitySpec)
 

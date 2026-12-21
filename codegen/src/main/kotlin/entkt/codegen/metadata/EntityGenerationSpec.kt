@@ -1,6 +1,7 @@
 package entkt.codegen.metadata
 
 import entkt.codegen.entityName
+import entkt.runtime.driver.RequiredOneConstraint
 import entkt.schema.EntSchema
 import entkt.schema.Field
 
@@ -17,10 +18,14 @@ internal class EntityGenerationSpec private constructor(
     val scalarFields: List<Field>,
     /** One foreign key for each `belongsTo` edge. */
     val edgeFks: List<EdgeFk>,
+    /** Every column of the entity's table: `id`, then the declared fields, then the foreign keys the edges add. */
+    val columns: List<ColumnDescriptor>,
     /** The name of the runtime `IdStrategy` value for the entity's id. */
     val idStrategyName: String,
     /** One spec for each edge, in the order the schema declares them. */
     val edges: List<EdgeGenerationSpec>,
+    /** One constraint for each required `hasOne` edge. */
+    val requiredOneConstraints: List<RequiredOneConstraint>,
     /** The many-to-many edges declared with `throughLink`, which get a mutator on the update draft. */
     val linkTableEdges: List<HelperEligibleM2M>,
     /** The indexes that get helpers on the generated `Indexes` class. */
@@ -36,8 +41,10 @@ internal class EntityGenerationSpec private constructor(
                 entityName = schema.entityName,
                 scalarFields = scalarFields(schema),
                 edgeFks = computeEdgeFks(schema),
+                columns = columnMetadataFor(schema),
                 idStrategyName = idStrategyName(schema),
                 edges = schema.edges().map { edge -> EdgeGenerationSpec.from(edge, schema) },
+                requiredOneConstraints = requiredOneConstraintsFor(schema),
                 linkTableEdges = helperEligibleM2MEdges(schema),
                 indexesWithHelpers = eligibleResolvedIndexes(schema),
                 indexHelperTree = indexHelperTree(schema),

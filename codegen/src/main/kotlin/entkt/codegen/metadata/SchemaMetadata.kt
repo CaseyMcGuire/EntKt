@@ -266,10 +266,10 @@ internal fun resolveM2MEdgeJoin(edge: Edge): EdgeJoin.Junction? {
 /**
  * Build the `CodeBlock` for an `EntitySchema(...)` literal — the value
  * that gets baked into the entity companion as `SCHEMA`. Driven entirely
- * by the static [schema], so that no runtime introspection is needed.
+ * by the static [entitySpec], so that no runtime introspection is needed.
  */
 internal fun entitySchemaCodeBlock(
-    schema: EntSchema,
+    entitySpec: EntityGenerationSpec,
     /**
      * Which JSON mapper the generated metadata targets. Stamped into every
      * JSON column's `JsonColumnMetadata.mapperId`; kotlinx additionally emits
@@ -277,8 +277,9 @@ internal fun entitySchemaCodeBlock(
      */
     jsonMapper: String = JsonMapperIds.KOTLINX,
 ): CodeBlock {
+    val schema = entitySpec.schema
     val table = schema.tableName
-    val columns = columnMetadataFor(schema)
+    val columns = entitySpec.columns
     // Note: ColumnMetadata.defaultValue is intentionally omitted from this
     // runtime literal — it is consumed only on the migration path (which
     // builds ColumnMetadata via buildEntitySchemas, not this literal), and
@@ -361,14 +362,10 @@ internal fun entitySchemaCodeBlock(
         add(")")
     }
 
-    val edgeEntries = schema.edges()
+    val edgeEntries = entitySpec.edges
         .mapNotNull { edge ->
-            val join = if (edge.kind is EdgeKind.ManyToMany) {
-                resolveM2MEdgeJoin(edge)
-            } else {
-                resolveEdgeJoin(edge, schema)
-            } ?: return@mapNotNull null
-            EdgeEntry(edge.name, edge.target.tableName, join, edge.comment)
+            val join = edge.join ?: return@mapNotNull null
+            EdgeEntry(edge.name, edge.edge.target.tableName, join, edge.edge.comment)
         }
 
     val edgesLiteral = codeBlock {
@@ -430,11 +427,11 @@ internal fun entitySchemaCodeBlock(
         add("%T(\n", ENTITY_SCHEMA)
         add("  tableName = %S,\n", table)
         add("  idColumnName = %S,\n", "id")
-        add("  idStrategy = %T.%L,\n", ID_STRATEGY, idStrategyName(schema))
+        add("  idStrategy = %T.%L,\n", ID_STRATEGY, entitySpec.idStrategyName)
         add("  columns = %L,\n", columnsLiteral)
         add("  edgeNameToEdgeMetadata = %L,\n", edgesLiteral)
         add("  indexes = %L,\n", indexesLiteral)
-        val requiredOneConstraints = requiredOneConstraintsFor(schema)
+        val requiredOneConstraints = entitySpec.requiredOneConstraints
         if (requiredOneConstraints.isNotEmpty()) {
             add("  requiredOneConstraints = listOf(\n")
             for (constraint in requiredOneConstraints) {
