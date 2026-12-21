@@ -1,8 +1,10 @@
 package entkt.codegen
 
+import com.squareup.kotlinpoet.FileSpec
 import entkt.codegen.client.ClientGenerator
 import entkt.codegen.fixtures.Car
 import entkt.codegen.fixtures.User
+import entkt.codegen.metadata.EntityGenerationSpec
 import entkt.schema.EntId
 import entkt.schema.EntSchema
 import kotlin.test.Test
@@ -22,10 +24,13 @@ class ClientGeneratorTest {
         )
     }
 
+    private fun generateClientFileSpecs(schemas: List<EntSchema>): List<FileSpec> =
+        generator.generateFileSpecs(schemas.map { schema -> EntityGenerationSpec.from(schema) })
+
     @Test
     fun `generates EntClient class`() {
         val schemas = buildSchemas()
-        val output = generator.generateFileSpecs(schemas).toString()
+        val output = generateClientFileSpecs(schemas).toString()
 
         assert(output.contains("class EntClient")) { "Should generate EntClient\n$output" }
         assert(output.contains("class EntTransactionClient")) {
@@ -38,7 +43,7 @@ class ClientGeneratorTest {
 
     @Test
     fun `root transaction and hook facades share the narrow client scope`() {
-        val output = generator.generateFileSpecs(buildSchemas()).toString().replace("\\s+".toRegex(), " ")
+        val output = generateClientFileSpecs(buildSchemas()).toString().replace("\\s+".toRegex(), " ")
 
         val scopeStart = output.indexOf("interface EntClientScope")
         val scopeEnd = output.indexOf("private class _EntHookClientScope", scopeStart)
@@ -61,7 +66,7 @@ class ClientGeneratorTest {
 
     @Test
     fun `EntClient batch-registers the whole schema set before building repos`() {
-        val output = generator.generateFileSpecs(buildSchemas()).toString()
+        val output = generateClientFileSpecs(buildSchemas()).toString()
 
         // Drivers that materialize storage need the complete set at
         // once: foreign keys between mutually-referencing entities have
@@ -85,7 +90,7 @@ class ClientGeneratorTest {
     @Test
     fun `EntClient takes a DatabaseDriver and optional config in its constructor`() {
         val schemas = buildSchemas()
-        val output = generator.generateFileSpecs(schemas).toString()
+        val output = generateClientFileSpecs(schemas).toString()
 
         assert(output.contains("import entkt.runtime.driver.DatabaseDriver")) { "Should import DatabaseDriver\n$output" }
         assert(output.contains("driver: DatabaseDriver")) { "Should take DatabaseDriver in constructor\n$output" }
@@ -97,7 +102,7 @@ class ClientGeneratorTest {
     @Test
     fun `EntClient and config carry defaultRelationshipLocking defaulting to OwnerOnly`() {
         val schemas = buildSchemas()
-        val output = generator.generateFileSpecs(schemas).toString().replace("\\s+".toRegex(), " ")
+        val output = generateClientFileSpecs(schemas).toString().replace("\\s+".toRegex(), " ")
 
         // The public config owns the default; the client reads its resolved value.
         val decls = Regex("defaultRelationshipLocking: RelationshipLocking = RelationshipLocking\\.OwnerOnly")
@@ -123,7 +128,7 @@ class ClientGeneratorTest {
     @Test
     fun `EntClient exposes a repo property per schema`() {
         val schemas = buildSchemas()
-        val output = generator.generateFileSpecs(schemas).toString().replace("\\s+".toRegex(), " ")
+        val output = generateClientFileSpecs(schemas).toString().replace("\\s+".toRegex(), " ")
 
         assert(output.contains("val cars: CarRepo = CarRepo( driver = driver, client = this,")) {
             "Should expose cars: CarRepo\n$output"
@@ -136,7 +141,7 @@ class ClientGeneratorTest {
     @Test
     fun `EntClient copies configuration before constructing complete repos`() {
         val schemas = buildSchemas()
-        val output = generator.generateFileSpecs(schemas).toString().replace("\\s+".toRegex(), " ")
+        val output = generateClientFileSpecs(schemas).toString().replace("\\s+".toRegex(), " ")
 
         assert(output.contains("EntClientConfig().apply(config).deepCopy()")) {
             "The public constructor should copy its configuration once\n$output"
@@ -158,7 +163,7 @@ class ClientGeneratorTest {
 
     @Test
     fun `EntClient exposes one stable read-only rule client for entity-local evaluators`() {
-        val output = generator.generateFileSpecs(buildSchemas()).toString().replace("\\s+".toRegex(), " ")
+        val output = generateClientFileSpecs(buildSchemas()).toString().replace("\\s+".toRegex(), " ")
 
         assert(output.contains(": EntReadRuntime, EntClientScope"))
         assert(output.contains("internal val readOnlyClient: ReadOnlyEntClient by lazy"))
@@ -178,7 +183,7 @@ class ClientGeneratorTest {
 
     @Test
     fun `EntClientConfig copies every nested configuration and setting`() {
-        val output = generator.generateFileSpecs(buildSchemas()).toString().replace("\\s+".toRegex(), " ")
+        val output = generateClientFileSpecs(buildSchemas()).toString().replace("\\s+".toRegex(), " ")
 
         assert(output.contains("internal fun deepCopy(): EntClientConfig = EntClientConfig(this)"))
         assert(output.contains("transactionRequirement = source.transactionRequirement"))
@@ -204,7 +209,7 @@ class ClientGeneratorTest {
     @Test
     fun `EntClient is emitted in the configured package`() {
         val schemas = buildSchemas()
-        val file = generator.generateFileSpecs(schemas).single { it.name == "EntClient" }
+        val file = generateClientFileSpecs(schemas).single { it.name == "EntClient" }
 
         assertEquals("com.example.ent", file.packageName)
         assertEquals("EntClient", file.name)
@@ -212,7 +217,7 @@ class ClientGeneratorTest {
 
     @Test
     fun `emits every top-level client class in a separate same-named file`() {
-        val files = generator.generateFileSpecs(buildSchemas())
+        val files = generateClientFileSpecs(buildSchemas())
 
         assertEquals(
             setOf(
@@ -238,7 +243,7 @@ class ClientGeneratorTest {
     @Test
     fun `EntClient runs withTransaction through its transaction binding`() {
         val schemas = buildSchemas()
-        val output = generator.generateFileSpecs(schemas).toString().replace("\\s+".toRegex(), " ")
+        val output = generateClientFileSpecs(schemas).toString().replace("\\s+".toRegex(), " ")
 
         assert(
             output.contains(
@@ -276,7 +281,7 @@ class ClientGeneratorTest {
 
     @Test
     fun `EntTransactionClient exposes repos but no context scoping or nested transaction entry point`() {
-        val output = generator.generateFileSpecs(buildSchemas()).toString().replace("\\s+".toRegex(), " ")
+        val output = generateClientFileSpecs(buildSchemas()).toString().replace("\\s+".toRegex(), " ")
         val start = output.indexOf("class EntTransactionClient")
         val end = output.indexOf("class EntClient private constructor(", start)
         assert(start >= 0 && end > start) { "Could not isolate EntTransactionClient\n$output" }
@@ -300,7 +305,7 @@ class ClientGeneratorTest {
     @Test
     fun `withTransaction reuses the client's repository configuration`() {
         val schemas = buildSchemas()
-        val output = generator.generateFileSpecs(schemas).toString()
+        val output = generateClientFileSpecs(schemas).toString()
 
         assert(output.contains("EntClient(txDriver, configuration, txBinding)")) {
             "Transactional repositories should be constructed from the client's configuration\n$output"
@@ -311,7 +316,7 @@ class ClientGeneratorTest {
     @Test
     fun `uses the generic runtime entity hooks holder`() {
         val schemas = buildSchemas()
-        val output = generator.generateFileSpecs(schemas).toString()
+        val output = generateClientFileSpecs(schemas).toString()
 
         assert(output.contains("EntityHooks<CarBeforeSaveState, CarBeforeCreateState, CarBeforeUpdateState, Car>"))
         assert(output.contains("EntityHooks<UserBeforeSaveState, UserBeforeCreateState, UserBeforeUpdateState, User>"))
@@ -323,7 +328,7 @@ class ClientGeneratorTest {
     @Test
     fun `generates EntClientHooks with per-entity methods`() {
         val schemas = buildSchemas()
-        val output = generator.generateFileSpecs(schemas).toString().replace("\\s+".toRegex(), " ")
+        val output = generateClientFileSpecs(schemas).toString().replace("\\s+".toRegex(), " ")
 
         assert(output.contains("class EntClientHooks")) {
             "Should generate EntClientHooks\n$output"
@@ -339,7 +344,7 @@ class ClientGeneratorTest {
     @Test
     fun `generates EntClientConfig with hooks method`() {
         val schemas = buildSchemas()
-        val output = generator.generateFileSpecs(schemas).toString()
+        val output = generateClientFileSpecs(schemas).toString()
 
         assert(output.contains("class EntClientConfig")) {
             "Should generate EntClientConfig\n$output"
@@ -352,7 +357,7 @@ class ClientGeneratorTest {
     @Test
     fun `hooks DSL classes are annotated with EntktDsl`() {
         val schemas = buildSchemas()
-        val output = generator.generateFileSpecs(schemas).toString()
+        val output = generateClientFileSpecs(schemas).toString()
 
         val hooksPos = output.indexOf("class EntClientHooks")
         val entktDslBeforeHooks = output.lastIndexOf("@EntktDsl", hooksPos)
@@ -364,7 +369,7 @@ class ClientGeneratorTest {
     @Test
     fun `generates EntClientPolicies with per-entity registration`() {
         val schemas = buildSchemas()
-        val output = generator.generateFileSpecs(schemas).toString()
+        val output = generateClientFileSpecs(schemas).toString()
 
         assert(output.contains("class EntClientPolicies")) {
             "Should generate EntClientPolicies\n$output"
@@ -380,7 +385,7 @@ class ClientGeneratorTest {
     @Test
     fun `EntClientConfig has policies method`() {
         val schemas = buildSchemas()
-        val output = generator.generateFileSpecs(schemas).toString()
+        val output = generateClientFileSpecs(schemas).toString()
 
         assert(output.contains("fun policies(block: EntClientPolicies.() -> Unit)")) {
             "Should have policies method on EntClientConfig\n$output"
@@ -390,7 +395,7 @@ class ClientGeneratorTest {
     @Test
     fun `EntClientConfig has no ambient viewer context method`() {
         val schemas = buildSchemas()
-        val output = generator.generateFileSpecs(schemas).toString()
+        val output = generateClientFileSpecs(schemas).toString()
 
         assert(!output.contains("ViewerContextProvider"))
         assert(!output.contains("viewerContextProvider"))
@@ -400,7 +405,7 @@ class ClientGeneratorTest {
     @Test
     fun `EntClient has no context-scoping methods`() {
         val schemas = buildSchemas()
-        val output = generator.generateFileSpecs(schemas).toString()
+        val output = generateClientFileSpecs(schemas).toString()
 
         assert(!output.contains("withViewerContext"))
         assert(!output.contains("bypassPrivacy_DANGEROUS"))
@@ -410,7 +415,7 @@ class ClientGeneratorTest {
     @Test
     fun `EntClient has one stable contextless read-only client`() {
         val schemas = buildSchemas()
-        val output = generator.generateFileSpecs(schemas).toString()
+        val output = generateClientFileSpecs(schemas).toString()
 
         assert(output.contains("internal val readOnlyClient: ReadOnlyEntClient by lazy"))
         assert(output.contains("lazy { ReadOnlyEntClientImpl("))
@@ -431,7 +436,7 @@ class ClientGeneratorTest {
     @Test
     fun `withTransaction reuses policy configuration without copying viewer state`() {
         val schemas = buildSchemas()
-        val output = generator.generateFileSpecs(schemas).toString()
+        val output = generateClientFileSpecs(schemas).toString()
 
         assert(!output.contains("viewerContextProvider"))
         assert(output.contains("EntClient(txDriver, configuration, txBinding)")) {
@@ -443,7 +448,7 @@ class ClientGeneratorTest {
     @Test
     fun `repo constructors receive policies from config`() {
         val schemas = buildSchemas()
-        val output = generator.generateFileSpecs(schemas).toString()
+        val output = generateClientFileSpecs(schemas).toString()
 
         assert(output.contains("configuredPrivacy = configuration.policiesConfig.carsPrivacyConfig"))
         assert(output.contains("configuredPrivacy = configuration.policiesConfig.usersPrivacyConfig"))
@@ -473,7 +478,7 @@ class ClientGeneratorTest {
         EntSchema.resolveEdges(schemas)
 
         val output = ClientGenerator("com.example.ent", TEST_VIEWER)
-            .generateFileSpecs(schemas)
+            .generateFileSpecs(schemas.map { schema -> EntityGenerationSpec.from(schema) })
             .toString()
 
         for (prop in listOf("people", "news", "audit")) {

@@ -14,6 +14,8 @@ internal class EntityGenerationSpec private constructor(
     val schema: EntSchema,
     /** The name of the generated entity class, and the prefix of its other generated types. */
     val entityName: String,
+    /** The name of the entity's repository property on the generated client, as the schema declares it. */
+    val clientName: String,
     /** The fields that are not the backing column of a `belongsTo` edge. */
     val scalarFields: List<Field>,
     /** One foreign key for each `belongsTo` edge. */
@@ -39,6 +41,7 @@ internal class EntityGenerationSpec private constructor(
             EntityGenerationSpec(
                 schema = schema,
                 entityName = schema.entityName,
+                clientName = schema.clientName,
                 scalarFields = scalarFields(schema),
                 edgeFks = computeEdgeFks(schema),
                 columns = columnMetadataFor(schema),

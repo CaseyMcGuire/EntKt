@@ -97,7 +97,7 @@ internal class EntityDescriptorGenerator(
             }
             property("clientName", String::class.asClassName()) {
                 addModifiers(KModifier.OVERRIDE)
-                initializer("%S", entitySpec.schema.clientName)
+                initializer("%S", entitySpec.clientName)
             }
             property(
                 "entityClass",

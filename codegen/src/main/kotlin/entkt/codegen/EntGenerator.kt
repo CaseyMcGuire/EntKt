@@ -81,7 +81,7 @@ class EntGenerator(
         SchemaValidator.validateOrThrow(schemas)
         val entitySpecs = schemas.map { schema -> EntityGenerationSpec.from(schema) }
         val entityFileSpecs = entitySpecs.flatMap { entitySpec -> generateEntityFileSpecs(entitySpec) }
-        val fileSpecs = entityFileSpecs + generateClientFileSpecs(schemas) + generateExplorerFileSpecs(schemas)
+        val fileSpecs = entityFileSpecs + generateClientFileSpecs(entitySpecs) + generateExplorerFileSpecs(entitySpecs)
 
         // A schema name can collide with a name generated for another schema, which only the
         // generated files show.
@@ -112,19 +112,19 @@ class EntGenerator(
         }
     }
 
-    private fun generateClientFileSpecs(schemas: List<EntSchema>): List<FileSpec> {
+    private fun generateClientFileSpecs(entitySpecs: List<EntityGenerationSpec>): List<FileSpec> {
         val readFileSpecs = listOf(
-            readRuntimeGenerator.generateFileSpec(schemas),
-            readClientGenerator.generateFileSpec(schemas),
+            readRuntimeGenerator.generateFileSpec(entitySpecs),
+            readClientGenerator.generateFileSpec(entitySpecs),
         )
-        return readFileSpecs + clientGenerator.generateFileSpecs(schemas)
+        return readFileSpecs + clientGenerator.generateFileSpecs(entitySpecs)
     }
 
-    private fun generateExplorerFileSpecs(schemas: List<EntSchema>): List<FileSpec> {
+    private fun generateExplorerFileSpecs(entitySpecs: List<EntityGenerationSpec>): List<FileSpec> {
         if (!generateEntExplorer) {
             return emptyList()
         }
-        return entExplorerGenerator.generateFileSpecs(schemas)
+        return entExplorerGenerator.generateFileSpecs(entitySpecs)
     }
 
     /**

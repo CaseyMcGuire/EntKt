@@ -161,7 +161,7 @@ internal class RepoGenerator(
                 }
             }
             addFunction(buildRequiredCreateEntry(entitySpec))
-            addFunction(buildWithTransaction(repositoryBase, entityName, schema.clientName))
+            addFunction(buildWithTransaction(repositoryBase, entityName, entitySpec.clientName))
         }
 
         // The repo class implements the `@EntktInternal`-guarded

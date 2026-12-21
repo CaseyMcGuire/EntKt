@@ -9,7 +9,6 @@ import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
 import com.squareup.kotlinpoet.TypeName
 import com.squareup.kotlinpoet.TypeSpec
 import entkt.codegen.GeneratedClassNames
-import entkt.codegen.entityName
 import entkt.codegen.kotlinpoet.MUST_USE_RETURN_VALUES
 import entkt.codegen.kotlinpoet.annotation
 import entkt.codegen.kotlinpoet.body
@@ -22,11 +21,10 @@ import entkt.codegen.kotlinpoet.parameter
 import entkt.codegen.kotlinpoet.primaryConstructor
 import entkt.codegen.kotlinpoet.property
 import entkt.codegen.kotlinpoet.statement
-import entkt.codegen.metadata.indexHelperTree
+import entkt.codegen.metadata.EntityGenerationSpec
 import entkt.codegen.metadata.toTypeName
 import entkt.codegen.metadata.viewerContextType
 import entkt.codegen.query.QuerySurface
-import entkt.schema.EntSchema
 
 /**
  * Emits the read-only client surface shared validation and privacy rule
@@ -86,10 +84,10 @@ internal class ReadClientGenerator(
     private val classNames = GeneratedClassNames(packageName)
     private val viewerContext = viewerContextType(viewer)
 
-    fun generateFileSpec(schemas: List<EntSchema>): FileSpec {
+    fun generateFileSpec(entitySpecs: List<EntityGenerationSpec>): FileSpec {
         // Same accessor/parameter order as EntClient's repo properties and
         // ReadOnlyEntClientImpl's positional host arguments.
-        val sorted = topologicalSort(schemas)
+        val sorted = topologicalSort(entitySpecs)
 
         return kotlinFile(packageName, classNames.readOnlyEntClient.simpleName) {
             // The impl implements the `@EntktInternal`-guarded
@@ -104,21 +102,21 @@ internal class ReadClientGenerator(
                 },
             )
 
-            for (schema in schemas) {
-                addType(buildReadRepo(schema))
+            for (entitySpec in entitySpecs) {
+                addType(buildReadRepo(entitySpec))
             }
             addType(buildClientInterface(sorted))
             addType(buildClientImpl(sorted))
         }
     }
 
-    private fun buildReadRepo(schema: EntSchema): TypeSpec {
-        val entityName = schema.entityName
+    private fun buildReadRepo(entitySpec: EntityGenerationSpec): TypeSpec {
+        val entityName = entitySpec.entityName
         val entityClass = classNames.entity(entityName)
         val queryClass = classNames.query(entityName, QuerySurface.ReadOnly)
         val indexesClass = classNames.indexes(entityName, QuerySurface.ReadOnly)
         val readSurfaceClass = classNames.readSurface(entityName)
-        val idType = schema.id.type.toTypeName()
+        val idType = entitySpec.schema.id.type.toTypeName()
 
         return classType(classNames.readRepo(entityName)) {
             addAnnotation(MUST_USE_RETURN_VALUES)
@@ -167,25 +165,25 @@ internal class ReadClientGenerator(
             addFunction(buildQueryEntry(classNames.queryScope(entityName), queryClass, clientRef = "runtime"))
             // Read-only index stages must return read-only queries too, not
             // recover the full-client query surface through an index helper.
-            if (indexHelperTree(schema) != null) {
+            if (entitySpec.indexHelperTree != null) {
                 addProperty(buildIndexesProperty(indexesClass, clientRef = "runtime"))
             }
             addFunction(buildFindById(entityClass, queryClass, idType, viewerContext))
         }
     }
 
-    private fun buildClientInterface(sorted: List<EntSchema>): TypeSpec {
+    private fun buildClientInterface(sorted: List<EntityGenerationSpec>): TypeSpec {
         return interfaceType(classNames.readOnlyEntClient) {
             addSuperinterface(ENT_RULE_CLIENT)
-            for (schema in sorted) {
-                property(schema.clientName, classNames.readRepo(schema.entityName)) {
+            for (entitySpec in sorted) {
+                property(entitySpec.clientName, classNames.readRepo(entitySpec.entityName)) {
                     addModifiers(KModifier.ABSTRACT)
                 }
             }
         }
     }
 
-    private fun buildClientImpl(sorted: List<EntSchema>): TypeSpec {
+    private fun buildClientImpl(sorted: List<EntityGenerationSpec>): TypeSpec {
         return classType(classNames.readOnlyEntClientImpl) {
             addAnnotation(ENTKT_INTERNAL)
             addModifiers(KModifier.INTERNAL)
@@ -196,10 +194,10 @@ internal class ReadClientGenerator(
                 parameter("driver", DRIVER)
                 parameter("entityInterceptors", ENT_INTERCEPTORS_CONFIG.parameterizedBy(viewer))
                 parameter("transactionBinding", CLIENT_TRANSACTION_BINDING)
-                for (schema in sorted) {
+                for (entitySpec in sorted) {
                     parameter(
-                        "${schema.clientName}Host",
-                        classNames.readSurface(schema.entityName),
+                        "${entitySpec.clientName}Host",
+                        classNames.readSurface(entitySpec.entityName),
                     )
                 }
             }
@@ -225,9 +223,9 @@ internal class ReadClientGenerator(
                 addModifiers(KModifier.OVERRIDE)
                 initializer("entityInterceptors")
             }
-            for (schema in sorted) {
-                val propName = schema.clientName
-                val repoClass = classNames.readRepo(schema.entityName)
+            for (entitySpec in sorted) {
+                val propName = entitySpec.clientName
+                val repoClass = classNames.readRepo(entitySpec.entityName)
                 property(
                     // One override satisfies both supertypes: ReadOnlyEntClient's
                     // `${prop}: ${Entity}ReadRepo` accessor exactly, and
@@ -243,8 +241,8 @@ internal class ReadClientGenerator(
 
             addInitializerBlock(
                 codeBlock {
-                    for (schema in sorted) {
-                        statement("%L.runtime = this", schema.clientName)
+                    for (entitySpec in sorted) {
+                        statement("%L.runtime = this", entitySpec.clientName)
                     }
                 },
             )

@@ -11,7 +11,6 @@ import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
 import com.squareup.kotlinpoet.PropertySpec
 import com.squareup.kotlinpoet.asTypeName
 import entkt.codegen.columnName
-import entkt.codegen.entityName
 import entkt.codegen.kotlinpoet.codeBlock
 import entkt.codegen.kotlinpoet.function
 import entkt.codegen.kotlinpoet.kotlinFile
@@ -20,10 +19,8 @@ import entkt.codegen.kotlinpoet.parameter
 import entkt.codegen.kotlinpoet.property
 import entkt.codegen.kotlinpoet.statement
 import entkt.codegen.metadata.ColumnDescriptor
+import entkt.codegen.metadata.EntityGenerationSpec
 import entkt.codegen.metadata.FIELD_TYPE
-import entkt.codegen.metadata.columnMetadataFor
-import entkt.codegen.metadata.computeEdgeFks
-import entkt.codegen.metadata.resolveEdgeJoin
 import entkt.codegen.metadata.viewerContextType
 import entkt.schema.EdgeKind
 import entkt.schema.EntSchema
@@ -67,20 +64,21 @@ internal class EntExplorerGenerator(
     private val classNames = GeneratedClassNames(packageName)
     private val viewerContext = viewerContextType(viewer)
 
-    fun generateFileSpecs(schemas: List<EntSchema>): List<FileSpec> {
-        val files = schemas.map { generateAdapter(it) }
-        return files + generateRegistry(schemas)
+    fun generateFileSpecs(entitySpecs: List<EntityGenerationSpec>): List<FileSpec> {
+        val files = entitySpecs.map { generateAdapter(it) }
+        return files + generateRegistry(entitySpecs)
     }
 
 
-    private fun generateAdapter(schema: EntSchema): FileSpec {
-        val entityName = schema.entityName
+    private fun generateAdapter(entitySpec: EntityGenerationSpec): FileSpec {
+        val schema = entitySpec.schema
+        val entityName = entitySpec.entityName
         val entityClass = classNames.entity(entityName)
         val clientClass = classNames.entClient
         val objectName = classNames.explorerEntity(entityName).simpleName
-        val repoProp = schema.clientName
+        val repoProp = entitySpec.clientName
 
-        val columns = columnMetadataFor(schema)
+        val columns = entitySpec.columns
 
         val type = objectType(objectName) {
             addSuperinterface(EXPLORER_ENTITY.parameterizedBy(viewer, clientClass))
@@ -95,10 +93,10 @@ internal class EntExplorerGenerator(
             // The explorer route is the schema's declared client name.
             property("routeName", String::class.asTypeName()) {
                 addModifiers(KModifier.OVERRIDE)
-                initializer("%S", schema.clientName)
+                initializer("%S", entitySpec.clientName)
             }
             addProperty(buildColumnsProperty(columns, schema))
-            addProperty(buildEdgesProperty(schema))
+            addProperty(buildEdgesProperty(entitySpec))
                 property(
                 "columnsByName",
                 ClassName("kotlin.collections", "Map").parameterizedBy(
@@ -111,7 +109,7 @@ internal class EntExplorerGenerator(
             addProperty(buildEnumNamesProperty(schema))
             addFunction(buildListFunction(clientClass, entityClass, repoProp))
             addFunction(buildGetFunction(schema, clientClass, repoProp))
-            addFunction(buildToRowFunction(schema, entityClass))
+            addFunction(buildToRowFunction(entitySpec, entityClass))
             addFunction(buildPredicateFunction(entityClass))
         }
 
@@ -171,13 +169,13 @@ internal class EntExplorerGenerator(
         else -> true
     }
 
-    private fun buildEdgesProperty(schema: EntSchema): PropertySpec {
-        val entries = schema.edges().map { edge ->
+    private fun buildEdgesProperty(entitySpec: EntityGenerationSpec): PropertySpec {
+        val entries = entitySpec.edges.map { edge ->
             // Route to the target's declared client name, so explorer links
             // agree with the routes those entities register under.
-            val targetRoute = edge.target.clientName
-            val join = if (edge.kind is EdgeKind.ManyToMany) null else resolveEdgeJoin(edge, schema)
-            val (cardinality, localFk, targetFilter) = when (edge.kind) {
+            val targetRoute = edge.edge.target.clientName
+            val join = if (edge.isManyToMany) null else edge.join
+            val (cardinality, localFk, targetFilter) = when (edge.edge.kind) {
                 is EdgeKind.BelongsTo -> Triple("to-one", join?.sourceColumn, null)
                 is EdgeKind.HasOne -> Triple("to-one", null, join?.targetColumn)
                 is EdgeKind.HasMany -> Triple("to-many", null, join?.targetColumn)
@@ -322,12 +320,12 @@ internal class EntExplorerGenerator(
     }
 
     private fun buildToRowFunction(
-        schema: EntSchema,
+        entitySpec: EntityGenerationSpec,
         entityClass: ClassName,
     ): FunSpec {
-        val columns = columnMetadataFor(schema)
-        val fieldsByColumn = schema.fields().associateBy { it.columnName }
-        val fkByColumn = computeEdgeFks(schema).associateBy { it.columnName }
+        val columns = entitySpec.columns
+        val fieldsByColumn = entitySpec.schema.fields().associateBy { it.columnName }
+        val fkByColumn = entitySpec.edgeFks.associateBy { it.columnName }
 
         val values = columns.map { col ->
             if (col.sensitive) {
@@ -384,9 +382,9 @@ internal class EntExplorerGenerator(
             })
         }
 
-    private fun generateRegistry(schemas: List<EntSchema>): FileSpec {
+    private fun generateRegistry(entitySpecs: List<EntityGenerationSpec>): FileSpec {
         val clientClass = classNames.entClient
-        val entityList = schemas.joinToString(", ") { classNames.explorerEntity(it.entityName).simpleName }
+        val entityList = entitySpecs.joinToString(", ") { classNames.explorerEntity(it.entityName).simpleName }
         return kotlinFile(packageName, classNames.entExplorerRegistry.simpleName) {
             property(
                     classNames.entExplorerRegistry.simpleName,

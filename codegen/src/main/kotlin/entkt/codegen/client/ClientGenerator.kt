@@ -16,7 +16,6 @@ import com.squareup.kotlinpoet.TypeVariableName
 import com.squareup.kotlinpoet.UNIT
 import com.squareup.kotlinpoet.asClassName
 import entkt.codegen.GeneratedClassNames
-import entkt.codegen.entityName
 import entkt.codegen.kotlinpoet.MUST_USE_RETURN_VALUES
 import entkt.codegen.kotlinpoet.annotation
 import entkt.codegen.kotlinpoet.classType
@@ -32,9 +31,9 @@ import entkt.codegen.kotlinpoet.statement
 import entkt.codegen.metadata.ENTITY_PRIVACY_CONFIG
 import entkt.codegen.metadata.ENTITY_SCHEMA
 import entkt.codegen.metadata.ENTITY_VALIDATION_CONFIG
+import entkt.codegen.metadata.EntityGenerationSpec
 import entkt.codegen.metadata.entityPrivacyConfigType
 import entkt.codegen.metadata.entityValidationConfigType
-import entkt.schema.EntSchema
 
 /**
  * Emits the top-level `EntClient` that wires every per-schema repo together,
@@ -75,10 +74,10 @@ internal class ClientGenerator(
 
     private val classNames = GeneratedClassNames(packageName)
 
-    fun generateFileSpecs(schemas: List<EntSchema>): List<FileSpec> {
+    fun generateFileSpecs(entitySpecs: List<EntityGenerationSpec>): List<FileSpec> {
         // Sort schemas so that FK dependencies are registered before
         // dependents — e.g. User before Friendship (which references User).
-        val sorted = topologicalSort(schemas)
+        val sorted = topologicalSort(entitySpecs)
 
         val clientClass = classNames.entClient
         val clientScopeClass = classNames.entClientScope
@@ -98,15 +97,15 @@ internal class ClientGenerator(
         // `@OptIn(EntktInternal::class)` and own the consequences
         // (untyped scope-key-keyed registration can pair a
         // QueryInterceptor<Viewer, E> with the wrong scope).
-        val hooksType = buildHooksClass(hooksClass, schemas)
+        val hooksType = buildHooksClass(hooksClass, entitySpecs)
 
         // Generate EntClientPolicies
         val policiesClass = classNames.entClientPolicies
-        val policiesType = buildPoliciesClass(policiesClass, schemas)
+        val policiesType = buildPoliciesClass(policiesClass, entitySpecs)
 
         // Generate EntClientInterceptors (per-entity + global registration DSL)
         val interceptorsClass = classNames.entClientInterceptors
-        val interceptorsType = buildInterceptorsClass(interceptorsClass, schemas)
+        val interceptorsType = buildInterceptorsClass(interceptorsClass, entitySpecs)
 
         // Generate EntClientConfig
         val configType = buildConfigClass(
@@ -282,7 +281,7 @@ internal class ClientGenerator(
 
     private fun buildHooksClass(
         hooksClass: ClassName,
-        schemas: List<EntSchema>,
+        entitySpecs: List<EntityGenerationSpec>,
     ): TypeSpec {
         // Every hooks property is assigned by one of two constructors: the public one
         // starts empty, and the private one copies another instance for deepCopy().
@@ -290,9 +289,9 @@ internal class ClientGenerator(
         val copiedHooks = CodeBlock.builder()
         return classType(hooksClass) {
             addAnnotation(annotation(ENTKT_DSL))
-            for (schema in schemas) {
-                val entityHooks = entityHooksType(classNames, schema.entityName)
-                val propName = schema.clientName
+            for (entitySpec in entitySpecs) {
+                val entityHooks = entityHooksType(classNames, entitySpec.entityName)
+                val propName = entitySpec.clientName
                 property(propName, entityHooks) {
                     addModifiers(KModifier.INTERNAL)
                 }
@@ -485,11 +484,11 @@ internal class ClientGenerator(
      */
     private fun buildClientScope(
         clientScopeClass: ClassName,
-        schemas: List<EntSchema>,
+        entitySpecs: List<EntityGenerationSpec>,
     ): TypeSpec {
         return interfaceType(clientScopeClass) {
-            for (schema in schemas) {
-                property(schema.clientName, classNames.repo(schema.entityName)) {
+            for (entitySpec in entitySpecs) {
+                property(entitySpec.clientName, classNames.repo(entitySpec.entityName)) {
                     addModifiers(KModifier.ABSTRACT)
                 }
             }
@@ -527,14 +526,14 @@ internal class ClientGenerator(
         statement("return %T(client)", facadeClass)
     }
 
-    private fun buildCompanionObject(schemas: List<EntSchema>): TypeSpec {
+    private fun buildCompanionObject(entitySpecs: List<EntityGenerationSpec>): TypeSpec {
         val listType = ClassName("kotlin.collections", "List")
             .parameterizedBy(ENTITY_SCHEMA)
         val value = codeBlock {
             add("listOf(\n")
-            for ((index, schema) in schemas.withIndex()) {
-                val suffix = if (index < schemas.lastIndex) "," else ""
-                add("  %T.SCHEMA$suffix\n", classNames.entity(schema.entityName))
+            for ((index, entitySpec) in entitySpecs.withIndex()) {
+                val suffix = if (index < entitySpecs.lastIndex) "," else ""
+                add("  %T.SCHEMA$suffix\n", classNames.entity(entitySpec.entityName))
             }
             add(")")
         }
@@ -565,7 +564,7 @@ internal class ClientGenerator(
      */
     private fun buildInterceptorsClass(
         interceptorsClass: ClassName,
-        schemas: List<EntSchema>,
+        entitySpecs: List<EntityGenerationSpec>,
     ): TypeSpec {
         val interceptorsConfigType = ENT_INTERCEPTORS_CONFIG.parameterizedBy(viewer)
         val QUERY_INTERCEPTOR = ClassName("entkt.runtime.query", "QueryInterceptor")
@@ -602,9 +601,9 @@ internal class ClientGenerator(
             )
 
         // Per-entity DSL methods: `posts(interceptor, name = "...")`.
-        for (schema in schemas) {
-            val entityClass = classNames.entity(schema.entityName)
-            val propName = schema.clientName
+        for (entitySpec in entitySpecs) {
+            val entityClass = classNames.entity(entitySpec.entityName)
+            val propName = entitySpec.clientName
             val interceptorType = QUERY_INTERCEPTOR.parameterizedBy(viewer, entityClass)
             function(propName) {
                 parameter("interceptor", interceptorType)
@@ -634,7 +633,7 @@ internal class ClientGenerator(
 
     private fun buildPoliciesClass(
         policiesClass: ClassName,
-        schemas: List<EntSchema>,
+        entitySpecs: List<EntityGenerationSpec>,
     ): TypeSpec {
         // Every config property is assigned by one of two constructors: the public one
         // starts empty, and the private one copies another instance for deepCopy().
@@ -642,12 +641,12 @@ internal class ClientGenerator(
         val copiedConfigs = CodeBlock.builder()
         return classType(policiesClass) {
             addAnnotation(annotation(ENTKT_DSL))
-            for (schema in schemas) {
-                val entityClass = classNames.entity(schema.entityName)
-                val policyScopeClass = classNames.policyScope(schema.entityName)
-                val privacyConfigType = entityPrivacyConfigType(classNames, schema.entityName, viewer)
-                val validationConfigType = entityValidationConfigType(classNames, schema.entityName)
-                val propName = schema.clientName
+            for (entitySpec in entitySpecs) {
+                val entityClass = classNames.entity(entitySpec.entityName)
+                val policyScopeClass = classNames.policyScope(entitySpec.entityName)
+                val privacyConfigType = entityPrivacyConfigType(classNames, entitySpec.entityName, viewer)
+                val validationConfigType = entityValidationConfigType(classNames, entitySpec.entityName)
+                val propName = entitySpec.clientName
                 val policyType = ENTITY_POLICY.parameterizedBy(entityClass, policyScopeClass)
 
                 property("${propName}PrivacyConfig", privacyConfigType) {
@@ -699,9 +698,9 @@ internal class ClientGenerator(
         }
     }
 
-    private fun buildRepoProperty(schema: EntSchema): PropertySpec {
-        val repoClass = classNames.repo(schema.entityName)
-        val propertyName = schema.clientName
+    private fun buildRepoProperty(entitySpec: EntityGenerationSpec): PropertySpec {
+        val repoClass = classNames.repo(entitySpec.entityName)
+        val propertyName = entitySpec.clientName
         // Covariant override of EntReadRuntime's `${prop}: ${Entity}ReadSurface`
         // accessor — the repo IS the entity's read surface, narrowed to the
         // full repo type for application callers.
@@ -724,7 +723,7 @@ internal class ClientGenerator(
     }
 
     /** One stable, contextless read-only client shared by every rule context. */
-    private fun buildReadOnlyClientProperty(schemas: List<EntSchema>): PropertySpec {
+    private fun buildReadOnlyClientProperty(entitySpecs: List<EntityGenerationSpec>): PropertySpec {
         val clientClass = classNames.readOnlyEntClient
         val implClass = classNames.readOnlyEntClientImpl
         val body = codeBlock {
@@ -732,7 +731,7 @@ internal class ClientGenerator(
             add("  driver,\n")
             add("  entityInterceptors,\n")
             add("  transactionBinding,\n")
-            for (schema in schemas) add("  %L,\n", schema.clientName)
+            for (entitySpec in entitySpecs) add("  %L,\n", entitySpec.clientName)
             add(") }\n")
         }
         return property("readOnlyClient", clientClass) {
@@ -743,9 +742,9 @@ internal class ClientGenerator(
 }
 
 /**
- * Topologically sort schemas so that FK dependencies come before the
- * schemas that reference them. Falls back to the original order for
- * schemas with no dependency relationship (stable sort).
+ * Topologically sort entities so that FK dependencies come before the
+ * entities that reference them. Falls back to the original order for
+ * entities with no dependency relationship (stable sort).
  *
  * Shared by [ClientGenerator], [ReadRuntimeGenerator], and
  * [ReadClientGenerator] so the per-entity accessor order is identical
@@ -753,33 +752,32 @@ internal class ClientGenerator(
  * `buildReadOnlyClientProperty()`'s positional host arguments line up with
  * `ReadOnlyEntClientImpl`'s constructor parameters.
  */
-internal fun topologicalSort(schemas: List<EntSchema>): List<EntSchema> {
-    val knownSchemas = schemas.toSet()
-    // Build adjacency: schema → set of schemas it depends on (FK targets)
-    val deps = schemas.associate { schema ->
-        schema to schema.edges()
+internal fun topologicalSort(entitySpecs: List<EntityGenerationSpec>): List<EntityGenerationSpec> {
+    val schemaToEntitySpec = entitySpecs.associateBy { entitySpec -> entitySpec.schema }
+    // Build adjacency: entity → set of entities it depends on (FK targets)
+    val deps = entitySpecs.associate { entitySpec ->
+        entitySpec to entitySpec.schema.edges()
             .filter { edge -> edge.kind is entkt.schema.EdgeKind.BelongsTo }
-            .map { edge -> edge.target }
-            .filter { target -> target in knownSchemas }
+            .mapNotNull { edge -> schemaToEntitySpec[edge.target] }
             .toSet()
     }
 
-    val result = mutableListOf<EntSchema>()
-    val visited = mutableSetOf<EntSchema>()
-    val visiting = mutableSetOf<EntSchema>() // cycle guard
+    val result = mutableListOf<EntityGenerationSpec>()
+    val visited = mutableSetOf<EntityGenerationSpec>()
+    val visiting = mutableSetOf<EntityGenerationSpec>() // cycle guard
 
-    fun visit(schema: EntSchema) {
-        if (schema in visited) return
-        if (schema in visiting) return // cycle — break it
-        visiting.add(schema)
-        for (dep in deps[schema].orEmpty()) {
+    fun visit(entitySpec: EntityGenerationSpec) {
+        if (entitySpec in visited) return
+        if (entitySpec in visiting) return // cycle — break it
+        visiting.add(entitySpec)
+        for (dep in deps[entitySpec].orEmpty()) {
             visit(dep)
         }
-        visiting.remove(schema)
-        visited.add(schema)
-        result.add(schema)
+        visiting.remove(entitySpec)
+        visited.add(entitySpec)
+        result.add(entitySpec)
     }
 
-    for (schema in schemas) visit(schema)
+    for (entitySpec in entitySpecs) visit(entitySpec)
     return result
 }
