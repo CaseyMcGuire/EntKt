@@ -1,0 +1,113 @@
+package entkt.codegen.metadata
+
+import com.squareup.kotlinpoet.TypeName
+import entkt.codegen.apiName
+import entkt.codegen.columnName
+import entkt.schema.ColumnStorage
+import entkt.schema.EntSchema
+import entkt.schema.FieldType
+
+/**
+ * One indexed column resolved to everything index-helper codegen needs:
+ * its physical [columnName], the generated column-ref [propertyName]
+ * (which is also the helper method name), the non-null parameter
+ * [paramType], whether it admits range blocks ([ordered]), whether it
+ * is generally helper-eligible ([equalityEligible]), and [nullable] (used
+ * to gate unique terminals).
+ *
+ * Names mirror the entity companion column refs exactly: `id` → `id`,
+ * scalar fields → `field.apiName`, FK columns →
+ * `EdgeFk.propertyName` (implicit `${camel(edge)}Id`, field-backed = the
+ * captured declaration name). See [resolveIndexColumns].
+ */
+internal data class ResolvedIndexColumn(
+    val columnName: String,
+    val propertyName: String,
+    val paramType: TypeName,
+    val ordered: Boolean,
+    val equalityEligible: Boolean,
+    val nullable: Boolean,
+)
+
+/**
+ * Property names that, if used verbatim as the equality value parameter,
+ * would shadow a stage member or force a backtick-escaped soft keyword.
+ * Such columns get a `${propertyName}Value` parameter instead.
+ */
+private val RESERVED_PARAM_NAMES = setOf("driver", "client", "predicates", "value")
+
+/**
+ * The non-null value-parameter name for an equality helper. Echoes the
+ * column-ref property name (matching the RFC's `authorId(authorId)` shape)
+ * unless that would shadow a stage member or be a soft keyword, in which
+ * case it is suffixed. Shared by the generator and the schema-printer path
+ * rendering so they never diverge.
+ */
+internal fun indexHelperValueParamName(col: ResolvedIndexColumn): String =
+    if (col.propertyName in RESERVED_PARAM_NAMES) "${col.propertyName}Value" else col.propertyName
+
+/** A column type is range-eligible when it maps to an ordered query column (gt/gte/lt/lte). */
+private fun isOrdered(type: FieldType): Boolean = when (type) {
+    FieldType.STRING,
+    FieldType.INT, FieldType.LONG, FieldType.FLOAT, FieldType.DOUBLE,
+    FieldType.INSTANT, FieldType.DATE, FieldType.UUID -> true
+    else -> false
+}
+
+/**
+ * A column is equality-helper eligible unless it is a btree-incompatible
+ * type. Mirrors the RFC's exclusion list: typed JSON, pgvector, BYTES,
+ * and any column with native `ColumnStorage.Native`.
+ */
+private fun isEqualityEligible(type: FieldType, storage: ColumnStorage?): Boolean {
+    if (storage is ColumnStorage.Native) return false
+    return when (type) {
+        FieldType.JSON, FieldType.PGVECTOR, FieldType.BYTES -> false
+        else -> true
+    }
+}
+
+/**
+ * Resolve every indexable column on [schema] to a [ResolvedIndexColumn],
+ * keyed by physical column name. Built from `id` + [scalarFields] +
+ * [computeEdgeFks] so the keys and generated property names line up 1:1
+ * with the entity companion column refs (and so field-backed FK columns
+ * use their declaration name, never the column).
+ */
+internal fun resolveIndexColumns(schema: EntSchema): Map<String, ResolvedIndexColumn> {
+    val map = LinkedHashMap<String, ResolvedIndexColumn>()
+
+    val idType = schema.id.type
+    map["id"] = ResolvedIndexColumn(
+        columnName = "id",
+        propertyName = "id",
+        paramType = idType.toTypeName(),
+        ordered = isOrdered(idType),
+        equalityEligible = isEqualityEligible(idType, null),
+        nullable = false,
+    )
+
+    for (field in scalarFields(schema)) {
+        map[field.columnName] = ResolvedIndexColumn(
+            columnName = field.columnName,
+            propertyName = field.apiName,
+            paramType = field.resolvedTypeName(),
+            ordered = isOrdered(field.type),
+            equalityEligible = isEqualityEligible(field.type, field.storage),
+            nullable = field.nullable,
+        )
+    }
+
+    for (fk in computeEdgeFks(schema)) {
+        map[fk.columnName] = ResolvedIndexColumn(
+            columnName = fk.columnName,
+            propertyName = fk.propertyName,
+            paramType = fk.idType.toTypeName(),
+            ordered = isOrdered(fk.idType),
+            equalityEligible = isEqualityEligible(fk.idType, null),
+            nullable = !fk.required,
+        )
+    }
+
+    return map
+}

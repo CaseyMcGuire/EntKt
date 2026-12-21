@@ -85,7 +85,7 @@ class IdIndexCodegenTest {
         EntSchema.resolveEdges(listOf(chat, message))
 
         val output = IndexHelperGenerator("com.example.ent", TEST_VIEWER)
-            .generateFileSpec(message)!!
+            .generateFileSpec(EntityGenerationSpec.from(message))!!
             .toString()
             .replace("\\s+".toRegex(), " ")
 
@@ -101,7 +101,7 @@ class IdIndexCodegenTest {
         EntSchema.resolveEdges(listOf(token))
 
         val output = IndexHelperGenerator("com.example.ent", TEST_VIEWER)
-            .generateFileSpec(token)!!
+            .generateFileSpec(EntityGenerationSpec.from(token))!!
             .toString()
             .replace("\\s+".toRegex(), " ")
 

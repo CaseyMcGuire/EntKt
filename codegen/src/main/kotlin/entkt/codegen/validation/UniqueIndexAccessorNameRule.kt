@@ -1,8 +1,8 @@
 package entkt.codegen.validation
 
 import entkt.codegen.entityName
-import entkt.codegen.query.eligibleResolvedIndexes
-import entkt.codegen.query.indexHelperTree
+import entkt.codegen.metadata.eligibleResolvedIndexes
+import entkt.codegen.metadata.indexHelperTree
 import entkt.schema.EntSchema
 
 /** A named index accessor lives in the generated `indexes` object, beside its members and the column helpers. */

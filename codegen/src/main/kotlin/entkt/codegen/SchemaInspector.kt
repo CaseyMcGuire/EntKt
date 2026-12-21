@@ -4,7 +4,7 @@ import entkt.codegen.metadata.columnMetadataFor
 import entkt.codegen.metadata.computeEdgeFks
 import entkt.codegen.metadata.findInverseEdge
 import entkt.codegen.metadata.idStrategyName
-import entkt.codegen.query.indexHelperPathsByName
+import entkt.codegen.metadata.indexHelperPathsByName
 import entkt.codegen.validation.SchemaValidationResult
 import entkt.codegen.validation.SchemaValidator
 import entkt.runtime.driver.ForeignKeyRef

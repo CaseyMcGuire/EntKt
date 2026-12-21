@@ -1,0 +1,103 @@
+package entkt.codegen.metadata
+
+import entkt.schema.EntSchema
+import entkt.schema.Index
+
+/** An index resolved to its eligible columns (declared order) plus its unique flag. */
+internal data class ResolvedIndex(
+    val name: String,
+    val columns: List<ResolvedIndexColumn>,
+    val unique: Boolean,
+    val declarationName: String? = null,
+)
+
+/**
+ * Why [index] generates no equality helpers, or null when it does. [columnNameToColumn] comes
+ * from [resolveIndexColumns].
+ */
+internal fun findIndexHelperIneligibilityReason(
+    index: Index,
+    columnNameToColumn: Map<String, ResolvedIndexColumn>,
+): String? {
+    if (index.where != null) {
+        return "partial indexes do not support equality helpers"
+    }
+    if (index.using != null || index.opclasses != null || index.with != null) {
+        return "native indexes do not support equality helpers"
+    }
+
+    val hasIneligibleColumn = index.fields.any { columnName ->
+        !columnNameToColumn.getValue(columnName).equalityEligible
+    }
+    if (hasIneligibleColumn) {
+        return "one or more indexed column types do not support equality helpers"
+    }
+
+    return null
+}
+
+/**
+ * The eligible indexes that generate helpers, in a stable order:
+ * explicit non-partial, non-native `index(...)` declarations first, then
+ * synthesized single-column unique indexes from unique non-PK columns
+ * (mirrors [SchemaInspector] / migration synthesis). An explicit index is
+ * dropped whole if any column is not [ResolvedIndexColumn.equalityEligible];
+ * duplicate (columns, unique) shapes are de-duplicated.
+ */
+internal fun eligibleResolvedIndexes(schema: EntSchema): List<ResolvedIndex> {
+    val cols = resolveIndexColumns(schema)
+    val result = mutableListOf<ResolvedIndex>()
+    val seen = mutableSetOf<Pair<List<String>, Boolean>>()
+
+    for (idx in schema.indexes()) {
+        if (findIndexHelperIneligibilityReason(idx, cols) != null) {
+            continue
+        }
+        val rc = idx.fields.map { cols.getValue(it) }
+        val key = rc.map { it.columnName } to idx.unique
+        if (seen.add(key)) result.add(ResolvedIndex(idx.name, rc, idx.unique, idx.declarationName))
+    }
+
+    val table = schema.tableName
+    for (col in columnMetadataFor(schema)) {
+        if (!col.unique || col.primaryKey) continue
+        val rc = cols[col.name] ?: continue
+        if (!rc.equalityEligible) continue
+        val key = listOf(rc.columnName) to true
+        if (seen.add(key)) {
+            result.add(ResolvedIndex("idx_${table}_${col.name}_unique", listOf(rc), true))
+        }
+    }
+
+    return result
+}
+
+/**
+ * The chained helper paths a single eligible index generates, one per
+ * left prefix, used by the schema printer. Example for
+ * `(author_id, created_at)`:
+ *
+ * ```text
+ * indexes.authorId(authorId).query()
+ * indexes.authorId(authorId).createdAt(createdAt).query()
+ * ```
+ */
+private fun helperPathsForIndex(index: ResolvedIndex): List<String> = buildList {
+    for (k in 1..index.columns.size) {
+        val chain = index.columns.take(k)
+            .joinToString(".") { "${it.propertyName}(${indexHelperValueParamName(it)})" }
+        add("indexes.$chain.query()")
+    }
+    if (index.declarationName != null) {
+        val args = index.columns.joinToString(", ") { "${it.propertyName} = ${it.propertyName}" }
+        add("indexes.${index.declarationName}($args).query()")
+    }
+}
+
+/**
+ * Index name → generated helper paths for every eligible index on
+ * [schema]. Consumed by [SchemaInspector] so the explain/printer output
+ * can advertise the generated access paths.
+ */
+internal fun indexHelperPathsByName(schema: EntSchema): Map<String, List<String>> =
+    eligibleResolvedIndexes(schema).associate { it.name to helperPathsForIndex(it) }

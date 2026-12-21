@@ -1,7 +1,7 @@
 package entkt.codegen.validation
 
 import entkt.codegen.entityName
-import entkt.codegen.query.indexHelperTree
+import entkt.codegen.metadata.indexHelperTree
 import entkt.schema.EntSchema
 
 /** Each column that can follow an index stage becomes a method on it, so two columns cannot share a property name. */

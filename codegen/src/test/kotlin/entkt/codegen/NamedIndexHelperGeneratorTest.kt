@@ -1,8 +1,9 @@
 package entkt.codegen
 
+import entkt.codegen.metadata.EntityGenerationSpec
+import entkt.codegen.metadata.indexHelperPathsByName
 import entkt.codegen.query.IndexHelperGenerator
 import entkt.codegen.query.QuerySurface
-import entkt.codegen.query.indexHelperPathsByName
 import entkt.schema.EntId
 import entkt.schema.EntSchema
 import kotlin.test.Test
@@ -27,7 +28,9 @@ class NamedIndexHelperGeneratorTest {
 
     private fun output(schema: EntSchema): String {
         EntSchema.resolveEdges(listOf(schema))
-        return IndexHelperGenerator("com.example.ent", TEST_VIEWER).generateFileSpec(schema)!!.toString()
+        return IndexHelperGenerator("com.example.ent", TEST_VIEWER)
+            .generateFileSpec(EntityGenerationSpec.from(schema))!!
+            .toString()
             .replace("\\s+".toRegex(), " ")
     }
 
@@ -38,7 +41,7 @@ class NamedIndexHelperGeneratorTest {
         EntSchema.resolveEdges(listOf(problem, testCase))
         for (surface in QuerySurface.entries) {
             val out = IndexHelperGenerator("com.example.ent", TEST_VIEWER, surface)
-                .generateFileSpec(testCase)!!.toString().replace("\\s+".toRegex(), " ")
+                .generateFileSpec(EntityGenerationSpec.from(testCase))!!.toString().replace("\\s+".toRegex(), " ")
             assertContains(out, "fun byProblemAndPosition(problemId: Long, position: Int): ProblemIdPosition")
             assertContains(out, "= this.problemId(problemId).position(position)")
             assertContains(out, "fun byProblemAndLabel(problemId: Long, label: String): ProblemIdLabel")
@@ -84,7 +87,7 @@ class NamedIndexHelperGeneratorTest {
         val problem = Problem()
         EntSchema.resolveEdges(listOf(record, problem))
         val out = IndexHelperGenerator("com.example.ent", TEST_VIEWER)
-            .generateFileSpec(record)!!.toString()
+            .generateFileSpec(EntityGenerationSpec.from(record))!!.toString()
         assertContains(out, "fun byWriter(writer: Long): Writer")
         assertContains(out, "= this.writer(writer)")
     }

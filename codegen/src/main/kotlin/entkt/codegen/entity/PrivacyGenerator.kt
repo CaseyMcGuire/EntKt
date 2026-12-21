@@ -21,7 +21,6 @@ import entkt.codegen.kotlinpoet.statement
 import entkt.codegen.metadata.HelperEligibleM2M
 import entkt.codegen.metadata.entityPrivacyConfigType
 import entkt.codegen.metadata.entityValidationConfigType
-import entkt.codegen.metadata.helperEligibleM2MEdges
 import entkt.codegen.metadata.resolvedTypeName
 import entkt.codegen.metadata.toTypeName
 import entkt.codegen.mutation.RULE_INPUT_KDOC
@@ -81,7 +80,7 @@ internal class PrivacyGenerator(
         // contributes a typed `PendingEdgeOps<ID>` field on the per-entity
         // aggregator surfaced through the before-update hook state. Empty
         // list → empty aggregator (uniform hook-state shape across entities).
-        val helperEligibleEdges = helperEligibleM2MEdges(schema)
+        val helperEligibleEdges = entitySpec.linkTableEdges
 
         // Operation input class names. The runtime PrivacyRuleContext holds
         // privacy/client state once for the whole evaluation phase.

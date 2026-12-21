@@ -17,7 +17,6 @@ import com.squareup.kotlinpoet.asClassName
 import entkt.codegen.metadata.EdgeFk
 import entkt.codegen.metadata.EntityGenerationSpec
 import entkt.codegen.metadata.HelperEligibleM2M
-import entkt.codegen.metadata.helperEligibleM2MEdges
 import entkt.codegen.metadata.resolvedTypeName
 import entkt.codegen.metadata.stagingFieldName
 import entkt.codegen.metadata.toTypeName
@@ -89,7 +88,7 @@ internal class UpdateGenerator(
         // Helper-eligible link-table M2M edges. Each gets a nested mutator
         // class on the update draft. Before-update hook states expose the
         // captured operations through their read-only pendingEdges property.
-        val helperEligibleEdges = helperEligibleM2MEdges(entitySpec.schema)
+        val helperEligibleEdges = entitySpec.linkTableEdges
         val saveFunctions = UpdateSaveEmitter(
             packageName = packageName,
             entityName = entityName,

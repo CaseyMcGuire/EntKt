@@ -1,8 +1,8 @@
 package entkt.codegen.validation
 
 import entkt.codegen.entityName
-import entkt.codegen.query.findIndexHelperIneligibilityReason
-import entkt.codegen.query.resolveIndexColumns
+import entkt.codegen.metadata.findIndexHelperIneligibilityReason
+import entkt.codegen.metadata.resolveIndexColumns
 import entkt.schema.EntSchema
 
 /** An index declared with `by` asks for a named accessor, which only an index with equality helpers has. */

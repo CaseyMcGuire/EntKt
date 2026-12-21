@@ -2,9 +2,9 @@ package entkt.codegen
 
 import entkt.codegen.client.RepoGenerator
 import entkt.codegen.metadata.EntityGenerationSpec
+import entkt.codegen.metadata.eligibleResolvedIndexes
+import entkt.codegen.metadata.indexHelperPathsByName
 import entkt.codegen.query.IndexHelperGenerator
-import entkt.codegen.query.eligibleResolvedIndexes
-import entkt.codegen.query.indexHelperPathsByName
 import entkt.codegen.validation.SchemaValidationResult
 import entkt.postgres.vector.VectorMetric
 import entkt.postgres.vector.hnsw
@@ -56,7 +56,7 @@ private fun postOutput(): String {
     val author = IdxAuthor()
     EntSchema.resolveEdges(listOf(post, author))
     return IndexHelperGenerator("com.example.ent", TEST_VIEWER)
-        .generateFileSpec(post)!!
+        .generateFileSpec(EntityGenerationSpec.from(post))!!
         .toString().flat()
 }
 
@@ -177,7 +177,7 @@ class IndexHelperGeneratorTest {
         val s = IdxNoIndex(); EntSchema.resolveEdges(listOf(s))
         val repoOut = repo.generateFileSpec(EntityGenerationSpec.from(s)).toString()
         assertTrue("public val indexes:" !in repoOut, repoOut)
-        assertNull(gen.generateFileSpec(s), "no eligible index → no Indexes file")
+        assertNull(gen.generateFileSpec(EntityGenerationSpec.from(s)), "no eligible index → no Indexes file")
     }
 
     @Test
@@ -194,34 +194,34 @@ class IndexHelperGeneratorTest {
     fun `native non-btree (pgvector hnsw) indexes generate no helpers`() {
         val s = IdxVec(); EntSchema.resolveEdges(listOf(s))
         assertTrue(eligibleResolvedIndexes(s).isEmpty())
-        assertNull(gen.generateFileSpec(s))
+        assertNull(gen.generateFileSpec(EntityGenerationSpec.from(s)))
     }
 
     @Test
     fun `plain index over a native pgvector column generates no helpers`() {
         val s = IdxPlainVec(); EntSchema.resolveEdges(listOf(s))
         assertTrue(eligibleResolvedIndexes(s).isEmpty())
-        assertNull(gen.generateFileSpec(s))
+        assertNull(gen.generateFileSpec(EntityGenerationSpec.from(s)))
     }
 
     @Test
     fun `bytes column generates no equality helper stage`() {
         val s = IdxBytes(); EntSchema.resolveEdges(listOf(s))
         assertTrue(eligibleResolvedIndexes(s).isEmpty())
-        assertNull(gen.generateFileSpec(s))
+        assertNull(gen.generateFileSpec(EntityGenerationSpec.from(s)))
     }
 
     @Test
     fun `partial raw-SQL indexes are skipped`() {
         val s = IdxPartial(); EntSchema.resolveEdges(listOf(s))
         assertTrue(eligibleResolvedIndexes(s).isEmpty())
-        assertNull(gen.generateFileSpec(s))
+        assertNull(gen.generateFileSpec(EntityGenerationSpec.from(s)))
     }
 
     @Test
     fun `unique single-column index generates a find terminal delegating to firstOrNull`() {
         val s = IdxEmailUser(); EntSchema.resolveEdges(listOf(s))
-        val out = gen.generateFileSpec(s)!!.toString().flat()
+        val out = gen.generateFileSpec(EntityGenerationSpec.from(s))!!.toString().flat()
         assertTrue("fun email(email: String)" in out, out)
         val email = classBody(out, "Email")
         assertTrue("fun find(viewerContext: ViewerContext<AppViewer>): ReadResult<IdxEmailUser?>" in email, email)
@@ -235,7 +235,7 @@ class IndexHelperGeneratorTest {
     @Test
     fun `unique composite generates find only at the full unique stage`() {
         val s = IdxFriendship(); EntSchema.resolveEdges(listOf(s))
-        val out = gen.generateFileSpec(s)!!.toString().flat()
+        val out = gen.generateFileSpec(EntityGenerationSpec.from(s))!!.toString().flat()
         assertEquals(1, countOccurrences(out, "fun find(viewerContext: ViewerContext<AppViewer>)"), out)
         val prefix = classBody(out, "RequesterId")
         assertTrue("fun recipientId(recipientId: Long)" in prefix, prefix)
@@ -248,7 +248,7 @@ class IndexHelperGeneratorTest {
     @Test
     fun `range-bound stages never expose unique terminals`() {
         val s = IdxFriendship(); EntSchema.resolveEdges(listOf(s))
-        val out = gen.generateFileSpec(s)!!.toString().flat()
+        val out = gen.generateFileSpec(EntityGenerationSpec.from(s))!!.toString().flat()
         val rangeStage = classBody(out, "RequesterIdRecipientIdRange")
         assertTrue("fun query(" in rangeStage, rangeStage)
         assertTrue("fun find(" !in rangeStage, rangeStage)
@@ -294,7 +294,7 @@ class IndexHelperGeneratorTest {
     @Test
     fun `a uuid field at the start of an index generates a range-block stage`() {
         val s = IdxUuidField(); EntSchema.resolveEdges(listOf(s))
-        val out = gen.generateFileSpec(s)!!.toString().flat()
+        val out = gen.generateFileSpec(EntityGenerationSpec.from(s))!!.toString().flat()
         assertTrue("fun externalId(externalId: UUID)" in out, out)
         assertTrue("fun externalId(block: IndexRangeBuilder<IdxUuidField, UUID>" in out, out)
     }
@@ -302,7 +302,7 @@ class IndexHelperGeneratorTest {
     @Test
     fun `unordered indexed columns do not generate range-block stages`() {
         val s = IdxFlags(); EntSchema.resolveEdges(listOf(s))
-        val out = gen.generateFileSpec(s)!!.toString().flat()
+        val out = gen.generateFileSpec(EntityGenerationSpec.from(s))!!.toString().flat()
         assertTrue("fun active(active: Boolean)" in out, out)
         assertTrue("fun active(block:" !in out, out)
     }
@@ -329,7 +329,7 @@ class IndexHelperGeneratorTest {
     fun `field-backed FK uses the captured declaration name`() {
         val post = IdxFbPost(); val author = IdxFbAuthor()
         EntSchema.resolveEdges(listOf(post, author))
-        val out = gen.generateFileSpec(post)!!.toString().flat()
+        val out = gen.generateFileSpec(EntityGenerationSpec.from(post))!!.toString().flat()
         assertTrue("fun writer(writer: Long)" in out, out)
         assertTrue("authorId" !in out, out)
     }
@@ -337,7 +337,7 @@ class IndexHelperGeneratorTest {
     @Test
     fun `nullable non-unique index generates a non-null helper parameter`() {
         val s = IdxNullable(); EntSchema.resolveEdges(listOf(s))
-        val out = gen.generateFileSpec(s)!!.toString().flat()
+        val out = gen.generateFileSpec(EntityGenerationSpec.from(s))!!.toString().flat()
         assertTrue("fun nickname(nickname: String)" in out, out)
         assertTrue("nickname: String?" !in out, out)
     }
@@ -345,7 +345,7 @@ class IndexHelperGeneratorTest {
     @Test
     fun `nullable composite prefix generates non-null helper parameters`() {
         val s = IdxNullableComposite(); EntSchema.resolveEdges(listOf(s))
-        val out = gen.generateFileSpec(s)!!.toString().flat()
+        val out = gen.generateFileSpec(EntityGenerationSpec.from(s))!!.toString().flat()
         assertTrue("fun tenantId(tenantId: Long)" in out, out)
         assertTrue("fun name(name: String)" in out, out)
         assertTrue("Long?" !in out, out)
@@ -355,7 +355,7 @@ class IndexHelperGeneratorTest {
     @Test
     fun `nullable unique index does not generate a find terminal in V1`() {
         val s = IdxNullableUnique(); EntSchema.resolveEdges(listOf(s))
-        val out = gen.generateFileSpec(s)!!.toString().flat()
+        val out = gen.generateFileSpec(EntityGenerationSpec.from(s))!!.toString().flat()
         assertTrue("fun nickname(nickname: String)" in out, out)
         assertEquals(0, countOccurrences(out, "fun find()"), out)
         assertTrue("fun query(" in out, out)
@@ -364,7 +364,7 @@ class IndexHelperGeneratorTest {
     @Test
     fun `reserved-name column uses a suffixed value parameter in code and printed paths`() {
         val s = IdxValueColumn(); EntSchema.resolveEdges(listOf(s))
-        val out = gen.generateFileSpec(s)!!.toString().flat()
+        val out = gen.generateFileSpec(EntityGenerationSpec.from(s))!!.toString().flat()
         // `value` is a soft keyword, so the method name is backtick-escaped,
         // but the value parameter is suffixed rather than escaped.
         assertTrue("fun `value`(valueValue: Long)" in out, out)

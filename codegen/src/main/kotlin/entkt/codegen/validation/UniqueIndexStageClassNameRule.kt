@@ -1,9 +1,9 @@
 package entkt.codegen.validation
 
 import entkt.codegen.entityName
-import entkt.codegen.query.indexHelperTree
-import entkt.codegen.query.indexRangeStageSimpleName
-import entkt.codegen.query.indexStageSimpleName
+import entkt.codegen.metadata.indexHelperTree
+import entkt.codegen.metadata.indexRangeStageSimpleName
+import entkt.codegen.metadata.indexStageSimpleName
 import entkt.schema.EntSchema
 
 /**

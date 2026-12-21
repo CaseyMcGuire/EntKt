@@ -33,7 +33,6 @@ import entkt.codegen.metadata.entityValidationConfigType
 import entkt.codegen.metadata.resolvedTypeName
 import entkt.codegen.metadata.toTypeName
 import entkt.codegen.query.QuerySurface
-import entkt.codegen.query.indexHelperTree
 
 /**
  * Wires a schema's objects into its ID-specific runtime repository base.
@@ -140,7 +139,7 @@ internal class RepoGenerator(
             // Index-helper namespace. Emitted only when the schema has at
             // least one eligible index (matching the conditional
             // `${entityName}Indexes` file).
-            if (indexHelperTree(schema) != null) {
+            if (entitySpec.indexHelperTree != null) {
                 addProperty(buildIndexesProperty(indexesClass, clientRef = "client"))
             }
             function("newQuery", queryClass) {

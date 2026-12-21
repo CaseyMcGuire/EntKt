@@ -1,7 +1,7 @@
 package entkt.codegen.validation
 
 import entkt.codegen.entityName
-import entkt.codegen.query.eligibleResolvedIndexes
+import entkt.codegen.metadata.eligibleResolvedIndexes
 import entkt.schema.EntSchema
 
 /** A named index accessor takes one parameter per indexed column, so the index cannot list a column twice. */

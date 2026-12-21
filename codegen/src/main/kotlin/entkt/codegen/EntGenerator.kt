@@ -91,8 +91,6 @@ class EntGenerator(
     }
 
     private fun generateEntityFileSpecs(entitySpec: EntityGenerationSpec): List<FileSpec> {
-        val schema = entitySpec.schema
-
         return buildList {
             add(entityGenerator.generateFileSpec(entitySpec))
             addAll(mutationGenerator.generateFileSpecs(entitySpec))
@@ -106,8 +104,8 @@ class EntGenerator(
             add(queryScopeGenerator.generateFileSpec(entitySpec))
             add(repoGenerator.generateFileSpec(entitySpec))
             // A schema with no eligible index gets no index-helper files.
-            indexHelperGenerator.generateFileSpec(schema)?.let { add(it) }
-            readIndexHelperGenerator.generateFileSpec(schema)?.let { add(it) }
+            indexHelperGenerator.generateFileSpec(entitySpec)?.let { add(it) }
+            readIndexHelperGenerator.generateFileSpec(entitySpec)?.let { add(it) }
             add(privacyGenerator.generateFileSpec(entitySpec))
             add(validationGenerator.generateFileSpec(entitySpec))
             addAll(lifecycleRuleInputGenerator.generateFileSpecs(entitySpec.entityName))

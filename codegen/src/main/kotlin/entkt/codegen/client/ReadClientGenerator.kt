@@ -22,9 +22,9 @@ import entkt.codegen.kotlinpoet.parameter
 import entkt.codegen.kotlinpoet.primaryConstructor
 import entkt.codegen.kotlinpoet.property
 import entkt.codegen.kotlinpoet.statement
+import entkt.codegen.metadata.indexHelperTree
 import entkt.codegen.metadata.toTypeName
 import entkt.codegen.metadata.viewerContextType
-import entkt.codegen.query.indexHelperTree
 import entkt.codegen.query.QuerySurface
 import entkt.schema.EntSchema
 
