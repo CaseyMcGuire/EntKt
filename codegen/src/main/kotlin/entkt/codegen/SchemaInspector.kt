@@ -1,7 +1,7 @@
 package entkt.codegen
 
+import entkt.codegen.metadata.buildEdgeForeignKeys
 import entkt.codegen.metadata.columnMetadataFor
-import entkt.codegen.metadata.computeEdgeFks
 import entkt.codegen.metadata.findInverseEdge
 import entkt.codegen.metadata.idStrategyName
 import entkt.codegen.metadata.indexHelperPathsByName
@@ -142,7 +142,7 @@ object SchemaInspector {
             val effectiveOnUpdate = bt.onUpdate ?: OnUpdate.NO_ACTION
             ExplainedForeignKey(
                 column = fkColumn,
-                propertyName = computeEdgeFks(schema)
+                propertyName = buildEdgeForeignKeys(schema)
                     .first { it.edgeName == edge.name }.propertyName,
                 targetTable = edge.target.tableName,
                 targetColumn = "id",
@@ -306,15 +306,15 @@ object SchemaInspector {
         if (schema.foreignKeys.isNotEmpty()) {
             sb.appendLine()
             sb.appendLine("Foreign Keys:")
-            val rows = schema.foreignKeys.map { fk ->
+            val rows = schema.foreignKeys.map { foreignKey ->
                 listOf(
-                    fk.column,
-                    "${fk.targetTable}.${fk.targetColumn}",
-                    if (fk.nullable) "NULL" else "NOT NULL",
-                    fk.onDelete,
-                    fk.onUpdate,
-                    fk.sourceEdge,
-                    fk.constraintName,
+                    foreignKey.column,
+                    "${foreignKey.targetTable}.${foreignKey.targetColumn}",
+                    if (foreignKey.nullable) "NULL" else "NOT NULL",
+                    foreignKey.onDelete,
+                    foreignKey.onUpdate,
+                    foreignKey.sourceEdge,
+                    foreignKey.constraintName,
                 )
             }
             sb.append(
@@ -447,9 +447,9 @@ object SchemaInspector {
 
         // Foreign Keys
         sb.appendLine("$indent  \"foreignKeys\": [")
-        for ((i, fk) in schema.foreignKeys.withIndex()) {
+        for ((i, foreignKey) in schema.foreignKeys.withIndex()) {
             val comma = if (i < schema.foreignKeys.lastIndex) "," else ""
-            sb.appendLine("$indent    { \"column\": ${jsonString(fk.column)}, \"targetTable\": ${jsonString(fk.targetTable)}, \"targetColumn\": ${jsonString(fk.targetColumn)}, \"nullable\": ${fk.nullable}, \"onDelete\": ${jsonString(fk.onDelete)}, \"onUpdate\": ${jsonString(fk.onUpdate)}, \"propertyName\": ${jsonString(fk.propertyName)}, \"sourceEdge\": ${jsonString(fk.sourceEdge)}, \"sourceEdgeApiName\": ${jsonString(fk.sourceEdgeApiName)}, \"constraintName\": ${jsonString(fk.constraintName)} }$comma")
+            sb.appendLine("$indent    { \"column\": ${jsonString(foreignKey.column)}, \"targetTable\": ${jsonString(foreignKey.targetTable)}, \"targetColumn\": ${jsonString(foreignKey.targetColumn)}, \"nullable\": ${foreignKey.nullable}, \"onDelete\": ${jsonString(foreignKey.onDelete)}, \"onUpdate\": ${jsonString(foreignKey.onUpdate)}, \"propertyName\": ${jsonString(foreignKey.propertyName)}, \"sourceEdge\": ${jsonString(foreignKey.sourceEdge)}, \"sourceEdgeApiName\": ${jsonString(foreignKey.sourceEdgeApiName)}, \"constraintName\": ${jsonString(foreignKey.constraintName)} }$comma")
         }
         sb.appendLine("$indent  ],")
 

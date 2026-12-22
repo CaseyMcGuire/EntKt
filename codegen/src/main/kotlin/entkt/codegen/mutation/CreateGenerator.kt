@@ -25,7 +25,7 @@ import entkt.codegen.kotlinpoet.primaryConstructor
 import entkt.codegen.kotlinpoet.property
 import entkt.codegen.kotlinpoet.setter
 import entkt.codegen.kotlinpoet.statement
-import entkt.codegen.metadata.EdgeFk
+import entkt.codegen.metadata.EdgeForeignKey
 import entkt.codegen.metadata.EntityGenerationSpec
 import entkt.codegen.metadata.resolvedTypeName
 import entkt.codegen.metadata.stagingFieldName
@@ -61,11 +61,11 @@ internal class CreateGenerator(
     fun generateFileSpec(entitySpec: EntityGenerationSpec): FileSpec {
         val entityName = entitySpec.entityName
         val className = classNames.createDraft(entityName).simpleName
-        // Backing FK columns are emitted via `edgeFks` so their generated
+        // Backing FK columns are emitted via `edgeForeignKeys` so their generated
         // API name and assignment token come from the relationship. Don't
         // double-emit them as scalar fields.
         val allFields = entitySpec.scalarFields
-        val edgeFks = entitySpec.edgeFks
+        val edgeForeignKeys = entitySpec.edgeForeignKeys
 
         val entityClass = classNames.entity(entityName)
         val idStrategy = entitySpec.idStrategyName
@@ -99,15 +99,18 @@ internal class CreateGenerator(
                     initializer("null")
                 }
             }
-            edgeFks.filter { it.required }.forEach { fk ->
-                property(stagingFieldName(fk.propertyName), fk.idType.toTypeName().copy(nullable = true)) {
+            edgeForeignKeys.filter { it.required }.forEach { foreignKey ->
+                property(
+                    stagingFieldName(foreignKey.propertyName),
+                    foreignKey.idType.toTypeName().copy(nullable = true),
+                ) {
                     addModifiers(KModifier.PRIVATE)
                     mutable(true)
                     initializer("null")
                 }
             }
             addProperties(allFields.map { buildDraftProperty(entityClass, it) })
-            addProperties(edgeFks.map { buildDraftEdgeFkProperty(entityClass, it) })
+            addProperties(edgeForeignKeys.map { buildDraftEdgeForeignKeyProperty(entityClass, it) })
             addFunction(buildIsSetFunction(entityClass))
         }
 
@@ -141,26 +144,26 @@ internal class CreateGenerator(
         }
     }
 
-    private fun buildDraftEdgeFkProperty(entityClass: ClassName, fk: EdgeFk): PropertySpec {
-        val type = fk.idType.toTypeName().copy(nullable = !fk.required)
-        return property(fk.propertyName, type) {
+    private fun buildDraftEdgeForeignKeyProperty(entityClass: ClassName, foreignKey: EdgeForeignKey): PropertySpec {
+        val type = foreignKey.idType.toTypeName().copy(nullable = !foreignKey.required)
+        return property(foreignKey.propertyName, type) {
             mutable(true)
-            if (fk.required) {
+            if (foreignKey.required) {
                 getter {
                     statement(
                         "return checkNotNull(%L) { %S }",
-                        stagingFieldName(fk.propertyName),
-                        "${fk.propertyName} is not set in this create",
+                        stagingFieldName(foreignKey.propertyName),
+                        "${foreignKey.propertyName} is not set in this create",
                     )
                 }
             } else {
                 initializer("null")
             }
-            fk.comment?.let { addKdoc("%L", it) }
+            foreignKey.comment?.let { addKdoc("%L", it) }
             setter {
                 parameter("value", type)
-                statement("%L = value", if (fk.required) stagingFieldName(fk.propertyName) else "field")
-                statement("assignedFields.mark(%T.%L)", entityClass, fk.propertyName)
+                statement("%L = value", if (foreignKey.required) stagingFieldName(foreignKey.propertyName) else "field")
+                statement("assignedFields.mark(%T.%L)", entityClass, foreignKey.propertyName)
             }
         }
     }
@@ -179,7 +182,7 @@ internal class CreateGenerator(
         val entityName = entitySpec.entityName
         val stateClass = classNames.beforeCreateState(entityName)
         val allFields = entitySpec.scalarFields
-        val edgeFks = entitySpec.edgeFks
+        val edgeForeignKeys = entitySpec.edgeForeignKeys
         return function(
             "requiredInputViolations",
             returnType = List::class.asClassName().parameterizedBy(MUTATION_VALIDATION_VIOLATION),
@@ -200,11 +203,11 @@ internal class CreateGenerator(
                     prop,
                 )
             }
-            for (fk in edgeFks) {
-                if (!fk.required || fk.default != null) {
+            for (foreignKey in edgeForeignKeys) {
+                if (!foreignKey.required || foreignKey.default != null) {
                     continue
                 }
-                val prop = fk.propertyName
+                val prop = foreignKey.propertyName
                 val condition = CodeBlock.of("state.%L.%M(null) == null", prop, PATCH_OR_ELSE)
                 addStatement(
                     "if (%L) return·listOf(%T(%S, field = %S))",
@@ -225,7 +228,7 @@ internal class CreateGenerator(
         val stateClass = classNames.beforeCreateState(entityName)
         val candidateClass = classNames.writeCandidate(entityName)
         val allFields = entitySpec.scalarFields
-        val edgeFks = entitySpec.edgeFks
+        val edgeForeignKeys = entitySpec.edgeForeignKeys
         return function(
             "resolve",
             returnType = PREPARED_CREATE.parameterizedBy(candidateClass),
@@ -234,7 +237,7 @@ internal class CreateGenerator(
             parameter("originalDraft", draftClass)
             parameter("state", stateClass)
             addCode(buildResolvedCreateStatements(entitySpec))
-            val candidateArgs = buildCandidateArgs(allFields, edgeFks)
+            val candidateArgs = buildCandidateArgs(allFields, edgeForeignKeys)
             addStatement("val candidate = %T(${candidateArgs.joinToString(", ")})", candidateClass)
             addCode(codeBlock {
                 add("return %T(\n", PREPARED_CREATE)
@@ -300,9 +303,9 @@ internal class CreateGenerator(
         val builder = CodeBlock.builder()
         val entityName = entitySpec.entityName
         val allFields = entitySpec.scalarFields
-        val edgeFks = entitySpec.edgeFks
+        val edgeForeignKeys = entitySpec.edgeForeignKeys
         val idStrategy = entitySpec.idStrategyName
-        val preparedValueNames = preparedCreateValueNames(allFields, edgeFks)
+        val preparedValueNames = preparedCreateValueNames(allFields, edgeForeignKeys)
 
         // ---- Bind each property to a local. ----
         // Required inputs have already passed the executor-owned validation phase.
@@ -342,35 +345,38 @@ internal class CreateGenerator(
             }
         }
 
-        for (fk in edgeFks) {
+        for (foreignKey in edgeForeignKeys) {
             when {
-                fk.required && fk.default != null -> builder.addStatement(
+                foreignKey.required && foreignKey.default != null -> builder.addStatement(
                     "val %L = if (state.%L is %T.Set) checkNotNull(state.%L.value) { %S } else %L",
-                    preparationLocal(fk.propertyName),
-                    fk.propertyName,
+                    preparationLocal(foreignKey.propertyName),
+                    foreignKey.propertyName,
                     FIELD_PATCH,
-                    fk.propertyName,
-                    "${fk.propertyName} missing after required-input validation",
-                    fkDefaultCodeBlock(fk),
+                    foreignKey.propertyName,
+                    "${foreignKey.propertyName} missing after required-input validation",
+                    foreignKeyDefaultCodeBlock(foreignKey),
                 )
-                !fk.required && fk.default != null -> builder.addStatement(
+                !foreignKey.required && foreignKey.default != null -> builder.addStatement(
                     "val %L = if (state.%L is %T.Set) state.%L.value else %L",
-                    preparationLocal(fk.propertyName),
-                    fk.propertyName,
+                    preparationLocal(foreignKey.propertyName),
+                    foreignKey.propertyName,
                     FIELD_PATCH,
-                    fk.propertyName,
-                    fkDefaultCodeBlock(fk),
+                    foreignKey.propertyName,
+                    foreignKeyDefaultCodeBlock(foreignKey),
                 )
-                fk.required -> builder.addStatement(
+                foreignKey.required -> builder.addStatement(
                     "val %L = checkNotNull(state.%L.%M(null)) { %S }",
-                    preparationLocal(fk.propertyName),
-                    fk.propertyName,
+                    preparationLocal(foreignKey.propertyName),
+                    foreignKey.propertyName,
                     PATCH_OR_ELSE,
-                    "${fk.propertyName} missing after required-input validation",
+                    "${foreignKey.propertyName} missing after required-input validation",
                 )
                 // Nullable + no default: pass through, may be null.
                 else -> builder.addStatement(
-                    "val %L = state.%L.%M(null)", preparationLocal(fk.propertyName), fk.propertyName, PATCH_OR_ELSE,
+                    "val %L = state.%L.%M(null)",
+                    preparationLocal(foreignKey.propertyName),
+                    foreignKey.propertyName,
+                    PATCH_OR_ELSE,
                 )
             }
         }
@@ -421,8 +427,8 @@ internal class CreateGenerator(
                     add("  %S to %L,\n", col, preparedProp)
                 }
             }
-            for (fk in edgeFks) {
-                add("  %S to %L,\n", fk.columnName, preparationLocal(fk.propertyName))
+            for (foreignKey in edgeForeignKeys) {
+                add("  %S to %L,\n", foreignKey.columnName, preparationLocal(foreignKey.propertyName))
             }
             add(")\n")
         }
@@ -432,12 +438,12 @@ internal class CreateGenerator(
         return builder.build()
     }
 
-    private fun fkDefaultCodeBlock(fk: EdgeFk): CodeBlock {
+    private fun foreignKeyDefaultCodeBlock(foreignKey: EdgeForeignKey): CodeBlock {
         // Field-backed FK defaults come from the backing field's
         // `.default(...)`. Only Int/Long are reachable today (UUID and
         // bytes have no DSL default), and both render via the
         // KotlinPoet primitive literal path.
-        return primitiveLiteralCodeBlock(fk.default!!)
+        return primitiveLiteralCodeBlock(foreignKey.default!!)
     }
 
     private fun defaultCodeBlock(field: Field): CodeBlock {
@@ -477,14 +483,14 @@ internal class CreateGenerator(
         else -> CodeBlock.of("%L", value)
     }
 
-    private fun buildCandidateArgs(allFields: List<Field>, edgeFks: List<EdgeFk>): List<String> {
+    private fun buildCandidateArgs(allFields: List<Field>, edgeForeignKeys: List<EdgeForeignKey>): List<String> {
         val args = mutableListOf<String>()
-        val preparedValueNames = preparedCreateValueNames(allFields, edgeFks)
+        val preparedValueNames = preparedCreateValueNames(allFields, edgeForeignKeys)
         for (field in allFields) {
             args.add("${field.apiName} = ${preparedValueNames.getValue(field)}")
         }
-        for (fk in edgeFks) {
-            args.add("${fk.propertyName} = ${preparationLocal(fk.propertyName)}")
+        for (foreignKey in edgeForeignKeys) {
+            args.add("${foreignKey.propertyName} = ${preparationLocal(foreignKey.propertyName)}")
         }
         return args
     }
@@ -508,11 +514,11 @@ internal class CreateGenerator(
 
     private fun preparedCreateValueNames(
         allFields: List<Field>,
-        edgeFks: List<EdgeFk>,
+        edgeForeignKeys: List<EdgeForeignKey>,
     ): Map<Field, String> {
         val usedNames = buildSet {
             allFields.forEach { add(it.apiName) }
-            edgeFks.forEach { add(it.propertyName) }
+            edgeForeignKeys.forEach { add(it.propertyName) }
         }
             .toMutableSet()
 

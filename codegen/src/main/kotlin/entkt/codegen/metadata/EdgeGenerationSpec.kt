@@ -29,7 +29,7 @@ internal class EdgeGenerationSpec private constructor(
     /** The junction entity's name, for a many-to-many edge that has a join. */
     val junctionEntityName: String?,
     /** The target entity's foreign keys, for typed edge correlation. */
-    val targetEdgeFks: List<EdgeFk>,
+    val targetEdgeForeignKeys: List<EdgeForeignKey>,
 ) {
     companion object {
         /** Builds the spec of [edge], which [source] declares. */
@@ -63,7 +63,7 @@ internal class EdgeGenerationSpec private constructor(
                 join = join,
                 inverse = inverse,
                 junctionEntityName = junctionEntityName,
-                targetEdgeFks = computeEdgeFks(edge.target),
+                targetEdgeForeignKeys = buildEdgeForeignKeys(edge.target),
             )
         }
     }

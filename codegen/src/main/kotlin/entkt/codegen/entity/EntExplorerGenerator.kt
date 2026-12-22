@@ -175,7 +175,7 @@ internal class EntExplorerGenerator(
             // agree with the routes those entities register under.
             val targetRoute = edge.edge.target.clientName
             val join = if (edge.isManyToMany) null else edge.join
-            val (cardinality, localFk, targetFilter) = when (edge.edge.kind) {
+            val (cardinality, localForeignKey, targetFilter) = when (edge.edge.kind) {
                 is EdgeKind.BelongsTo -> Triple("to-one", join?.sourceColumn, null)
                 is EdgeKind.HasOne -> Triple("to-one", null, join?.targetColumn)
                 is EdgeKind.HasMany -> Triple("to-many", null, join?.targetColumn)
@@ -186,7 +186,7 @@ internal class EntExplorerGenerator(
                 EXPLORER_EDGE, edge.apiName,
                 targetRoute,
                 cardinality,
-                localFk?.let { CodeBlock.of("%S", it) } ?: CodeBlock.of("null"),
+                localForeignKey?.let { CodeBlock.of("%S", it) } ?: CodeBlock.of("null"),
                 targetFilter?.let { CodeBlock.of("%S", it) } ?: CodeBlock.of("null"),
             )
         }
@@ -325,7 +325,7 @@ internal class EntExplorerGenerator(
     ): FunSpec {
         val columns = entitySpec.columns
         val fieldsByColumn = entitySpec.schema.fields().associateBy { it.columnName }
-        val fkByColumn = entitySpec.edgeFks.associateBy { it.columnName }
+        val columnNameToForeignKey = entitySpec.edgeForeignKeys.associateBy { it.columnName }
 
         val values = columns.map { col ->
             if (col.sensitive) {
@@ -337,9 +337,9 @@ internal class EntExplorerGenerator(
             } else {
                 val field = fieldsByColumn[col.name]
                 // FK columns first: field-backed FKs surface as an entity
-                // property named after the captured Kotlin val (EdgeFk
+                // property named after the captured Kotlin val (EdgeForeignKey
                 // .propertyName), which is declaration-derived.
-                val prop = fkByColumn[col.name]?.propertyName
+                val prop = columnNameToForeignKey[col.name]?.propertyName
                     ?: field?.let { it.apiName }
                     ?: col.name
                 val access = if (col.nullable) "entity.$prop?" else "entity.$prop"

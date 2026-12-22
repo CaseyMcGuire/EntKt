@@ -30,7 +30,7 @@ import entkt.codegen.kotlinpoet.primaryConstructor
 import entkt.codegen.kotlinpoet.property
 import entkt.codegen.metadata.ColumnDescriptor
 import entkt.codegen.metadata.ENTITY_SCHEMA
-import entkt.codegen.metadata.EdgeFk
+import entkt.codegen.metadata.EdgeForeignKey
 import entkt.codegen.metadata.EdgeGenerationSpec
 import entkt.codegen.metadata.EdgeJoin
 import entkt.codegen.metadata.EntityGenerationSpec
@@ -144,17 +144,17 @@ internal class EntityGenerator(
         val entityName = entitySpec.entityName
         val className = entityName
         val idField = buildIdProperty(schema)
-        // Backing FK columns flow through `edgeFks` so the relationship's
+        // Backing FK columns flow through `edgeForeignKeys` so the relationship's
         // nullability and unique flags drive the generated property, not
         // the scalar field declaration.
         val allFields = entitySpec.scalarFields
-        val edgeFks = entitySpec.edgeFks
+        val edgeForeignKeys = entitySpec.edgeForeignKeys
 
         val entityClass = classNames.entity(entityName)
         val columnRefs = buildList {
             add(buildIdColumnRef(schema, entityClass))
             addAll(allFields.map { buildFieldColumnRef(it, entityClass) })
-            addAll(edgeFks.map { buildEdgeColumnRef(it, entityClass) })
+            addAll(edgeForeignKeys.map { buildEdgeColumnRef(it, entityClass) })
         }
         // Edge refs are emitted for *every* declared edge — including
         // non-unique to-many edges that don't get a synthetic FK column.
@@ -178,10 +178,12 @@ internal class EntityGenerator(
         val typeSpec = classType(className) {
             addModifiers(KModifier.DATA)
             addSuperinterface(entEntityIdContract(schema.id.type))
-            primaryConstructor(buildConstructor(idField, allFields, edgeFks, edgesClass?.let { edgesClassName }))
+            primaryConstructor(
+                buildConstructor(idField, allFields, edgeForeignKeys, edgesClass?.let { edgesClassName }),
+            )
             addProperty(idField)
             addProperties(allFields.map { buildProperty(it) })
-            addProperties(edgeFks.map { buildEdgeProperty(it) })
+            addProperties(edgeForeignKeys.map { buildEdgeProperty(it) })
             if (edgesClass != null) {
                 property("edges", edgesClassName) { initializer("edges") }
                 addType(edgesClass)
@@ -228,7 +230,7 @@ internal class EntityGenerator(
         entitySpec: EntityGenerationSpec,
     ): FunSpec {
         val allFields = entitySpec.scalarFields
-        val edgeFks = entitySpec.edgeFks
+        val edgeForeignKeys = entitySpec.edgeForeignKeys
         val idType = entitySpec.schema.id.type.toTypeName()
 
         val body = codeBlock {
@@ -259,9 +261,9 @@ internal class EntityGenerator(
                 }
             }
 
-            for (fk in edgeFks) {
-                val target = fk.idType.toTypeName().copy(nullable = !fk.required)
-                add("  %L = row[%S] as %T,\n", fk.propertyName, fk.columnName, target)
+            for (foreignKey in edgeForeignKeys) {
+                val target = foreignKey.idType.toTypeName().copy(nullable = !foreignKey.required)
+                add("  %L = row[%S] as %T,\n", foreignKey.propertyName, foreignKey.columnName, target)
             }
 
             add(")")
@@ -282,7 +284,7 @@ internal class EntityGenerator(
     private fun buildConstructor(
         idProperty: PropertySpec,
         fields: List<Field>,
-        edgeFks: List<EdgeFk>,
+        edgeForeignKeys: List<EdgeForeignKey>,
         edgesClassName: ClassName? = null,
     ): FunSpec {
         return constructor {
@@ -293,10 +295,10 @@ internal class EntityGenerator(
                     if (field.nullable) defaultValue("null")
                 }
             }
-            for (fk in edgeFks) {
-                val typeName = fk.idType.toTypeName().copy(nullable = !fk.required)
-                parameter(fk.propertyName, typeName) {
-                    if (!fk.required) defaultValue("null")
+            for (foreignKey in edgeForeignKeys) {
+                val typeName = foreignKey.idType.toTypeName().copy(nullable = !foreignKey.required)
+                parameter(foreignKey.propertyName, typeName) {
+                    if (!foreignKey.required) defaultValue("null")
                 }
             }
             if (edgesClassName != null) {
@@ -332,11 +334,11 @@ internal class EntityGenerator(
         }
     }
 
-    private fun buildEdgeProperty(fk: EdgeFk): PropertySpec {
-        val typeName = fk.idType.toTypeName().copy(nullable = !fk.required)
-        return property(fk.propertyName, typeName) {
-            initializer(fk.propertyName)
-            fk.comment?.let { addKdoc("%L", it) }
+    private fun buildEdgeProperty(foreignKey: EdgeForeignKey): PropertySpec {
+        val typeName = foreignKey.idType.toTypeName().copy(nullable = !foreignKey.required)
+        return property(foreignKey.propertyName, typeName) {
+            initializer(foreignKey.propertyName)
+            foreignKey.comment?.let { addKdoc("%L", it) }
         }
     }
 
@@ -383,11 +385,11 @@ internal class EntityGenerator(
         }
     }
 
-    private fun buildEdgeColumnRef(fk: EdgeFk, entityClass: ClassName): PropertySpec {
-        val nullable = !fk.required
-        val columnType = columnClassFor(fk.idType, nullable, entityClass)
-        return property(fk.propertyName, columnType) {
-            initializer("%T(%S)", columnType, fk.columnName)
+    private fun buildEdgeColumnRef(foreignKey: EdgeForeignKey, entityClass: ClassName): PropertySpec {
+        val nullable = !foreignKey.required
+        val columnType = columnClassFor(foreignKey.idType, nullable, entityClass)
+        return property(foreignKey.propertyName, columnType) {
+            initializer("%T(%S)", columnType, foreignKey.columnName)
         }
     }
 

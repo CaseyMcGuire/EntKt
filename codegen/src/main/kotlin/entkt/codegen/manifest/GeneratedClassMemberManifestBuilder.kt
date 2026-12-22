@@ -3,9 +3,9 @@ package entkt.codegen.manifest
 import entkt.codegen.apiName
 import entkt.codegen.entityName
 import entkt.codegen.generatedStem
-import entkt.codegen.metadata.EdgeFk
+import entkt.codegen.metadata.EdgeForeignKey
 import entkt.codegen.metadata.HelperEligibleM2M
-import entkt.codegen.metadata.computeEdgeFks
+import entkt.codegen.metadata.buildEdgeForeignKeys
 import entkt.codegen.metadata.scalarFields
 import entkt.schema.EdgeKind
 import entkt.schema.EntSchema
@@ -60,22 +60,22 @@ internal object GeneratedClassMemberManifestBuilder {
         val entityName = schema.entityName
         val scalars = scalarFields(schema)
         val mutableScalars = scalars.filter { !it.immutable }
-        val fks = computeEdgeFks(schema)
-        val mutableFks = fks.filter { !it.immutable }
+        val foreignKeys = buildEdgeForeignKeys(schema)
+        val mutableForeignKeys = foreignKeys.filter { !it.immutable }
         // Non-belongsTo edges (hasMany / hasOne / M2M) — collected to
         // detect collisions with FK property names on the entity class.
-        val nonFkEdges = schema.edges().filter { it.kind !is EdgeKind.BelongsTo }
+        val nonForeignKeyEdges = schema.edges().filter { it.kind !is EdgeKind.BelongsTo }
 
         val memberLists = listOf(
-            buildEntityClassMembers(entityName, scalars, fks, nonFkEdges),
+            buildEntityClassMembers(entityName, scalars, foreignKeys, nonForeignKeyEdges),
             buildEdgesClassMembers(entityName, schema.edges()),
             buildQueryClassMembers(entityName, schema.edges()),
-            buildEntityCompanionMembers(entityName, scalars, fks, schema.edges()),
-            buildCreateDraftMembers(entityName, scalars, fks),
-            buildUpdateDraftMembers(entityName, mutableScalars, mutableFks, helperEligibleM2M),
-            buildBeforeSaveStateMembers(entityName, mutableScalars, mutableFks),
-            buildBeforeCreateStateMembers(entityName, scalars, fks),
-            buildBeforeUpdateStateMembers(entityName, mutableScalars, mutableFks),
+            buildEntityCompanionMembers(entityName, scalars, foreignKeys, schema.edges()),
+            buildCreateDraftMembers(entityName, scalars, foreignKeys),
+            buildUpdateDraftMembers(entityName, mutableScalars, mutableForeignKeys, helperEligibleM2M),
+            buildBeforeSaveStateMembers(entityName, mutableScalars, mutableForeignKeys),
+            buildBeforeCreateStateMembers(entityName, scalars, foreignKeys),
+            buildBeforeUpdateStateMembers(entityName, mutableScalars, mutableForeignKeys),
         )
 
         return GeneratedClassMemberManifest(entityName, memberLists.flatten())
@@ -106,8 +106,8 @@ internal object GeneratedClassMemberManifestBuilder {
     private fun buildEntityClassMembers(
         entityName: String,
         scalars: List<entkt.schema.Field>,
-        fks: List<EdgeFk>,
-        nonFkEdges: List<entkt.schema.Edge>,
+        foreignKeys: List<EdgeForeignKey>,
+        nonForeignKeyEdges: List<entkt.schema.Edge>,
     ): List<GeneratedClassMember> {
         val className = entityClassName(entityName)
 
@@ -173,8 +173,8 @@ internal object GeneratedClassMemberManifestBuilder {
         // functions match constructor order, so we enumerate
         // `component1`..`componentK` for K equal to the constructor
         // arity.
-        val hasEdgesSlot = nonFkEdges.isNotEmpty() || fks.isNotEmpty()
-        val componentCount = 1 + scalars.size + fks.size + (if (hasEdgesSlot) 1 else 0)
+        val hasEdgesSlot = nonForeignKeyEdges.isNotEmpty() || foreignKeys.isNotEmpty()
+        val componentCount = 1 + scalars.size + foreignKeys.size + (if (hasEdgesSlot) 1 else 0)
         val componentFunctions = (1..componentCount).map { i ->
             GeneratedClassMember(
                 className,
@@ -202,13 +202,13 @@ internal object GeneratedClassMemberManifestBuilder {
         // The critical collision is when a
         // scalar field's generated property name equals an FK's
         // generated property name on the same entity.
-        val foreignKeyProperties = fks.map { fk ->
+        val foreignKeyProperties = foreignKeys.map { foreignKey ->
             GeneratedClassMember(
                 className,
-                fk.propertyName,
+                foreignKey.propertyName,
                 GeneratedClassMemberKind.PROPERTY,
-                if (fk.isFieldBacked) "FK for field-backed edge '${fk.edgeApiName}'"
-                else "FK for edge '${fk.edgeApiName}'",
+                if (foreignKey.isFieldBacked) "FK for field-backed edge '${foreignKey.edgeApiName}'"
+                else "FK for edge '${foreignKey.edgeApiName}'",
                 isFrameworkMember = false,
             )
         }
@@ -407,7 +407,7 @@ internal object GeneratedClassMemberManifestBuilder {
     private fun buildEntityCompanionMembers(
         entityName: String,
         scalars: List<entkt.schema.Field>,
-        fks: List<EdgeFk>,
+        foreignKeys: List<EdgeForeignKey>,
         allEdges: List<entkt.schema.Edge>,
     ): List<GeneratedClassMember> {
         val className = companionClassName(entityName)
@@ -461,13 +461,13 @@ internal object GeneratedClassMemberManifestBuilder {
         }
 
         // One column ref per FK (EntityGenerator.buildEdgeColumnRef
-        // uses fk.propertyName).
-        val foreignKeyColumnRefs = fks.map { fk ->
+        // uses foreignKey.propertyName).
+        val foreignKeyColumnRefs = foreignKeys.map { foreignKey ->
             GeneratedClassMember(
                 className,
-                fk.propertyName,
+                foreignKey.propertyName,
                 GeneratedClassMemberKind.PROPERTY,
-                "column ref for FK edge '${fk.edgeApiName}'",
+                "column ref for FK edge '${foreignKey.edgeApiName}'",
                 isFrameworkMember = false,
             )
         }
@@ -496,7 +496,7 @@ internal object GeneratedClassMemberManifestBuilder {
     private fun buildCreateDraftMembers(
         entityName: String,
         allScalars: List<entkt.schema.Field>,
-        allFks: List<EdgeFk>,
+        allForeignKeys: List<EdgeForeignKey>,
     ): List<GeneratedClassMember> {
         val className = createDraftClassName(entityName)
         val fixedMembers = listOf(
@@ -528,12 +528,12 @@ internal object GeneratedClassMemberManifestBuilder {
                 isFrameworkMember = false,
             )
         }
-        val foreignKeySetters = allFks.map { fk ->
+        val foreignKeySetters = allForeignKeys.map { foreignKey ->
             GeneratedClassMember(
                 className,
-                fk.propertyName,
+                foreignKey.propertyName,
                 GeneratedClassMemberKind.MUTABLE_PROPERTY,
-                "FK setter for edge '${fk.edgeApiName}'",
+                "FK setter for edge '${foreignKey.edgeApiName}'",
                 isFrameworkMember = false,
             )
         }
@@ -546,7 +546,7 @@ internal object GeneratedClassMemberManifestBuilder {
     private fun buildUpdateDraftMembers(
         entityName: String,
         mutableScalars: List<entkt.schema.Field>,
-        mutableFks: List<EdgeFk>,
+        mutableForeignKeys: List<EdgeForeignKey>,
         helperEligibleM2M: List<HelperEligibleM2M>,
     ): List<GeneratedClassMember> {
         val className = updateDraftClassName(entityName)
@@ -568,12 +568,12 @@ internal object GeneratedClassMemberManifestBuilder {
                 isFrameworkMember = false,
             )
         }
-        val foreignKeySetters = mutableFks.map { fk ->
+        val foreignKeySetters = mutableForeignKeys.map { foreignKey ->
             GeneratedClassMember(
                 className,
-                fk.propertyName,
+                foreignKey.propertyName,
                 GeneratedClassMemberKind.MUTABLE_PROPERTY,
-                "FK setter for edge '${fk.edgeApiName}'",
+                "FK setter for edge '${foreignKey.edgeApiName}'",
                 isFrameworkMember = false,
             )
         }
@@ -598,12 +598,12 @@ internal object GeneratedClassMemberManifestBuilder {
     private fun buildBeforeSaveStateMembers(
         entityName: String,
         mutableScalars: List<entkt.schema.Field>,
-        mutableFks: List<EdgeFk>,
+        mutableForeignKeys: List<EdgeForeignKey>,
     ): List<GeneratedClassMember> {
         return buildStateAssignmentMembers(
             beforeSaveStateClassName(entityName),
             mutableScalars,
-            mutableFks,
+            mutableForeignKeys,
         )
     }
 
@@ -612,7 +612,7 @@ internal object GeneratedClassMemberManifestBuilder {
     private fun buildBeforeCreateStateMembers(
         entityName: String,
         scalars: List<entkt.schema.Field>,
-        fks: List<EdgeFk>,
+        foreignKeys: List<EdgeForeignKey>,
     ): List<GeneratedClassMember> {
         val className = beforeCreateStateClassName(entityName)
         val contextMembers = listOf(
@@ -631,7 +631,7 @@ internal object GeneratedClassMemberManifestBuilder {
                 isFrameworkMember = true,
             ),
         )
-        val assignmentMembers = buildStateAssignmentMembers(className, scalars, fks)
+        val assignmentMembers = buildStateAssignmentMembers(className, scalars, foreignKeys)
 
         return contextMembers + assignmentMembers
     }
@@ -639,7 +639,7 @@ internal object GeneratedClassMemberManifestBuilder {
     private fun buildBeforeUpdateStateMembers(
         entityName: String,
         mutableScalars: List<entkt.schema.Field>,
-        mutableFks: List<EdgeFk>,
+        mutableForeignKeys: List<EdgeForeignKey>,
     ): List<GeneratedClassMember> {
         val className = beforeUpdateStateClassName(entityName)
         val contextMembers = listOf(
@@ -672,7 +672,7 @@ internal object GeneratedClassMemberManifestBuilder {
                 isFrameworkMember = true,
             ),
         )
-        val assignmentMembers = buildStateAssignmentMembers(className, mutableScalars, mutableFks)
+        val assignmentMembers = buildStateAssignmentMembers(className, mutableScalars, mutableForeignKeys)
 
         return contextMembers + assignmentMembers
     }
@@ -680,9 +680,9 @@ internal object GeneratedClassMemberManifestBuilder {
     private fun buildStateAssignmentMembers(
         className: String,
         scalars: List<entkt.schema.Field>,
-        fks: List<EdgeFk>,
+        foreignKeys: List<EdgeForeignKey>,
     ): List<GeneratedClassMember> {
-        val copyHelpers = if (scalars.isNotEmpty() || fks.isNotEmpty()) {
+        val copyHelpers = if (scalars.isNotEmpty() || foreignKeys.isNotEmpty()) {
             listOf(
                 GeneratedClassMember(
                     className,
@@ -702,11 +702,11 @@ internal object GeneratedClassMemberManifestBuilder {
                 "field '${field.apiName}'",
             )
         }
-        val foreignKeyMembers = fks.flatMap { fk ->
+        val foreignKeyMembers = foreignKeys.flatMap { foreignKey ->
             buildStateAssignmentMembers(
                 className,
-                fk.propertyName,
-                "FK for edge '${fk.edgeApiName}'",
+                foreignKey.propertyName,
+                "FK for edge '${foreignKey.edgeApiName}'",
             )
         }
 

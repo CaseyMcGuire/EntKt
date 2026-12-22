@@ -17,7 +17,7 @@ import entkt.schema.FieldType
  *
  * Names mirror the entity companion column refs exactly: `id` → `id`,
  * scalar fields → `field.apiName`, FK columns →
- * `EdgeFk.propertyName` (implicit `${camel(edge)}Id`, field-backed = the
+ * `EdgeForeignKey.propertyName` (implicit `${camel(edge)}Id`, field-backed = the
  * captured declaration name). See [resolveIndexColumns].
  */
 internal data class ResolvedIndexColumn(
@@ -70,7 +70,7 @@ private fun isEqualityEligible(type: FieldType, storage: ColumnStorage?): Boolea
 /**
  * Resolve every indexable column on [schema] to a [ResolvedIndexColumn],
  * keyed by physical column name. Built from `id` + [scalarFields] +
- * [computeEdgeFks] so the keys and generated property names line up 1:1
+ * [buildEdgeForeignKeys] so the keys and generated property names line up 1:1
  * with the entity companion column refs (and so field-backed FK columns
  * use their declaration name, never the column).
  */
@@ -98,14 +98,14 @@ internal fun resolveIndexColumns(schema: EntSchema): Map<String, ResolvedIndexCo
         )
     }
 
-    for (fk in computeEdgeFks(schema)) {
-        map[fk.columnName] = ResolvedIndexColumn(
-            columnName = fk.columnName,
-            propertyName = fk.propertyName,
-            paramType = fk.idType.toTypeName(),
-            ordered = isOrdered(fk.idType),
-            equalityEligible = isEqualityEligible(fk.idType, null),
-            nullable = !fk.required,
+    for (foreignKey in buildEdgeForeignKeys(schema)) {
+        map[foreignKey.columnName] = ResolvedIndexColumn(
+            columnName = foreignKey.columnName,
+            propertyName = foreignKey.propertyName,
+            paramType = foreignKey.idType.toTypeName(),
+            ordered = isOrdered(foreignKey.idType),
+            equalityEligible = isEqualityEligible(foreignKey.idType, null),
+            nullable = !foreignKey.required,
         )
     }
 

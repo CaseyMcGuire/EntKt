@@ -1,6 +1,6 @@
 package entkt.codegen
 
-import entkt.codegen.metadata.computeEdgeFks
+import entkt.codegen.metadata.buildEdgeForeignKeys
 import entkt.codegen.validation.SchemaValidationResult
 import entkt.codegen.validation.SchemaValidator
 import entkt.schema.EntId
@@ -11,7 +11,7 @@ import kotlin.test.assertTrue
 
 /**
  * End-to-end coverage for declaration-name capture's field-backed FK declaration-name
- * capture. Exercises both the codegen wiring (`EdgeFk.propertyName`
+ * capture. Exercises both the codegen wiring (`EdgeForeignKey.propertyName`
  * uses the captured declaration name) and the validation diagnostic
  * (schemas whose backing field's declaration name can't be
  * captured are rejected with an actionable message).
@@ -46,7 +46,7 @@ class FieldBackedFkDeclarationNameTest {
         val post = Post()
         EntSchema.resolveEdges(listOf(target, post))
 
-        val fks = computeEdgeFks(post)
+        val fks = buildEdgeForeignKeys(post)
         val fk = fks.single { it.edgeName == "author" }
         assertEquals("writer", fk.propertyName, "FK property name follows the Kotlin val")
         assertEquals("author_id", fk.columnName, "FK column name still tracks the storage column")
@@ -63,7 +63,7 @@ class FieldBackedFkDeclarationNameTest {
         val post = Post()
         EntSchema.resolveEdges(listOf(target, post))
 
-        val fk = computeEdgeFks(post).single { it.edgeName == "author" }
+        val fk = buildEdgeForeignKeys(post).single { it.edgeName == "author" }
         // No declaration-name capture path applies — implicit FKs
         // keep their synthesized `${edgeName}Id` derivation.
         assertEquals("authorId", fk.propertyName)
@@ -85,7 +85,7 @@ class FieldBackedFkDeclarationNameTest {
         val post = Post()
         EntSchema.resolveEdges(listOf(target, post))
 
-        val fk = computeEdgeFks(post).single { it.edgeName == "author" }
+        val fk = buildEdgeForeignKeys(post).single { it.edgeName == "author" }
         assertEquals("authorId", fk.propertyName, "val authorId + column author_id keeps `authorId` as the FK API")
     }
 
@@ -103,7 +103,7 @@ class FieldBackedFkDeclarationNameTest {
         val post = Post()
         EntSchema.resolveEdges(listOf(target, post))
 
-        val fk = computeEdgeFks(post).single { it.edgeName == "author" }
+        val fk = buildEdgeForeignKeys(post).single { it.edgeName == "author" }
         assertEquals("maybeWriter", fk.propertyName)
     }
 

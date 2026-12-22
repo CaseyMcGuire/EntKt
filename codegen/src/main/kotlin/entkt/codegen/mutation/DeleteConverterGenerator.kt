@@ -40,8 +40,8 @@ internal class DeleteConverterGenerator(private val packageName: String) {
                     for (field in entitySpec.scalarFields) {
                         add("%L = entity.%L,\n", field.apiName, field.apiName)
                     }
-                    for (fk in entitySpec.edgeFks) {
-                        add("%L = entity.%L,\n", fk.propertyName, fk.propertyName)
+                    for (foreignKey in entitySpec.edgeForeignKeys) {
+                        add("%L = entity.%L,\n", foreignKey.propertyName, foreignKey.propertyName)
                     }
                     unindent()
                     add(")\n")

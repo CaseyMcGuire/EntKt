@@ -14,7 +14,7 @@ import com.squareup.kotlinpoet.PropertySpec
 import com.squareup.kotlinpoet.STRING
 import com.squareup.kotlinpoet.TypeSpec
 import com.squareup.kotlinpoet.asClassName
-import entkt.codegen.metadata.EdgeFk
+import entkt.codegen.metadata.EdgeForeignKey
 import entkt.codegen.metadata.EntityGenerationSpec
 import entkt.codegen.metadata.HelperEligibleM2M
 import entkt.codegen.metadata.resolvedTypeName
@@ -66,17 +66,17 @@ internal class UpdateGenerator(
         val entityName = entitySpec.entityName
         val draftClass = classNames.updateDraft(entityName)
         val className = draftClass.simpleName
-        // Backing FK columns are emitted via `edgeFks` so they pick up
+        // Backing FK columns are emitted via `edgeForeignKeys` so they pick up
         // relationship-FK semantics (non-null type, throw-on-untouched,
         // setter null-reject). Don't double-emit them as scalar fields.
         val allFields = entitySpec.scalarFields
         val mutableFields = allFields.filter { !it.immutable }
         // Immutable FKs are create-only — the update draft, the
         // hook-facing view, and the patch must not expose a write path
-        // for them. `allEdgeFks` is used only for candidate construction
+        // for them. `allEdgeForeignKeys` is used only for candidate construction
         // (which carries the unchanged value from the loaded entity).
-        val allEdgeFks = entitySpec.edgeFks
-        val edgeFks = allEdgeFks.filter { !it.immutable }
+        val allEdgeForeignKeys = entitySpec.edgeForeignKeys
+        val edgeForeignKeys = allEdgeForeignKeys.filter { !it.immutable }
 
         val entityClass = classNames.entity(entityName)
         val adapterClass = classNames.updateAdapter(entityName)
@@ -93,8 +93,8 @@ internal class UpdateGenerator(
             packageName = packageName,
             entityName = entityName,
             allFields = allFields,
-            edgeFks = edgeFks,
-            allEdgeFks = allEdgeFks,
+            edgeForeignKeys = edgeForeignKeys,
+            allEdgeForeignKeys = allEdgeForeignKeys,
             helperEligibleEdges = helperEligibleEdges,
         ).build()
 
@@ -120,19 +120,19 @@ internal class UpdateGenerator(
             }
             addProperties(mutableFields.map { buildProperty(it) })
             run {
-                for (fk in edgeFks) {
-                    if (fk.required) {
-                        addProperty(buildRequiredFkStagingProperty(fk))
+                for (foreignKey in edgeForeignKeys) {
+                    if (foreignKey.required) {
+                        addProperty(buildRequiredForeignKeyStagingProperty(foreignKey))
                     }
                 }
             }
-            addProperties(edgeFks.map { buildEdgeFkProperty(it) })
+            addProperties(edgeForeignKeys.map { buildEdgeForeignKeyProperty(it) })
             run {
                 for (edge in helperEligibleEdges) {
                     addProperty(buildEdgeMutatorProperty(edge, draftClass))
                 }
             }
-            addFunction(buildBeforeSaveStateFunction(entityName, mutableFields, edgeFks))
+            addFunction(buildBeforeSaveStateFunction(entityName, mutableFields, edgeForeignKeys))
             addFunction(buildBuildPendingEdgeOpsFunction(entityName, helperEligibleEdges))
             addFunction(buildHasFieldAssignmentsFunction())
             run {
@@ -187,7 +187,7 @@ internal class UpdateGenerator(
                 parameter("draft", draftClass)
                 statement("return draft._buildBeforeSaveState()")
             }
-            addFunction(buildToBeforeUpdateStateFunction(entityName, mutableFields, edgeFks))
+            addFunction(buildToBeforeUpdateStateFunction(entityName, mutableFields, edgeForeignKeys))
             addFunction(buildBuildEdgeChangesFunction(entityName, helperEligibleEdges))
             saveFunctions.forEach(::addFunction)
         }
@@ -202,7 +202,7 @@ internal class UpdateGenerator(
     private fun buildToBeforeUpdateStateFunction(
         entityName: String,
         mutableFields: List<Field>,
-        edgeFks: List<EdgeFk>,
+        edgeForeignKeys: List<EdgeForeignKey>,
     ): FunSpec {
         val beforeUpdateStateClass = classNames.beforeUpdateState(entityName)
         return function("toBeforeUpdateState", beforeUpdateStateClass) {
@@ -221,8 +221,8 @@ internal class UpdateGenerator(
                 mutableFields.forEach { field ->
                     add("%L = beforeSaveState.%L,\n", field.apiName, field.apiName)
                 }
-                edgeFks.forEach { fk ->
-                    add("%L = beforeSaveState.%L,\n", fk.propertyName, fk.propertyName)
+                edgeForeignKeys.forEach { foreignKey ->
+                    add("%L = beforeSaveState.%L,\n", foreignKey.propertyName, foreignKey.propertyName)
                 }
                 unindent()
                 add(")\n")
@@ -264,28 +264,28 @@ internal class UpdateGenerator(
         }
     }
 
-    private fun buildEdgeFkProperty(fk: EdgeFk): PropertySpec {
-        if (fk.required) {
+    private fun buildEdgeForeignKeyProperty(foreignKey: EdgeForeignKey): PropertySpec {
+        if (foreignKey.required) {
             // Required FKs:
             //   - public property is non-null typed (by contract "Public Types")
             //   - private nullable staging field holds the value until assigned
             //   - getter throws on untouched read (by contract)
             //   - setter rejects null at entry so Java/platform callers
             //     can't put the builder into a dirty+null state
-            val nonNullType = fk.idType.toTypeName().copy(nullable = false)
-            val stagingName = stagingFieldName(fk.propertyName)
-            return property(fk.propertyName, nonNullType) {
+            val nonNullType = foreignKey.idType.toTypeName().copy(nullable = false)
+            val stagingName = stagingFieldName(foreignKey.propertyName)
+            return property(foreignKey.propertyName, nonNullType) {
                 mutable(true)
                 getter {
                     statement(
                             "if (%S !in dirtyFields) throw IllegalStateException(%S)",
-                            fk.propertyName,
-                            "${fk.propertyName} is not set in this update",
+                            foreignKey.propertyName,
+                            "${foreignKey.propertyName} is not set in this update",
                         )
                     statement(
                             "return %L ?: throw IllegalStateException(%S)",
                             stagingName,
-                            "${fk.propertyName} is required",
+                            "${foreignKey.propertyName} is required",
                         )
                 }
                 setter {
@@ -295,38 +295,38 @@ internal class UpdateGenerator(
                     })
                     statement(
                             "requireNotNull(value) { %S }",
-                            "${fk.propertyName} is required",
+                            "${foreignKey.propertyName} is required",
                         )
                     statement("%L = value", stagingName)
-                    statement("dirtyFields.add(%S)", fk.propertyName)
+                    statement("dirtyFields.add(%S)", foreignKey.propertyName)
                 }
-                fk.comment?.let { addKdoc("%L", it) }
+                foreignKey.comment?.let { addKdoc("%L", it) }
             }
         }
-        val typeName = fk.idType.toTypeName().copy(nullable = true)
-        return property(fk.propertyName, typeName) {
+        val typeName = foreignKey.idType.toTypeName().copy(nullable = true)
+        return property(foreignKey.propertyName, typeName) {
             mutable(true)
             initializer("null")
             getter {
                 statement(
                         "if (%S !in dirtyFields) throw IllegalStateException(%S)",
-                        fk.propertyName,
-                        "${fk.propertyName} is not set in this update",
+                        foreignKey.propertyName,
+                        "${foreignKey.propertyName} is not set in this update",
                     )
                 statement("return field")
             }
             setter {
                 parameter("value", typeName)
                 statement("field = value")
-                statement("dirtyFields.add(%S)", fk.propertyName)
+                statement("dirtyFields.add(%S)", foreignKey.propertyName)
             }
-            fk.comment?.let { addKdoc("%L", it) }
+            foreignKey.comment?.let { addKdoc("%L", it) }
         }
     }
 
-    private fun buildRequiredFkStagingProperty(fk: EdgeFk): PropertySpec {
-        val nullableType = fk.idType.toTypeName().copy(nullable = true)
-        return property(stagingFieldName(fk.propertyName), nullableType) {
+    private fun buildRequiredForeignKeyStagingProperty(foreignKey: EdgeForeignKey): PropertySpec {
+        val nullableType = foreignKey.idType.toTypeName().copy(nullable = true)
+        return property(stagingFieldName(foreignKey.propertyName), nullableType) {
             addModifiers(KModifier.PRIVATE)
             mutable(true)
             initializer("null")
@@ -337,7 +337,7 @@ internal class UpdateGenerator(
     private fun buildBeforeSaveStateFunction(
         entityName: String,
         mutableFields: List<Field>,
-        edgeFks: List<EdgeFk>,
+        edgeForeignKeys: List<EdgeForeignKey>,
     ): FunSpec {
         val stateClass = classNames.beforeSaveState(entityName)
         return function("_buildBeforeSaveState", stateClass) {
@@ -355,13 +355,13 @@ internal class UpdateGenerator(
                         FIELD_PATCH,
                     )
                 }
-                edgeFks.forEach { fk ->
+                edgeForeignKeys.forEach { foreignKey ->
                     add(
                         "%L = if (%S in dirtyFields) %T.Set(this.%L) else %T.Unset,\n",
-                        fk.propertyName,
-                        fk.propertyName,
+                        foreignKey.propertyName,
+                        foreignKey.propertyName,
                         FIELD_PATCH,
-                        fk.propertyName,
+                        foreignKey.propertyName,
                         FIELD_PATCH,
                     )
                 }

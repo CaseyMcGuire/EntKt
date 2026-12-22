@@ -39,7 +39,7 @@ internal class MutationGenerator(
     fun generateFileSpecs(entitySpec: EntityGenerationSpec): List<FileSpec> {
         val entityName = entitySpec.entityName
         val fields = entitySpec.scalarFields
-        val edgeFks = entitySpec.edgeFks
+        val edgeForeignKeys = entitySpec.edgeForeignKeys
         val mutableAssignments = buildList {
             fields.filterNot { it.immutable }.forEach { field ->
                 add(
@@ -50,12 +50,12 @@ internal class MutationGenerator(
                     ),
                 )
             }
-            edgeFks.filterNot { it.immutable }.forEach { fk ->
+            edgeForeignKeys.filterNot { it.immutable }.forEach { foreignKey ->
                 add(
                     Assignment(
-                        name = fk.propertyName,
-                        valueType = fk.idType.toTypeName().copy(nullable = !fk.required),
-                        comment = fk.comment,
+                        name = foreignKey.propertyName,
+                        valueType = foreignKey.idType.toTypeName().copy(nullable = !foreignKey.required),
+                        comment = foreignKey.comment,
                     ),
                 )
             }
@@ -70,12 +70,12 @@ internal class MutationGenerator(
                     ),
                 )
             }
-            edgeFks.forEach { fk ->
+            edgeForeignKeys.forEach { foreignKey ->
                 add(
                     Assignment(
-                        name = fk.propertyName,
-                        valueType = fk.idType.toTypeName().copy(nullable = !fk.required),
-                        comment = fk.comment,
+                        name = foreignKey.propertyName,
+                        valueType = foreignKey.idType.toTypeName().copy(nullable = !foreignKey.required),
+                        comment = foreignKey.comment,
                     ),
                 )
             }

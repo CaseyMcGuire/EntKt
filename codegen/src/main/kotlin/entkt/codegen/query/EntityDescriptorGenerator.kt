@@ -232,7 +232,7 @@ internal class EntityDescriptorGenerator(
         val targetClass = classNames.entity(edge.targetName)
         return when (edge.edge.kind) {
             is EdgeKind.BelongsTo -> {
-                val foreignKey = entitySpec.edgeFks.singleOrNull { it.columnName == join.sourceColumn }
+                val foreignKey = entitySpec.edgeForeignKeys.singleOrNull { it.columnName == join.sourceColumn }
                     ?: error(
                         "Edge '${edge.apiName}' references source column '${join.sourceColumn}', " +
                             "which has no generated FK property on '${entitySpec.entityName}'.",
@@ -250,7 +250,7 @@ internal class EntityDescriptorGenerator(
             }
 
             is EdgeKind.HasOne, is EdgeKind.HasMany -> {
-                val foreignKey = edge.targetEdgeFks.singleOrNull { it.columnName == join.targetColumn }
+                val foreignKey = edge.targetEdgeForeignKeys.singleOrNull { it.columnName == join.targetColumn }
                     ?: error(
                         "Edge '${edge.apiName}' references target column '${join.targetColumn}', " +
                             "which has no generated FK property on '${edge.targetName}'.",

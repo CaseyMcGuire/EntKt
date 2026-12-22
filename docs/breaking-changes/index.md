@@ -29,6 +29,15 @@ above it.
 
 ## Unreleased
 
+- **Rename `EdgeFk` to `EdgeForeignKey` and `computeEdgeFks` to `buildEdgeForeignKeys`** (`codegen`)
+  The class that describes the foreign key of a `belongsTo` edge is
+  `EdgeForeignKey`, and the function that builds one for each of a schema's
+  `belongsTo` edges is `buildEdgeForeignKeys(schema)`. Both stay in
+  `entkt.codegen.metadata`. The class's properties and the values the
+  function returns are unchanged.
+  _Migration:_ replace `EdgeFk` with `EdgeForeignKey` and `computeEdgeFks`
+  with `buildEdgeForeignKeys`, including in imports.
+
 - **Make `findConstraintNameClashes` a member of `EntitySchema`** (`runtime`)
   `findConstraintNameClashes(normalizeIdentifier)` is a member of
   `EntitySchema` where it was an extension, so it is no longer imported.

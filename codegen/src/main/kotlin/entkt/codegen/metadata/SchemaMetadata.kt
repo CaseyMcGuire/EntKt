@@ -87,7 +87,7 @@ internal fun columnMetadataFor(schema: EntSchema): List<ColumnDescriptor> {
     // with edge metadata layered on via `explicitFieldEdges`. Drop
     // field-backed entries from the FK list here so the same column
     // isn't emitted twice.
-    val edgeFks = computeEdgeFks(schema).filterNot { it.isFieldBacked }
+    val edgeForeignKeys = buildEdgeForeignKeys(schema).filterNot { it.isFieldBacked }
 
     // Edges with .field(handle) re-use a declared field as their FK
     // column. Build a lookup so the declared field picks up the FK
@@ -138,18 +138,18 @@ internal fun columnMetadataFor(schema: EntSchema): List<ColumnDescriptor> {
                 ),
             )
         }
-        for (fk in edgeFks) {
+        for (foreignKey in edgeForeignKeys) {
             add(
                 ColumnDescriptor(
-                    name = fk.columnName,
-                    type = fk.idType,
-                    nullable = !fk.required,
-                    unique = fk.unique,
-                    references = fk.targetTable to "id",
-                    onDelete = fk.onDelete,
-                    onUpdate = fk.onUpdate,
-                    constraintName = fk.constraintName,
-                    default = fk.default,
+                    name = foreignKey.columnName,
+                    type = foreignKey.idType,
+                    nullable = !foreignKey.required,
+                    unique = foreignKey.unique,
+                    references = foreignKey.targetTable to "id",
+                    onDelete = foreignKey.onDelete,
+                    onUpdate = foreignKey.onUpdate,
+                    constraintName = foreignKey.constraintName,
+                    default = foreignKey.default,
                 ),
             )
         }

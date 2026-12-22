@@ -186,7 +186,7 @@ internal class RepoGenerator(
         val requiredFields = entitySpec.scalarFields
             .filter { !it.nullable && it.default == null }
             .map { parameter(it.apiName, it.resolvedTypeName()) } +
-            entitySpec.edgeFks
+            entitySpec.edgeForeignKeys
                 .filter { it.required && it.default == null }
                 .map { parameter(it.propertyName, it.idType.toTypeName()) }
 

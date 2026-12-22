@@ -9,7 +9,7 @@ import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
 import com.squareup.kotlinpoet.TypeName
 import com.squareup.kotlinpoet.TypeSpec
 import com.squareup.kotlinpoet.UNIT
-import entkt.codegen.metadata.EdgeFk
+import entkt.codegen.metadata.EdgeForeignKey
 import entkt.codegen.metadata.EntityGenerationSpec
 import entkt.codegen.kotlinpoet.classType
 import entkt.codegen.kotlinpoet.function
@@ -70,11 +70,11 @@ internal class PrivacyGenerator(
         val pendingEdgeOpsClass = classNames.pendingEdgeOps(entityName)
         val edgeChangesViewClass = classNames.edgeChangesView(entityName)
 
-        // Backing FK columns flow through `edgeFks` for write candidates
+        // Backing FK columns flow through `edgeForeignKeys` for write candidates
         // and update patches so their type/nullability come from the
         // relationship, not the scalar field declaration.
         val fields = entitySpec.scalarFields
-        val edgeFks = entitySpec.edgeFks
+        val edgeForeignKeys = entitySpec.edgeForeignKeys
 
         // Helper-eligible link-table M2M edges. Each
         // contributes a typed `PendingEdgeOps<ID>` field on the per-entity
@@ -92,11 +92,11 @@ internal class PrivacyGenerator(
             addAnnotation(entktInternalFileOptIn())
 
             addType(
-                buildWriteCandidate(candidateClass, entityClass, fields, edgeFks)
+                buildWriteCandidate(candidateClass, entityClass, fields, edgeForeignKeys)
                     .redactSensitiveFieldsInToString(schema),
             )
             addType(
-                buildUpdatePatch(patchClass, fields, edgeFks)
+                buildUpdatePatch(patchClass, fields, edgeForeignKeys)
                     .redactSensitiveFieldsInToString(schema),
             )
 
@@ -160,14 +160,14 @@ internal class PrivacyGenerator(
         candidateClass: ClassName,
         entityClass: ClassName,
         fields: List<Field>,
-        edgeFks: List<EdgeFk>,
+        edgeForeignKeys: List<EdgeForeignKey>,
     ): TypeSpec {
         val members = buildList {
             fields.forEach { field ->
                 add(field.apiName to field.resolvedTypeName().copy(nullable = field.nullable))
             }
-            edgeFks.forEach { fk ->
-                add(fk.propertyName to fk.idType.toTypeName().copy(nullable = !fk.required))
+            edgeForeignKeys.forEach { foreignKey ->
+                add(foreignKey.propertyName to foreignKey.idType.toTypeName().copy(nullable = !foreignKey.required))
             }
         }
         return immutableValueType(candidateClass, members).toBuilder()
@@ -186,7 +186,7 @@ internal class PrivacyGenerator(
     private fun buildUpdatePatch(
         patchClass: ClassName,
         fields: List<Field>,
-        edgeFks: List<EdgeFk>,
+        edgeForeignKeys: List<EdgeForeignKey>,
     ): TypeSpec {
         val members = buildList {
             for (field in fields) {
@@ -196,14 +196,14 @@ internal class PrivacyGenerator(
             val patchType = FIELD_PATCH.parameterizedBy(valueType)
                 add(propName to patchType)
             }
-            for (fk in edgeFks) {
+            for (foreignKey in edgeForeignKeys) {
             // Immutable FKs can't be patched on update — they're
             // create-only — so omit them from the patch type to mirror
             // the immutable-scalar skip above.
-            if (fk.immutable) continue
-            val valueType = fk.idType.toTypeName().copy(nullable = !fk.required)
+            if (foreignKey.immutable) continue
+            val valueType = foreignKey.idType.toTypeName().copy(nullable = !foreignKey.required)
             val patchType = FIELD_PATCH.parameterizedBy(valueType)
-                add(fk.propertyName to patchType)
+                add(foreignKey.propertyName to patchType)
             }
         }
         if (members.isEmpty()) return classType(patchClass) {}

@@ -4,8 +4,8 @@ package entkt.codegen
 
 import com.tschuchort.compiletesting.KotlinCompilation
 import com.tschuchort.compiletesting.SourceFile
+import entkt.codegen.metadata.buildEdgeForeignKeys
 import entkt.codegen.metadata.columnMetadataFor
-import entkt.codegen.metadata.computeEdgeFks
 import entkt.codegen.metadata.resolveEdgeJoin
 import entkt.codegen.metadata.resolveM2MEdgeJoin
 import entkt.schema.EntId
@@ -62,7 +62,7 @@ class BelongsToColumnTest {
             "problemLanguageId" to "problem_language_id", "rawId" to "plain",
             "unusualId" to "legacy_id_id", "writer" to "writer_key",
         )
-        assertEquals(expected, computeEdgeFks(record).associate { it.propertyName to it.columnName })
+        assertEquals(expected, buildEdgeForeignKeys(record).associate { it.propertyName to it.columnName })
         assertEquals(setOf("id") + expected.values, columnMetadataFor(record).map { it.name }.toSet())
         assertEquals(listOf("owner_ref", "problem_language_id"), record.indexes().single().fields)
 

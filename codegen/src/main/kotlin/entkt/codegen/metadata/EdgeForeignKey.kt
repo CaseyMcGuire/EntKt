@@ -16,7 +16,7 @@ import entkt.schema.OnUpdate
  * it is the backing field's Kotlin declaration name; the two declarations
  * must agree on the storage column.
  */
-data class EdgeFk(
+data class EdgeForeignKey(
     /** Relationship declaration name — the driver's edge-lookup key. */
     val edgeName: String,
     /**
@@ -78,13 +78,13 @@ data class EdgeFk(
 internal fun stagingFieldName(propertyName: String): String = "_${propertyName}Staging"
 
 /**
- * Compute the FK surfaces for a schema's `belongsTo` edges — implicit
+ * Build the FK surfaces for a schema's `belongsTo` edges — implicit
  * and field-backed alike. Other edge kinds keep their FK on the
  * opposite side or in a junction table.
  */
-fun computeEdgeFks(schema: EntSchema): List<EdgeFk> {
+fun buildEdgeForeignKeys(schema: EntSchema): List<EdgeForeignKey> {
     // Look up backing fields by name so field-backed FKs can carry the
-    // backing field's `.default(...)` value into the EdgeFk metadata.
+    // backing field's `.default(...)` value into the EdgeForeignKey metadata.
     // Implicit edges have no DSL surface for defaults.
     val fieldsByName: Map<String, Field> by lazy { schema.fields().associateBy { it.name } }
     return schema.edges()
@@ -95,7 +95,7 @@ fun computeEdgeFks(schema: EntSchema): List<EdgeFk> {
             val backingColumn = belongsTo.field
             if (backingColumn != null) {
                 val backingField = fieldsByName.getValue(backingColumn)
-                EdgeFk(
+                EdgeForeignKey(
                     edgeName = edge.name,
                     edgeApiName = edge.apiName,
                     // A field-backed FK takes its API name from the backing field's declaration.
@@ -116,7 +116,7 @@ fun computeEdgeFks(schema: EntSchema): List<EdgeFk> {
                     comment = backingField.comment ?: edge.comment,
                 )
             } else {
-                EdgeFk(
+                EdgeForeignKey(
                     edgeName = edge.name,
                     edgeApiName = edge.apiName,
                     propertyName = "${edge.apiName}Id",
@@ -139,7 +139,7 @@ fun computeEdgeFks(schema: EntSchema): List<EdgeFk> {
 /**
  * Scalar fields excluding any column that backs a
  * `belongsTo(...).field(handle)` edge. The backing column is emitted
- * via [computeEdgeFks] instead so it picks up relationship-FK
+ * via [buildEdgeForeignKeys] instead so it picks up relationship-FK
  * semantics (non-null type on required FKs, throw-on-unassigned getter,
  * setter null-reject, dirty tracking, patch lowering).
  */

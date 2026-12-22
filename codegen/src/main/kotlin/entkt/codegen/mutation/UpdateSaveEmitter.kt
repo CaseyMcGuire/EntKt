@@ -15,7 +15,7 @@ import entkt.codegen.kotlinpoet.codeBlock
 import entkt.codegen.kotlinpoet.function
 import entkt.codegen.kotlinpoet.parameter
 import entkt.codegen.kotlinpoet.statement
-import entkt.codegen.metadata.EdgeFk
+import entkt.codegen.metadata.EdgeForeignKey
 import entkt.codegen.metadata.HelperEligibleM2M
 import entkt.codegen.metadata.VIEWER_CONTEXT
 import entkt.schema.Field
@@ -27,8 +27,8 @@ internal class UpdateSaveEmitter(
     private val packageName: String,
     private val entityName: String,
     private val allFields: List<Field>,
-    private val edgeFks: List<EdgeFk>,
-    private val allEdgeFks: List<EdgeFk>,
+    private val edgeForeignKeys: List<EdgeForeignKey>,
+    private val allEdgeForeignKeys: List<EdgeForeignKey>,
     private val helperEligibleEdges: List<HelperEligibleM2M>,
 ) {
     companion object {
@@ -113,8 +113,8 @@ internal class UpdateSaveEmitter(
             mutableFields.forEach { field ->
                 add("%L = state.%L,\n", field.apiName, field.apiName)
             }
-            edgeFks.forEach { fk ->
-                add("%L = state.%L,\n", fk.propertyName, fk.propertyName)
+            edgeForeignKeys.forEach { foreignKey ->
+                add("%L = state.%L,\n", foreignKey.propertyName, foreignKey.propertyName)
             }
             unindent()
             add(")\n")
@@ -168,7 +168,7 @@ internal class UpdateSaveEmitter(
         val hasAssignments = codeBlock {
             val properties = buildList {
                 mutableFields.forEach { add(it.apiName) }
-                edgeFks.forEach { add(it.propertyName) }
+                edgeForeignKeys.forEach { add(it.propertyName) }
             }
             if (properties.isEmpty()) {
                 add("false")
@@ -273,12 +273,12 @@ internal class UpdateSaveEmitter(
                 )
             }
         }
-        for (fk in edgeFks) {
+        for (foreignKey in edgeForeignKeys) {
             builder.add(
                 "(effectivePatch.%L as? %T.Set)?.let { values[%S]·=·it.value }\n",
-                fk.propertyName,
+                foreignKey.propertyName,
                 FIELD_PATCH,
-                fk.columnName,
+                foreignKey.columnName,
             )
         }
 
@@ -393,8 +393,8 @@ internal class UpdateSaveEmitter(
                     )
                 }
             }
-            edgeFks.forEach { fk ->
-                add("  %L = requestedPatch.%L,\n", fk.propertyName, fk.propertyName)
+            edgeForeignKeys.forEach { foreignKey ->
+                add("  %L = requestedPatch.%L,\n", foreignKey.propertyName, foreignKey.propertyName)
             }
             add(")\n")
         }
@@ -417,16 +417,16 @@ internal class UpdateSaveEmitter(
                     )
                 }
             }
-            for (fk in allEdgeFks) {
-                if (fk.immutable) {
-                    add("  %L = before.%L,\n", fk.propertyName, fk.propertyName)
+            for (foreignKey in allEdgeForeignKeys) {
+                if (foreignKey.immutable) {
+                    add("  %L = before.%L,\n", foreignKey.propertyName, foreignKey.propertyName)
                 } else {
                     add(
                         "  %L = effectivePatch.%L.%M(before.%L),\n",
-                        fk.propertyName,
-                        fk.propertyName,
+                        foreignKey.propertyName,
+                        foreignKey.propertyName,
                         FIELD_PATCH_OR_ELSE,
-                        fk.propertyName,
+                        foreignKey.propertyName,
                     )
                 }
             }

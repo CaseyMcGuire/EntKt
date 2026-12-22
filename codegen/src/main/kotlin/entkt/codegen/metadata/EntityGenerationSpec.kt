@@ -19,7 +19,7 @@ internal class EntityGenerationSpec private constructor(
     /** The fields that are not the backing column of a `belongsTo` edge. */
     val scalarFields: List<Field>,
     /** One foreign key for each `belongsTo` edge. */
-    val edgeFks: List<EdgeFk>,
+    val edgeForeignKeys: List<EdgeForeignKey>,
     /** Every column of the entity's table: `id`, then the declared fields, then the foreign keys the edges add. */
     val columns: List<ColumnDescriptor>,
     /** The name of the runtime `IdStrategy` value for the entity's id. */
@@ -43,7 +43,7 @@ internal class EntityGenerationSpec private constructor(
                 entityName = schema.entityName,
                 clientName = schema.clientName,
                 scalarFields = scalarFields(schema),
-                edgeFks = computeEdgeFks(schema),
+                edgeForeignKeys = buildEdgeForeignKeys(schema),
                 columns = columnMetadataFor(schema),
                 idStrategyName = idStrategyName(schema),
                 edges = schema.edges().map { edge -> EdgeGenerationSpec.from(edge, schema) },

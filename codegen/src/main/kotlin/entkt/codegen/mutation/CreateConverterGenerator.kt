@@ -43,9 +43,9 @@ internal class CreateConverterGenerator(
         val beforeSaveStateClass = classNames.beforeSaveState(entityName)
         val beforeCreateStateClass = classNames.beforeCreateState(entityName)
         val fields = entitySpec.scalarFields
-        val edgeFks = entitySpec.edgeFks
+        val edgeForeignKeys = entitySpec.edgeForeignKeys
         val mutableFields = fields.filterNot { it.immutable }
-        val mutableEdgeFks = edgeFks.filterNot { it.immutable }
+        val mutableEdgeForeignKeys = edgeForeignKeys.filterNot { it.immutable }
         val converterType = CREATE_MUTATION_HOOK_STATE_CONVERTER.parameterizedBy(
             viewer,
             createDraftClass,
@@ -92,14 +92,14 @@ internal class CreateConverterGenerator(
                             FIELD_PATCH,
                         )
                     }
-                    mutableEdgeFks.forEach { fk ->
+                    mutableEdgeForeignKeys.forEach { foreignKey ->
                         add(
                             "%L = if (draft.isSet(%T.%L)) %T.Set(draft.%L) else %T.Unset,\n",
-                            fk.propertyName,
+                            foreignKey.propertyName,
                             entityClass,
-                            fk.propertyName,
+                            foreignKey.propertyName,
                             FIELD_PATCH,
-                            fk.propertyName,
+                            foreignKey.propertyName,
                             FIELD_PATCH,
                         )
                     }
@@ -132,19 +132,19 @@ internal class CreateConverterGenerator(
                             add("%L = beforeSaveState.%L,\n", field.apiName, field.apiName)
                         }
                     }
-                    edgeFks.forEach { fk ->
-                        if (fk.immutable) {
+                    edgeForeignKeys.forEach { foreignKey ->
+                        if (foreignKey.immutable) {
                             add(
                                 "%L = if (draft.isSet(%T.%L)) %T.Set(draft.%L) else %T.Unset,\n",
-                                fk.propertyName,
+                                foreignKey.propertyName,
                                 entityClass,
-                                fk.propertyName,
+                                foreignKey.propertyName,
                                 FIELD_PATCH,
-                                fk.propertyName,
+                                foreignKey.propertyName,
                                 FIELD_PATCH,
                             )
                         } else {
-                            add("%L = beforeSaveState.%L,\n", fk.propertyName, fk.propertyName)
+                            add("%L = beforeSaveState.%L,\n", foreignKey.propertyName, foreignKey.propertyName)
                         }
                     }
                     unindent()
