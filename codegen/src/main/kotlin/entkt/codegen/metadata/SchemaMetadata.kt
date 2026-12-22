@@ -4,7 +4,6 @@ import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.ParameterizedTypeName
 import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
 import entkt.runtime.driver.RequiredOneConstraint
-import entkt.schema.Edge
 import entkt.schema.EdgeKind
 import entkt.schema.EntSchema
 import entkt.schema.FieldType
@@ -41,26 +40,3 @@ internal fun requiredOneConstraintsFor(schema: EntSchema): List<RequiredOneConst
         val join = EdgeJoin.Direct.from(edge, schema) ?: return@mapNotNull null
         RequiredOneConstraint(edge.name, edge.target.tableName, join.targetColumn)
     }
-
-/**
- * Resolve a many-to-many edge's join through its junction table. The junction declares a
- * `belongsTo` edge to each side, and `through.sourceEdge` / `through.targetEdge` name them.
- */
-internal fun resolveM2MEdgeJoin(edge: Edge): EdgeJoin.Junction? {
-    val m2m = edge.kind as? EdgeKind.ManyToMany ?: return null
-    val through = m2m.through
-    val junctionEdges = through.junction.edges()
-
-    val sourceEdge = junctionEdges.first { junctionEdge -> junctionEdge.name == through.sourceEdge }
-    val targetEdge = junctionEdges.first { junctionEdge -> junctionEdge.name == through.targetEdge }
-    val sourceBelongsTo = sourceEdge.kind as EdgeKind.BelongsTo
-    val targetBelongsTo = targetEdge.kind as EdgeKind.BelongsTo
-
-    return EdgeJoin.Junction(
-        sourceColumn = "id",
-        targetColumn = "id",
-        junctionTable = through.junction.tableName,
-        junctionSourceColumn = sourceBelongsTo.column,
-        junctionTargetColumn = targetBelongsTo.column,
-    )
-}

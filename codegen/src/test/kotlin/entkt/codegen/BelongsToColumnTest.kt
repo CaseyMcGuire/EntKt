@@ -7,7 +7,6 @@ import com.tschuchort.compiletesting.SourceFile
 import entkt.codegen.metadata.ColumnDescriptor
 import entkt.codegen.metadata.EdgeForeignKey
 import entkt.codegen.metadata.EdgeJoin
-import entkt.codegen.metadata.resolveM2MEdgeJoin
 import entkt.schema.EntId
 import entkt.schema.EntSchema
 import entkt.schema.OnDelete
@@ -73,7 +72,7 @@ class BelongsToColumnTest {
         val uniqueInverseEdge = owner.edges().single { it.declarationName == "featuredRecord" }
         assertEquals("featured_key", EdgeJoin.Direct.from(uniqueInverseEdge, owner)!!.targetColumn)
 
-        val m2m = resolveM2MEdgeJoin(record.edges().single { it.declarationName == "tags" })!!
+        val m2m = EdgeJoin.Junction.from(record.edges().single { it.declarationName == "tags" })!!
         assertEquals("record_ref", m2m.junctionSourceColumn)
         assertEquals("tag_key", m2m.junctionTargetColumn)
 

@@ -22,7 +22,7 @@ import entkt.schema.ManyToManyThrough
  * etc.), so every `throughLink(...)` edge of a valid schema is writable.
  * [allOf] filters M2M edges to the
  * `ManyToManyThrough.LinkTable` variant and resolves the FK column names
- * through [resolveM2MEdgeJoin]. With symmetric link tables both pair-swapped
+ * through [EdgeJoin.Junction.from]. With symmetric link tables both pair-swapped
  * endpoints are writable, so a junction can surface here from both sides.
  *
  * The mutator is named after the source edge, not its target type, so
@@ -63,7 +63,7 @@ internal data class LinkTableEdge(
             return schema.edges().mapNotNull { edge ->
                 val m2m = edge.kind as? EdgeKind.ManyToMany ?: return@mapNotNull null
                 val through = m2m.through as? ManyToManyThrough.LinkTable ?: return@mapNotNull null
-                val join = resolveM2MEdgeJoin(edge) ?: return@mapNotNull null
+                val join = EdgeJoin.Junction.from(edge) ?: return@mapNotNull null
                 val targetId = edge.target.id
                 val junction = through.junction
                 LinkTableEdge(
