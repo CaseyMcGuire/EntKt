@@ -16,9 +16,9 @@ import entkt.schema.EntSchema
  *   exposed.
  */
 internal class IndexPrefixNode(
-    val prefix: List<ResolvedIndexColumn>,
+    val prefix: List<IndexColumnGenerationSpec>,
     val children: List<IndexChild>,
-    val rangeColumns: List<ResolvedIndexColumn>,
+    val rangeColumns: List<IndexColumnGenerationSpec>,
     val isUniqueTerminal: Boolean,
 ) {
     /** This node and every node below it, each parent before its children. */
@@ -44,15 +44,18 @@ internal fun indexHelperTree(schema: EntSchema): IndexPrefixNode? {
     return buildIndexNode(emptyList(), indexes)
 }
 
-internal fun indexStageSimpleName(prefix: List<ResolvedIndexColumn>): String =
+internal fun indexStageSimpleName(prefix: List<IndexColumnGenerationSpec>): String =
     prefix.joinToString("") { it.propertyName.replaceFirstChar { c -> c.uppercase() } }
 
-internal fun indexRangeStageSimpleName(prefix: List<ResolvedIndexColumn>, col: ResolvedIndexColumn): String =
+internal fun indexRangeStageSimpleName(
+    prefix: List<IndexColumnGenerationSpec>,
+    col: IndexColumnGenerationSpec,
+): String =
     indexStageSimpleName(prefix + col) + "Range"
 
 private fun buildIndexNode(
-    prefix: List<ResolvedIndexColumn>,
-    indexes: List<ResolvedIndex>,
+    prefix: List<IndexColumnGenerationSpec>,
+    indexes: List<IndexGenerationSpec>,
 ): IndexPrefixNode {
     val depth = prefix.size
 
@@ -64,8 +67,8 @@ private fun buildIndexNode(
 
     // Group the next valid column (at this depth) across every index that
     // shares this prefix.
-    val nextOrder = LinkedHashMap<String, ResolvedIndexColumn>()
-    val nextIndexes = LinkedHashMap<String, MutableList<ResolvedIndex>>()
+    val nextOrder = LinkedHashMap<String, IndexColumnGenerationSpec>()
+    val nextIndexes = LinkedHashMap<String, MutableList<IndexGenerationSpec>>()
     for (idx in indexes) {
         if (idx.columns.size <= depth) continue
         val col = idx.columns[depth]

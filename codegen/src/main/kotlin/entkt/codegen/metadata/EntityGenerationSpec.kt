@@ -33,7 +33,7 @@ internal class EntityGenerationSpec private constructor(
     /** The many-to-many edges declared with `throughLink`, which get a mutator on the update draft. */
     val linkTableEdges: List<LinkTableEdge>,
     /** The indexes that get helpers on the generated `Indexes` class. */
-    val indexesWithHelpers: List<ResolvedIndex>,
+    val indexesWithHelpers: List<IndexGenerationSpec>,
     /** Those helpers as a tree of stages, one level for each indexed column. Null when no index gets helpers. */
     val indexHelperTree: IndexPrefixNode?,
 ) {

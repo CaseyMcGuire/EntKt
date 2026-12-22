@@ -26,9 +26,9 @@ import entkt.codegen.kotlinpoet.property
 import entkt.codegen.kotlinpoet.statement
 import entkt.codegen.metadata.EntityGenerationSpec
 import entkt.codegen.metadata.IndexChild
+import entkt.codegen.metadata.IndexColumnGenerationSpec
+import entkt.codegen.metadata.IndexGenerationSpec
 import entkt.codegen.metadata.IndexPrefixNode
-import entkt.codegen.metadata.ResolvedIndex
-import entkt.codegen.metadata.ResolvedIndexColumn
 import entkt.codegen.metadata.indexHelperValueParamName
 import entkt.codegen.metadata.indexRangeStageSimpleName
 import entkt.codegen.metadata.indexStageSimpleName
@@ -132,16 +132,19 @@ internal class IndexHelperGenerator(
         private val predicatesType = LIST.parameterizedBy(PREDICATE.parameterizedBy(entityClass))
         private val nullableEntity = entityClass.copy(nullable = true)
 
-        private fun stageName(prefix: List<ResolvedIndexColumn>): String =
+        private fun stageName(prefix: List<IndexColumnGenerationSpec>): String =
             indexStageSimpleName(prefix)
 
-        private fun rangeStageName(prefix: List<ResolvedIndexColumn>, col: ResolvedIndexColumn): String =
+        private fun rangeStageName(prefix: List<IndexColumnGenerationSpec>, col: IndexColumnGenerationSpec): String =
             indexRangeStageSimpleName(prefix, col)
 
-        private fun stageClass(prefix: List<ResolvedIndexColumn>): ClassName =
+        private fun stageClass(prefix: List<IndexColumnGenerationSpec>): ClassName =
             indexesClass.nestedClass(stageName(prefix))
 
-        private fun rangeStageClass(prefix: List<ResolvedIndexColumn>, col: ResolvedIndexColumn): ClassName =
+        private fun rangeStageClass(
+            prefix: List<IndexColumnGenerationSpec>,
+            col: IndexColumnGenerationSpec,
+        ): ClassName =
             indexesClass.nestedClass(rangeStageName(prefix, col))
 
         private fun buildSeedStatement(): CodeBlock {
@@ -162,7 +165,7 @@ internal class IndexHelperGenerator(
         }
 
         /** Full-key shortcuts reuse the existing equality chain and its terminal surface. */
-        fun namedAccessor(index: ResolvedIndex): FunSpec =
+        fun namedAccessor(index: IndexGenerationSpec): FunSpec =
             function(requireNotNull(index.declarationName), returnType = stageClass(index.columns)) {
                 val chain = CodeBlock.builder().add("this")
                 for (col in index.columns) {
@@ -188,7 +191,7 @@ internal class IndexHelperGenerator(
             }
         }
 
-        private fun rangeMethod(node: IndexPrefixNode, col: ResolvedIndexColumn): FunSpec {
+        private fun rangeMethod(node: IndexPrefixNode, col: IndexColumnGenerationSpec): FunSpec {
             val rangeBuilderType = INDEX_RANGE_BUILDER.parameterizedBy(entityClass, col.paramType)
             val blockLambda = LambdaTypeName.get(receiver = rangeBuilderType, returnType = UNIT)
             val target = rangeStageClass(node.prefix, col)
@@ -276,7 +279,7 @@ internal class IndexHelperGenerator(
         }
 
         /** The nested range-terminal class for a `{ }` block: it only exposes `query()`/`query { }`. */
-        fun buildRangeTerminalType(prefix: List<ResolvedIndexColumn>, col: ResolvedIndexColumn): TypeSpec {
+        fun buildRangeTerminalType(prefix: List<IndexColumnGenerationSpec>, col: IndexColumnGenerationSpec): TypeSpec {
             val name = rangeStageName(prefix, col)
             return stageType(name)
         }

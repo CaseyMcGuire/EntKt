@@ -3,10 +3,13 @@ package entkt.codegen.metadata
 import entkt.schema.EntSchema
 import entkt.schema.Index
 
-/** An index resolved to its eligible columns (declared order) plus its unique flag. */
-internal data class ResolvedIndex(
+/**
+ * What the generators need to generate the helpers of one index: its columns in declared order
+ * and whether it is unique.
+ */
+internal data class IndexGenerationSpec(
     val name: String,
-    val columns: List<ResolvedIndexColumn>,
+    val columns: List<IndexColumnGenerationSpec>,
     val unique: Boolean,
     val declarationName: String? = null,
 )
@@ -17,7 +20,7 @@ internal data class ResolvedIndex(
  */
 internal fun findIndexHelperIneligibilityReason(
     index: Index,
-    columnNameToColumn: Map<String, ResolvedIndexColumn>,
+    columnNameToColumn: Map<String, IndexColumnGenerationSpec>,
 ): String? {
     if (index.where != null) {
         return "partial indexes do not support equality helpers"
@@ -41,12 +44,12 @@ internal fun findIndexHelperIneligibilityReason(
  * explicit non-partial, non-native `index(...)` declarations first, then
  * synthesized single-column unique indexes from unique non-PK columns
  * (mirrors [SchemaInspector] / migration synthesis). An explicit index is
- * dropped whole if any column is not [ResolvedIndexColumn.equalityEligible];
+ * dropped whole if any column is not [IndexColumnGenerationSpec.equalityEligible];
  * duplicate (columns, unique) shapes are de-duplicated.
  */
-internal fun eligibleResolvedIndexes(schema: EntSchema): List<ResolvedIndex> {
+internal fun eligibleResolvedIndexes(schema: EntSchema): List<IndexGenerationSpec> {
     val cols = resolveIndexColumns(schema)
-    val result = mutableListOf<ResolvedIndex>()
+    val result = mutableListOf<IndexGenerationSpec>()
     val seen = mutableSetOf<Pair<List<String>, Boolean>>()
 
     for (idx in schema.indexes()) {
@@ -55,7 +58,7 @@ internal fun eligibleResolvedIndexes(schema: EntSchema): List<ResolvedIndex> {
         }
         val rc = idx.fields.map { cols.getValue(it) }
         val key = rc.map { it.columnName } to idx.unique
-        if (seen.add(key)) result.add(ResolvedIndex(idx.name, rc, idx.unique, idx.declarationName))
+        if (seen.add(key)) result.add(IndexGenerationSpec(idx.name, rc, idx.unique, idx.declarationName))
     }
 
     val table = schema.tableName
@@ -65,7 +68,7 @@ internal fun eligibleResolvedIndexes(schema: EntSchema): List<ResolvedIndex> {
         if (!rc.equalityEligible) continue
         val key = listOf(rc.columnName) to true
         if (seen.add(key)) {
-            result.add(ResolvedIndex("idx_${table}_${col.name}_unique", listOf(rc), true))
+            result.add(IndexGenerationSpec("idx_${table}_${col.name}_unique", listOf(rc), true))
         }
     }
 
@@ -82,7 +85,7 @@ internal fun eligibleResolvedIndexes(schema: EntSchema): List<ResolvedIndex> {
  * indexes.authorId(authorId).createdAt(createdAt).query()
  * ```
  */
-private fun helperPathsForIndex(index: ResolvedIndex): List<String> = buildList {
+private fun helperPathsForIndex(index: IndexGenerationSpec): List<String> = buildList {
     for (k in 1..index.columns.size) {
         val chain = index.columns.take(k)
             .joinToString(".") { "${it.propertyName}(${indexHelperValueParamName(it)})" }

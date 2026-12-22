@@ -8,7 +8,7 @@ import entkt.schema.EntSchema
 import entkt.schema.FieldType
 
 /**
- * One indexed column resolved to everything index-helper codegen needs:
+ * What the generators need to generate index helpers for one column:
  * its physical [columnName], the generated column-ref [propertyName]
  * (which is also the helper method name), the non-null parameter
  * [paramType], whether it admits range blocks ([ordered]), whether it
@@ -20,7 +20,7 @@ import entkt.schema.FieldType
  * `EdgeForeignKey.propertyName` (implicit `${camel(edge)}Id`, field-backed = the
  * captured declaration name). See [resolveIndexColumns].
  */
-internal data class ResolvedIndexColumn(
+internal data class IndexColumnGenerationSpec(
     val columnName: String,
     val propertyName: String,
     val paramType: TypeName,
@@ -43,7 +43,7 @@ private val RESERVED_PARAM_NAMES = setOf("driver", "client", "predicates", "valu
  * case it is suffixed. Shared by the generator and the schema-printer path
  * rendering so they never diverge.
  */
-internal fun indexHelperValueParamName(col: ResolvedIndexColumn): String =
+internal fun indexHelperValueParamName(col: IndexColumnGenerationSpec): String =
     if (col.propertyName in RESERVED_PARAM_NAMES) "${col.propertyName}Value" else col.propertyName
 
 /** A column type is range-eligible when it maps to an ordered query column (gt/gte/lt/lte). */
@@ -68,17 +68,17 @@ private fun isEqualityEligible(type: FieldType, storage: ColumnStorage?): Boolea
 }
 
 /**
- * Resolve every indexable column on [schema] to a [ResolvedIndexColumn],
+ * Resolve every indexable column on [schema] to an [IndexColumnGenerationSpec],
  * keyed by physical column name. Built from `id` + [EntSchema.nonForeignKeyFields] +
  * [EdgeForeignKey.allOf] so the keys and generated property names line up 1:1
  * with the entity companion column refs (and so field-backed FK columns
  * use their declaration name, never the column).
  */
-internal fun resolveIndexColumns(schema: EntSchema): Map<String, ResolvedIndexColumn> {
-    val map = LinkedHashMap<String, ResolvedIndexColumn>()
+internal fun resolveIndexColumns(schema: EntSchema): Map<String, IndexColumnGenerationSpec> {
+    val map = LinkedHashMap<String, IndexColumnGenerationSpec>()
 
     val idType = schema.id.type
-    map["id"] = ResolvedIndexColumn(
+    map["id"] = IndexColumnGenerationSpec(
         columnName = "id",
         propertyName = "id",
         paramType = idType.toTypeName(),
@@ -88,7 +88,7 @@ internal fun resolveIndexColumns(schema: EntSchema): Map<String, ResolvedIndexCo
     )
 
     for (field in schema.nonForeignKeyFields()) {
-        map[field.columnName] = ResolvedIndexColumn(
+        map[field.columnName] = IndexColumnGenerationSpec(
             columnName = field.columnName,
             propertyName = field.apiName,
             paramType = field.resolvedTypeName(),
@@ -99,7 +99,7 @@ internal fun resolveIndexColumns(schema: EntSchema): Map<String, ResolvedIndexCo
     }
 
     for (foreignKey in EdgeForeignKey.allOf(schema)) {
-        map[foreignKey.columnName] = ResolvedIndexColumn(
+        map[foreignKey.columnName] = IndexColumnGenerationSpec(
             columnName = foreignKey.columnName,
             propertyName = foreignKey.propertyName,
             paramType = foreignKey.idType.toTypeName(),
