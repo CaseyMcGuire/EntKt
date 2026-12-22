@@ -38,7 +38,7 @@ internal class EdgeGenerationSpec private constructor(
             val inverse = if (isManyToMany) {
                 null
             } else {
-                findInverseEdge(edge, source)
+                source.findInverseEdge(edge)
             }
             val join = if (isManyToMany) {
                 resolveM2MEdgeJoin(edge)

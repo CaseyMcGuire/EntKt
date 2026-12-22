@@ -191,7 +191,7 @@ internal fun resolveEdgeJoin(
         is EdgeKind.BelongsTo -> return EdgeJoin.Direct(sourceColumn = kind.column, targetColumn = "id")
 
         is EdgeKind.HasMany, is EdgeKind.HasOne -> {
-            val inverse = findInverseEdge(edge, source) ?: return null
+            val inverse = source.findInverseEdge(edge) ?: return null
             val inverseBelongsTo = inverse.kind as EdgeKind.BelongsTo
 
             return EdgeJoin.Direct(sourceColumn = "id", targetColumn = inverseBelongsTo.column)

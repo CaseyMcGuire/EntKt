@@ -1,7 +1,6 @@
 package entkt.codegen.validation
 
 import entkt.codegen.entityName
-import entkt.codegen.metadata.findInverseEdge
 import entkt.schema.EdgeKind
 import entkt.schema.EntSchema
 
@@ -15,7 +14,7 @@ internal object InverseEdgeTargetRule : SchemaValidationRule.PerSchema {
                 continue
             }
 
-            val inverseEdge = findInverseEdge(edge, schema) ?: continue
+            val inverseEdge = schema.findInverseEdge(edge) ?: continue
             if (inverseEdge.target !== schema) {
                 reasons.add(
                     "Schema '${schema.entityName}': edge '${edge.name}': inverse edge '${inverseEdge.name}' targets " +

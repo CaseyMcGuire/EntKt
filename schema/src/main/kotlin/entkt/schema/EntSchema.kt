@@ -759,5 +759,30 @@ abstract class EntSchema(
 
     fun edges(): List<Edge> = edgeBuilders.map { it.build() }
 
+    /**
+     * Lists the `belongsTo` edges on [edge]'s target that name [edge], declared on this schema, as
+     * their inverse. A valid `hasMany` or `hasOne` edge has exactly one.
+     */
+    fun findInverseBelongsToEdges(edge: Edge): List<Edge> =
+        edge.target.edges().filter { candidate ->
+            candidate.kind is EdgeKind.BelongsTo && candidate.target === this && candidate.ref == edge.name
+        }
+
+    /**
+     * Finds the inverse of [edge], declared on this schema, on its target schema.
+     *
+     * A `belongsTo` names its inverse with `.inverse(...)`, and has none without it. A `hasMany` or
+     * `hasOne` is the inverse of the one `belongsTo` on its target that names it; this returns null
+     * when no single `belongsTo` does, which validation reports.
+     */
+    fun findInverseEdge(edge: Edge): Edge? {
+        if (edge.kind is EdgeKind.BelongsTo) {
+            val inverseName = edge.ref ?: return null
+            return edge.target.edges().first { candidate -> candidate.name == inverseName }
+        }
+
+        return findInverseBelongsToEdges(edge).singleOrNull()
+    }
+
     fun indexes(): List<Index> = indexBuilders.map { it.build() }
 }

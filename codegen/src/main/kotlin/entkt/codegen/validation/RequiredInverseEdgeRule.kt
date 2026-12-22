@@ -2,7 +2,6 @@ package entkt.codegen.validation
 
 import entkt.codegen.apiName
 import entkt.codegen.entityName
-import entkt.codegen.metadata.findInverseBelongsToEdges
 import entkt.schema.EdgeKind
 import entkt.schema.EntSchema
 
@@ -17,7 +16,7 @@ internal object RequiredInverseEdgeRule : SchemaValidationRule.PerSchema {
                 continue
             }
 
-            if (findInverseBelongsToEdges(edge, schema).isEmpty()) {
+            if (schema.findInverseBelongsToEdges(edge).isEmpty()) {
                 val sourceName = schema.entityName
                 val targetName = edge.target.entityName
 

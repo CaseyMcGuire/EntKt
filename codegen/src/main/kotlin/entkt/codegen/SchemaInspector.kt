@@ -2,7 +2,6 @@ package entkt.codegen
 
 import entkt.codegen.metadata.EdgeForeignKey
 import entkt.codegen.metadata.columnMetadataFor
-import entkt.codegen.metadata.findInverseEdge
 import entkt.codegen.metadata.idStrategyName
 import entkt.codegen.metadata.indexHelperPathsByName
 import entkt.codegen.validation.SchemaValidationResult
@@ -162,7 +161,7 @@ object SchemaInspector {
             when (val kind = edge.kind) {
                 is EdgeKind.BelongsTo -> {
                     val fkColumn = kind.column
-                    val inverse = findInverseEdge(edge, schema)
+                    val inverse = schema.findInverseEdge(edge)
                     ExplainedEdge(
                         name = edge.name,
                         apiName = edge.apiName,
@@ -175,7 +174,7 @@ object SchemaInspector {
                     )
                 }
                 is EdgeKind.HasMany -> {
-                    val inverse = findInverseEdge(edge, schema)
+                    val inverse = schema.findInverseEdge(edge)
                     ExplainedEdge(
                         name = edge.name,
                         apiName = edge.apiName,
@@ -187,7 +186,7 @@ object SchemaInspector {
                     )
                 }
                 is EdgeKind.HasOne -> {
-                    val inverse = findInverseEdge(edge, schema)
+                    val inverse = schema.findInverseEdge(edge)
                     ExplainedEdge(
                         name = edge.name,
                         apiName = edge.apiName,

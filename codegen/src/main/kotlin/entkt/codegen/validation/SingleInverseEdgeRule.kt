@@ -2,7 +2,6 @@ package entkt.codegen.validation
 
 import entkt.codegen.apiName
 import entkt.codegen.entityName
-import entkt.codegen.metadata.findInverseBelongsToEdges
 import entkt.schema.EdgeKind
 import entkt.schema.EntSchema
 
@@ -17,7 +16,7 @@ internal object SingleInverseEdgeRule : SchemaValidationRule.PerSchema {
                 continue
             }
 
-            val inverseEdges = findInverseBelongsToEdges(edge, schema)
+            val inverseEdges = schema.findInverseBelongsToEdges(edge)
             if (inverseEdges.size > 1) {
                 val inverseEdgeNames = inverseEdges.joinToString(", ") { inverseEdge ->
                     "'${inverseEdge.apiName}' (storage '${inverseEdge.name}')"
