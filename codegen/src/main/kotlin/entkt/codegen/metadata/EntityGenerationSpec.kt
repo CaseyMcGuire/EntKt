@@ -1,5 +1,6 @@
 package entkt.codegen.metadata
 
+import entkt.codegen.EntitySchemaBuilder
 import entkt.codegen.entityName
 import entkt.runtime.driver.RequiredOneConstraint
 import entkt.schema.EntSchema
@@ -47,7 +48,7 @@ internal class EntityGenerationSpec private constructor(
                 columns = ColumnDescriptor.allOf(schema),
                 idStrategyName = idStrategyName(schema),
                 edges = schema.edges().map { edge -> EdgeGenerationSpec.from(edge, schema) },
-                requiredOneConstraints = requiredOneConstraintsFor(schema),
+                requiredOneConstraints = EntitySchemaBuilder.buildRequiredOneConstraints(schema),
                 linkTableEdges = LinkTableEdge.allOf(schema),
                 indexesWithHelpers = eligibleResolvedIndexes(schema),
                 indexHelperTree = indexHelperTree(schema),

@@ -3,7 +3,6 @@ package entkt.codegen
 import entkt.codegen.metadata.ColumnDescriptor
 import entkt.codegen.metadata.EdgeJoin
 import entkt.codegen.metadata.idStrategyName
-import entkt.codegen.metadata.requiredOneConstraintsFor
 import entkt.codegen.validation.SchemaValidator
 import entkt.runtime.driver.ColumnMetadata
 import entkt.runtime.driver.EdgeMetadata
@@ -11,7 +10,9 @@ import entkt.runtime.driver.EntitySchema
 import entkt.runtime.driver.ForeignKeyRef
 import entkt.runtime.driver.IdStrategy
 import entkt.runtime.driver.IndexMetadata
+import entkt.runtime.driver.RequiredOneConstraint
 import entkt.schema.Edge
+import entkt.schema.EdgeKind
 import entkt.schema.EntSchema
 
 /**
@@ -55,7 +56,7 @@ object EntitySchemaBuilder {
                 )
             },
             edgeNameToEdgeMetadata = buildEdgeMap(schema),
-            requiredOneConstraints = requiredOneConstraintsFor(schema),
+            requiredOneConstraints = buildRequiredOneConstraints(schema),
             indexes = schemaIndexes.map { idx ->
                 IndexMetadata(
                     columnNames = idx.fields,
@@ -72,13 +73,25 @@ object EntitySchemaBuilder {
     }
 
     /**
+     * Builds one constraint for each required `hasOne` edge of [schema]. The generated `SCHEMA`
+     * constant carries the same list.
+     */
+    internal fun buildRequiredOneConstraints(schema: EntSchema): List<RequiredOneConstraint> =
+        schema.edges().mapNotNull { edge ->
+            val kind = edge.kind
+            if (kind !is EdgeKind.HasOne || !kind.required) return@mapNotNull null
+            val join = EdgeJoin.Direct.from(edge, schema) ?: return@mapNotNull null
+            RequiredOneConstraint(edge.name, edge.target.tableName, join.targetColumn)
+        }
+
+    /**
      * Maps each edge name to how that edge joins its target. A `hasMany` or `hasOne`
      * that no single `belongsTo` names has no join and is left out; validation reports it.
      */
     private fun buildEdgeMap(schema: EntSchema): Map<String, EdgeMetadata> {
         val map = mutableMapOf<String, EdgeMetadata>()
         for (edge in schema.edges()) {
-            val join = if (edge.kind is entkt.schema.EdgeKind.ManyToMany) {
+            val join = if (edge.kind is EdgeKind.ManyToMany) {
                 EdgeJoin.Junction.from(edge)
             } else {
                 EdgeJoin.Direct.from(edge, schema)

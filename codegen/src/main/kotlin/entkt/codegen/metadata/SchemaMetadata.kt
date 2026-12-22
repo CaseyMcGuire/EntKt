@@ -3,8 +3,6 @@ package entkt.codegen.metadata
 import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.ParameterizedTypeName
 import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
-import entkt.runtime.driver.RequiredOneConstraint
-import entkt.schema.EdgeKind
 import entkt.schema.EntSchema
 import entkt.schema.FieldType
 
@@ -31,12 +29,3 @@ internal fun idStrategyName(schema: EntSchema): String {
         else -> "EXPLICIT"
     }
 }
-
-/** Shared by generated runtime metadata and the migration schema builder. */
-internal fun requiredOneConstraintsFor(schema: EntSchema): List<RequiredOneConstraint> =
-    schema.edges().mapNotNull { edge ->
-        val kind = edge.kind
-        if (kind !is EdgeKind.HasOne || !kind.required) return@mapNotNull null
-        val join = EdgeJoin.Direct.from(edge, schema) ?: return@mapNotNull null
-        RequiredOneConstraint(edge.name, edge.target.tableName, join.targetColumn)
-    }
