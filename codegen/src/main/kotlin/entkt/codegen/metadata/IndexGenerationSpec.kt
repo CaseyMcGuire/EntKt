@@ -15,8 +15,8 @@ internal data class IndexGenerationSpec(
 )
 
 /**
- * Why [index] generates no equality helpers, or null when it does. [columnNameToColumn] comes
- * from [resolveIndexColumns].
+ * Why [index] generates no equality helpers, or null when it does. [columnNameToColumn] holds
+ * the columns from [IndexColumnGenerationSpec.allOf], keyed by column name.
  */
 internal fun findIndexHelperIneligibilityReason(
     index: Index,
@@ -48,7 +48,7 @@ internal fun findIndexHelperIneligibilityReason(
  * duplicate (columns, unique) shapes are de-duplicated.
  */
 internal fun eligibleResolvedIndexes(schema: EntSchema): List<IndexGenerationSpec> {
-    val cols = resolveIndexColumns(schema)
+    val cols = IndexColumnGenerationSpec.allOf(schema).associateBy { column -> column.columnName }
     val result = mutableListOf<IndexGenerationSpec>()
     val seen = mutableSetOf<Pair<List<String>, Boolean>>()
 

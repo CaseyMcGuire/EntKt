@@ -18,7 +18,7 @@ import entkt.schema.FieldType
  * Names mirror the entity companion column refs exactly: `id` → `id`,
  * scalar fields → `field.apiName`, FK columns →
  * `EdgeForeignKey.propertyName` (implicit `${camel(edge)}Id`, field-backed = the
- * captured declaration name). See [resolveIndexColumns].
+ * captured declaration name). See [allOf].
  */
 internal data class IndexColumnGenerationSpec(
     val columnName: String,
@@ -35,6 +35,69 @@ internal data class IndexColumnGenerationSpec(
          * Such columns get a `${propertyName}Value` parameter instead.
          */
         private val RESERVED_PARAMETER_NAMES = setOf("driver", "client", "predicates", "value")
+
+        /**
+         * Builds one [IndexColumnGenerationSpec] for each column of [schema]'s table: `id`, then
+         * [EntSchema.nonForeignKeyFields], then [EdgeForeignKey.allOf], so the property names line up
+         * 1:1 with the entity companion column refs (and so field-backed FK columns use their
+         * declaration name, never the column).
+         */
+        fun allOf(schema: EntSchema): List<IndexColumnGenerationSpec> {
+            val idType = schema.id.type
+            val idColumn = IndexColumnGenerationSpec(
+                columnName = "id",
+                propertyName = "id",
+                paramType = idType.toTypeName(),
+                ordered = isOrdered(idType),
+                equalityEligible = isEqualityEligible(idType, null),
+                nullable = false,
+            )
+
+            val fieldColumns = schema.nonForeignKeyFields().map { field ->
+                IndexColumnGenerationSpec(
+                    columnName = field.columnName,
+                    propertyName = field.apiName,
+                    paramType = field.resolvedTypeName(),
+                    ordered = isOrdered(field.type),
+                    equalityEligible = isEqualityEligible(field.type, field.storage),
+                    nullable = field.nullable,
+                )
+            }
+
+            val foreignKeyColumns = EdgeForeignKey.allOf(schema).map { foreignKey ->
+                IndexColumnGenerationSpec(
+                    columnName = foreignKey.columnName,
+                    propertyName = foreignKey.propertyName,
+                    paramType = foreignKey.idType.toTypeName(),
+                    ordered = isOrdered(foreignKey.idType),
+                    equalityEligible = isEqualityEligible(foreignKey.idType, null),
+                    nullable = !foreignKey.required,
+                )
+            }
+
+            return listOf(idColumn) + fieldColumns + foreignKeyColumns
+        }
+
+        /** A column type is range-eligible when it maps to an ordered query column (gt/gte/lt/lte). */
+        private fun isOrdered(type: FieldType): Boolean = when (type) {
+            FieldType.STRING,
+            FieldType.INT, FieldType.LONG, FieldType.FLOAT, FieldType.DOUBLE,
+            FieldType.INSTANT, FieldType.DATE, FieldType.UUID -> true
+            else -> false
+        }
+
+        /**
+         * A column is equality-helper eligible unless it is a btree-incompatible
+         * type. Mirrors the RFC's exclusion list: typed JSON, pgvector, BYTES,
+         * and any column with native `ColumnStorage.Native`.
+         */
+        private fun isEqualityEligible(type: FieldType, storage: ColumnStorage?): Boolean {
+            if (storage is ColumnStorage.Native) return false
+            return when (type) {
+                FieldType.JSON, FieldType.PGVECTOR, FieldType.BYTES -> false
+                else -> true
+            }
+        }
     }
 
     /**
@@ -50,70 +113,4 @@ internal data class IndexColumnGenerationSpec(
         } else {
             propertyName
         }
-}
-
-/** A column type is range-eligible when it maps to an ordered query column (gt/gte/lt/lte). */
-private fun isOrdered(type: FieldType): Boolean = when (type) {
-    FieldType.STRING,
-    FieldType.INT, FieldType.LONG, FieldType.FLOAT, FieldType.DOUBLE,
-    FieldType.INSTANT, FieldType.DATE, FieldType.UUID -> true
-    else -> false
-}
-
-/**
- * A column is equality-helper eligible unless it is a btree-incompatible
- * type. Mirrors the RFC's exclusion list: typed JSON, pgvector, BYTES,
- * and any column with native `ColumnStorage.Native`.
- */
-private fun isEqualityEligible(type: FieldType, storage: ColumnStorage?): Boolean {
-    if (storage is ColumnStorage.Native) return false
-    return when (type) {
-        FieldType.JSON, FieldType.PGVECTOR, FieldType.BYTES -> false
-        else -> true
-    }
-}
-
-/**
- * Resolve every indexable column on [schema] to an [IndexColumnGenerationSpec],
- * keyed by physical column name. Built from `id` + [EntSchema.nonForeignKeyFields] +
- * [EdgeForeignKey.allOf] so the keys and generated property names line up 1:1
- * with the entity companion column refs (and so field-backed FK columns
- * use their declaration name, never the column).
- */
-internal fun resolveIndexColumns(schema: EntSchema): Map<String, IndexColumnGenerationSpec> {
-    val map = LinkedHashMap<String, IndexColumnGenerationSpec>()
-
-    val idType = schema.id.type
-    map["id"] = IndexColumnGenerationSpec(
-        columnName = "id",
-        propertyName = "id",
-        paramType = idType.toTypeName(),
-        ordered = isOrdered(idType),
-        equalityEligible = isEqualityEligible(idType, null),
-        nullable = false,
-    )
-
-    for (field in schema.nonForeignKeyFields()) {
-        map[field.columnName] = IndexColumnGenerationSpec(
-            columnName = field.columnName,
-            propertyName = field.apiName,
-            paramType = field.resolvedTypeName(),
-            ordered = isOrdered(field.type),
-            equalityEligible = isEqualityEligible(field.type, field.storage),
-            nullable = field.nullable,
-        )
-    }
-
-    for (foreignKey in EdgeForeignKey.allOf(schema)) {
-        map[foreignKey.columnName] = IndexColumnGenerationSpec(
-            columnName = foreignKey.columnName,
-            propertyName = foreignKey.propertyName,
-            paramType = foreignKey.idType.toTypeName(),
-            ordered = isOrdered(foreignKey.idType),
-            equalityEligible = isEqualityEligible(foreignKey.idType, null),
-            nullable = !foreignKey.required,
-        )
-    }
-
-    return map
 }
