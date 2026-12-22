@@ -16,7 +16,7 @@ import com.squareup.kotlinpoet.TypeSpec
 import com.squareup.kotlinpoet.asClassName
 import entkt.codegen.metadata.EdgeForeignKey
 import entkt.codegen.metadata.EntityGenerationSpec
-import entkt.codegen.metadata.HelperEligibleM2M
+import entkt.codegen.metadata.LinkTableEdge
 import entkt.codegen.metadata.resolvedTypeName
 import entkt.codegen.metadata.toTypeName
 import entkt.codegen.metadata.viewerContextType
@@ -85,17 +85,17 @@ internal class UpdateGenerator(
         val ruleInputClass = classNames.updateRuleInput(entityName)
         val clientScopeClass = classNames.entClientScope
 
-        // Helper-eligible link-table M2M edges. Each gets a nested mutator
+        // Link-table M2M edges. Each gets a nested mutator
         // class on the update draft. Before-update hook states expose the
         // captured operations through their read-only pendingEdges property.
-        val helperEligibleEdges = entitySpec.linkTableEdges
+        val linkTableEdges = entitySpec.linkTableEdges
         val saveFunctions = UpdateSaveEmitter(
             packageName = packageName,
             entityName = entityName,
             allFields = allFields,
             edgeForeignKeys = edgeForeignKeys,
             allEdgeForeignKeys = allEdgeForeignKeys,
-            helperEligibleEdges = helperEligibleEdges,
+            linkTableEdges = linkTableEdges,
         ).build()
 
         val draftType = classType(className) {
@@ -128,21 +128,21 @@ internal class UpdateGenerator(
             }
             addProperties(edgeForeignKeys.map { buildEdgeForeignKeyProperty(it) })
             run {
-                for (edge in helperEligibleEdges) {
+                for (edge in linkTableEdges) {
                     addProperty(buildEdgeMutatorProperty(edge, draftClass))
                 }
             }
             addFunction(buildBeforeSaveStateFunction(entityName, mutableFields, edgeForeignKeys))
-            addFunction(buildBuildPendingEdgeOpsFunction(entityName, helperEligibleEdges))
+            addFunction(buildBuildPendingEdgeOpsFunction(entityName, linkTableEdges))
             addFunction(buildHasFieldAssignmentsFunction())
             run {
-                if (helperEligibleEdges.isNotEmpty()) {
-                    addFunction(buildHasPendingLinkTableM2MOpsFunction(helperEligibleEdges))
-                    addFunction(buildHasPendingLinkTableM2MInsertsFunction(helperEligibleEdges))
+                if (linkTableEdges.isNotEmpty()) {
+                    addFunction(buildHasPendingLinkTableM2MOpsFunction(linkTableEdges))
+                    addFunction(buildHasPendingLinkTableM2MInsertsFunction(linkTableEdges))
                 }
             }
             run {
-                for (edge in helperEligibleEdges) {
+                for (edge in linkTableEdges) {
                     addType(buildEdgeMutatorType(edge))
                 }
             }
@@ -188,7 +188,7 @@ internal class UpdateGenerator(
                 statement("return draft._buildBeforeSaveState()")
             }
             addFunction(buildToBeforeUpdateStateFunction(entityName, mutableFields, edgeForeignKeys))
-            addFunction(buildBuildEdgeChangesFunction(entityName, helperEligibleEdges))
+            addFunction(buildBuildEdgeChangesFunction(entityName, linkTableEdges))
             saveFunctions.forEach(::addFunction)
         }
 
@@ -378,7 +378,7 @@ internal class UpdateGenerator(
      * surface is `update(id) { tags.add(tagId) }`.
      */
     private fun buildEdgeMutatorProperty(
-        edge: HelperEligibleM2M,
+        edge: LinkTableEdge,
         updateClass: ClassName,
     ): PropertySpec {
         val mutatorClass = updateClass.nestedClass(edge.mutatorClassSimpleName)
@@ -421,7 +421,7 @@ internal class UpdateGenerator(
      * edge and the conflicting operations. The private op-log fields
      * prevent same-module code from bypassing these call-site checks.
      */
-    private fun buildEdgeMutatorType(edge: HelperEligibleM2M): TypeSpec {
+    private fun buildEdgeMutatorType(edge: LinkTableEdge): TypeSpec {
         val idType = edge.targetIdTypeName
         val listOfId = LIST.parameterizedBy(idType)
         val mutableListOfId = MUTABLE_LIST.parameterizedBy(idType)
@@ -523,15 +523,15 @@ internal class UpdateGenerator(
 
     /**
      * Build `_hasPendingLinkTableM2MOps()`. ORs each
-     * helper-eligible mutator's `hasOps()` flag — reported to the
+     * edge mutator's `hasOps()` flag — reported to the
      * runtime relationship requirements. Generated only when the schema has at
-     * least one helper-eligible link-table M2M edge.
+     * least one link-table M2M edge.
      */
     private fun buildHasPendingLinkTableM2MOpsFunction(
-        helperEligibleEdges: List<HelperEligibleM2M>,
+        linkTableEdges: List<LinkTableEdge>,
     ): FunSpec {
-        // helperEligibleEdges is non-empty (caller-side guard).
-        val expr = helperEligibleEdges.joinToString(" || ") { "this.${it.mutatorPropertyName}.hasOps()" }
+        // linkTableEdges is non-empty (caller-side guard).
+        val expr = linkTableEdges.joinToString(" || ") { "this.${it.mutatorPropertyName}.hasOps()" }
         return function("_hasPendingLinkTableM2MOps", BOOLEAN) {
             addModifiers(KModifier.INTERNAL)
             statement("return %L", expr)
@@ -540,18 +540,18 @@ internal class UpdateGenerator(
 
     /**
      * Build `_hasPendingLinkTableM2MInserts()`. ORs each
-     * helper-eligible mutator's `hasInserts()` flag — reported to runtime
+     * edge mutator's `hasInserts()` flag — reported to runtime
      * so it can enforce `supportsInsertIgnore`. True when any
      * edge has a pending `add` or `set`; remove-only saves stay false and
      * do not require that capability (they never call `insertIgnore`).
-     * Generated only when the schema has at least one helper-eligible
-     * link-table M2M edge.
+     * Generated only when the schema has at least one link-table M2M
+     * edge.
      */
     private fun buildHasPendingLinkTableM2MInsertsFunction(
-        helperEligibleEdges: List<HelperEligibleM2M>,
+        linkTableEdges: List<LinkTableEdge>,
     ): FunSpec {
-        // helperEligibleEdges is non-empty (caller-side guard).
-        val expr = helperEligibleEdges.joinToString(" || ") { "this.${it.mutatorPropertyName}.hasInserts()" }
+        // linkTableEdges is non-empty (caller-side guard).
+        val expr = linkTableEdges.joinToString(" || ") { "this.${it.mutatorPropertyName}.hasInserts()" }
         return function("_hasPendingLinkTableM2MInserts", BOOLEAN) {
             addModifiers(KModifier.INTERNAL)
             statement("return %L", expr)
@@ -571,16 +571,16 @@ internal class UpdateGenerator(
      * private — the codegen calls `snapshotOps()` rather than reaching
      * into the fields directly.
      *
-     * For schemas with no helper-eligible M2M edges the aggregator is
+     * For schemas with no link-table M2M edges the aggregator is
      * empty (no constructor parameters), so this just returns
      * `${Schema}PendingEdgeOps()`.
      */
     private fun buildBuildPendingEdgeOpsFunction(
         entityName: String,
-        helperEligibleEdges: List<HelperEligibleM2M>,
+        linkTableEdges: List<LinkTableEdge>,
     ): FunSpec {
         val pendingEdgeOpsClass = classNames.pendingEdgeOps(entityName)
-        if (helperEligibleEdges.isEmpty()) {
+        if (linkTableEdges.isEmpty()) {
             return function("_buildPendingEdgeOps", pendingEdgeOpsClass) {
                 addModifiers(KModifier.INTERNAL)
                 statement("return %T()", pendingEdgeOpsClass)
@@ -589,7 +589,7 @@ internal class UpdateGenerator(
 
         val body = codeBlock {
             add("return %T(\n", pendingEdgeOpsClass)
-            for (edge in helperEligibleEdges) {
+            for (edge in linkTableEdges) {
                 val prop = edge.mutatorPropertyName
                 add("  %L = this.%L.snapshotOps(),\n", prop, prop)
             }
@@ -603,7 +603,7 @@ internal class UpdateGenerator(
 
     /**
      * Build `_buildEdgeChanges()`, the private method
-     * that reads current junction rows for each helper-eligible edge
+     * that reads current junction rows for each link-table edge
      * with pending ops and computes the per-entity `${Schema}EdgeChangesView`
      * sidecar surfaced through update privacy and validation items.
      *
@@ -617,16 +617,16 @@ internal class UpdateGenerator(
      *    [entkt.runtime.mutation.computeEdgeChanges] for the actual added /
      *    removed delta.
      *
-     * For schemas with zero helper-eligible M2M edges the function just
+     * For schemas with zero link-table M2M edges the function just
      * returns `${Schema}EdgeChangesView()` (no junction work).
      */
     private fun buildBuildEdgeChangesFunction(
         entityName: String,
-        helperEligibleEdges: List<HelperEligibleM2M>,
+        linkTableEdges: List<LinkTableEdge>,
     ): FunSpec {
         val edgeChangesViewClass = classNames.edgeChangesView(entityName)
         val pendingEdgeOpsClass = classNames.pendingEdgeOps(entityName)
-        if (helperEligibleEdges.isEmpty()) {
+        if (linkTableEdges.isEmpty()) {
             return function("_buildEdgeChanges", edgeChangesViewClass) {
                 addModifiers(KModifier.PRIVATE)
                 parameter("id", Any::class.asClassName())
@@ -636,7 +636,7 @@ internal class UpdateGenerator(
         }
 
         val body = codeBlock {
-            for (edge in helperEligibleEdges) {
+            for (edge in linkTableEdges) {
                 val prop = edge.mutatorPropertyName
                 val currentVar = "_current_${prop}"
                 val targetIdType = edge.targetIdTypeName
@@ -656,7 +656,7 @@ internal class UpdateGenerator(
                 )
             }
             add("return %T(\n", edgeChangesViewClass)
-            for (edge in helperEligibleEdges) {
+            for (edge in linkTableEdges) {
                 val prop = edge.mutatorPropertyName
                 val currentVar = "_current_${prop}"
                 add(

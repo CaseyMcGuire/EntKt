@@ -18,7 +18,7 @@ import entkt.codegen.kotlinpoet.parameter
 import entkt.codegen.kotlinpoet.primaryConstructor
 import entkt.codegen.kotlinpoet.property
 import entkt.codegen.kotlinpoet.statement
-import entkt.codegen.metadata.HelperEligibleM2M
+import entkt.codegen.metadata.LinkTableEdge
 import entkt.codegen.metadata.entityPrivacyConfigType
 import entkt.codegen.metadata.entityValidationConfigType
 import entkt.codegen.metadata.resolvedTypeName
@@ -76,11 +76,11 @@ internal class PrivacyGenerator(
         val fields = entitySpec.nonForeignKeyFields
         val edgeForeignKeys = entitySpec.edgeForeignKeys
 
-        // Helper-eligible link-table M2M edges. Each
+        // Link-table M2M edges. Each
         // contributes a typed `PendingEdgeOps<ID>` field on the per-entity
         // aggregator surfaced through the before-update hook state. Empty
         // list → empty aggregator (uniform hook-state shape across entities).
-        val helperEligibleEdges = entitySpec.linkTableEdges
+        val linkTableEdges = entitySpec.linkTableEdges
 
         // Operation input class names. The runtime PrivacyRuleContext holds
         // privacy/client state once for the whole evaluation phase.
@@ -101,26 +101,26 @@ internal class PrivacyGenerator(
             )
 
         // PendingEdgeOps aggregator. One typed
-        // `PendingEdgeOps<TargetIdType>` per helper-eligible M2M edge,
+        // `PendingEdgeOps<TargetIdType>` per link-table M2M edge,
         // exposed read-only on the before-update hook state. Schemas without
-        // helper-eligible M2M edges still
+        // link-table M2M edges still
         // get a type — a no-fields class — so hook authors can write
         // `ctx.pendingEdges` without entity-conditional types.
             addType(
                 buildPendingEdgeOpsAggregator(
                     pendingEdgeOpsClass,
                     entityClass,
-                    helperEligibleEdges,
+                    linkTableEdges,
                 ),
             )
 
         // EdgeChangesView aggregator.
-        // One typed `EdgeChanges<TargetIdType>` per helper-eligible M2M
+        // One typed `EdgeChanges<TargetIdType>` per link-table M2M
         // edge — the privacy/validation sidecar that surfaces both
         // caller intent and computed database delta. Same empty-class
-        // fallback for schemas without helper-eligible edges so the
+        // fallback for schemas without link-table edges so the
         // privacy/validation item shape is uniform.
-            addType(buildEdgeChangesViewAggregator(edgeChangesViewClass, helperEligibleEdges))
+            addType(buildEdgeChangesViewAggregator(edgeChangesViewClass, linkTableEdges))
 
         // PrivacyScope
             addType(
@@ -223,11 +223,11 @@ internal class PrivacyGenerator(
     /**
      * Per-entity aggregator of pending link-table M2M edge ops surfaced
      * read-only to update hooks. One typed
-     * `PendingEdgeOps<TargetIdType>` field per helper-eligible edge,
+     * `PendingEdgeOps<TargetIdType>` field per link-table edge,
      * defaulting to an empty instance so callers can construct the
      * aggregator with no overrides.
      *
-     * For schemas with zero helper-eligible M2M edges, the aggregator
+     * For schemas with zero link-table M2M edges, the aggregator
      * is an empty class (`class ${Schema}PendingEdgeOps`) — `data class`
      * doesn't allow zero parameters, but the type still exists so the
      * before-update hook state can carry a non-null `pendingEdges` field
@@ -236,9 +236,9 @@ internal class PrivacyGenerator(
     private fun buildPendingEdgeOpsAggregator(
         aggregatorClass: ClassName,
         entityClass: ClassName,
-        helperEligibleEdges: List<HelperEligibleM2M>,
+        linkTableEdges: List<LinkTableEdge>,
     ): TypeSpec {
-        if (helperEligibleEdges.isEmpty()) {
+        if (linkTableEdges.isEmpty()) {
             return classType(aggregatorClass) {
                 addSuperinterface(UPDATE_PENDING_EDGES.parameterizedBy(entityClass))
                 primaryConstructor {}
@@ -248,14 +248,14 @@ internal class PrivacyGenerator(
             addModifiers(KModifier.DATA)
             addSuperinterface(UPDATE_PENDING_EDGES.parameterizedBy(entityClass))
             primaryConstructor {
-                for (edge in helperEligibleEdges) {
+                for (edge in linkTableEdges) {
                     parameter(
                         edge.mutatorPropertyName,
                         PENDING_EDGE_OPS.parameterizedBy(edge.targetIdTypeName),
                     ) { defaultValue("%T()", PENDING_EDGE_OPS) }
                 }
             }
-            for (edge in helperEligibleEdges) {
+            for (edge in linkTableEdges) {
                 property(
                     edge.mutatorPropertyName,
                     PENDING_EDGE_OPS.parameterizedBy(edge.targetIdTypeName),
@@ -270,26 +270,26 @@ internal class PrivacyGenerator(
      * [buildPendingEdgeOpsAggregator]'s shape but
      * carries the full [EdgeChanges] (caller intent + computed
      * `added`/`removed` deltas) per edge. Empty class for schemas with
-     * zero helper-eligible M2M edges so the item shape is uniform.
+     * zero link-table M2M edges so the item shape is uniform.
      */
     private fun buildEdgeChangesViewAggregator(
         aggregatorClass: ClassName,
-        helperEligibleEdges: List<HelperEligibleM2M>,
+        linkTableEdges: List<LinkTableEdge>,
     ): TypeSpec {
-        if (helperEligibleEdges.isEmpty()) {
+        if (linkTableEdges.isEmpty()) {
             return classType(aggregatorClass) { primaryConstructor {} }
         }
         return classType(aggregatorClass) {
             addModifiers(KModifier.DATA)
             primaryConstructor {
-                for (edge in helperEligibleEdges) {
+                for (edge in linkTableEdges) {
                     parameter(
                         edge.mutatorPropertyName,
                         EDGE_CHANGES.parameterizedBy(edge.targetIdTypeName),
                     ) { defaultValue("%T()", EDGE_CHANGES) }
                 }
             }
-            for (edge in helperEligibleEdges) {
+            for (edge in linkTableEdges) {
                 property(
                     edge.mutatorPropertyName,
                     EDGE_CHANGES.parameterizedBy(edge.targetIdTypeName),

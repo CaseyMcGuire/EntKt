@@ -1,6 +1,6 @@
 package entkt.codegen
 
-import entkt.codegen.metadata.helperEligibleM2MEdges
+import entkt.codegen.metadata.LinkTableEdge
 import entkt.schema.EntId
 import entkt.schema.EntSchema
 import entkt.schema.FieldType
@@ -10,7 +10,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
-// ---------- Helper-eligible throughLink schemas ----------
+// ---------- throughLink schemas ----------
 
 private class HePost : EntSchema("he_posts", clientName = "hePosts") {
     override val id = EntId.long()
@@ -31,7 +31,7 @@ private class HePostTag : EntSchema("he_post_tags", clientName = "hePostTags") {
     val pair = index("idx_he_post_tags_post_tag", post.fk, tag.fk).unique()
 }
 
-// ---------- throughEntity schema (must NOT be helper-eligible) ----------
+// ---------- throughEntity schema (not a link-table edge) ----------
 
 private class HeTeam : EntSchema("he_teams", clientName = "heTeams") {
     override val id = EntId.long()
@@ -50,7 +50,7 @@ private class HeMembership : EntSchema("he_memberships", clientName = "heMembers
     val member by belongsTo<HeMember>("member_id")
 }
 
-// ---------- Two helper-eligible throughLink edges on one source ----------
+// ---------- Two throughLink edges on one source ----------
 
 private class HeDoc : EntSchema("he_docs", clientName = "heDocs") {
     override val id = EntId.long()
@@ -78,19 +78,19 @@ private class HeDocLabel : EntSchema("he_doc_labels", clientName = "heDocLabels"
     val pair = index("idx_he_doc_labels_doc_label", doc.fk, label.fk).unique()
 }
 
-class HelperEligibleM2MTest {
+class LinkTableEdgeTest {
 
     @Test
-    fun `throughLink edge is helper-eligible and resolves junction shape`() {
+    fun `throughLink edge is a link-table edge and resolves junction shape`() {
         val post = HePost()
         val tag = HeTag()
         val pt = HePostTag()
         EntSchema.resolveEdges(listOf(post, tag, pt))
 
-        val eligible = helperEligibleM2MEdges(post)
-        assertEquals(1, eligible.size, "expected one helper-eligible edge")
+        val linkTableEdges = LinkTableEdge.allOf(post)
+        assertEquals(1, linkTableEdges.size, "expected one link-table edge")
 
-        val tagsEdge = eligible.single()
+        val tagsEdge = linkTableEdges.single()
         assertEquals("tags", tagsEdge.edgeName)
         assertEquals("tags", tagsEdge.mutatorPropertyName)
         assertEquals("TagsEdgeMutator", tagsEdge.mutatorClassSimpleName)
@@ -105,14 +105,14 @@ class HelperEligibleM2MTest {
     }
 
     @Test
-    fun `throughEntity edge is NOT helper-eligible`() {
+    fun `throughEntity edge is not a link-table edge`() {
         val team = HeTeam()
         val member = HeMember()
         val membership = HeMembership()
         EntSchema.resolveEdges(listOf(team, member, membership))
 
-        val eligible = helperEligibleM2MEdges(team)
-        assertEquals(emptyList(), eligible, "throughEntity M2M edges must not appear in helper-eligible set")
+        val linkTableEdges = LinkTableEdge.allOf(team)
+        assertEquals(emptyList(), linkTableEdges, "throughEntity M2M edges must not appear among the link-table edges")
     }
 
     @Test
@@ -123,10 +123,10 @@ class HelperEligibleM2MTest {
         val docLabel = HeDocLabel()
         EntSchema.resolveEdges(listOf(doc, label, docTag, docLabel))
 
-        val eligible = helperEligibleM2MEdges(doc)
-        assertEquals(2, eligible.size, "expected two helper-eligible edges on HeDoc")
+        val linkTableEdges = LinkTableEdge.allOf(doc)
+        assertEquals(2, linkTableEdges.size, "expected two link-table edges on HeDoc")
 
-        val byName = eligible.associateBy { it.edgeName }
+        val byName = linkTableEdges.associateBy { it.edgeName }
         val tags = assertNotNull(byName["tags"])
         val labels = assertNotNull(byName["labels"])
 
@@ -146,7 +146,7 @@ class HelperEligibleM2MTest {
     fun `schema with no M2M edges returns empty list`() {
         val target = HeTag()
         EntSchema.resolveEdges(listOf(target))
-        assertEquals(emptyList(), helperEligibleM2MEdges(target))
+        assertEquals(emptyList(), LinkTableEdge.allOf(target))
     }
 
     @Test
@@ -156,14 +156,14 @@ class HelperEligibleM2MTest {
         val pl = SnakePostLabel()
         EntSchema.resolveEdges(listOf(post, label, pl))
 
-        val eligible = helperEligibleM2MEdges(post).single()
-        assertEquals("tags", eligible.edgeName, "edgeName is the declaration name used for metadata lookup")
+        val linkTableEdge = LinkTableEdge.allOf(post).single()
+        assertEquals("tags", linkTableEdge.edgeName, "edgeName is the declaration name used for metadata lookup")
         assertEquals(
-            "tags", eligible.mutatorPropertyName,
+            "tags", linkTableEdge.mutatorPropertyName,
             "mutatorPropertyName is the edge's Kotlin declaration name",
         )
         assertEquals(
-            "TagsEdgeMutator", eligible.mutatorClassSimpleName,
+            "TagsEdgeMutator", linkTableEdge.mutatorClassSimpleName,
             "mutator class is the declaration name's generated stem",
         )
     }

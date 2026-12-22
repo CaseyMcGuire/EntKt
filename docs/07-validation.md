@@ -421,7 +421,7 @@ read the patches; validators that check invariants on the *full after-state*
 should read `candidate`.
 
 `edgeChanges` is the same per-entity aggregator that update privacy rules
-receive — one `EdgeChanges<TargetIdType>` per helper-eligible `throughLink`
+receive — one `EdgeChanges<TargetIdType>` per `throughLink`
 M2M edge, carrying both caller intent (`requestedSet?` / `requestedAdds` /
 `requestedRemoves`) and the computed database delta (`added` / `removed`).
 See [Privacy → UpdateRuleInput](06-privacy.md#updateruleinput)

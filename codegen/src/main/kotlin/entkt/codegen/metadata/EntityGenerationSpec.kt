@@ -29,7 +29,7 @@ internal class EntityGenerationSpec private constructor(
     /** One constraint for each required `hasOne` edge. */
     val requiredOneConstraints: List<RequiredOneConstraint>,
     /** The many-to-many edges declared with `throughLink`, which get a mutator on the update draft. */
-    val linkTableEdges: List<HelperEligibleM2M>,
+    val linkTableEdges: List<LinkTableEdge>,
     /** The indexes that get helpers on the generated `Indexes` class. */
     val indexesWithHelpers: List<ResolvedIndex>,
     /** Those helpers as a tree of stages, one level for each indexed column. Null when no index gets helpers. */
@@ -48,7 +48,7 @@ internal class EntityGenerationSpec private constructor(
                 idStrategyName = idStrategyName(schema),
                 edges = schema.edges().map { edge -> EdgeGenerationSpec.from(edge, schema) },
                 requiredOneConstraints = requiredOneConstraintsFor(schema),
-                linkTableEdges = helperEligibleM2MEdges(schema),
+                linkTableEdges = LinkTableEdge.allOf(schema),
                 indexesWithHelpers = eligibleResolvedIndexes(schema),
                 indexHelperTree = indexHelperTree(schema),
             )

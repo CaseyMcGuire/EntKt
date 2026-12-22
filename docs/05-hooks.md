@@ -171,14 +171,14 @@ The `beforeUpdate` hook receives an immutable `{Entity}BeforeUpdateState` with:
   fields can carry `Set(null)`.
 - **`pendingEdges`** — a read-only `${Entity}PendingEdgeOps`
   value with one `PendingEdgeOps<TargetIdType>` field per
-  helper-eligible `throughLink` M2M edge. Every hook for the save sees the
+  `throughLink` M2M edge. Every hook for the save sees the
   same snapshot, and hooks cannot change it. Each per-edge value carries
   `requestedSet?`, `requestedAdds`, `requestedRemoves` — the
   caller's intent fields. `requestedAdds` and `requestedRemoves`
   are disjoint by construction (the mutator rejects same-id
   mixed-direction at the call site, so `add(x); remove(x)` throws
   before either set could receive `x`). Schemas without
-  helper-eligible M2M edges still get an empty
+  link-table M2M edges still get an empty
   `${Entity}PendingEdgeOps` so the state shape is uniform.
   Privacy and validation rules see the post-junction-read
   computed delta (added / removed) via `item.edgeChanges` on their rule input — see

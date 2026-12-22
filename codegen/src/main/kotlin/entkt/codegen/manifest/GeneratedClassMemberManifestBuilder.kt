@@ -4,7 +4,7 @@ import entkt.codegen.apiName
 import entkt.codegen.entityName
 import entkt.codegen.generatedStem
 import entkt.codegen.metadata.EdgeForeignKey
-import entkt.codegen.metadata.HelperEligibleM2M
+import entkt.codegen.metadata.LinkTableEdge
 import entkt.schema.EdgeKind
 import entkt.schema.EntSchema
 
@@ -50,10 +50,10 @@ internal object GeneratedClassMemberManifestBuilder {
         "where",
     )
 
-    /** Builds the manifest of [schema]. Each of [helperEligibleM2M] adds an edge mutator to the update draft. */
+    /** Builds the manifest of [schema]. Each of [linkTableEdges] adds an edge mutator to the update draft. */
     fun buildManifest(
         schema: EntSchema,
-        helperEligibleM2M: List<HelperEligibleM2M> = emptyList(),
+        linkTableEdges: List<LinkTableEdge> = emptyList(),
     ): GeneratedClassMemberManifest {
         val entityName = schema.entityName
         val nonForeignKeyFields = schema.nonForeignKeyFields()
@@ -70,7 +70,7 @@ internal object GeneratedClassMemberManifestBuilder {
             buildQueryClassMembers(entityName, schema.edges()),
             buildEntityCompanionMembers(entityName, nonForeignKeyFields, foreignKeys, schema.edges()),
             buildCreateDraftMembers(entityName, nonForeignKeyFields, foreignKeys),
-            buildUpdateDraftMembers(entityName, mutableNonForeignKeyFields, mutableForeignKeys, helperEligibleM2M),
+            buildUpdateDraftMembers(entityName, mutableNonForeignKeyFields, mutableForeignKeys, linkTableEdges),
             buildBeforeSaveStateMembers(entityName, mutableNonForeignKeyFields, mutableForeignKeys),
             buildBeforeCreateStateMembers(entityName, nonForeignKeyFields, foreignKeys),
             buildBeforeUpdateStateMembers(entityName, mutableNonForeignKeyFields, mutableForeignKeys),
@@ -545,7 +545,7 @@ internal object GeneratedClassMemberManifestBuilder {
         entityName: String,
         mutableNonForeignKeyFields: List<entkt.schema.Field>,
         mutableForeignKeys: List<EdgeForeignKey>,
-        helperEligibleM2M: List<HelperEligibleM2M>,
+        linkTableEdges: List<LinkTableEdge>,
     ): List<GeneratedClassMember> {
         val className = updateDraftClassName(entityName)
 
@@ -578,12 +578,12 @@ internal object GeneratedClassMemberManifestBuilder {
 
         // Link-table M2M mutators live on the public update draft. Hook states
         // expose only the captured PendingEdgeOps snapshot.
-        val edgeMutators = helperEligibleM2M.map { m2m ->
+        val edgeMutators = linkTableEdges.map { linkTableEdge ->
             GeneratedClassMember(
                 className,
-                m2m.mutatorPropertyName,
+                linkTableEdge.mutatorPropertyName,
                 GeneratedClassMemberKind.PROPERTY,
-                "M2M edge mutator for edge '${m2m.mutatorPropertyName}'",
+                "M2M edge mutator for edge '${linkTableEdge.mutatorPropertyName}'",
                 isFrameworkMember = false,
             )
         }

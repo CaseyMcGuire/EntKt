@@ -2,7 +2,7 @@ package entkt.codegen
 
 import entkt.codegen.manifest.GeneratedClassMemberKind
 import entkt.codegen.manifest.GeneratedClassMemberManifestBuilder
-import entkt.codegen.metadata.helperEligibleM2MEdges
+import entkt.codegen.metadata.LinkTableEdge
 import entkt.schema.EntId
 import entkt.schema.EntSchema
 import entkt.schema.OnDelete
@@ -201,10 +201,10 @@ class GeneratedClassMemberManifestBuilderTest {
             linkPost to setOf("tags", "queryTags", "loadTags"),
         )
         // The link-table edge is what puts a mutator named `tags` on the update draft.
-        assertTrue(helperEligibleM2MEdges(linkPost).isNotEmpty())
+        assertTrue(LinkTableEdge.allOf(linkPost).isNotEmpty())
 
         for ((schema, declaredNames) in schemaToDeclaredNames) {
-            val manifest = GeneratedClassMemberManifestBuilder.buildManifest(schema, helperEligibleM2MEdges(schema))
+            val manifest = GeneratedClassMemberManifestBuilder.buildManifest(schema, LinkTableEdge.allOf(schema))
 
             val wronglyMarkedMembers = manifest.members.filter { member ->
                 (member.name in declaredNames) == member.isFrameworkMember

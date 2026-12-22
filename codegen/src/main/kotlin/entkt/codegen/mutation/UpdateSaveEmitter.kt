@@ -16,7 +16,7 @@ import entkt.codegen.kotlinpoet.function
 import entkt.codegen.kotlinpoet.parameter
 import entkt.codegen.kotlinpoet.statement
 import entkt.codegen.metadata.EdgeForeignKey
-import entkt.codegen.metadata.HelperEligibleM2M
+import entkt.codegen.metadata.LinkTableEdge
 import entkt.codegen.metadata.VIEWER_CONTEXT
 import entkt.schema.Field
 import entkt.schema.FieldType
@@ -29,7 +29,7 @@ internal class UpdateSaveEmitter(
     private val allFields: List<Field>,
     private val edgeForeignKeys: List<EdgeForeignKey>,
     private val allEdgeForeignKeys: List<EdgeForeignKey>,
-    private val helperEligibleEdges: List<HelperEligibleM2M>,
+    private val linkTableEdges: List<LinkTableEdge>,
 ) {
     companion object {
         private val FIELD_PATCH = ClassName("entkt.runtime.mutation", "FieldPatch")
@@ -63,7 +63,7 @@ internal class UpdateSaveEmitter(
     private val mutableFields = allFields.filterNot { it.immutable }
 
     fun build(): List<FunSpec> = buildList {
-        if (helperEligibleEdges.isNotEmpty()) {
+        if (linkTableEdges.isNotEmpty()) {
             add(buildRelationshipRequirementsFunction())
         }
         add(buildCapturePendingEdgesFunction())
@@ -180,13 +180,13 @@ internal class UpdateSaveEmitter(
             }
         }
         statement("val hasFieldAssignments = %L", hasAssignments)
-        if (helperEligibleEdges.isNotEmpty()) {
+        if (linkTableEdges.isNotEmpty()) {
             statement("val edgeChanges = scope.driverRead { _buildEdgeChanges(request.id, pendingEdges) }")
         } else {
             statement("val edgeChanges = _buildEdgeChanges(request.id, pendingEdges)")
         }
 
-        val emptyCondition = if (helperEligibleEdges.isEmpty()) {
+        val emptyCondition = if (linkTableEdges.isEmpty()) {
             "!hasFieldAssignments"
         } else {
             "!hasFieldAssignments && !request.draft._hasPendingLinkTableM2MOps()"
@@ -290,10 +290,10 @@ internal class UpdateSaveEmitter(
         parameter("request", UPDATE_MUTATION_REQUEST.parameterizedBy(draftClass))
         parameter("state", ruleInputClass)
         parameter("writes", UPDATE_WRITE_TRACKER)
-        if (helperEligibleEdges.isEmpty()) return@function
+        if (linkTableEdges.isEmpty()) return@function
 
         statement("val edgeChanges = state.edgeChanges")
-        for (edge in helperEligibleEdges) {
+        for (edge in linkTableEdges) {
             val property = edge.mutatorPropertyName
             beginControlFlow("if (edgeChanges.%L.added.isNotEmpty())", property)
             beginControlFlow("for (_targetId in edgeChanges.%L.added)", property)
@@ -345,7 +345,7 @@ internal class UpdateSaveEmitter(
     }
 
     private fun buildCanonicalRelationshipLockKeysStatements(receiver: String, destination: String): CodeBlock {
-        val groups = helperEligibleEdges.groupBy { edge ->
+        val groups = linkTableEdges.groupBy { edge ->
             edge.junctionTable to listOf(edge.junctionSourceColumn, edge.junctionTargetColumn).sorted()
         }
         val orderedKeys = groups.keys.sortedWith(compareBy({ it.first }, { it.second.joinToString(",") }))

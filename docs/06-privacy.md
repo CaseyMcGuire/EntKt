@@ -763,13 +763,13 @@ use `candidate` for the *full after-state* including unchanged fields. Compare
 framework-added defaults.
 
 `edgeChanges` is a per-entity aggregator with one `EdgeChanges<TargetIdType>`
-field per helper-eligible `throughLink` M2M edge on the schema. Each carries
+field per `throughLink` M2M edge on the schema. Each carries
 `requestedSet?` / `requestedAdds` / `requestedRemoves` (caller intent —
 deduplicated; `requestedAdds` and `requestedRemoves` are disjoint by
 construction since the mutator rejects same-id mixed-direction at the
 call site) and the computed database delta `added` / `removed` (after
 diffing intent against the current junction rows). Schemas without
-helper-eligible M2M edges still get an empty `${Entity}EdgeChangesView`
+link-table M2M edges still get an empty `${Entity}EdgeChangesView`
 so the item shape is uniform. Rule patterns:
 
 - *Authorize the database effect:* read `edgeChanges.tags.added` and

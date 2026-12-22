@@ -6,7 +6,7 @@ import entkt.schema.OnDelete
 
 /**
  * Junction table for the symmetric `Post.tags` / `Tag.posts` link-table
- * M2M edge (symmetric link-table writes). Satisfies the M2M schema modeling helper-eligibility shape:
+ * M2M edge (symmetric link-table writes). Satisfies the M2M schema modeling link-table shape:
  *   1. id + the two FK columns (no payload)
  *   2. both junction belongsTo edges are non-null
  *   3. backing fields carry no write-time modifiers

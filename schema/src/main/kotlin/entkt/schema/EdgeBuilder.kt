@@ -364,9 +364,9 @@ class ManyToManyBuilder<Target : EntSchema> internal constructor(
 
     /**
      * Declare the relationship as a pure link table. The junction
-     * schema is relationship storage; direct M2M helpers are eligible
-     * for generation when the
-     * junction satisfies the helper-eligibility constraints.
+     * schema is relationship storage: validation requires it to have the
+     * link-table shape, and the generated update draft gets a mutator for
+     * the edge.
      */
     inline fun <reified Junction : EntSchema> throughLink(
         sourceEdge: KProperty1<Junction, BelongsToHandle<*>>,

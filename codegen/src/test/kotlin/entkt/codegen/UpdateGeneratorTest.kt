@@ -758,7 +758,7 @@ class UpdateGeneratorTest {
             .replace("\\s+".toRegex(), " ")
 
         assert(!output.contains("EdgeMutator")) {
-            "Schemas without helper-eligible M2M edges should produce no mutator scaffolding\n$output"
+            "Schemas without link-table M2M edges should produce no mutator scaffolding\n$output"
         }
     }
 
@@ -777,7 +777,7 @@ class UpdateGeneratorTest {
     }
 
     @Test
-    fun `two helper-eligible M2M edges on one schema each get their own mutator class`() {
+    fun `two link-table M2M edges on one schema each get their own mutator class`() {
         val doc = makeMultiEdgeSchemas().doc
         val output = generator.generateFileSpec(EntityGenerationSpec.from(doc)).toString()
             .replace("\\s+".toRegex(), " ")
@@ -828,13 +828,13 @@ class UpdateGeneratorTest {
     }
 
     @Test
-    fun `_buildPendingEdgeOps short-circuits to empty aggregator for schemas without helper-eligible edges`() {
+    fun `_buildPendingEdgeOps short-circuits to empty aggregator for schemas without link-table edges`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
         val output = generator.generateFileSpec(EntityGenerationSpec.from(user)).toString()
             .replace("\\s+".toRegex(), " ")
 
-        // Schema has no helper-eligible M2M edges, so the helper just
+        // Schema has no link-table M2M edges, so the helper just
         // returns the empty aggregator instance. The aggregator type
         // still exists (uniform hook context shape across entities).
         assert(output.contains("internal fun _buildPendingEdgeOps(): UserPendingEdgeOps")) {
@@ -1002,7 +1002,7 @@ class UpdateGeneratorTest {
         val output = generator.generateFileSpec(EntityGenerationSpec.from(doc)).toString()
             .replace("\\s+".toRegex(), " ")
 
-        // Two helper-eligible edges → ORed across both mutators.
+        // Two link-table edges → ORed across both mutators.
         assert(output.contains("internal fun _hasPendingLinkTableM2MOps(): Boolean")) {
             "Expected _hasPendingLinkTableM2MOps helper\n$output"
         }
@@ -1010,7 +1010,7 @@ class UpdateGeneratorTest {
         // bodies — accept either form.
         assert(output.contains("return this.tags.hasOps() || this.labels.hasOps()") ||
                output.contains("_hasPendingLinkTableM2MOps(): Boolean = this.tags.hasOps() || this.labels.hasOps()")) {
-            "Expected OR across each helper-eligible mutator's hasOps()\n$output"
+            "Expected OR across each edge mutator's hasOps()\n$output"
         }
     }
 
@@ -1025,7 +1025,7 @@ class UpdateGeneratorTest {
         }
         assert(output.contains("return this.tags.hasInserts() || this.labels.hasInserts()") ||
                output.contains("_hasPendingLinkTableM2MInserts(): Boolean = this.tags.hasInserts() || this.labels.hasInserts()")) {
-            "Expected OR across each helper-eligible mutator's hasInserts()\n$output"
+            "Expected OR across each edge mutator's hasInserts()\n$output"
         }
     }
 
@@ -1182,7 +1182,7 @@ class UpdateGeneratorTest {
     }
 
     @Test
-    fun `schemas without helper-eligible M2M edges emit no relationship requirements helper`() {
+    fun `schemas without link-table M2M edges emit no relationship requirements helper`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
         val output = generator.generateFileSpec(EntityGenerationSpec.from(user)).toString()
@@ -1191,10 +1191,10 @@ class UpdateGeneratorTest {
         // No mutator scaffolding means there is nothing schema-specific
         // to report to the runtime executor.
         assert(!output.contains("_hasPendingLinkTableM2MOps")) {
-            "Schemas without helper-eligible M2M edges should not get the M2M ops helper\n$output"
+            "Schemas without link-table M2M edges should not get the M2M ops helper\n$output"
         }
         assert(!output.contains("override fun relationshipRequirements(")) {
-            "Schemas without helper-eligible M2M edges should use the runtime adapter's default requirements\n$output"
+            "Schemas without link-table M2M edges should use the runtime adapter's default requirements\n$output"
         }
     }
 
@@ -1251,7 +1251,7 @@ class UpdateGeneratorTest {
     }
 
     @Test
-    fun `_buildEdgeChanges short-circuits to empty view when schema has no helper-eligible edges`() {
+    fun `_buildEdgeChanges short-circuits to empty view when schema has no link-table edges`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
         val output = generator.generateFileSpec(EntityGenerationSpec.from(user)).toString()
@@ -1338,7 +1338,7 @@ class UpdateGeneratorTest {
         assert(junctionWrites != -1 && gatedEmpty < junctionWrites) {
             "M2M-only updates must fall through the gated empty branch into the junction writes\n$output"
         }
-        // Schemas WITHOUT helper-eligible M2M keep the unguarded form
+        // Schemas WITHOUT link-table M2M keep the unguarded form
         // so non-M2M flow is untouched.
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
@@ -1429,7 +1429,7 @@ class UpdateGeneratorTest {
         val output = generator.generateFileSpec(EntityGenerationSpec.from(doc)).toString()
             .replace("\\s+".toRegex(), " ")
 
-        // Each helper-eligible edge gets its own insert + deleteMany
+        // Each link-table edge gets its own insert + deleteMany
         // pair, scoped by the per-edge junction table and FK columns.
         assert(output.contains("if (driver.insertIgnore(\"m2m_doc_tags\", mapOf(\"doc_id\" to request.id, \"tag_id\" to _targetId), conflictColumns = listOf(\"doc_id\", \"tag_id\")) != null) writes.markWritten()")) {
             "Expected per-edge insertIgnore for the tags edge\n$output"
@@ -1493,7 +1493,7 @@ private fun makeClientUuidJunctionSchemas(): ClientUuidJunctionSchemas {
 
 // ---------- link-table M2M helpers test schemas ----------
 
-// helper-eligible throughLink (Long-id source, UUID-id target)
+// throughLink (Long-id source, UUID-id target)
 private class M2MPost : EntSchema("m2m_posts", clientName = "m2MPosts") {
     override val id = EntId.long()
     val title by string("title")
@@ -1552,7 +1552,7 @@ private fun makeEntityM2MSchemas(): EntitySchemas {
     return EntitySchemas(team, member, membership)
 }
 
-// Two helper-eligible throughLink edges on one source — same target type,
+// Two throughLink edges on one source — same target type,
 // different property names. Mutator naming follows the source edge so
 // the two don't collide.
 private class M2MDoc : EntSchema("m2m_docs", clientName = "m2MDocs") {
@@ -1592,7 +1592,7 @@ private fun makeMultiEdgeSchemas(): MultiEdgeSchemas {
     return MultiEdgeSchemas(doc, label, docTag, docLabel)
 }
 
-// Two helper-eligible edges to the *same* junction with the same FK pair.
+// Two link-table edges to the *same* junction with the same FK pair.
 // Contrived (a full-codegen run would reject the same-orientation alias), but
 // it lets the UpdateGenerator unit test exercise the canonical-lock de-dup:
 // both edges resolve to one canonical key, so save() must take exactly one

@@ -1,0 +1,84 @@
+package entkt.codegen.metadata
+
+import entkt.codegen.apiName
+import entkt.codegen.generatedStem
+import com.squareup.kotlinpoet.TypeName
+import entkt.schema.Edge
+import entkt.schema.EdgeKind
+import entkt.schema.EntSchema
+import entkt.schema.FieldType
+import entkt.schema.ManyToManyThrough
+
+/**
+ * One many-to-many edge declared with `throughLink(...)`, which gets a mutator
+ * on the generated update draft. Every value is resolved at codegen time so downstream
+ * generators can splice junction reads and writes into the save
+ * pipeline without re-walking the schema.
+ *
+ * The `ThroughLinkJunction...` validation rules enforce the junction shape
+ * constraints from M2M schema modeling (id + 2 FK columns only,
+ * OnDelete.CASCADE, no payload, no write-time modifiers, an unordered unique
+ * pair index, and a non-partial index leading with this side's source FK,
+ * etc.), so every `throughLink(...)` edge of a valid schema is writable.
+ * [allOf] filters M2M edges to the
+ * `ManyToManyThrough.LinkTable` variant and resolves the FK column names
+ * through [resolveM2MEdgeJoin]. With symmetric link tables both pair-swapped
+ * endpoints are writable, so a junction can surface here from both sides.
+ *
+ * The mutator is named after the source edge, not its target type, so
+ * two M2M edges to the same target on the same source schema do not
+ * collide. Both names come from the edge's Kotlin declaration: the
+ * property is the declaration itself and the class is its stem, so
+ * `val tags by manyToMany<Tag>()` generates
+ * `val tags: TagsEdgeMutator`. The storage string `primary_tags` never
+ * reaches the generated Kotlin API.
+ */
+internal data class LinkTableEdge(
+    val edge: Edge,
+    val edgeName: String,
+    val mutatorPropertyName: String,
+    val mutatorClassSimpleName: String,
+    val junctionTable: String,
+    val junctionSourceColumn: String,
+    val junctionTargetColumn: String,
+    val targetIdType: FieldType,
+    val targetIdTypeName: TypeName,
+    /**
+     * Id-minting strategy for the junction table — one of `"AUTO_INT"`,
+     * `"AUTO_LONG"`, or `"CLIENT_UUID"`.
+     * `ThroughLinkJunctionGeneratedIdRule` rejects `EXPLICIT`, so the
+     * junction inserts never have to deal with caller-supplied junction ids.
+     * junction-insert codegen branches on this: AUTO_* lets
+     * the driver mint the id, CLIENT_UUID mints client-side via
+     * `UUID.randomUUID()`.
+     */
+    val junctionIdStrategy: String,
+) {
+    companion object {
+        /**
+         * Builds one [LinkTableEdge] for each many-to-many edge of [schema] that is declared with
+         * `throughLink(...)`. The list is empty when the schema has none.
+         */
+        fun allOf(schema: EntSchema): List<LinkTableEdge> {
+            return schema.edges().mapNotNull { edge ->
+                val m2m = edge.kind as? EdgeKind.ManyToMany ?: return@mapNotNull null
+                val through = m2m.through as? ManyToManyThrough.LinkTable ?: return@mapNotNull null
+                val join = resolveM2MEdgeJoin(edge) ?: return@mapNotNull null
+                val targetId = edge.target.id
+                val junction = through.junction
+                LinkTableEdge(
+                    edge = edge,
+                    edgeName = edge.name,
+                    mutatorPropertyName = edge.apiName,
+                    mutatorClassSimpleName = edge.apiName.generatedStem() + "EdgeMutator",
+                    junctionTable = join.junctionTable,
+                    junctionSourceColumn = join.junctionSourceColumn,
+                    junctionTargetColumn = join.junctionTargetColumn,
+                    targetIdType = targetId.type,
+                    targetIdTypeName = targetId.type.toTypeName(),
+                    junctionIdStrategy = idStrategyName(junction),
+                )
+            }
+        }
+    }
+}

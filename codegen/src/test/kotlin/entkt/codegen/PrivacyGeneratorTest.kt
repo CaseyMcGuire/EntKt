@@ -227,7 +227,7 @@ class PrivacyGeneratorTest {
     // ---------- link-table M2M helpers PendingEdgeOps aggregator on UpdateHookContext ----------
 
     @Test
-    fun `emits empty PendingEdgeOps aggregator for schemas without helper-eligible edges`() {
+    fun `emits empty PendingEdgeOps aggregator for schemas without link-table edges`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
         val output = generator.generateFileSpec(EntityGenerationSpec.from(user)).toString()
@@ -246,7 +246,7 @@ class PrivacyGeneratorTest {
     }
 
     @Test
-    fun `emits typed PendingEdgeOps aggregator with one field per helper-eligible edge`() {
+    fun `emits typed PendingEdgeOps aggregator with one field per link-table edge`() {
         val output = makeLinkM2MOutput()
 
         // Data class with typed `tags: PendingEdgeOps<UUID>` field
@@ -294,7 +294,7 @@ class PrivacyGeneratorTest {
     // ---------- link-table M2M helpers EdgeChangesView sidecar ----------
 
     @Test
-    fun `emits empty EdgeChangesView for schemas without helper-eligible edges`() {
+    fun `emits empty EdgeChangesView for schemas without link-table edges`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
         val output = generator.generateFileSpec(EntityGenerationSpec.from(user)).toString()
@@ -311,7 +311,7 @@ class PrivacyGeneratorTest {
     }
 
     @Test
-    fun `emits typed EdgeChangesView with one EdgeChanges field per helper-eligible edge`() {
+    fun `emits typed EdgeChangesView with one EdgeChanges field per link-table edge`() {
         val output = makeLinkM2MOutput()
 
         // Data class with typed `tags: EdgeChanges<UUID>` defaulting to

@@ -212,7 +212,7 @@ class UniqueGeneratedMemberNameRuleTest {
     // Collision case: field named `pending_edges`
     // collides with the fixed `pendingEdges` member on the update
     // mutation view, regardless of whether the schema has any
-    // helper-eligible M2M edge. The interface emits the property
+    // link-table M2M edge. The interface emits the property
     // unconditionally, so a non-M2M schema is just as much at risk
     // as an M2M one.
     // ──────────────────────────────────────────────────────────────

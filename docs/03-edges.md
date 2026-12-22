@@ -227,7 +227,7 @@ client.withTransaction { tx ->
 }.getOrThrow()
 ```
 
-The full API on each helper-eligible edge:
+The full API on each `throughLink` edge:
 
 | Method | Effect | Notes |
 |---|---|---|

@@ -11,7 +11,7 @@ class Topic : EntSchema("topics", clientName = "topics") {
 }
 
 /**
- * Junction for [Directory.topics]. Mirrors [PostTag]'s helper-eligible
+ * Junction for [Directory.topics]. Mirrors [PostTag]'s link-table
  * shape so the M2M is a realistic link table rather than a degenerate one.
  */
 class DirectoryTopic : EntSchema("directory_topics", clientName = "directoryTopics") {

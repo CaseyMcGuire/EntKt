@@ -348,7 +348,7 @@ private class LinkPost : EntSchema("link_posts", clientName = "linkPosts") {
 private class LinkTag : EntSchema("link_tags", clientName = "linkTags") {
     override val id = EntId.long()
 }
-// Helper-eligible junction: id + 2 FK columns, both non-null, CASCADE,
+// Link-table junction: id + 2 FK columns, both non-null, CASCADE,
 // non-partial unique index on (post_id, tag_id).
 private class LinkPostTag : EntSchema("link_post_tags", clientName = "linkPostTags") {
     override val id = EntId.long()
@@ -1324,7 +1324,7 @@ class EdgeCodegenTest {
     // Each junction rule has its own test class in entkt.codegen.validation.
 
     @Test
-    fun `helper-eligible throughLink junction passes validation`() {
+    fun `well-formed throughLink junction passes validation`() {
         EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generateFileSpecs(listOf(
             LinkPost(),
             LinkTag(),
