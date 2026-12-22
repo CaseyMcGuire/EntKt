@@ -38,7 +38,7 @@ internal class MutationGenerator(
     private val viewerContext = viewerContextType(viewer)
     fun generateFileSpecs(entitySpec: EntityGenerationSpec): List<FileSpec> {
         val entityName = entitySpec.entityName
-        val fields = entitySpec.scalarFields
+        val fields = entitySpec.nonForeignKeyFields
         val edgeForeignKeys = entitySpec.edgeForeignKeys
         val mutableAssignments = buildList {
             fields.filterNot { it.immutable }.forEach { field ->

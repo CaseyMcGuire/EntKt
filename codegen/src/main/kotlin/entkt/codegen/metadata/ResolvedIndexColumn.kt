@@ -69,8 +69,8 @@ private fun isEqualityEligible(type: FieldType, storage: ColumnStorage?): Boolea
 
 /**
  * Resolve every indexable column on [schema] to a [ResolvedIndexColumn],
- * keyed by physical column name. Built from `id` + [scalarFields] +
- * [buildEdgeForeignKeys] so the keys and generated property names line up 1:1
+ * keyed by physical column name. Built from `id` + [EntSchema.nonForeignKeyFields] +
+ * [EdgeForeignKey.allOf] so the keys and generated property names line up 1:1
  * with the entity companion column refs (and so field-backed FK columns
  * use their declaration name, never the column).
  */
@@ -87,7 +87,7 @@ internal fun resolveIndexColumns(schema: EntSchema): Map<String, ResolvedIndexCo
         nullable = false,
     )
 
-    for (field in scalarFields(schema)) {
+    for (field in schema.nonForeignKeyFields()) {
         map[field.columnName] = ResolvedIndexColumn(
             columnName = field.columnName,
             propertyName = field.apiName,
@@ -98,7 +98,7 @@ internal fun resolveIndexColumns(schema: EntSchema): Map<String, ResolvedIndexCo
         )
     }
 
-    for (foreignKey in buildEdgeForeignKeys(schema)) {
+    for (foreignKey in EdgeForeignKey.allOf(schema)) {
         map[foreignKey.columnName] = ResolvedIndexColumn(
             columnName = foreignKey.columnName,
             propertyName = foreignKey.propertyName,

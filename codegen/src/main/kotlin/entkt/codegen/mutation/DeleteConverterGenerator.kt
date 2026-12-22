@@ -37,7 +37,7 @@ internal class DeleteConverterGenerator(private val packageName: String) {
                 addCode(codeBlock {
                     add("return %T(\n", candidateClass)
                     indent()
-                    for (field in entitySpec.scalarFields) {
+                    for (field in entitySpec.nonForeignKeyFields) {
                         add("%L = entity.%L,\n", field.apiName, field.apiName)
                     }
                     for (foreignKey in entitySpec.edgeForeignKeys) {

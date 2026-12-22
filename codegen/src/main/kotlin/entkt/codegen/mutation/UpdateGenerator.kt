@@ -18,7 +18,6 @@ import entkt.codegen.metadata.EdgeForeignKey
 import entkt.codegen.metadata.EntityGenerationSpec
 import entkt.codegen.metadata.HelperEligibleM2M
 import entkt.codegen.metadata.resolvedTypeName
-import entkt.codegen.metadata.stagingFieldName
 import entkt.codegen.metadata.toTypeName
 import entkt.codegen.metadata.viewerContextType
 import entkt.codegen.kotlinpoet.annotation
@@ -32,6 +31,7 @@ import entkt.codegen.kotlinpoet.primaryConstructor
 import entkt.codegen.kotlinpoet.property
 import entkt.codegen.kotlinpoet.setter
 import entkt.codegen.kotlinpoet.statement
+import entkt.codegen.stagingFieldName
 import entkt.schema.Field
 
 
@@ -69,7 +69,7 @@ internal class UpdateGenerator(
         // Backing FK columns are emitted via `edgeForeignKeys` so they pick up
         // relationship-FK semantics (non-null type, throw-on-untouched,
         // setter null-reject). Don't double-emit them as scalar fields.
-        val allFields = entitySpec.scalarFields
+        val allFields = entitySpec.nonForeignKeyFields
         val mutableFields = allFields.filter { !it.immutable }
         // Immutable FKs are create-only — the update draft, the
         // hook-facing view, and the patch must not expose a write path
@@ -112,7 +112,7 @@ internal class UpdateGenerator(
                 initializer("mutableSetOf()")
             }
             mutableFields.filterNot { it.nullable }.forEach { field ->
-                property(stagingFieldName(field.apiName), field.resolvedTypeName().copy(nullable = true)) {
+                property(field.apiName.stagingFieldName(), field.resolvedTypeName().copy(nullable = true)) {
                     addModifiers(KModifier.PRIVATE)
                     mutable(true)
                     initializer("null")
@@ -252,12 +252,12 @@ internal class UpdateGenerator(
                 if (field.nullable) {
                     statement("return field")
                 } else {
-                    statement("return checkNotNull(%L)", stagingFieldName(prop))
+                    statement("return checkNotNull(%L)", prop.stagingFieldName())
                 }
             }
             setter {
                 parameter("value", typeName)
-                statement("%L = value", if (field.nullable) "field" else stagingFieldName(prop))
+                statement("%L = value", if (field.nullable) "field" else prop.stagingFieldName())
                 statement("dirtyFields.add(%S)", prop)
             }
             field.comment?.let { addKdoc("%L", it) }
@@ -273,7 +273,7 @@ internal class UpdateGenerator(
             //   - setter rejects null at entry so Java/platform callers
             //     can't put the builder into a dirty+null state
             val nonNullType = foreignKey.idType.toTypeName().copy(nullable = false)
-            val stagingName = stagingFieldName(foreignKey.propertyName)
+            val stagingName = foreignKey.propertyName.stagingFieldName()
             return property(foreignKey.propertyName, nonNullType) {
                 mutable(true)
                 getter {
@@ -326,7 +326,7 @@ internal class UpdateGenerator(
 
     private fun buildRequiredForeignKeyStagingProperty(foreignKey: EdgeForeignKey): PropertySpec {
         val nullableType = foreignKey.idType.toTypeName().copy(nullable = true)
-        return property(stagingFieldName(foreignKey.propertyName), nullableType) {
+        return property(foreignKey.propertyName.stagingFieldName(), nullableType) {
             addModifiers(KModifier.PRIVATE)
             mutable(true)
             initializer("null")
@@ -679,5 +679,4 @@ internal class UpdateGenerator(
             addModifiers(KModifier.INTERNAL)
             statement("return dirtyFields.isNotEmpty()")
         }
-
 }

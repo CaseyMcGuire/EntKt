@@ -42,7 +42,7 @@ internal class CreateConverterGenerator(
         val candidateClass = classNames.writeCandidate(entityName)
         val beforeSaveStateClass = classNames.beforeSaveState(entityName)
         val beforeCreateStateClass = classNames.beforeCreateState(entityName)
-        val fields = entitySpec.scalarFields
+        val fields = entitySpec.nonForeignKeyFields
         val edgeForeignKeys = entitySpec.edgeForeignKeys
         val mutableFields = fields.filterNot { it.immutable }
         val mutableEdgeForeignKeys = edgeForeignKeys.filterNot { it.immutable }

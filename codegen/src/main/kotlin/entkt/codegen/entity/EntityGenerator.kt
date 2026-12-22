@@ -147,7 +147,7 @@ internal class EntityGenerator(
         // Backing FK columns flow through `edgeForeignKeys` so the relationship's
         // nullability and unique flags drive the generated property, not
         // the scalar field declaration.
-        val allFields = entitySpec.scalarFields
+        val allFields = entitySpec.nonForeignKeyFields
         val edgeForeignKeys = entitySpec.edgeForeignKeys
 
         val entityClass = classNames.entity(entityName)
@@ -229,7 +229,7 @@ internal class EntityGenerator(
         entityClass: ClassName,
         entitySpec: EntityGenerationSpec,
     ): FunSpec {
-        val allFields = entitySpec.scalarFields
+        val allFields = entitySpec.nonForeignKeyFields
         val edgeForeignKeys = entitySpec.edgeForeignKeys
         val idType = entitySpec.schema.id.type.toTypeName()
 

@@ -73,3 +73,10 @@ internal val Edge.apiName: String
  * translates, singularizes, or pluralizes the declaration.
  */
 internal fun String.generatedStem(): String = replaceFirstChar { it.uppercase() }
+
+/**
+ * The name of the private nullable field in which a draft holds a required value until the
+ * property's non-null getter is read, for the generated property with this name. The leading
+ * underscore and `Staging` suffix keep it apart from any user-declared property.
+ */
+internal fun String.stagingFieldName(): String = "_${this}Staging"

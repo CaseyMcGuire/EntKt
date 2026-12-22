@@ -1,6 +1,6 @@
 package entkt.codegen
 
-import entkt.codegen.metadata.buildEdgeForeignKeys
+import entkt.codegen.metadata.EdgeForeignKey
 import entkt.codegen.validation.SchemaValidationResult
 import entkt.codegen.validation.SchemaValidator
 import entkt.schema.EntId
@@ -46,7 +46,7 @@ class FieldBackedFkDeclarationNameTest {
         val post = Post()
         EntSchema.resolveEdges(listOf(target, post))
 
-        val fks = buildEdgeForeignKeys(post)
+        val fks = EdgeForeignKey.allOf(post)
         val fk = fks.single { it.edgeName == "author" }
         assertEquals("writer", fk.propertyName, "FK property name follows the Kotlin val")
         assertEquals("author_id", fk.columnName, "FK column name still tracks the storage column")
@@ -63,7 +63,7 @@ class FieldBackedFkDeclarationNameTest {
         val post = Post()
         EntSchema.resolveEdges(listOf(target, post))
 
-        val fk = buildEdgeForeignKeys(post).single { it.edgeName == "author" }
+        val fk = EdgeForeignKey.allOf(post).single { it.edgeName == "author" }
         // No declaration-name capture path applies — implicit FKs
         // keep their synthesized `${edgeName}Id` derivation.
         assertEquals("authorId", fk.propertyName)
@@ -85,7 +85,7 @@ class FieldBackedFkDeclarationNameTest {
         val post = Post()
         EntSchema.resolveEdges(listOf(target, post))
 
-        val fk = buildEdgeForeignKeys(post).single { it.edgeName == "author" }
+        val fk = EdgeForeignKey.allOf(post).single { it.edgeName == "author" }
         assertEquals("authorId", fk.propertyName, "val authorId + column author_id keeps `authorId` as the FK API")
     }
 
@@ -103,7 +103,7 @@ class FieldBackedFkDeclarationNameTest {
         val post = Post()
         EntSchema.resolveEdges(listOf(target, post))
 
-        val fk = buildEdgeForeignKeys(post).single { it.edgeName == "author" }
+        val fk = EdgeForeignKey.allOf(post).single { it.edgeName == "author" }
         assertEquals("maybeWriter", fk.propertyName)
     }
 

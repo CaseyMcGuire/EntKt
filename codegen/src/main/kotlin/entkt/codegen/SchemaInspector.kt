@@ -1,6 +1,6 @@
 package entkt.codegen
 
-import entkt.codegen.metadata.buildEdgeForeignKeys
+import entkt.codegen.metadata.EdgeForeignKey
 import entkt.codegen.metadata.columnMetadataFor
 import entkt.codegen.metadata.findInverseEdge
 import entkt.codegen.metadata.idStrategyName
@@ -142,7 +142,7 @@ object SchemaInspector {
             val effectiveOnUpdate = bt.onUpdate ?: OnUpdate.NO_ACTION
             ExplainedForeignKey(
                 column = fkColumn,
-                propertyName = buildEdgeForeignKeys(schema)
+                propertyName = EdgeForeignKey.allOf(schema)
                     .first { it.edgeName == edge.name }.propertyName,
                 targetTable = edge.target.tableName,
                 targetColumn = "id",

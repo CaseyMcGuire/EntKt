@@ -183,7 +183,7 @@ internal class RepoGenerator(
         val entityClass = classNames.entity(entityName)
         val draftClass = classNames.createDraft(entityName)
         val explicitId = entitySpec.idStrategyName == "EXPLICIT"
-        val requiredFields = entitySpec.scalarFields
+        val requiredFields = entitySpec.nonForeignKeyFields
             .filter { !it.nullable && it.default == null }
             .map { parameter(it.apiName, it.resolvedTypeName()) } +
             entitySpec.edgeForeignKeys

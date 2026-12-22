@@ -748,6 +748,15 @@ abstract class EntSchema(
 
     fun fields(): List<Field> = fieldBuilders.map { it.build() }
 
+    /** The fields that are not the foreign key column of a `belongsTo` edge. */
+    fun nonForeignKeyFields(): List<Field> {
+        val foreignKeyFieldNames = edges()
+            .mapNotNull { edge -> (edge.kind as? EdgeKind.BelongsTo)?.field }
+            .toSet()
+
+        return fields().filterNot { field -> field.name in foreignKeyFieldNames }
+    }
+
     fun edges(): List<Edge> = edgeBuilders.map { it.build() }
 
     fun indexes(): List<Index> = indexBuilders.map { it.build() }

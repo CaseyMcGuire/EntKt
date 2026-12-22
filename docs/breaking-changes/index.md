@@ -29,14 +29,23 @@ above it.
 
 ## Unreleased
 
-- **Rename `EdgeFk` to `EdgeForeignKey` and `computeEdgeFks` to `buildEdgeForeignKeys`** (`codegen`)
+- **Replace `scalarFields(schema)` with `EntSchema.nonForeignKeyFields()`** (`schema`, `codegen`)
+  The fields that are not the foreign key column of a `belongsTo` edge now
+  come from `schema.nonForeignKeyFields()`, a method of `EntSchema`. The
+  function `entkt.codegen.metadata.scalarFields(schema)` is removed. The
+  fields returned are unchanged.
+  _Migration:_ replace `scalarFields(schema)` with
+  `schema.nonForeignKeyFields()` and delete the import.
+
+- **Rename `EdgeFk` to `EdgeForeignKey` and replace `computeEdgeFks` with `EdgeForeignKey.allOf`** (`codegen`)
   The class that describes the foreign key of a `belongsTo` edge is
-  `EdgeForeignKey`, and the function that builds one for each of a schema's
-  `belongsTo` edges is `buildEdgeForeignKeys(schema)`. Both stay in
-  `entkt.codegen.metadata`. The class's properties and the values the
-  function returns are unchanged.
-  _Migration:_ replace `EdgeFk` with `EdgeForeignKey` and `computeEdgeFks`
-  with `buildEdgeForeignKeys`, including in imports.
+  `EdgeForeignKey`, and `EdgeForeignKey.allOf(schema)` builds one for each of
+  a schema's `belongsTo` edges, where `computeEdgeFks(schema)` did. The class
+  stays in `entkt.codegen.metadata`. Its properties and the values returned
+  are unchanged.
+  _Migration:_ replace `EdgeFk` with `EdgeForeignKey` and
+  `computeEdgeFks(schema)` with `EdgeForeignKey.allOf(schema)`, and delete
+  the `computeEdgeFks` import.
 
 - **Make `findConstraintNameClashes` a member of `EntitySchema`** (`runtime`)
   `findConstraintNameClashes(normalizeIdentifier)` is a member of

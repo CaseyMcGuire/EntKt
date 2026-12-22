@@ -7,7 +7,7 @@ import entkt.schema.EntSchema
 
 /**
  * The helpers fill only the two foreign keys named in the declaration, so the junction cannot have
- * another `belongsTo`. [ThroughLinkJunctionNoPayloadRule] cannot catch one, because `scalarFields`
+ * another `belongsTo`. [ThroughLinkJunctionNoPayloadRule] cannot catch one, because `nonForeignKeyFields`
  * leaves out every `belongsTo` column.
  */
 internal object ThroughLinkJunctionTwoEdgesRule : SchemaValidationRule.AcrossSchemas {

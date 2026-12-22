@@ -1,7 +1,6 @@
 package entkt.codegen.validation
 
 import entkt.codegen.apiName
-import entkt.codegen.metadata.scalarFields
 import entkt.schema.EntSchema
 
 /** The helpers bypass the junction's repo, so a payload field would skip its defaults, hooks and validation. */
@@ -10,7 +9,7 @@ internal object ThroughLinkJunctionNoPayloadRule : SchemaValidationRule.AcrossSc
         val reasons = mutableListOf<String>()
 
         for (junction in ThroughLinkJunction.findAll(schemas)) {
-            val payloadFields = scalarFields(junction.schema)
+            val payloadFields = junction.schema.nonForeignKeyFields()
             if (payloadFields.isEmpty()) {
                 continue
             }

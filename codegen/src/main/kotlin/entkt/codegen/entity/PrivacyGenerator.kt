@@ -73,7 +73,7 @@ internal class PrivacyGenerator(
         // Backing FK columns flow through `edgeForeignKeys` for write candidates
         // and update patches so their type/nullability come from the
         // relationship, not the scalar field declaration.
-        val fields = entitySpec.scalarFields
+        val fields = entitySpec.nonForeignKeyFields
         val edgeForeignKeys = entitySpec.edgeForeignKeys
 
         // Helper-eligible link-table M2M edges. Each

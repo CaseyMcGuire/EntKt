@@ -28,8 +28,8 @@ import entkt.codegen.kotlinpoet.statement
 import entkt.codegen.metadata.EdgeForeignKey
 import entkt.codegen.metadata.EntityGenerationSpec
 import entkt.codegen.metadata.resolvedTypeName
-import entkt.codegen.metadata.stagingFieldName
 import entkt.codegen.metadata.toTypeName
+import entkt.codegen.stagingFieldName
 import entkt.schema.Field
 import entkt.schema.FieldType
 
@@ -64,7 +64,7 @@ internal class CreateGenerator(
         // Backing FK columns are emitted via `edgeForeignKeys` so their generated
         // API name and assignment token come from the relationship. Don't
         // double-emit them as scalar fields.
-        val allFields = entitySpec.scalarFields
+        val allFields = entitySpec.nonForeignKeyFields
         val edgeForeignKeys = entitySpec.edgeForeignKeys
 
         val entityClass = classNames.entity(entityName)
@@ -93,7 +93,7 @@ internal class CreateGenerator(
                 }
             }
             allFields.filterNot { it.nullable }.forEach { field ->
-                property(stagingFieldName(field.apiName), field.resolvedTypeName().copy(nullable = true)) {
+                property(field.apiName.stagingFieldName(), field.resolvedTypeName().copy(nullable = true)) {
                     addModifiers(KModifier.PRIVATE)
                     mutable(true)
                     initializer("null")
@@ -101,7 +101,7 @@ internal class CreateGenerator(
             }
             edgeForeignKeys.filter { it.required }.forEach { foreignKey ->
                 property(
-                    stagingFieldName(foreignKey.propertyName),
+                    foreignKey.propertyName.stagingFieldName(),
                     foreignKey.idType.toTypeName().copy(nullable = true),
                 ) {
                     addModifiers(KModifier.PRIVATE)
@@ -130,14 +130,14 @@ internal class CreateGenerator(
                 getter {
                     statement(
                         "return checkNotNull(%L) { %S }",
-                        stagingFieldName(field.apiName),
+                        field.apiName.stagingFieldName(),
                         "${field.apiName} is not set in this create",
                     )
                 }
             }
             setter {
                 parameter("value", type)
-                statement("%L = value", if (field.nullable) "field" else stagingFieldName(field.apiName))
+                statement("%L = value", if (field.nullable) "field" else field.apiName.stagingFieldName())
                 statement("assignedFields.mark(%T.%L)", entityClass, field.apiName)
             }
             field.comment?.let { addKdoc("%L", it) }
@@ -152,7 +152,7 @@ internal class CreateGenerator(
                 getter {
                     statement(
                         "return checkNotNull(%L) { %S }",
-                        stagingFieldName(foreignKey.propertyName),
+                        foreignKey.propertyName.stagingFieldName(),
                         "${foreignKey.propertyName} is not set in this create",
                     )
                 }
@@ -162,7 +162,10 @@ internal class CreateGenerator(
             foreignKey.comment?.let { addKdoc("%L", it) }
             setter {
                 parameter("value", type)
-                statement("%L = value", if (foreignKey.required) stagingFieldName(foreignKey.propertyName) else "field")
+                statement(
+                    "%L = value",
+                    if (foreignKey.required) foreignKey.propertyName.stagingFieldName() else "field",
+                )
                 statement("assignedFields.mark(%T.%L)", entityClass, foreignKey.propertyName)
             }
         }
@@ -181,7 +184,7 @@ internal class CreateGenerator(
     fun buildRequiredInputViolationsFunction(entitySpec: EntityGenerationSpec): FunSpec {
         val entityName = entitySpec.entityName
         val stateClass = classNames.beforeCreateState(entityName)
-        val allFields = entitySpec.scalarFields
+        val allFields = entitySpec.nonForeignKeyFields
         val edgeForeignKeys = entitySpec.edgeForeignKeys
         return function(
             "requiredInputViolations",
@@ -227,7 +230,7 @@ internal class CreateGenerator(
         val draftClass = classNames.createDraft(entityName)
         val stateClass = classNames.beforeCreateState(entityName)
         val candidateClass = classNames.writeCandidate(entityName)
-        val allFields = entitySpec.scalarFields
+        val allFields = entitySpec.nonForeignKeyFields
         val edgeForeignKeys = entitySpec.edgeForeignKeys
         return function(
             "resolve",
@@ -252,7 +255,7 @@ internal class CreateGenerator(
     fun buildCreateFieldViolationsFunction(entitySpec: EntityGenerationSpec): FunSpec {
         val entityName = entitySpec.entityName
         val candidateClass = classNames.writeCandidate(entityName)
-        val allFields = entitySpec.scalarFields
+        val allFields = entitySpec.nonForeignKeyFields
         return function(
             "fieldViolations",
             returnType = List::class.asClassName().parameterizedBy(MUTATION_VALIDATION_VIOLATION),
@@ -302,7 +305,7 @@ internal class CreateGenerator(
     private fun buildResolvedCreateStatements(entitySpec: EntityGenerationSpec): CodeBlock {
         val builder = CodeBlock.builder()
         val entityName = entitySpec.entityName
-        val allFields = entitySpec.scalarFields
+        val allFields = entitySpec.nonForeignKeyFields
         val edgeForeignKeys = entitySpec.edgeForeignKeys
         val idStrategy = entitySpec.idStrategyName
         val preparedValueNames = preparedCreateValueNames(allFields, edgeForeignKeys)
@@ -533,5 +536,4 @@ internal class CreateGenerator(
             }
         }
     }
-
 }

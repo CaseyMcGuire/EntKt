@@ -40,7 +40,7 @@ data class EdgeForeignKey(
      * `true` when the FK column was declared as an explicit scalar
      * field via `belongsTo(...).field(handle)`. The same column must
      * not also be emitted through the scalar field code path — use
-     * [scalarFields] to get the filtered view.
+     * [EntSchema.nonForeignKeyFields] to get the filtered view.
      */
     val isFieldBacked: Boolean = false,
     /**
@@ -67,86 +67,64 @@ data class EdgeForeignKey(
      * `.comment(...)`.
      */
     val comment: String? = null,
-)
-
-/**
- * Private nullable staging field name used by builders to hold required
- * field or FK values before the public non-null getter is read. The leading
- * underscore + `Staging` suffix keeps the name out of the public API and
- * distinct from any user-declared property.
- */
-internal fun stagingFieldName(propertyName: String): String = "_${propertyName}Staging"
-
-/**
- * Build the FK surfaces for a schema's `belongsTo` edges — implicit
- * and field-backed alike. Other edge kinds keep their FK on the
- * opposite side or in a junction table.
- */
-fun buildEdgeForeignKeys(schema: EntSchema): List<EdgeForeignKey> {
-    // Look up backing fields by name so field-backed FKs can carry the
-    // backing field's `.default(...)` value into the EdgeForeignKey metadata.
-    // Implicit edges have no DSL surface for defaults.
-    val fieldsByName: Map<String, Field> by lazy { schema.fields().associateBy { it.name } }
-    return schema.edges()
-        .filter { it.kind is EdgeKind.BelongsTo }
-        .map { edge ->
-            val belongsTo = edge.kind as EdgeKind.BelongsTo
-            val targetName = edge.target.entityName
-            val backingColumn = belongsTo.field
-            if (backingColumn != null) {
-                val backingField = fieldsByName.getValue(backingColumn)
-                EdgeForeignKey(
-                    edgeName = edge.name,
-                    edgeApiName = edge.apiName,
-                    // A field-backed FK takes its API name from the backing field's declaration.
-                    propertyName = backingField.apiName,
-                    columnName = backingColumn,
-                    targetName = targetName,
-                    targetTable = edge.target.tableName,
-                    idType = edge.target.id.type,
-                    required = belongsTo.required,
-                    unique = belongsTo.unique,
-                    onDelete = belongsTo.onDelete,
-                    onUpdate = belongsTo.onUpdate,
-                    constraintName = belongsTo.constraintName,
-                    isFieldBacked = true,
-                    default = backingField.default,
-                    immutable = belongsTo.immutable || backingField.immutable,
-                    sensitive = backingField.sensitive,
-                    comment = backingField.comment ?: edge.comment,
-                )
-            } else {
-                EdgeForeignKey(
-                    edgeName = edge.name,
-                    edgeApiName = edge.apiName,
-                    propertyName = "${edge.apiName}Id",
-                    columnName = belongsTo.column,
-                    targetName = targetName,
-                    targetTable = edge.target.tableName,
-                    idType = edge.target.id.type,
-                    required = belongsTo.required,
-                    unique = belongsTo.unique,
-                    onDelete = belongsTo.onDelete,
-                    onUpdate = belongsTo.onUpdate,
-                    constraintName = belongsTo.constraintName,
-                    immutable = belongsTo.immutable,
-                    comment = edge.comment,
-                )
-            }
+) {
+    companion object {
+        /**
+         * Builds one foreign key for each `belongsTo` edge of [schema], implicit and field-backed
+         * alike. Other edge kinds keep their foreign key on the opposite side or in a junction table.
+         */
+        fun allOf(schema: EntSchema): List<EdgeForeignKey> {
+            // Look up backing fields by name so field-backed FKs can carry the
+            // backing field's `.default(...)` value into the EdgeForeignKey metadata.
+            // Implicit edges have no DSL surface for defaults.
+            val fieldsByName: Map<String, Field> by lazy { schema.fields().associateBy { it.name } }
+            return schema.edges()
+                .filter { it.kind is EdgeKind.BelongsTo }
+                .map { edge ->
+                    val belongsTo = edge.kind as EdgeKind.BelongsTo
+                    val targetName = edge.target.entityName
+                    val backingColumn = belongsTo.field
+                    if (backingColumn != null) {
+                        val backingField = fieldsByName.getValue(backingColumn)
+                        EdgeForeignKey(
+                            edgeName = edge.name,
+                            edgeApiName = edge.apiName,
+                            // A field-backed FK takes its API name from the backing field's declaration.
+                            propertyName = backingField.apiName,
+                            columnName = backingColumn,
+                            targetName = targetName,
+                            targetTable = edge.target.tableName,
+                            idType = edge.target.id.type,
+                            required = belongsTo.required,
+                            unique = belongsTo.unique,
+                            onDelete = belongsTo.onDelete,
+                            onUpdate = belongsTo.onUpdate,
+                            constraintName = belongsTo.constraintName,
+                            isFieldBacked = true,
+                            default = backingField.default,
+                            immutable = belongsTo.immutable || backingField.immutable,
+                            sensitive = backingField.sensitive,
+                            comment = backingField.comment ?: edge.comment,
+                        )
+                    } else {
+                        EdgeForeignKey(
+                            edgeName = edge.name,
+                            edgeApiName = edge.apiName,
+                            propertyName = "${edge.apiName}Id",
+                            columnName = belongsTo.column,
+                            targetName = targetName,
+                            targetTable = edge.target.tableName,
+                            idType = edge.target.id.type,
+                            required = belongsTo.required,
+                            unique = belongsTo.unique,
+                            onDelete = belongsTo.onDelete,
+                            onUpdate = belongsTo.onUpdate,
+                            constraintName = belongsTo.constraintName,
+                            immutable = belongsTo.immutable,
+                            comment = edge.comment,
+                        )
+                    }
+                }
         }
-}
-
-/**
- * Scalar fields excluding any column that backs a
- * `belongsTo(...).field(handle)` edge. The backing column is emitted
- * via [buildEdgeForeignKeys] instead so it picks up relationship-FK
- * semantics (non-null type on required FKs, throw-on-unassigned getter,
- * setter null-reject, dirty tracking, patch lowering).
- */
-fun scalarFields(schema: EntSchema): List<Field> {
-    val backingColumns = schema.edges()
-        .mapNotNull { (it.kind as? EdgeKind.BelongsTo)?.field }
-        .toSet()
-    if (backingColumns.isEmpty()) return schema.fields()
-    return schema.fields().filterNot { it.name in backingColumns }
+    }
 }

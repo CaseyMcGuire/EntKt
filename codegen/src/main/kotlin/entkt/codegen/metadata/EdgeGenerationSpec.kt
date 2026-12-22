@@ -63,7 +63,7 @@ internal class EdgeGenerationSpec private constructor(
                 join = join,
                 inverse = inverse,
                 junctionEntityName = junctionEntityName,
-                targetEdgeForeignKeys = buildEdgeForeignKeys(edge.target),
+                targetEdgeForeignKeys = EdgeForeignKey.allOf(edge.target),
             )
         }
     }

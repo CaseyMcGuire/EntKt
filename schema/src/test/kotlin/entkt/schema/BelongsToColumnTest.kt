@@ -58,4 +58,19 @@ class BelongsToColumnTest {
         assertEquals("writer_ref", (edge.kind as EdgeKind.BelongsTo).field)
         assertEquals(listOf("writer_ref"), record.indexes().single().fields)
     }
+
+    @Test
+    fun `nonForeignKeyFields leaves out a field that backs a belongsTo edge`() {
+        class Record : EntSchema("records", clientName = "records") {
+            override val id = EntId.long()
+            val title by string("title")
+            val writer by long("writer_ref")
+            val author by belongsTo<Target>("writer_ref").field(writer)
+        }
+        val record = Record()
+        EntSchema.resolveEdges(listOf(Target(), record))
+
+        assertEquals(listOf("title", "writer_ref"), record.fields().map { it.name })
+        assertEquals(listOf("title"), record.nonForeignKeyFields().map { it.name })
+    }
 }
