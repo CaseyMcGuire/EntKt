@@ -27,24 +27,30 @@ internal data class IndexColumnGenerationSpec(
     val ordered: Boolean,
     val equalityEligible: Boolean,
     val nullable: Boolean,
-)
+) {
+    companion object {
+        /**
+         * Property names that, if used verbatim as the equality value parameter,
+         * would shadow a stage member or force a backtick-escaped soft keyword.
+         * Such columns get a `${propertyName}Value` parameter instead.
+         */
+        private val RESERVED_PARAMETER_NAMES = setOf("driver", "client", "predicates", "value")
+    }
 
-/**
- * Property names that, if used verbatim as the equality value parameter,
- * would shadow a stage member or force a backtick-escaped soft keyword.
- * Such columns get a `${propertyName}Value` parameter instead.
- */
-private val RESERVED_PARAM_NAMES = setOf("driver", "client", "predicates", "value")
-
-/**
- * The non-null value-parameter name for an equality helper. Echoes the
- * column-ref property name (matching the RFC's `authorId(authorId)` shape)
- * unless that would shadow a stage member or be a soft keyword, in which
- * case it is suffixed. Shared by the generator and the schema-printer path
- * rendering so they never diverge.
- */
-internal fun indexHelperValueParamName(col: IndexColumnGenerationSpec): String =
-    if (col.propertyName in RESERVED_PARAM_NAMES) "${col.propertyName}Value" else col.propertyName
+    /**
+     * The non-null value-parameter name for an equality helper. Echoes the
+     * column-ref property name (matching the RFC's `authorId(authorId)` shape)
+     * unless that would shadow a stage member or be a soft keyword, in which
+     * case it is suffixed. Shared by the generator and the schema-printer path
+     * rendering so they never diverge.
+     */
+    val valueParameterName: String
+        get() = if (propertyName in RESERVED_PARAMETER_NAMES) {
+            "${propertyName}Value"
+        } else {
+            propertyName
+        }
+}
 
 /** A column type is range-eligible when it maps to an ordered query column (gt/gte/lt/lte). */
 private fun isOrdered(type: FieldType): Boolean = when (type) {

@@ -29,7 +29,6 @@ import entkt.codegen.metadata.IndexChild
 import entkt.codegen.metadata.IndexColumnGenerationSpec
 import entkt.codegen.metadata.IndexGenerationSpec
 import entkt.codegen.metadata.IndexPrefixNode
-import entkt.codegen.metadata.indexHelperValueParamName
 import entkt.codegen.metadata.indexRangeStageSimpleName
 import entkt.codegen.metadata.indexStageSimpleName
 import entkt.codegen.metadata.viewerContextType
@@ -179,7 +178,7 @@ internal class IndexHelperGenerator(
 
         private fun equalityMethod(node: IndexPrefixNode, child: IndexChild): FunSpec {
             val col = child.column
-            val paramName = indexHelperValueParamName(col)
+            val paramName = col.valueParameterName
             val newPred = CodeBlock.of("%T.%N.eq(%N)", entityClass, col.propertyName, paramName)
             val listExpr =
                 if (node.prefix.isEmpty()) CodeBlock.of("listOf(%L)", newPred)

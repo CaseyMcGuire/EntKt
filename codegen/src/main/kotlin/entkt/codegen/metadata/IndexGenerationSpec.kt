@@ -88,7 +88,7 @@ internal fun eligibleResolvedIndexes(schema: EntSchema): List<IndexGenerationSpe
 private fun helperPathsForIndex(index: IndexGenerationSpec): List<String> = buildList {
     for (k in 1..index.columns.size) {
         val chain = index.columns.take(k)
-            .joinToString(".") { "${it.propertyName}(${indexHelperValueParamName(it)})" }
+            .joinToString(".") { "${it.propertyName}(${it.valueParameterName})" }
         add("indexes.$chain.query()")
     }
     if (index.declarationName != null) {
