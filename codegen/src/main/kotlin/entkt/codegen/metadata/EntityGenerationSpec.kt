@@ -44,7 +44,7 @@ internal class EntityGenerationSpec private constructor(
                 clientName = schema.clientName,
                 nonForeignKeyFields = schema.nonForeignKeyFields(),
                 edgeForeignKeys = EdgeForeignKey.allOf(schema),
-                columns = columnMetadataFor(schema),
+                columns = ColumnDescriptor.allOf(schema),
                 idStrategyName = idStrategyName(schema),
                 edges = schema.edges().map { edge -> EdgeGenerationSpec.from(edge, schema) },
                 requiredOneConstraints = requiredOneConstraintsFor(schema),

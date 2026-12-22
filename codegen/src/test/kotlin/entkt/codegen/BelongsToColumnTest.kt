@@ -4,8 +4,8 @@ package entkt.codegen
 
 import com.tschuchort.compiletesting.KotlinCompilation
 import com.tschuchort.compiletesting.SourceFile
+import entkt.codegen.metadata.ColumnDescriptor
 import entkt.codegen.metadata.EdgeForeignKey
-import entkt.codegen.metadata.columnMetadataFor
 import entkt.codegen.metadata.resolveEdgeJoin
 import entkt.codegen.metadata.resolveM2MEdgeJoin
 import entkt.schema.EntId
@@ -63,7 +63,7 @@ class BelongsToColumnTest {
             "unusualId" to "legacy_id_id", "writer" to "writer_key",
         )
         assertEquals(expected, EdgeForeignKey.allOf(record).associate { it.propertyName to it.columnName })
-        assertEquals(setOf("id") + expected.values, columnMetadataFor(record).map { it.name }.toSet())
+        assertEquals(setOf("id") + expected.values, ColumnDescriptor.allOf(record).map { it.name }.toSet())
         assertEquals(listOf("owner_ref", "problem_language_id"), record.indexes().single().fields)
 
         val owningEdge = record.edges().single { it.declarationName == "owner" }
@@ -88,7 +88,7 @@ class BelongsToColumnTest {
         val edges = owner.edges().associateBy { it.name }
 
         assertEquals(setOf("records", "featuredRecord", "parent"), edges.keys)
-        assertEquals(listOf("id", "records"), columnMetadataFor(owner).map { it.name })
+        assertEquals(listOf("id", "records"), ColumnDescriptor.allOf(owner).map { it.name })
         assertEquals("records", resolveEdgeJoin(edges.getValue("parent"), owner)!!.sourceColumn)
         assertEquals("owner_ref", resolveEdgeJoin(edges.getValue("records"), owner)!!.targetColumn)
         assertEquals("featured_key", resolveEdgeJoin(edges.getValue("featuredRecord"), owner)!!.targetColumn)

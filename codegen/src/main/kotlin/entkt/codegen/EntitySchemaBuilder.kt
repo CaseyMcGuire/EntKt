@@ -1,7 +1,7 @@
 package entkt.codegen
 
+import entkt.codegen.metadata.ColumnDescriptor
 import entkt.codegen.metadata.EdgeJoin
-import entkt.codegen.metadata.columnMetadataFor
 import entkt.codegen.metadata.idStrategyName
 import entkt.codegen.metadata.resolveEdgeJoin
 import entkt.codegen.metadata.resolveM2MEdgeJoin
@@ -35,7 +35,7 @@ object EntitySchemaBuilder {
 
     internal fun buildEntitySchema(schema: EntSchema): EntitySchema {
         val table = schema.tableName
-        val columns = columnMetadataFor(schema)
+        val columns = ColumnDescriptor.allOf(schema)
         val schemaIndexes = schema.indexes()
 
         return EntitySchema(

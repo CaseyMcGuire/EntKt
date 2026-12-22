@@ -59,7 +59,7 @@ internal fun eligibleResolvedIndexes(schema: EntSchema): List<ResolvedIndex> {
     }
 
     val table = schema.tableName
-    for (col in columnMetadataFor(schema)) {
+    for (col in ColumnDescriptor.allOf(schema)) {
         if (!col.unique || col.primaryKey) continue
         val rc = cols[col.name] ?: continue
         if (!rc.equalityEligible) continue
