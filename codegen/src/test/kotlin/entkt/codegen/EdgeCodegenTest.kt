@@ -4,8 +4,8 @@ import com.squareup.kotlinpoet.TypeSpec
 import entkt.codegen.entity.EntityGenerator
 import entkt.codegen.entity.PrivacyGenerator
 import entkt.codegen.metadata.ColumnDescriptor
+import entkt.codegen.metadata.EdgeJoin
 import entkt.codegen.metadata.EntityGenerationSpec
-import entkt.codegen.metadata.resolveEdgeJoin
 import entkt.codegen.mutation.CreateGenerator
 import entkt.codegen.mutation.MutationGenerator
 import entkt.codegen.mutation.UpdateGenerator
@@ -1486,7 +1486,7 @@ class EdgeCodegenTest {
         val parent = HasOneParentSchema()
         val child = HasOneChildSchema()
         EntSchema.resolveEdges(listOf(parent, child))
-        val join = resolveEdgeJoin(parent.edges().first(), parent)
+        val join = EdgeJoin.Direct.from(parent.edges().first(), parent)
         assertNotNull(join)
         assertEquals("id", join.sourceColumn)
         assertEquals("parent_id", join.targetColumn)

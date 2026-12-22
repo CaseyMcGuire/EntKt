@@ -43,7 +43,7 @@ internal class EdgeGenerationSpec private constructor(
             val join = if (isManyToMany) {
                 resolveM2MEdgeJoin(edge)
             } else {
-                resolveEdgeJoin(edge, source)
+                EdgeJoin.Direct.from(edge, source)
             }
 
             val junctionEntityName = if (isManyToMany && join != null) {

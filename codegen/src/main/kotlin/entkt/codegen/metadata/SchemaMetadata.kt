@@ -33,41 +33,12 @@ internal fun idStrategyName(schema: EntSchema): String {
     }
 }
 
-/**
- * Resolve [edge]'s join columns based on its [EdgeKind].
- *
- * - **BelongsTo**: the FK sits on this row, in the exact declared column.
- * - **HasMany / HasOne**: the FK sits on the target row, in the column of the
- *   `belongsTo` that names this edge as its inverse.
- * - **ManyToMany**: handled by [resolveM2MEdgeJoin]; returns null here.
- *
- * Also returns null for a `hasMany` or `hasOne` that no single `belongsTo` names, which
- * validation reports.
- */
-internal fun resolveEdgeJoin(
-    edge: Edge,
-    source: EntSchema,
-): EdgeJoin.Direct? {
-    when (val kind = edge.kind) {
-        is EdgeKind.ManyToMany -> return null
-
-        is EdgeKind.BelongsTo -> return EdgeJoin.Direct(sourceColumn = kind.column, targetColumn = "id")
-
-        is EdgeKind.HasMany, is EdgeKind.HasOne -> {
-            val inverse = source.findInverseEdge(edge) ?: return null
-            val inverseBelongsTo = inverse.kind as EdgeKind.BelongsTo
-
-            return EdgeJoin.Direct(sourceColumn = "id", targetColumn = inverseBelongsTo.column)
-        }
-    }
-}
-
 /** Shared by generated runtime metadata and the migration schema builder. */
 internal fun requiredOneConstraintsFor(schema: EntSchema): List<RequiredOneConstraint> =
     schema.edges().mapNotNull { edge ->
         val kind = edge.kind
         if (kind !is EdgeKind.HasOne || !kind.required) return@mapNotNull null
-        val join = resolveEdgeJoin(edge, schema) ?: return@mapNotNull null
+        val join = EdgeJoin.Direct.from(edge, schema) ?: return@mapNotNull null
         RequiredOneConstraint(edge.name, edge.target.tableName, join.targetColumn)
     }
 

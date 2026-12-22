@@ -3,7 +3,6 @@ package entkt.codegen
 import entkt.codegen.metadata.ColumnDescriptor
 import entkt.codegen.metadata.EdgeJoin
 import entkt.codegen.metadata.idStrategyName
-import entkt.codegen.metadata.resolveEdgeJoin
 import entkt.codegen.metadata.resolveM2MEdgeJoin
 import entkt.codegen.metadata.requiredOneConstraintsFor
 import entkt.codegen.validation.SchemaValidator
@@ -83,7 +82,7 @@ object EntitySchemaBuilder {
             val join = if (edge.kind is entkt.schema.EdgeKind.ManyToMany) {
                 resolveM2MEdgeJoin(edge)
             } else {
-                resolveEdgeJoin(edge, schema)
+                EdgeJoin.Direct.from(edge, schema)
             } ?: continue
             map[edge.name] = buildEdgeMetadata(edge, join)
         }

@@ -6,7 +6,7 @@ import com.tschuchort.compiletesting.KotlinCompilation
 import com.tschuchort.compiletesting.SourceFile
 import entkt.codegen.metadata.ColumnDescriptor
 import entkt.codegen.metadata.EdgeForeignKey
-import entkt.codegen.metadata.resolveEdgeJoin
+import entkt.codegen.metadata.EdgeJoin
 import entkt.codegen.metadata.resolveM2MEdgeJoin
 import entkt.schema.EntId
 import entkt.schema.EntSchema
@@ -67,11 +67,11 @@ class BelongsToColumnTest {
         assertEquals(listOf("owner_ref", "problem_language_id"), record.indexes().single().fields)
 
         val owningEdge = record.edges().single { it.declarationName == "owner" }
-        assertEquals("owner_ref", resolveEdgeJoin(owningEdge, record)!!.sourceColumn)
+        assertEquals("owner_ref", EdgeJoin.Direct.from(owningEdge, record)!!.sourceColumn)
         val inverseEdge = owner.edges().single { it.declarationName == "records" }
-        assertEquals("owner_ref", resolveEdgeJoin(inverseEdge, owner)!!.targetColumn)
+        assertEquals("owner_ref", EdgeJoin.Direct.from(inverseEdge, owner)!!.targetColumn)
         val uniqueInverseEdge = owner.edges().single { it.declarationName == "featuredRecord" }
-        assertEquals("featured_key", resolveEdgeJoin(uniqueInverseEdge, owner)!!.targetColumn)
+        assertEquals("featured_key", EdgeJoin.Direct.from(uniqueInverseEdge, owner)!!.targetColumn)
 
         val m2m = resolveM2MEdgeJoin(record.edges().single { it.declarationName == "tags" })!!
         assertEquals("record_ref", m2m.junctionSourceColumn)
@@ -89,9 +89,9 @@ class BelongsToColumnTest {
 
         assertEquals(setOf("records", "featuredRecord", "parent"), edges.keys)
         assertEquals(listOf("id", "records"), ColumnDescriptor.allOf(owner).map { it.name })
-        assertEquals("records", resolveEdgeJoin(edges.getValue("parent"), owner)!!.sourceColumn)
-        assertEquals("owner_ref", resolveEdgeJoin(edges.getValue("records"), owner)!!.targetColumn)
-        assertEquals("featured_key", resolveEdgeJoin(edges.getValue("featuredRecord"), owner)!!.targetColumn)
+        assertEquals("records", EdgeJoin.Direct.from(edges.getValue("parent"), owner)!!.sourceColumn)
+        assertEquals("owner_ref", EdgeJoin.Direct.from(edges.getValue("records"), owner)!!.targetColumn)
+        assertEquals("featured_key", EdgeJoin.Direct.from(edges.getValue("featuredRecord"), owner)!!.targetColumn)
     }
 
     @Test
