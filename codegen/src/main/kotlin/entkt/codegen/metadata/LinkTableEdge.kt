@@ -3,6 +3,7 @@ package entkt.codegen.metadata
 import entkt.codegen.apiName
 import entkt.codegen.generatedStem
 import com.squareup.kotlinpoet.TypeName
+import entkt.runtime.driver.IdStrategy
 import entkt.schema.Edge
 import entkt.schema.EdgeKind
 import entkt.schema.EntSchema
@@ -44,15 +45,15 @@ internal data class LinkTableEdge(
     val targetIdType: FieldType,
     val targetIdTypeName: TypeName,
     /**
-     * Id-minting strategy for the junction table — one of `"AUTO_INT"`,
-     * `"AUTO_LONG"`, or `"CLIENT_UUID"`.
+     * Id-minting strategy for the junction table — one of `AUTO_INT`,
+     * `AUTO_LONG`, or `CLIENT_UUID`.
      * `ThroughLinkJunctionGeneratedIdRule` rejects `EXPLICIT`, so the
      * junction inserts never have to deal with caller-supplied junction ids.
      * junction-insert codegen branches on this: AUTO_* lets
      * the driver mint the id, CLIENT_UUID mints client-side via
      * `UUID.randomUUID()`.
      */
-    val junctionIdStrategy: String,
+    val junctionIdStrategy: IdStrategy,
 ) {
     companion object {
         /**
@@ -76,7 +77,7 @@ internal data class LinkTableEdge(
                     junctionTargetColumn = join.junctionTargetColumn,
                     targetIdType = targetId.type,
                     targetIdTypeName = targetId.type.toTypeName(),
-                    junctionIdStrategy = idStrategyName(junction),
+                    junctionIdStrategy = junction.id.toIdStrategy(),
                 )
             }
         }

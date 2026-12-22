@@ -2,13 +2,12 @@ package entkt.codegen
 
 import entkt.codegen.metadata.ColumnDescriptor
 import entkt.codegen.metadata.EdgeJoin
-import entkt.codegen.metadata.idStrategyName
+import entkt.codegen.metadata.toIdStrategy
 import entkt.codegen.validation.SchemaValidator
 import entkt.runtime.driver.ColumnMetadata
 import entkt.runtime.driver.EdgeMetadata
 import entkt.runtime.driver.EntitySchema
 import entkt.runtime.driver.ForeignKeyRef
-import entkt.runtime.driver.IdStrategy
 import entkt.runtime.driver.IndexMetadata
 import entkt.runtime.driver.RequiredOneConstraint
 import entkt.schema.Edge
@@ -40,7 +39,7 @@ object EntitySchemaBuilder {
         return EntitySchema(
             tableName = table,
             idColumnName = "id",
-            idStrategy = IdStrategy.valueOf(idStrategyName(schema)),
+            idStrategy = schema.id.toIdStrategy(),
             columns = columns.map { col ->
                 ColumnMetadata(
                     name = col.name,

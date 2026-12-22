@@ -517,7 +517,7 @@ internal class EntityGenerator(
             add("%T(\n", ENTITY_SCHEMA)
             add("  tableName = %S,\n", schema.tableName)
             add("  idColumnName = %S,\n", "id")
-            add("  idStrategy = %T.%L,\n", ID_STRATEGY, entitySpec.idStrategyName)
+            add("  idStrategy = %T.%L,\n", ID_STRATEGY, entitySpec.idStrategy.name)
             add("  columns = %L,\n", buildColumnMetadataListCodeBlock(entitySpec.columns))
             add("  edgeNameToEdgeMetadata = %L,\n", buildEdgeMetadataMapCodeBlock(entitySpec.edges))
             add("  indexes = %L,\n", buildIndexMetadataListCodeBlock(schema.indexes()))

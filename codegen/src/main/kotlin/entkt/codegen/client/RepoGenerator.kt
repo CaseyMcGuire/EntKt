@@ -33,6 +33,7 @@ import entkt.codegen.metadata.entityValidationConfigType
 import entkt.codegen.metadata.resolvedTypeName
 import entkt.codegen.metadata.toTypeName
 import entkt.codegen.query.QuerySurface
+import entkt.runtime.driver.IdStrategy
 
 /**
  * Wires a schema's objects into its ID-specific runtime repository base.
@@ -83,7 +84,7 @@ internal class RepoGenerator(
         val clientClass = classNames.entClient
         val ruleClientClass = classNames.readOnlyEntClient
         val idType = schema.id.type.toTypeName()
-        val generatedId = entitySpec.idStrategyName != "EXPLICIT"
+        val generatedId = entitySpec.idStrategy != IdStrategy.EXPLICIT
         val repositoryBase = (if (generatedId) GENERATED_ID_REPOSITORY else EXPLICIT_ID_REPOSITORY).parameterizedBy(
             viewer, entityClass, idType, createDraftClass, updateDraftClass, queryClass, ruleClientClass,
         )
@@ -182,7 +183,7 @@ internal class RepoGenerator(
         val entityName = entitySpec.entityName
         val entityClass = classNames.entity(entityName)
         val draftClass = classNames.createDraft(entityName)
-        val explicitId = entitySpec.idStrategyName == "EXPLICIT"
+        val explicitId = entitySpec.idStrategy == IdStrategy.EXPLICIT
         val requiredFields = entitySpec.nonForeignKeyFields
             .filter { !it.nullable && it.default == null }
             .map { parameter(it.apiName, it.resolvedTypeName()) } +

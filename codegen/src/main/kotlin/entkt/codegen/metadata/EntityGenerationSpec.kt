@@ -2,6 +2,7 @@ package entkt.codegen.metadata
 
 import entkt.codegen.EntitySchemaBuilder
 import entkt.codegen.entityName
+import entkt.runtime.driver.IdStrategy
 import entkt.runtime.driver.RequiredOneConstraint
 import entkt.schema.EntSchema
 import entkt.schema.Field
@@ -23,8 +24,8 @@ internal class EntityGenerationSpec private constructor(
     val edgeForeignKeys: List<EdgeForeignKey>,
     /** Every column of the entity's table: `id`, then the declared fields, then the foreign keys the edges add. */
     val columns: List<ColumnDescriptor>,
-    /** The name of the runtime `IdStrategy` value for the entity's id. */
-    val idStrategyName: String,
+    /** How a new row gets its id: from the driver, from the generated code, or from the caller. */
+    val idStrategy: IdStrategy,
     /** One spec for each edge, in the order the schema declares them. */
     val edges: List<EdgeGenerationSpec>,
     /** One constraint for each required `hasOne` edge. */
@@ -46,7 +47,7 @@ internal class EntityGenerationSpec private constructor(
                 nonForeignKeyFields = schema.nonForeignKeyFields(),
                 edgeForeignKeys = EdgeForeignKey.allOf(schema),
                 columns = ColumnDescriptor.allOf(schema),
-                idStrategyName = idStrategyName(schema),
+                idStrategy = schema.id.toIdStrategy(),
                 edges = schema.edges().map { edge -> EdgeGenerationSpec.from(edge, schema) },
                 requiredOneConstraints = EntitySchemaBuilder.buildRequiredOneConstraints(schema),
                 linkTableEdges = LinkTableEdge.allOf(schema),

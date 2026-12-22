@@ -18,6 +18,7 @@ import entkt.codegen.kotlinpoet.statement
 import entkt.codegen.metadata.EdgeForeignKey
 import entkt.codegen.metadata.LinkTableEdge
 import entkt.codegen.metadata.VIEWER_CONTEXT
+import entkt.runtime.driver.IdStrategy
 import entkt.schema.Field
 import entkt.schema.FieldType
 import entkt.schema.UpdateDefault
@@ -298,7 +299,7 @@ internal class UpdateSaveEmitter(
             beginControlFlow("if (edgeChanges.%L.added.isNotEmpty())", property)
             beginControlFlow("for (_targetId in edgeChanges.%L.added)", property)
             when (edge.junctionIdStrategy) {
-                "CLIENT_UUID" -> statement(
+                IdStrategy.CLIENT_UUID -> statement(
                     "if (driver.insertIgnore(%S, mapOf(%S to %T.randomUUID(), %S to request.id, %S to _targetId), " +
                         "conflictColumns = listOf(%S, %S)) != null) writes.markWritten()",
                     edge.junctionTable,
@@ -309,7 +310,7 @@ internal class UpdateSaveEmitter(
                     edge.junctionSourceColumn,
                     edge.junctionTargetColumn,
                 )
-                "AUTO_INT", "AUTO_LONG" -> statement(
+                IdStrategy.AUTO_INT, IdStrategy.AUTO_LONG -> statement(
                     "if (driver.insertIgnore(%S, mapOf(%S to request.id, %S to _targetId), " +
                         "conflictColumns = listOf(%S, %S)) != null) writes.markWritten()",
                     edge.junctionTable,
@@ -318,7 +319,7 @@ internal class UpdateSaveEmitter(
                     edge.junctionSourceColumn,
                     edge.junctionTargetColumn,
                 )
-                else -> error(
+                IdStrategy.EXPLICIT -> error(
                     "Unexpected junction id strategy '${edge.junctionIdStrategy}' for " +
                         "M2M edge '${edge.edgeName}'",
                 )

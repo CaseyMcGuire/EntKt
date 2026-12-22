@@ -3,6 +3,8 @@ package entkt.codegen.metadata
 import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.TypeName
 import com.squareup.kotlinpoet.asTypeName
+import entkt.runtime.driver.IdStrategy
+import entkt.schema.EntId
 import entkt.schema.Field
 import entkt.schema.FieldType
 
@@ -47,4 +49,16 @@ fun Field.resolvedTypeName(): TypeName {
         return jsonType.asTypeName()
     }
     return type.toTypeName()
+}
+
+/**
+ * The [IdStrategy] that matches this id declaration. UUIDs are minted by the generated `save()`;
+ * numeric ids with `autoIncrement` are assigned by the driver; everything else forces the caller
+ * to supply an id.
+ */
+internal fun EntId.toIdStrategy(): IdStrategy = when {
+    type == FieldType.UUID -> IdStrategy.CLIENT_UUID
+    type == FieldType.INT && autoIncrement -> IdStrategy.AUTO_INT
+    type == FieldType.LONG && autoIncrement -> IdStrategy.AUTO_LONG
+    else -> IdStrategy.EXPLICIT
 }

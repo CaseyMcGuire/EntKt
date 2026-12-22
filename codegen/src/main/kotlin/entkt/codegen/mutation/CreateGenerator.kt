@@ -30,6 +30,7 @@ import entkt.codegen.metadata.EntityGenerationSpec
 import entkt.codegen.metadata.resolvedTypeName
 import entkt.codegen.metadata.toTypeName
 import entkt.codegen.stagingFieldName
+import entkt.runtime.driver.IdStrategy
 import entkt.schema.Field
 import entkt.schema.FieldType
 
@@ -68,7 +69,7 @@ internal class CreateGenerator(
         val edgeForeignKeys = entitySpec.edgeForeignKeys
 
         val entityClass = classNames.entity(entityName)
-        val idStrategy = entitySpec.idStrategyName
+        val idStrategy = entitySpec.idStrategy
         val idType = entitySpec.schema.id.type.toTypeName()
 
         val assignedFieldsType = ClassName("entkt.runtime.mutation", "AssignedFields")
@@ -77,13 +78,13 @@ internal class CreateGenerator(
             addSuperinterface(CREATE_MUTATION_DRAFT.parameterizedBy(entityClass))
             primaryConstructor {
                 addAnnotation(ENTKT_INTERNAL)
-                if (idStrategy == "EXPLICIT") parameter("id", idType)
+                if (idStrategy == IdStrategy.EXPLICIT) parameter("id", idType)
             }
             property("assignedFields", assignedFieldsType.parameterizedBy(entityClass)) {
                 addModifiers(KModifier.PRIVATE)
                 initializer("%T()", assignedFieldsType)
             }
-            if (idStrategy == "EXPLICIT") {
+            if (idStrategy == IdStrategy.EXPLICIT) {
                 property("id", idType) {
                     addAnnotation(annotation(ENTKT_INTERNAL) {
                         useSiteTarget(AnnotationSpec.UseSiteTarget.PROPERTY)
@@ -307,7 +308,7 @@ internal class CreateGenerator(
         val entityName = entitySpec.entityName
         val allFields = entitySpec.nonForeignKeyFields
         val edgeForeignKeys = entitySpec.edgeForeignKeys
-        val idStrategy = entitySpec.idStrategyName
+        val idStrategy = entitySpec.idStrategy
         val preparedValueNames = preparedCreateValueNames(allFields, edgeForeignKeys)
 
         // ---- Bind each property to a local. ----
@@ -408,9 +409,9 @@ internal class CreateGenerator(
         val valuesMap = codeBlock {
             add("val values: Map<String, Any?> = mapOf(\n")
 
-            if (idStrategy == "CLIENT_UUID") {
+            if (idStrategy == IdStrategy.CLIENT_UUID) {
                 add("  %S to %T.randomUUID(),\n", "id", UUID_CLASS)
-            } else if (idStrategy == "EXPLICIT") {
+            } else if (idStrategy == IdStrategy.EXPLICIT) {
                 add("  %S to originalDraft.id,\n", "id")
             }
 

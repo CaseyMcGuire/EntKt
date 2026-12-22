@@ -2,8 +2,8 @@ package entkt.codegen
 
 import entkt.codegen.metadata.ColumnDescriptor
 import entkt.codegen.metadata.EdgeForeignKey
-import entkt.codegen.metadata.idStrategyName
 import entkt.codegen.metadata.indexHelperPathsByName
+import entkt.codegen.metadata.toIdStrategy
 import entkt.codegen.validation.SchemaValidationResult
 import entkt.codegen.validation.SchemaValidator
 import entkt.runtime.driver.ForeignKeyRef
@@ -82,7 +82,7 @@ object SchemaInspector {
         val entityName = schema.entityName
         val id = ExplainedId(
             type = schema.id.type,
-            strategy = idStrategyName(schema),
+            strategy = schema.id.toIdStrategy().name,
         )
 
         // Use the resolved column metadata so that edge-driven modifiers
