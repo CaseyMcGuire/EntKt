@@ -51,7 +51,7 @@ internal class EntityGenerationSpec private constructor(
                 edges = schema.edges().map { edge -> EdgeGenerationSpec.from(edge, schema) },
                 requiredOneConstraints = EntitySchemaBuilder.buildRequiredOneConstraints(schema),
                 linkTableEdges = LinkTableEdge.allOf(schema),
-                indexesWithHelpers = eligibleResolvedIndexes(schema),
+                indexesWithHelpers = IndexGenerationSpec.allOf(schema),
                 indexHelperTree = indexHelperTree(schema),
             )
     }

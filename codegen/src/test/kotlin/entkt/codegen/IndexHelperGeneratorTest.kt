@@ -2,7 +2,7 @@ package entkt.codegen
 
 import entkt.codegen.client.RepoGenerator
 import entkt.codegen.metadata.EntityGenerationSpec
-import entkt.codegen.metadata.eligibleResolvedIndexes
+import entkt.codegen.metadata.IndexGenerationSpec
 import entkt.codegen.metadata.indexHelperPathsByName
 import entkt.codegen.query.IndexHelperGenerator
 import entkt.codegen.validation.SchemaValidationResult
@@ -193,28 +193,28 @@ class IndexHelperGeneratorTest {
     @Test
     fun `native non-btree (pgvector hnsw) indexes generate no helpers`() {
         val s = IdxVec(); EntSchema.resolveEdges(listOf(s))
-        assertTrue(eligibleResolvedIndexes(s).isEmpty())
+        assertTrue(IndexGenerationSpec.allOf(s).isEmpty())
         assertNull(gen.generateFileSpec(EntityGenerationSpec.from(s)))
     }
 
     @Test
     fun `plain index over a native pgvector column generates no helpers`() {
         val s = IdxPlainVec(); EntSchema.resolveEdges(listOf(s))
-        assertTrue(eligibleResolvedIndexes(s).isEmpty())
+        assertTrue(IndexGenerationSpec.allOf(s).isEmpty())
         assertNull(gen.generateFileSpec(EntityGenerationSpec.from(s)))
     }
 
     @Test
     fun `bytes column generates no equality helper stage`() {
         val s = IdxBytes(); EntSchema.resolveEdges(listOf(s))
-        assertTrue(eligibleResolvedIndexes(s).isEmpty())
+        assertTrue(IndexGenerationSpec.allOf(s).isEmpty())
         assertNull(gen.generateFileSpec(EntityGenerationSpec.from(s)))
     }
 
     @Test
     fun `partial raw-SQL indexes are skipped`() {
         val s = IdxPartial(); EntSchema.resolveEdges(listOf(s))
-        assertTrue(eligibleResolvedIndexes(s).isEmpty())
+        assertTrue(IndexGenerationSpec.allOf(s).isEmpty())
         assertNull(gen.generateFileSpec(EntityGenerationSpec.from(s)))
     }
 

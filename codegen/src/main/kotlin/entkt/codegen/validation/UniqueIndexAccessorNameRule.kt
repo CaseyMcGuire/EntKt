@@ -1,7 +1,7 @@
 package entkt.codegen.validation
 
 import entkt.codegen.entityName
-import entkt.codegen.metadata.eligibleResolvedIndexes
+import entkt.codegen.metadata.IndexGenerationSpec
 import entkt.codegen.metadata.indexHelperTree
 import entkt.schema.EntSchema
 
@@ -25,7 +25,7 @@ internal object UniqueIndexAccessorNameRule : SchemaValidationRule.PerSchema {
             nameToOwner[helperName] = "column helper '$helperName'"
         }
 
-        for (index in eligibleResolvedIndexes(schema)) {
+        for (index in IndexGenerationSpec.allOf(schema)) {
             val accessorName = index.declarationName ?: continue
             val previousOwner = nameToOwner.put(accessorName, "index '${index.name}'") ?: continue
 

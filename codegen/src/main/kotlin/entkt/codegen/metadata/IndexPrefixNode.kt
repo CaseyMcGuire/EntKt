@@ -39,7 +39,7 @@ internal class IndexPrefixNode(
  * namespace entirely).
  */
 internal fun indexHelperTree(schema: EntSchema): IndexPrefixNode? {
-    val indexes = eligibleResolvedIndexes(schema)
+    val indexes = IndexGenerationSpec.allOf(schema)
     if (indexes.isEmpty()) return null
     return buildIndexNode(emptyList(), indexes)
 }

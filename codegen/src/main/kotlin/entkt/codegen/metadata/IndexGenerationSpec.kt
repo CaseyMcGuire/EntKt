@@ -15,6 +15,38 @@ internal data class IndexGenerationSpec(
 ) {
     companion object {
         /**
+         * Builds one [IndexGenerationSpec] for each index of [schema] that generates helpers,
+         * whether it is declared or is the unique index of a unique column.
+         */
+        fun allOf(schema: EntSchema): List<IndexGenerationSpec> {
+            val cols = IndexColumnGenerationSpec.allOf(schema).associateBy { column -> column.columnName }
+            val result = mutableListOf<IndexGenerationSpec>()
+            val seen = mutableSetOf<Pair<List<String>, Boolean>>()
+
+            for (idx in schema.indexes()) {
+                if (findIneligibilityReason(idx, cols) != null) {
+                    continue
+                }
+                val rc = idx.fields.map { cols.getValue(it) }
+                val key = rc.map { it.columnName } to idx.unique
+                if (seen.add(key)) result.add(IndexGenerationSpec(idx.name, rc, idx.unique, idx.declarationName))
+            }
+
+            val table = schema.tableName
+            for (col in ColumnDescriptor.allOf(schema)) {
+                if (!col.unique || col.primaryKey) continue
+                val rc = cols[col.name] ?: continue
+                if (!rc.equalityEligible) continue
+                val key = listOf(rc.columnName) to true
+                if (seen.add(key)) {
+                    result.add(IndexGenerationSpec("idx_${table}_${col.name}_unique", listOf(rc), true))
+                }
+            }
+
+            return result
+        }
+
+        /**
          * Why [index] generates no equality helpers, or null when it does. [columnNameToColumn] holds
          * the columns from [IndexColumnGenerationSpec.allOf], keyed by column name.
          */
@@ -39,42 +71,6 @@ internal data class IndexGenerationSpec(
             return null
         }
     }
-}
-
-/**
- * The eligible indexes that generate helpers, in a stable order:
- * explicit non-partial, non-native `index(...)` declarations first, then
- * synthesized single-column unique indexes from unique non-PK columns
- * (mirrors [SchemaInspector] / migration synthesis). An explicit index is
- * dropped whole if any column is not [IndexColumnGenerationSpec.equalityEligible];
- * duplicate (columns, unique) shapes are de-duplicated.
- */
-internal fun eligibleResolvedIndexes(schema: EntSchema): List<IndexGenerationSpec> {
-    val cols = IndexColumnGenerationSpec.allOf(schema).associateBy { column -> column.columnName }
-    val result = mutableListOf<IndexGenerationSpec>()
-    val seen = mutableSetOf<Pair<List<String>, Boolean>>()
-
-    for (idx in schema.indexes()) {
-        if (IndexGenerationSpec.findIneligibilityReason(idx, cols) != null) {
-            continue
-        }
-        val rc = idx.fields.map { cols.getValue(it) }
-        val key = rc.map { it.columnName } to idx.unique
-        if (seen.add(key)) result.add(IndexGenerationSpec(idx.name, rc, idx.unique, idx.declarationName))
-    }
-
-    val table = schema.tableName
-    for (col in ColumnDescriptor.allOf(schema)) {
-        if (!col.unique || col.primaryKey) continue
-        val rc = cols[col.name] ?: continue
-        if (!rc.equalityEligible) continue
-        val key = listOf(rc.columnName) to true
-        if (seen.add(key)) {
-            result.add(IndexGenerationSpec("idx_${table}_${col.name}_unique", listOf(rc), true))
-        }
-    }
-
-    return result
 }
 
 /**
@@ -105,4 +101,4 @@ private fun helperPathsForIndex(index: IndexGenerationSpec): List<String> = buil
  * can advertise the generated access paths.
  */
 internal fun indexHelperPathsByName(schema: EntSchema): Map<String, List<String>> =
-    eligibleResolvedIndexes(schema).associate { it.name to helperPathsForIndex(it) }
+    IndexGenerationSpec.allOf(schema).associate { it.name to helperPathsForIndex(it) }

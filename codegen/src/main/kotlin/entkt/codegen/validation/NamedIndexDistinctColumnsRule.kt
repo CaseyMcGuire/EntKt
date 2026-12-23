@@ -1,7 +1,7 @@
 package entkt.codegen.validation
 
 import entkt.codegen.entityName
-import entkt.codegen.metadata.eligibleResolvedIndexes
+import entkt.codegen.metadata.IndexGenerationSpec
 import entkt.schema.EntSchema
 
 /** A named index accessor takes one parameter per indexed column, so the index cannot list a column twice. */
@@ -9,7 +9,7 @@ internal object NamedIndexDistinctColumnsRule : SchemaValidationRule.PerSchema {
     override fun validate(schema: EntSchema): SchemaValidationResult {
         val reasons = mutableListOf<String>()
 
-        for (index in eligibleResolvedIndexes(schema)) {
+        for (index in IndexGenerationSpec.allOf(schema)) {
             val accessorName = index.declarationName ?: continue
             val parameterNames = index.columns.map { column -> column.propertyName }
 
