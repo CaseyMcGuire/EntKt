@@ -37,8 +37,8 @@ internal data class IndexColumnGenerationSpec(
         private val RESERVED_PARAMETER_NAMES = setOf("driver", "client", "predicates", "value")
 
         /**
-         * Builds one [IndexColumnGenerationSpec] for each column of [schema]'s table: `id`, then
-         * [EntSchema.nonForeignKeyFields], then [EdgeForeignKey.allOf], so the property names line up
+         * Builds one [IndexColumnGenerationSpec] for each column of [schema]'s table: `id`,
+         * [EntSchema.nonForeignKeyFields] and [EdgeForeignKey.allOf], so the property names line up
          * 1:1 with the entity companion column refs (and so field-backed FK columns use their
          * declaration name, never the column).
          */
