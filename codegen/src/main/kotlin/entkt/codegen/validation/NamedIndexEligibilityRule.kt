@@ -2,7 +2,7 @@ package entkt.codegen.validation
 
 import entkt.codegen.entityName
 import entkt.codegen.metadata.IndexColumnGenerationSpec
-import entkt.codegen.metadata.findIndexHelperIneligibilityReason
+import entkt.codegen.metadata.IndexGenerationSpec
 import entkt.schema.EntSchema
 
 /** An index declared with `by` asks for a named accessor, which only an index with equality helpers has. */
@@ -13,7 +13,7 @@ internal object NamedIndexEligibilityRule : SchemaValidationRule.PerSchema {
 
         for (index in schema.indexes()) {
             val declarationName = index.declarationName ?: continue
-            val ineligibilityReason = findIndexHelperIneligibilityReason(index, columnNameToColumn) ?: continue
+            val ineligibilityReason = IndexGenerationSpec.findIneligibilityReason(index, columnNameToColumn) ?: continue
 
             reasons.add(
                 "Schema '${schema.entityName}': index '${index.name}' declared as '$declarationName' cannot " +

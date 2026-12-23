@@ -12,31 +12,33 @@ internal data class IndexGenerationSpec(
     val columns: List<IndexColumnGenerationSpec>,
     val unique: Boolean,
     val declarationName: String? = null,
-)
+) {
+    companion object {
+        /**
+         * Why [index] generates no equality helpers, or null when it does. [columnNameToColumn] holds
+         * the columns from [IndexColumnGenerationSpec.allOf], keyed by column name.
+         */
+        fun findIneligibilityReason(
+            index: Index,
+            columnNameToColumn: Map<String, IndexColumnGenerationSpec>,
+        ): String? {
+            if (index.where != null) {
+                return "partial indexes do not support equality helpers"
+            }
+            if (index.using != null || index.opclasses != null || index.with != null) {
+                return "native indexes do not support equality helpers"
+            }
 
-/**
- * Why [index] generates no equality helpers, or null when it does. [columnNameToColumn] holds
- * the columns from [IndexColumnGenerationSpec.allOf], keyed by column name.
- */
-internal fun findIndexHelperIneligibilityReason(
-    index: Index,
-    columnNameToColumn: Map<String, IndexColumnGenerationSpec>,
-): String? {
-    if (index.where != null) {
-        return "partial indexes do not support equality helpers"
-    }
-    if (index.using != null || index.opclasses != null || index.with != null) {
-        return "native indexes do not support equality helpers"
-    }
+            val hasIneligibleColumn = index.fields.any { columnName ->
+                !columnNameToColumn.getValue(columnName).equalityEligible
+            }
+            if (hasIneligibleColumn) {
+                return "one or more indexed column types do not support equality helpers"
+            }
 
-    val hasIneligibleColumn = index.fields.any { columnName ->
-        !columnNameToColumn.getValue(columnName).equalityEligible
+            return null
+        }
     }
-    if (hasIneligibleColumn) {
-        return "one or more indexed column types do not support equality helpers"
-    }
-
-    return null
 }
 
 /**
@@ -53,7 +55,7 @@ internal fun eligibleResolvedIndexes(schema: EntSchema): List<IndexGenerationSpe
     val seen = mutableSetOf<Pair<List<String>, Boolean>>()
 
     for (idx in schema.indexes()) {
-        if (findIndexHelperIneligibilityReason(idx, cols) != null) {
+        if (IndexGenerationSpec.findIneligibilityReason(idx, cols) != null) {
             continue
         }
         val rc = idx.fields.map { cols.getValue(it) }
