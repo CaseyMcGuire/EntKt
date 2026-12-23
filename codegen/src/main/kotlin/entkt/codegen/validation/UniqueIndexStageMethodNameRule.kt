@@ -1,14 +1,14 @@
 package entkt.codegen.validation
 
 import entkt.codegen.entityName
-import entkt.codegen.metadata.indexHelperTree
+import entkt.codegen.metadata.IndexPrefixNode
 import entkt.schema.EntSchema
 
 /** Each column that can follow an index stage becomes a method on it, so two columns cannot share a property name. */
 internal object UniqueIndexStageMethodNameRule : SchemaValidationRule.PerSchema {
     override fun validate(schema: EntSchema): SchemaValidationResult {
         val reasons = mutableListOf<String>()
-        val root = indexHelperTree(schema) ?: return SchemaValidationResult.Valid
+        val root = IndexPrefixNode.rootOf(schema) ?: return SchemaValidationResult.Valid
 
         for (node in root.findAllNodes()) {
             val nextColumns = node.children.map { child -> child.column }

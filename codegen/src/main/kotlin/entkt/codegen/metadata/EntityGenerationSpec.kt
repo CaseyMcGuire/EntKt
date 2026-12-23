@@ -52,7 +52,7 @@ internal class EntityGenerationSpec private constructor(
                 requiredOneConstraints = EntitySchemaBuilder.buildRequiredOneConstraints(schema),
                 linkTableEdges = LinkTableEdge.allOf(schema),
                 indexesWithHelpers = IndexGenerationSpec.allOf(schema),
-                indexHelperTree = indexHelperTree(schema),
+                indexHelperTree = IndexPrefixNode.rootOf(schema),
             )
     }
 }

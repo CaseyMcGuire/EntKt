@@ -2,7 +2,7 @@ package entkt.codegen.validation
 
 import entkt.codegen.entityName
 import entkt.codegen.metadata.IndexGenerationSpec
-import entkt.codegen.metadata.indexHelperTree
+import entkt.codegen.metadata.IndexPrefixNode
 import entkt.schema.EntSchema
 
 /** A named index accessor lives in the generated `indexes` object, beside its members and the column helpers. */
@@ -14,7 +14,7 @@ internal object UniqueIndexAccessorNameRule : SchemaValidationRule.PerSchema {
 
     override fun validate(schema: EntSchema): SchemaValidationResult {
         val reasons = mutableListOf<String>()
-        val root = indexHelperTree(schema) ?: return SchemaValidationResult.Valid
+        val root = IndexPrefixNode.rootOf(schema) ?: return SchemaValidationResult.Valid
         val nameToOwner = mutableMapOf<String, String>()
 
         for (memberName in EXISTING_MEMBER_NAMES) {

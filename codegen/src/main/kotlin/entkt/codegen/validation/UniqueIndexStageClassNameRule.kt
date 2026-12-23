@@ -1,7 +1,7 @@
 package entkt.codegen.validation
 
 import entkt.codegen.entityName
-import entkt.codegen.metadata.indexHelperTree
+import entkt.codegen.metadata.IndexPrefixNode
 import entkt.codegen.metadata.indexRangeStageSimpleName
 import entkt.codegen.metadata.indexStageSimpleName
 import entkt.schema.EntSchema
@@ -14,7 +14,7 @@ import entkt.schema.EntSchema
 internal object UniqueIndexStageClassNameRule : SchemaValidationRule.PerSchema {
     override fun validate(schema: EntSchema): SchemaValidationResult {
         val reasons = mutableListOf<String>()
-        val root = indexHelperTree(schema) ?: return SchemaValidationResult.Valid
+        val root = IndexPrefixNode.rootOf(schema) ?: return SchemaValidationResult.Valid
         val classNameAndSourcePairs = mutableListOf<Pair<String, String>>()
 
         for (node in root.findAllNodes()) {
