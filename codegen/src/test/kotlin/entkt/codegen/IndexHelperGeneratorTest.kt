@@ -3,7 +3,6 @@ package entkt.codegen
 import entkt.codegen.client.RepoGenerator
 import entkt.codegen.metadata.EntityGenerationSpec
 import entkt.codegen.metadata.IndexGenerationSpec
-import entkt.codegen.metadata.indexHelperPathsByName
 import entkt.codegen.query.IndexHelperGenerator
 import entkt.codegen.validation.SchemaValidationResult
 import entkt.postgres.vector.VectorMetric
@@ -370,7 +369,7 @@ class IndexHelperGeneratorTest {
         assertTrue("fun `value`(valueValue: Long)" in out, out)
         assertEquals(
             listOf("indexes.value(valueValue).query()"),
-            indexHelperPathsByName(s).getValue("idx_vc"),
+            IndexGenerationSpec.allOf(s).single { index -> index.name == "idx_vc" }.buildHelperPaths(),
         )
     }
 
@@ -400,8 +399,9 @@ class IndexHelperGeneratorTest {
     fun `schema printer advertises generated helper paths`() {
         val post = IdxPost(); val author = IdxAuthor()
         EntSchema.resolveEdges(listOf(post, author))
-        val paths = indexHelperPathsByName(post)
-        val created = paths.getValue("idx_posts_author_created")
+        val created = IndexGenerationSpec.allOf(post)
+            .single { index -> index.name == "idx_posts_author_created" }
+            .buildHelperPaths()
         assertEquals(
             listOf(
                 "indexes.authorId(authorId).query()",

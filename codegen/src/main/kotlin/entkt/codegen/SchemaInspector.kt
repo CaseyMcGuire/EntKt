@@ -2,7 +2,7 @@ package entkt.codegen
 
 import entkt.codegen.metadata.ColumnDescriptor
 import entkt.codegen.metadata.EdgeForeignKey
-import entkt.codegen.metadata.indexHelperPathsByName
+import entkt.codegen.metadata.IndexGenerationSpec
 import entkt.codegen.metadata.toIdStrategy
 import entkt.codegen.validation.SchemaValidationResult
 import entkt.codegen.validation.SchemaValidator
@@ -246,7 +246,8 @@ object SchemaInspector {
         // Generated helper access paths keyed by raw (pre-normalization)
         // index name, so explain output can advertise the index-helper
         // surface. Empty for ineligible indexes.
-        val helperPaths = indexHelperPathsByName(schema)
+        val helperPaths = IndexGenerationSpec.allOf(schema)
+            .associate { index -> index.name to index.buildHelperPaths() }
         val explicit = schema.indexes().map { idx ->
             ExplainedIndex(
                 name = normalizeIdentifier(idx.name),

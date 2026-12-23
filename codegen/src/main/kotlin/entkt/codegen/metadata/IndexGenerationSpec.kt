@@ -71,34 +71,25 @@ internal data class IndexGenerationSpec(
             return null
         }
     }
-}
 
-/**
- * The chained helper paths a single eligible index generates, one per
- * left prefix, used by the schema printer. Example for
- * `(author_id, created_at)`:
- *
- * ```text
- * indexes.authorId(authorId).query()
- * indexes.authorId(authorId).createdAt(createdAt).query()
- * ```
- */
-private fun helperPathsForIndex(index: IndexGenerationSpec): List<String> = buildList {
-    for (k in 1..index.columns.size) {
-        val chain = index.columns.take(k)
-            .joinToString(".") { "${it.propertyName}(${it.valueParameterName})" }
-        add("indexes.$chain.query()")
-    }
-    if (index.declarationName != null) {
-        val args = index.columns.joinToString(", ") { "${it.propertyName} = ${it.propertyName}" }
-        add("indexes.${index.declarationName}($args).query()")
+    /**
+     * The chained helper paths this index generates, one per left prefix, used by the schema
+     * printer. Example for `(author_id, created_at)`:
+     *
+     * ```text
+     * indexes.authorId(authorId).query()
+     * indexes.authorId(authorId).createdAt(createdAt).query()
+     * ```
+     */
+    fun buildHelperPaths(): List<String> = buildList {
+        for (k in 1..columns.size) {
+            val chain = columns.take(k)
+                .joinToString(".") { "${it.propertyName}(${it.valueParameterName})" }
+            add("indexes.$chain.query()")
+        }
+        if (declarationName != null) {
+            val args = columns.joinToString(", ") { "${it.propertyName} = ${it.propertyName}" }
+            add("indexes.$declarationName($args).query()")
+        }
     }
 }
-
-/**
- * Index name → generated helper paths for every eligible index on
- * [schema]. Consumed by [SchemaInspector] so the explain/printer output
- * can advertise the generated access paths.
- */
-internal fun indexHelperPathsByName(schema: EntSchema): Map<String, List<String>> =
-    IndexGenerationSpec.allOf(schema).associate { it.name to helperPathsForIndex(it) }

@@ -1,7 +1,7 @@
 package entkt.codegen
 
 import entkt.codegen.metadata.EntityGenerationSpec
-import entkt.codegen.metadata.indexHelperPathsByName
+import entkt.codegen.metadata.IndexGenerationSpec
 import entkt.codegen.query.IndexHelperGenerator
 import entkt.codegen.query.QuerySurface
 import entkt.schema.EntId
@@ -54,7 +54,9 @@ class NamedIndexHelperGeneratorTest {
             assertEquals(1, out.split("class ProblemId internal").size - 1, out)
         }
         assertContains(
-            indexHelperPathsByName(testCase).getValue("uq_problem_position"),
+            IndexGenerationSpec.allOf(testCase)
+                .single { index -> index.name == "uq_problem_position" }
+                .buildHelperPaths(),
             "indexes.byProblemAndPosition(problemId = problemId, position = position).query()",
         )
     }
