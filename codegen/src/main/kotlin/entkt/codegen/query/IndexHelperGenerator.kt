@@ -29,9 +29,9 @@ import entkt.codegen.metadata.IndexChild
 import entkt.codegen.metadata.IndexColumnGenerationSpec
 import entkt.codegen.metadata.IndexGenerationSpec
 import entkt.codegen.metadata.IndexPrefixNode
-import entkt.codegen.metadata.indexRangeStageSimpleName
-import entkt.codegen.metadata.indexStageSimpleName
 import entkt.codegen.metadata.viewerContextType
+import entkt.codegen.rangeStageClassSimpleName
+import entkt.codegen.stageClassSimpleName
 
 /**
  * Emits the full or read-only indexes namespace: the staged, left-prefix
@@ -131,20 +131,14 @@ internal class IndexHelperGenerator(
         private val predicatesType = LIST.parameterizedBy(PREDICATE.parameterizedBy(entityClass))
         private val nullableEntity = entityClass.copy(nullable = true)
 
-        private fun stageName(prefix: List<IndexColumnGenerationSpec>): String =
-            indexStageSimpleName(prefix)
-
-        private fun rangeStageName(prefix: List<IndexColumnGenerationSpec>, col: IndexColumnGenerationSpec): String =
-            indexRangeStageSimpleName(prefix, col)
-
         private fun stageClass(prefix: List<IndexColumnGenerationSpec>): ClassName =
-            indexesClass.nestedClass(stageName(prefix))
+            indexesClass.nestedClass(prefix.stageClassSimpleName())
 
         private fun rangeStageClass(
             prefix: List<IndexColumnGenerationSpec>,
             col: IndexColumnGenerationSpec,
         ): ClassName =
-            indexesClass.nestedClass(rangeStageName(prefix, col))
+            indexesClass.nestedClass(prefix.rangeStageClassSimpleName(col))
 
         private fun buildSeedStatement(): CodeBlock {
             return codeBlock {
@@ -266,7 +260,7 @@ internal class IndexHelperGenerator(
 
         /** The nested stage class for [node] (depth ≥ 1), then those of its children, then its range terminals. */
         fun buildStageTypes(node: IndexPrefixNode): List<TypeSpec> {
-            val name = stageName(node.prefix)
+            val name = node.prefix.stageClassSimpleName()
             val stage = stageType(name) {
                 addFunctions(stageMethods(node))
                 if (node.isUniqueTerminal) addFunctions(uniqueTerminals())
@@ -279,7 +273,7 @@ internal class IndexHelperGenerator(
 
         /** The nested range-terminal class for a `{ }` block: it only exposes `query()`/`query { }`. */
         fun buildRangeTerminalType(prefix: List<IndexColumnGenerationSpec>, col: IndexColumnGenerationSpec): TypeSpec {
-            val name = rangeStageName(prefix, col)
+            val name = prefix.rangeStageClassSimpleName(col)
             return stageType(name)
         }
     }

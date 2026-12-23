@@ -2,8 +2,8 @@ package entkt.codegen.validation
 
 import entkt.codegen.entityName
 import entkt.codegen.metadata.IndexPrefixNode
-import entkt.codegen.metadata.indexRangeStageSimpleName
-import entkt.codegen.metadata.indexStageSimpleName
+import entkt.codegen.rangeStageClassSimpleName
+import entkt.codegen.stageClassSimpleName
 import entkt.schema.EntSchema
 
 /**
@@ -21,11 +21,13 @@ internal object UniqueIndexStageClassNameRule : SchemaValidationRule.PerSchema {
             val prefixDescription = node.prefix.joinToString(", ") { column -> column.propertyName }
 
             if (node.prefix.isNotEmpty()) {
-                classNameAndSourcePairs.add(indexStageSimpleName(node.prefix) to "equality prefix [$prefixDescription]")
+                classNameAndSourcePairs.add(
+                    node.prefix.stageClassSimpleName() to "equality prefix [$prefixDescription]",
+                )
             }
             for (rangeColumn in node.rangeColumns) {
                 classNameAndSourcePairs.add(
-                    indexRangeStageSimpleName(node.prefix, rangeColumn) to
+                    node.prefix.rangeStageClassSimpleName(rangeColumn) to
                         "range block on '${rangeColumn.propertyName}' after [$prefixDescription]",
                 )
             }

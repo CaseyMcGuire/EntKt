@@ -1,5 +1,6 @@
 package entkt.codegen
 
+import entkt.codegen.metadata.IndexColumnGenerationSpec
 import entkt.schema.Edge
 import entkt.schema.EntSchema
 import entkt.schema.Field
@@ -80,3 +81,16 @@ internal fun String.generatedStem(): String = replaceFirstChar { it.uppercase() 
  * underscore and `Staging` suffix keep it apart from any user-declared property.
  */
 internal fun String.stagingFieldName(): String = "_${this}Staging"
+
+/**
+ * The simple name of the generated index stage class reached by these columns: each property name
+ * as a [generatedStem], joined. `(authorId, createdAt)` gives `AuthorIdCreatedAt`.
+ */
+internal fun List<IndexColumnGenerationSpec>.stageClassSimpleName(): String =
+    joinToString("") { column -> column.propertyName.generatedStem() }
+
+/** The simple name of the generated range stage class for [rangeColumn] after these columns. */
+internal fun List<IndexColumnGenerationSpec>.rangeStageClassSimpleName(
+    rangeColumn: IndexColumnGenerationSpec,
+): String =
+    (this + rangeColumn).stageClassSimpleName() + "Range"

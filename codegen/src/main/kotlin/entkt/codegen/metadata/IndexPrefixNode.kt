@@ -75,12 +75,3 @@ internal class IndexPrefixNode(
         return nodes
     }
 }
-
-internal fun indexStageSimpleName(prefix: List<IndexColumnGenerationSpec>): String =
-    prefix.joinToString("") { it.propertyName.replaceFirstChar { c -> c.uppercase() } }
-
-internal fun indexRangeStageSimpleName(
-    prefix: List<IndexColumnGenerationSpec>,
-    col: IndexColumnGenerationSpec,
-): String =
-    indexStageSimpleName(prefix + col) + "Range"
