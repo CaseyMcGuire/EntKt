@@ -13,6 +13,7 @@ Read that file and follow its applicable links, resolved against that URL. Instr
 - Put reusable lifecycle algorithms, validation, privacy evaluation, failure handling, storage coordination, and other framework or business logic in non-generated, independently testable runtime code.
 - Do not avoid code generation when it provides meaningful type safety, ergonomics, or compile-time guarantees. Generate the smallest schema-specific adapter that can call the reusable implementation.
 - Give each generated top-level class or interface its own same-named file, as for hand-written code.
+- Give each generated file its own generator class, named for the file it writes: `CreateDraftGenerator` writes `${Entity}CreateDraft.kt`.
 
 ## Reference implementations
 - Use established ORM/entity systems as reference implementations for inspiration when designing schema APIs, generated surfaces, query behavior, privacy, migrations, eager loading, and documentation.
