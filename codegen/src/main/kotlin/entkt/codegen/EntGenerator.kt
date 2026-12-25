@@ -15,10 +15,11 @@ import entkt.codegen.metadata.EntityGenerationSpec
 import entkt.codegen.mutation.CreateCallbacksGenerator
 import entkt.codegen.mutation.CreateDraftGenerator
 import entkt.codegen.mutation.DeleteCallbacksGenerator
-import entkt.codegen.mutation.LifecycleRuleInputGenerator
+import entkt.codegen.mutation.DeleteRuleInputGenerator
 import entkt.codegen.mutation.MutationGenerator
 import entkt.codegen.mutation.UpdateCallbacksGenerator
 import entkt.codegen.mutation.UpdateDraftGenerator
+import entkt.codegen.mutation.UpdateRuleInputGenerator
 import entkt.codegen.mutation.ValidationGenerator
 import entkt.codegen.query.EntityDescriptorGenerator
 import entkt.codegen.query.IndexHelperGenerator
@@ -74,7 +75,8 @@ class EntGenerator(
     private val readIndexHelperGenerator = IndexHelperGenerator(packageName, viewer, QuerySurface.ReadOnly)
     private val privacyGenerator = PrivacyGenerator(packageName, viewer)
     private val validationGenerator = ValidationGenerator(packageName)
-    private val lifecycleRuleInputGenerator = LifecycleRuleInputGenerator(packageName)
+    private val updateRuleInputGenerator = UpdateRuleInputGenerator(packageName)
+    private val deleteRuleInputGenerator = DeleteRuleInputGenerator(packageName)
     private val readRuntimeGenerator = ReadRuntimeGenerator(packageName, viewer)
     private val readClientGenerator = ReadClientGenerator(packageName, viewer)
     private val clientGenerator = ClientGenerator(packageName, viewer)
@@ -111,7 +113,8 @@ class EntGenerator(
             readIndexHelperGenerator.generateFileSpec(entitySpec)?.let { add(it) }
             add(privacyGenerator.generateFileSpec(entitySpec))
             add(validationGenerator.generateFileSpec(entitySpec))
-            addAll(lifecycleRuleInputGenerator.generateFileSpecs(entitySpec.entityName))
+            add(updateRuleInputGenerator.generateFileSpec(entitySpec))
+            add(deleteRuleInputGenerator.generateFileSpec(entitySpec))
         }
     }
 

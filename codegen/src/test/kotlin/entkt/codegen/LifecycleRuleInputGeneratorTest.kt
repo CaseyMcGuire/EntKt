@@ -1,17 +1,24 @@
 package entkt.codegen
 
+import com.squareup.kotlinpoet.FileSpec
 import com.squareup.kotlinpoet.TypeAliasSpec
 import com.squareup.kotlinpoet.TypeSpec
-import entkt.codegen.mutation.LifecycleRuleInputGenerator
+import entkt.codegen.fixtures.Car
+import entkt.codegen.fixtures.User
+import entkt.codegen.metadata.EntityGenerationSpec
+import entkt.codegen.mutation.DeleteRuleInputGenerator
+import entkt.codegen.mutation.UpdateRuleInputGenerator
+import entkt.schema.EntSchema
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class LifecycleRuleInputGeneratorTest {
-    private val generator = LifecycleRuleInputGenerator("com.example.ent")
+    private val updateGenerator = UpdateRuleInputGenerator("com.example.ent")
+    private val deleteGenerator = DeleteRuleInputGenerator("com.example.ent")
 
     @Test
     fun `generates only the update input class and the delete input alias in same-named files`() {
-        val files = generator.generateFileSpecs("User")
+        val files = generateFileSpecs()
 
         assertEquals(
             listOf("UserUpdateRuleInput", "UserDeleteRuleInput"),
@@ -20,11 +27,6 @@ class LifecycleRuleInputGeneratorTest {
         val (update, delete) = files
         assertEquals(listOf("UserUpdateRuleInput"), update.members.map { (it as TypeSpec).name })
         assertEquals(listOf("UserDeleteRuleInput"), delete.members.map { (it as TypeAliasSpec).name })
-    }
-
-    @Test
-    fun `create rules need no generated wrapper`() {
-        assert(generator.generateFileSpecs("User").none { it.name == "UserCreateRuleInput" })
     }
 
     @Test
@@ -54,7 +56,15 @@ class LifecycleRuleInputGeneratorTest {
     }
 
     private fun output(fileName: String): String =
-        generator.generateFileSpecs("User").single { it.name == fileName }.toString()
+        generateFileSpecs().single { it.name == fileName }.toString()
+
+    private fun generateFileSpecs(): List<FileSpec> {
+        val user = User()
+        EntSchema.resolveEdges(listOf(user, Car()))
+        val userSpec = EntityGenerationSpec.from(user)
+
+        return listOf(updateGenerator.generateFileSpec(userSpec), deleteGenerator.generateFileSpec(userSpec))
+    }
 
     private fun constructorOf(output: String, className: String): String {
         val classStart = output.indexOf("data class $className")

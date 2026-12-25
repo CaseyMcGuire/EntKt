@@ -35,7 +35,7 @@ import entkt.schema.Field
  * - `{Entity}WriteCandidate` — snapshot of writable fields for write rules
  *
  * CREATE, UPDATE, and DELETE rules share the lifecycle inputs emitted by
- * `LifecycleRuleInputGenerator` with validation rules.
+ * `UpdateRuleInputGenerator` and `DeleteRuleInputGenerator` with validation rules.
  */
 internal class PrivacyGenerator(
     private val packageName: String,
