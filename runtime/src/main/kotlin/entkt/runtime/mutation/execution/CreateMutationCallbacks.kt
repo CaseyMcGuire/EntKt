@@ -34,8 +34,9 @@ interface CreateMutationCallbacks<
     fun requiredInputViolations(state: BeforeCreateState): List<ValidationViolation>
 
     /**
-     * Build the candidate used by CREATE rules, and the row to insert, from the final hook [state]:
-     * an unset field takes its default. [originalDraft] supplies only the explicit ID, when configured.
+     * Build the candidate used by CREATE privacy and validation rules, and the row to insert, from the final
+     * hook [state]: an unset field takes its default. [originalDraft] supplies only the explicit ID, when
+     * configured.
      */
     fun buildWriteCandidate(originalDraft: Draft, state: BeforeCreateState): PreparedCreate<Candidate>
 

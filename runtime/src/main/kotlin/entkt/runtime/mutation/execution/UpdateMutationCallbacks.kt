@@ -40,8 +40,8 @@ interface UpdateMutationCallbacks<
     ): BeforeUpdateState
 
     /**
-     * Build the input that UPDATE rules receive, and the column values to write, from [before] with the
-     * final [hookState] applied. Edge changes are computed from [pendingEdges].
+     * Build the input that UPDATE privacy and validation rules receive, and the column values to write, from
+     * [before] with the final [hookState] applied. Edge changes are computed from [pendingEdges].
      */
     fun prepare(
         request: UpdateMutationRequest<Draft>,

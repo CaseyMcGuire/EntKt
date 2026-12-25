@@ -17,7 +17,7 @@ import entkt.codegen.metadata.EntityGenerationSpec
 
 /**
  * Generates `${Entity}DeleteCallbacks`, the schema-specific step the runtime calls during a delete:
- * converting a loaded entity into the candidate that DELETE rules receive.
+ * converting a loaded entity into the candidate that DELETE privacy and validation rules receive.
  */
 internal class DeleteCallbacksGenerator(private val packageName: String) {
     companion object {
