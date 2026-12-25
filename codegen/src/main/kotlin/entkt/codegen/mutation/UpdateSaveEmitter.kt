@@ -69,7 +69,7 @@ internal class UpdateSaveEmitter(
         }
         add(buildCapturePendingEdgesFunction())
         add(buildRequestedPatchFunction())
-        add(buildPrepareFunction())
+        add(buildBuildRuleInputFunction())
         add(buildRelationshipFunction())
     }
 
@@ -155,8 +155,8 @@ internal class UpdateSaveEmitter(
         }
     }
 
-    private fun buildPrepareFunction(): FunSpec = function(
-        "prepare",
+    private fun buildBuildRuleInputFunction(): FunSpec = function(
+        "buildRuleInput",
         UPDATE_PREPARATION.parameterizedBy(ruleInputClass),
     ) {
         addModifiers(KModifier.OVERRIDE)

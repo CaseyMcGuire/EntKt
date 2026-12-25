@@ -862,7 +862,7 @@ class UpdateGeneratorTest {
                     "M2MPostBeforeSaveState, M2MPostBeforeUpdateState, M2MPostUpdateRuleInput>",
             ) &&
                 output.contains("override fun capturePendingEdges(") &&
-                output.contains("override fun prepare("),
+                output.contains("override fun buildRuleInput("),
         ) {
             "The generated callbacks should implement the typed runtime lifecycle contract\n$output"
         }
@@ -1284,7 +1284,7 @@ class UpdateGeneratorTest {
     }
 
     @Test
-    fun `prepare computes edgeChanges between requestedPatch and the empty-branch check`() {
+    fun `buildRuleInput computes edgeChanges between requestedPatch and the empty-branch check`() {
         val (post, _, _) = makeLinkM2MSchemas()
         val output = generateUpdateDraftAndCallbacksSource(post)
             .replace("\\s+".toRegex(), " ")

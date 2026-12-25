@@ -50,7 +50,8 @@ above it.
   For UPDATE, `UpdateMutationAdapter` and `UpdateMutationHookStateConverter`
   merge into `UpdateMutationCallbacks<Viewer, Draft, Entity, PendingEdges,
   BeforeSaveState, BeforeUpdateState, RuleInput>`, which declares the same
-  six functions. The generated `${Entity}UpdateAdapter` is
+  six functions, with `prepare` renamed `buildRuleInput`. The generated
+  `${Entity}UpdateAdapter` is
   `${Entity}UpdateCallbacks`. `buildUpdateOperation` and
   `UpdateMutationOperation` take `callbacks` in place of `adapter`, and
   `buildUpdateOperation` loses its `Adapter` type parameter.
@@ -60,7 +61,8 @@ above it.
   _Migration:_ regenerate code. Internal integrations rename the types and
   the `converter` and `adapter` arguments to `callbacks`, implement
   `CreateMutationCallbacks` or `UpdateMutationCallbacks` in place of the two
-  interfaces each replaces, and rename `resolve` to `buildWriteCandidate`.
+  interfaces each replaces, and rename `resolve` to `buildWriteCandidate`
+  and `prepare` to `buildRuleInput`.
 
 - **Replace `scalarFields(schema)` with `EntSchema.nonForeignKeyFields()`** (`schema`, `codegen`)
   The fields that are not the foreign key column of a `belongsTo` edge now

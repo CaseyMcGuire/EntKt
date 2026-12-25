@@ -41,9 +41,10 @@ interface UpdateMutationCallbacks<
 
     /**
      * Build the input that UPDATE privacy and validation rules receive, and the column values to write, from
-     * [before] with the final [hookState] applied. Edge changes are computed from [pendingEdges].
+     * [before] with the final [hookState] applied. Edge changes are computed from [pendingEdges] and the
+     * current link rows, which this reads through the driver.
      */
-    fun prepare(
+    fun buildRuleInput(
         request: UpdateMutationRequest<Draft>,
         before: Entity,
         pendingEdges: PendingEdges,

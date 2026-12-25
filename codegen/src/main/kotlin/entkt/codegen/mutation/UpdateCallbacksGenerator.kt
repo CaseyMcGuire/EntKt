@@ -26,7 +26,7 @@ import entkt.schema.Field
 
 /**
  * Generates `${Entity}UpdateCallbacks`, the schema-specific steps the runtime calls during an update:
- * converting the draft into hook states, preparing the write, and writing relationship changes.
+ * converting the draft into hook states, building the rule input, and writing relationship changes.
  */
 internal class UpdateCallbacksGenerator(
     private val packageName: String,

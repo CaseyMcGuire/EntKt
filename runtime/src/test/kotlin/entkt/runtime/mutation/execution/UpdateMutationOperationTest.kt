@@ -266,7 +266,7 @@ class UpdateMutationOperationTest {
                 return PendingEdges("pending-edges")
             }
 
-            override fun prepare(
+            override fun buildRuleInput(
                 request: UpdateMutationRequest<Draft>,
                 before: Widget,
                 pendingEdges: PendingEdges,

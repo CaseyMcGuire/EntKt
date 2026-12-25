@@ -111,7 +111,7 @@ class UpdateMutationOperation<
             pendingEdges = pendingEdges,
         )
         return when (
-            val preparation = callbacks.prepare(
+            val preparation = callbacks.buildRuleInput(
                 request,
                 before,
                 pendingEdges,

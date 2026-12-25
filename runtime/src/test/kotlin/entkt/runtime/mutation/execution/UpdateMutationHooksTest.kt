@@ -56,7 +56,7 @@ class UpdateMutationHooksTest {
         > {
         override fun capturePendingEdges(draft: Draft): PendingEdges = error("The hooks do not call this")
 
-        override fun prepare(
+        override fun buildRuleInput(
             request: UpdateMutationRequest<Draft>,
             before: Widget,
             pendingEdges: PendingEdges,
