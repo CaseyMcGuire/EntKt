@@ -44,7 +44,7 @@ class RepoGeneratorTest {
         assert(!output.contains("CreateRuleInput")) {
             "CREATE must not wrap its candidate\n$output"
         }
-        assert(output.contains("buildDeleteMutationOperation( entity = RepoBytesRecordDescriptor, converter = RepoBytesRecordDeleteConverter, privacy = configuredPrivacy, validation = configuredValidation,")) {
+        assert(output.contains("buildDeleteMutationOperation( entity = RepoBytesRecordDescriptor, callbacks = RepoBytesRecordDeleteCallbacks, privacy = configuredPrivacy, validation = configuredValidation,")) {
             "DELETE should delegate policy composition to runtime\n$output"
         }
         assert(!output.contains("copyOf") && !output.contains(".copy(") && !output.contains("copyJsonValue")) {
@@ -407,8 +407,8 @@ class RepoGeneratorTest {
         assert(output.contains("deleteOperation = buildDeleteMutationOperation(") && !output.contains("DeleteOperation")) {
             "the scalar DELETE operation should return a Boolean directly\n$output"
         }
-        assert(output.contains("buildDeleteMutationOperation( entity = CarDescriptor, converter = CarDeleteConverter,"))
-        assert(output.contains("buildDeleteManyMutationOperation( entity = CarDescriptor, converter = CarDeleteConverter,"))
+        assert(output.contains("buildDeleteMutationOperation( entity = CarDescriptor, callbacks = CarDeleteCallbacks,"))
+        assert(output.contains("buildDeleteManyMutationOperation( entity = CarDescriptor, callbacks = CarDeleteCallbacks,"))
         assert(!output.contains("idColumn = Car.SCHEMA.idColumnName")) {
             "DELETE should derive its ID column from the injected descriptor\n$output"
         }
@@ -446,7 +446,7 @@ class RepoGeneratorTest {
         assert(!output.contains("privacyConfig."))
         assert(output.contains("loadPrivacyRules = configuredPrivacy.loadRules"))
         assert(output.contains("buildCreateOperations( entity = CarDescriptor, converter = CarCreateConverter(driver, client.hookClientScopeForInternalUse), privacy = configuredPrivacy, validation = configuredValidation,"))
-        assert(output.contains("buildDeleteMutationOperation( entity = CarDescriptor, converter = CarDeleteConverter, privacy = configuredPrivacy,"))
+        assert(output.contains("buildDeleteMutationOperation( entity = CarDescriptor, callbacks = CarDeleteCallbacks, privacy = configuredPrivacy,"))
     }
 
     @Test
@@ -537,13 +537,13 @@ class RepoGeneratorTest {
         val output = generator.generateFileSpec(EntityGenerationSpec.from(car)).toString()
             .replace("\\s+".toRegex(), " ")
 
-        assert(output.contains("converter = CarDeleteConverter")) {
+        assert(output.contains("callbacks = CarDeleteCallbacks")) {
             "DELETE should use a schema-specific converter without calling back into the repo\n$output"
         }
         assert(output.contains("driver = driver, readExecutionHost = client")) {
             "The DELETE factory should construct its query executor from scoped dependencies\n$output"
         }
-        assert(output.contains("buildDeleteMutationOperation( entity = CarDescriptor, converter = CarDeleteConverter, privacy = configuredPrivacy, validation = configuredValidation,")) {
+        assert(output.contains("buildDeleteMutationOperation( entity = CarDescriptor, callbacks = CarDeleteCallbacks, privacy = configuredPrivacy, validation = configuredValidation,")) {
             "DELETE should supply only its configured rules and typed input conversion\n$output"
         }
         assert(!output.contains("lifecycle =") && !output.contains("ruleClientProvider")) {
@@ -600,7 +600,7 @@ class RepoGeneratorTest {
         }
         assert(!output.contains("validationConfig."))
         assert(output.contains("buildCreateOperations( entity = CarDescriptor, converter = CarCreateConverter(driver, client.hookClientScopeForInternalUse), privacy = configuredPrivacy, validation = configuredValidation,"))
-        assert(output.contains("buildDeleteMutationOperation( entity = CarDescriptor, converter = CarDeleteConverter, privacy = configuredPrivacy, validation = configuredValidation,"))
+        assert(output.contains("buildDeleteMutationOperation( entity = CarDescriptor, callbacks = CarDeleteCallbacks, privacy = configuredPrivacy, validation = configuredValidation,"))
     }
 
     @Test
@@ -627,10 +627,10 @@ class RepoGeneratorTest {
 
         assert(Regex("buildDeleteMutationOperation\\(").findAll(output).count() == 1)
         assert(!output.contains("ruleInput ="))
-        val converter = entkt.codegen.mutation.DeleteConverterGenerator("com.example.ent")
+        val callbacks = entkt.codegen.mutation.DeleteCallbacksGenerator("com.example.ent")
             .generateFileSpec(EntityGenerationSpec.from(car)).toString().replace("\\s+".toRegex(), " ")
-        assert(!converter.contains("RuleInput")) {
-            "The delete converter should only build candidates; runtime pairs them with the entity\n$converter"
+        assert(!callbacks.contains("RuleInput")) {
+            "The delete callbacks should only build candidates; runtime pairs them with the entity\n$callbacks"
         }
         assert(Regex("buildDeleteManyMutationOperation\\(").findAll(output).count() == 1)
         assert(!output.contains("deleteRules") && !output.contains("privacyEvaluator ="))

@@ -184,7 +184,7 @@ fun <
     Candidate : WriteCandidate<Entity>,
 > buildDeleteMutationOperation(
     entity: EntityDescriptor<Entity, *>,
-    converter: DeleteMutationConverter<Entity, Candidate>,
+    callbacks: DeleteMutationCallbacks<Entity, Candidate>,
     privacy: EntityPrivacyConfig<Viewer, RuleClient, *, *, *, DeleteRuleInput<Entity, Candidate>>,
     validation: EntityValidationConfig<RuleClient, *, *, DeleteRuleInput<Entity, Candidate>>,
     beforeDelete: List<BatchActionHook<Entity>>,
@@ -203,7 +203,7 @@ fun <
 
     return DeleteMutationOperation(
         entity = entity,
-        converter = converter,
+        callbacks = callbacks,
         privacyEvaluator = privacyEvaluator,
         validationEvaluator = validationEvaluator,
         beforeDelete = beforeDelete,
@@ -220,7 +220,7 @@ fun <
     Candidate : WriteCandidate<Entity>,
 > buildDeleteManyMutationOperation(
     entity: EntityDescriptor<Entity, *>,
-    converter: DeleteMutationConverter<Entity, Candidate>,
+    callbacks: DeleteMutationCallbacks<Entity, Candidate>,
     privacy: EntityPrivacyConfig<Viewer, RuleClient, *, *, *, DeleteRuleInput<Entity, Candidate>>,
     validation: EntityValidationConfig<RuleClient, *, *, DeleteRuleInput<Entity, Candidate>>,
     driver: DatabaseDriver,
@@ -241,7 +241,7 @@ fun <
 
     return DeleteManyMutationOperation(
         entity = entity,
-        converter = converter,
+        callbacks = callbacks,
         privacyEvaluator = privacyEvaluator,
         validationEvaluator = validationEvaluator,
         readQueryExecutor = ReadQueryExecutor(driver, readExecutionHost),

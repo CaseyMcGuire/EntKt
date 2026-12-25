@@ -27,7 +27,7 @@ import java.util.concurrent.CancellationException
 @EntktInternal
 class DeleteMutationOperation<Viewer : Any, RuleClient : EntRuleClient, Entity : EntEntity<*>, Candidate : WriteCandidate<Entity>>(
     private val entity: EntityDescriptor<Entity, *>,
-    private val converter: DeleteMutationConverter<Entity, Candidate>,
+    private val callbacks: DeleteMutationCallbacks<Entity, Candidate>,
     private val privacyEvaluator:
         PrivacyEvaluator<Viewer, RuleClient, DeleteRuleInput<Entity, Candidate>>,
     private val validationEvaluator:
@@ -76,7 +76,7 @@ class DeleteMutationOperation<Viewer : Any, RuleClient : EntRuleClient, Entity :
         viewerContext: ViewerContext<Viewer>,
         target: Entity,
     ): Boolean {
-        val ruleInputs = listOf(DeleteRuleInput(target, converter.toCandidate(target)))
+        val ruleInputs = listOf(DeleteRuleInput(target, callbacks.toCandidate(target)))
         evaluatePrivacy(execution, viewerContext, ruleClient, ruleInputs)
         evaluateValidation(execution, ruleClient, ruleInputs)
         runActionHooks(listOf(target), beforeDelete)

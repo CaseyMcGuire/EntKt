@@ -50,7 +50,7 @@ internal class GeneratedClassNames(private val packageName: String) {
 
     fun updatePatch(entityName: String): ClassName = buildEntityClassName(entityName, "UpdatePatch")
 
-    fun deleteConverter(entityName: String): ClassName = buildEntityClassName(entityName, "DeleteConverter")
+    fun deleteCallbacks(entityName: String): ClassName = buildEntityClassName(entityName, "DeleteCallbacks")
 
     fun writeCandidate(entityName: String): ClassName = buildEntityClassName(entityName, "WriteCandidate")
 

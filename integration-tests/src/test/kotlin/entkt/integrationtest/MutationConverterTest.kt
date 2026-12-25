@@ -8,7 +8,7 @@ import entkt.integrationtest.ent.EntClient
 import entkt.integrationtest.ent.Note
 import entkt.integrationtest.ent.NoteCreateConverter
 import entkt.integrationtest.ent.NoteCreateDraft
-import entkt.integrationtest.ent.NoteDeleteConverter
+import entkt.integrationtest.ent.NoteDeleteCallbacks
 import entkt.integrationtest.ent.ReminderCreateConverter
 import entkt.integrationtest.ent.ReminderCreateDraft
 import entkt.runtime.driver.DatabaseDriver
@@ -95,10 +95,10 @@ class MutationConverterTest {
     }
 
     @Test
-    fun `delete converter maps loaded fields without repository or driver access`() {
+    fun `delete callbacks map loaded fields without repository or driver access`() {
         val entity = Note(id = 1L, body = "note", writer = 7L)
 
-        val candidate = NoteDeleteConverter.toCandidate(entity)
+        val candidate = NoteDeleteCallbacks.toCandidate(entity)
 
         assertEquals(entity.body, candidate.body)
         assertEquals(entity.writer, candidate.writer)

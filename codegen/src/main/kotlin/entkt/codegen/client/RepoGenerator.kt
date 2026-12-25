@@ -249,7 +249,7 @@ internal class RepoGenerator(
         add("%M(\n", if (many) BUILD_DELETE_MANY_MUTATION_OPERATION else BUILD_DELETE_MUTATION_OPERATION)
         indent()
         add("entity = %T,\n", classNames.descriptor(entityName))
-        add("converter = %T,\n", classNames.deleteConverter(entityName))
+        add("callbacks = %T,\n", classNames.deleteCallbacks(entityName))
         add("privacy = configuredPrivacy,\n")
         add("validation = configuredValidation,\n")
         if (many) {

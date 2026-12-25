@@ -33,7 +33,7 @@ class WriteCandidateCompileTest {
         "CreateMutationConverter<WidgetDraft, $candidate, Widget, BeforeCreate>",
         "CreateMutationOperation<AppViewer, EntRuleClient, WidgetDraft, $candidate, Widget, BeforeSave, BeforeCreate>",
         "CreateManyMutationOperation<AppViewer, EntRuleClient, WidgetDraft, $candidate, Widget, BeforeSave, BeforeCreate>",
-        "DeleteMutationConverter<Widget, $candidate>",
+        "DeleteMutationCallbacks<Widget, $candidate>",
         "DeleteMutationOperation<AppViewer, EntRuleClient, Widget, $candidate>",
         "DeleteManyMutationOperation<AppViewer, EntRuleClient, Widget, $candidate>",
         "DeleteRuleInput<Widget, $candidate>",
@@ -184,13 +184,13 @@ class WriteCandidateCompileTest {
             """.trimIndent()
             "delete" -> """
                 buildDeleteMutationOperation(
-                    entity, deleteConverter, privacy, validation,
+                    entity, deleteCallbacks, privacy, validation,
                     beforeDelete = emptyList(), afterDelete = emptyList(),
                 )
             """.trimIndent()
             "deleteMany" -> """
                 buildDeleteManyMutationOperation(
-                    entity, deleteConverter, privacy, validation,
+                    entity, deleteCallbacks, privacy, validation,
                     driver = driver, readExecutionHost = readHost,
                     beforeDelete = emptyList(), afterDelete = emptyList(),
                 )
@@ -257,7 +257,7 @@ class WriteCandidateCompileTest {
                         updateAdapter: $updateAdapterType,
                         createConverter: CreateMutationConverter<WidgetCreateDraft, WidgetCandidate, Widget, BeforeCreate>,
                         createHooks: CreateMutationHookStateConverter<AppViewer, WidgetCreateDraft, Widget, BeforeSave, BeforeCreate>,
-                        deleteConverter: DeleteMutationConverter<Widget, WidgetCandidate>,
+                        deleteCallbacks: DeleteMutationCallbacks<Widget, WidgetCandidate>,
                         driver: DatabaseDriver,
                         readHost: ReadQueryExecutionHost<AppViewer>,
                     ): $resultType = $call

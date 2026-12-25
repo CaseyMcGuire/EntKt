@@ -193,7 +193,7 @@ class DeleteMutationOperationTest {
                 error("DELETE candidate selection never evaluates LOAD privacy")
         }
 
-        val converter = object : DeleteMutationConverter<Widget, Candidate> {
+        val callbacks = object : DeleteMutationCallbacks<Widget, Candidate> {
             override fun toCandidate(entity: Widget): Candidate {
                 events += "candidate:${entity.id}"
                 val candidate = Candidate(entity.name)
@@ -256,7 +256,7 @@ class DeleteMutationOperationTest {
             afterDelete: List<BatchActionHook<Widget>> = this.afterDelete,
         ): DeleteMutationOperation<TestViewer, TestRuleClient, Widget, Candidate> = buildDeleteMutationOperation(
             entity = mapping,
-            converter = converter,
+            callbacks = callbacks,
             privacy = privacy,
             validation = validation,
             beforeDelete = beforeDelete,
@@ -265,7 +265,7 @@ class DeleteMutationOperationTest {
 
         fun manyOperation(): DeleteManyMutationOperation<TestViewer, TestRuleClient, Widget, Candidate> = buildDeleteManyMutationOperation(
             entity = mapping,
-            converter = converter,
+            callbacks = callbacks,
             privacy = privacy,
             validation = validation,
             driver = driver,

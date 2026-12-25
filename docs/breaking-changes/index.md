@@ -29,6 +29,18 @@ above it.
 
 ## Unreleased
 
+- **Rename the mutation converters to callbacks** (`runtime`, `codegen`)
+  The object generated code hands the runtime for an operation is now named
+  for what it is: the callbacks the runtime invokes during that operation.
+  For DELETE, `DeleteMutationConverter` is `DeleteMutationCallbacks`, the
+  generated `${Entity}DeleteConverter` is `${Entity}DeleteCallbacks`, and
+  the `converter` parameter of `buildDeleteMutationOperation`,
+  `buildDeleteManyMutationOperation`, `DeleteMutationOperation` and
+  `DeleteManyMutationOperation` is `callbacks`. `toCandidate` is unchanged.
+  All of these are `@EntktInternal`.
+  _Migration:_ regenerate code. Internal integrations rename the type and
+  the `converter` argument.
+
 - **Replace `scalarFields(schema)` with `EntSchema.nonForeignKeyFields()`** (`schema`, `codegen`)
   The fields that are not the foreign key column of a `belongsTo` edge now
   come from `schema.nonForeignKeyFields()`, a method of `EntSchema`. The

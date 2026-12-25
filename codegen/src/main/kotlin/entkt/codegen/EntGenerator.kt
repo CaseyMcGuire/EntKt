@@ -14,7 +14,7 @@ import entkt.codegen.entity.EntExplorerGenerator
 import entkt.codegen.metadata.EntityGenerationSpec
 import entkt.codegen.mutation.CreateConverterGenerator
 import entkt.codegen.mutation.CreateDraftGenerator
-import entkt.codegen.mutation.DeleteConverterGenerator
+import entkt.codegen.mutation.DeleteCallbacksGenerator
 import entkt.codegen.mutation.LifecycleRuleInputGenerator
 import entkt.codegen.mutation.MutationGenerator
 import entkt.codegen.mutation.UpdateAdapterGenerator
@@ -62,7 +62,7 @@ class EntGenerator(
     private val mutationGenerator = MutationGenerator(packageName, viewer)
     private val createDraftGenerator = CreateDraftGenerator(packageName)
     private val createConverterGenerator = CreateConverterGenerator(packageName, viewer)
-    private val deleteConverterGenerator = DeleteConverterGenerator(packageName)
+    private val deleteCallbacksGenerator = DeleteCallbacksGenerator(packageName)
     private val updateDraftGenerator = UpdateDraftGenerator(packageName)
     private val updateAdapterGenerator = UpdateAdapterGenerator(packageName, viewer)
     private val entityDescriptorGenerator = EntityDescriptorGenerator(packageName)
@@ -98,7 +98,7 @@ class EntGenerator(
             addAll(mutationGenerator.generateFileSpecs(entitySpec))
             add(createDraftGenerator.generateFileSpec(entitySpec))
             add(createConverterGenerator.generateFileSpec(entitySpec))
-            add(deleteConverterGenerator.generateFileSpec(entitySpec))
+            add(deleteCallbacksGenerator.generateFileSpec(entitySpec))
             add(updateDraftGenerator.generateFileSpec(entitySpec))
             add(updateAdapterGenerator.generateFileSpec(entitySpec))
             addAll(entityDescriptorGenerator.generateFileSpecs(entitySpec))
@@ -177,7 +177,8 @@ class EntGenerator(
                     fileCollisions.keys.joinToString("\n") { (_, name) ->
                         "  - more than one artifact generates '$name.kt' — a schema name " +
                             "collides with a derived artifact name (<Schema>Descriptor/" +
-                            "<Schema><Edge>EdgeDescriptor/CreateDraft/CreateConverter/DeleteConverter/UpdateDraft/Query/ReadQuery/QueryScope/Repo/" +
+                            "<Schema><Edge>EdgeDescriptor/CreateDraft/CreateConverter/DeleteCallbacks/UpdateDraft/" +
+                            "UpdateAdapter/Query/ReadQuery/QueryScope/Repo/" +
                             "Privacy/Validation/UpdateRuleInput/" +
                             "DeleteRuleInput/Indexes/ReadIndexes/Hooks) or a " +
                             "generated client-support file"

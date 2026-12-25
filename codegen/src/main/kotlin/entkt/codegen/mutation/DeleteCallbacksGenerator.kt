@@ -15,24 +15,27 @@ import entkt.codegen.kotlinpoet.objectType
 import entkt.codegen.kotlinpoet.parameter
 import entkt.codegen.metadata.EntityGenerationSpec
 
-/** Map loaded entities to DELETE rule candidates without repository callbacks. */
-internal class DeleteConverterGenerator(private val packageName: String) {
+/**
+ * Generates `${Entity}DeleteCallbacks`, the schema-specific step the runtime calls during a delete:
+ * converting a loaded entity into the candidate that DELETE rules receive.
+ */
+internal class DeleteCallbacksGenerator(private val packageName: String) {
     companion object {
-        private val DELETE_MUTATION_CONVERTER =
-            ClassName("entkt.runtime.mutation.execution", "DeleteMutationConverter")
+        private val DELETE_MUTATION_CALLBACKS =
+            ClassName("entkt.runtime.mutation.execution", "DeleteMutationCallbacks")
     }
 
     private val classNames = GeneratedClassNames(packageName)
 
     fun generateFileSpec(entitySpec: EntityGenerationSpec): FileSpec {
         val entityName = entitySpec.entityName
-        val className = classNames.deleteConverter(entityName).simpleName
+        val className = classNames.deleteCallbacks(entityName).simpleName
         val entityClass = classNames.entity(entityName)
         val candidateClass = classNames.writeCandidate(entityName)
         val typeSpec = objectType(className) {
             addModifiers(KModifier.INTERNAL)
             addAnnotation(ENTKT_INTERNAL)
-            addSuperinterface(DELETE_MUTATION_CONVERTER.parameterizedBy(entityClass, candidateClass))
+            addSuperinterface(DELETE_MUTATION_CALLBACKS.parameterizedBy(entityClass, candidateClass))
             function("toCandidate", candidateClass) {
                 addModifiers(KModifier.OVERRIDE)
                 parameter("entity", entityClass)
