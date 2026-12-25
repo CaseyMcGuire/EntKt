@@ -40,6 +40,10 @@ class BatchLifecycleEvaluationTest {
     ): List<List<ValidationDecision.Invalid>> =
         ValidationEvaluator("Widget", EntOperation.CREATE, rules).evaluate(context, items)
 
+    // A JVM callback can return null through a non-null Kotlin signature.
+    @Suppress("UNCHECKED_CAST")
+    private fun <T> nullFromCallback(): T = null as T
+
     @Test
     fun `privacy evaluation filters finalized items and retains original positions`() {
         val invocations = mutableListOf<List<Int>>()
@@ -303,13 +307,13 @@ class BatchLifecycleEvaluationTest {
     }
 
     @Test
-    fun `privacy and validation evaluators reject null Java decisions`() {
+    fun `privacy and validation evaluators reject a null decision in a batch`() {
         val privacyException = assertFailsWith<EntBatchRuleContractException> {
             evaluateLoadDecisions(
                 "Widget",
                 listOf("widget"),
-                listOf(BatchLifecycleJavaCompatibility.NULL_PRIVACY_DECISION_BATCH),
-                BatchLifecycleJavaCompatibility.VIEWER_CONTEXT,
+                listOf(batchPrivacyRule { _, batch -> batch.decideEach { nullFromCallback() } }),
+                viewerContext,
             )
         }
         assertEquals(0, privacyException.invalidDecisionIndex)
@@ -319,8 +323,8 @@ class BatchLifecycleEvaluationTest {
         val validationException = assertFailsWith<EntBatchRuleContractException> {
             evaluateValidation(
                 listOf("widget"),
-                listOf(BatchLifecycleJavaCompatibility.NULL_VALIDATION_DECISION_BATCH),
-                BatchLifecycleJavaCompatibility.VALIDATION_CONTEXT,
+                listOf(batchValidationRule { _, batch -> batch.decideEach { nullFromCallback() } }),
+                validationContext,
             )
         }
         assertEquals(0, validationException.invalidDecisionIndex)
@@ -329,13 +333,13 @@ class BatchLifecycleEvaluationTest {
     }
 
     @Test
-    fun `privacy and validation evaluators reject null Java decision results`() {
+    fun `privacy and validation evaluators reject a null batch result`() {
         val privacyException = assertFailsWith<EntBatchRuleContractException> {
             evaluateLoadDecisions(
                 "Widget",
                 listOf("widget"),
-                listOf(BatchLifecycleJavaCompatibility.NULL_PRIVACY_RESULT_BATCH),
-                BatchLifecycleJavaCompatibility.VIEWER_CONTEXT,
+                listOf(batchPrivacyRule { _, _ -> nullFromCallback() }),
+                viewerContext,
             )
         }
         assertEquals(null, privacyException.actualSize)
@@ -348,8 +352,8 @@ class BatchLifecycleEvaluationTest {
         val validationException = assertFailsWith<EntBatchRuleContractException> {
             evaluateValidation(
                 listOf("widget"),
-                listOf(BatchLifecycleJavaCompatibility.NULL_VALIDATION_RESULT_BATCH),
-                BatchLifecycleJavaCompatibility.VALIDATION_CONTEXT,
+                listOf(batchValidationRule { _, _ -> nullFromCallback() }),
+                validationContext,
             )
         }
         assertEquals(null, validationException.actualSize)
