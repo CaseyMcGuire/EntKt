@@ -147,7 +147,7 @@ class BelongsToColumnTest {
         val result = compileSources(generated.toCompileTestSources() + application)
         assertEquals(KotlinCompilation.ExitCode.OK, result.exitCode, result.messages)
         result.classLoader.loadClass("com.example.app.ApplicationKt").getMethod("exercise").invoke(null)
-        val updates = generated.single { it.name == "RecordUpdateDraft" }.toString()
+        val updates = generated.single { it.name == "RecordUpdateAdapter" }.toString()
         assertContains(updates, "\"owner_ref\"")
         assertContains(updates, "\"problem_language_id\"")
     }

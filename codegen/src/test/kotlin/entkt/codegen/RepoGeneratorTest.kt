@@ -255,7 +255,7 @@ class RepoGeneratorTest {
             .substringBefore("deleteOperation =")
         assert(operation.contains("buildUpdateOperation( entity = UserDescriptor, privacy = configuredPrivacy, validation = configuredValidation,"))
         val preparedUpdate = "PreparedUpdate( state = UserUpdateRuleInput( before = before, requestedPatch = requestedPatch, effectivePatch = effectivePatch, candidate = candidate, edgeChanges = edgeChanges, ), values = values, isNoOp = false, )"
-        val adapter = entkt.codegen.mutation.UpdateGenerator("com.example.ent", TEST_VIEWER)
+        val adapter = entkt.codegen.mutation.UpdateAdapterGenerator("com.example.ent", TEST_VIEWER)
             .generateFileSpec(EntityGenerationSpec.from(user)).toString().replace("\\s+".toRegex(), " ")
         assert(adapter.contains(preparedUpdate)) {
             "The adapter should prepare only the rule input, built from all prepared values, and the owner values\n$adapter"

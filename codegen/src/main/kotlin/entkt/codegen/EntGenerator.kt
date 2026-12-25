@@ -17,6 +17,7 @@ import entkt.codegen.mutation.CreateDraftGenerator
 import entkt.codegen.mutation.DeleteConverterGenerator
 import entkt.codegen.mutation.LifecycleRuleInputGenerator
 import entkt.codegen.mutation.MutationGenerator
+import entkt.codegen.mutation.UpdateAdapterGenerator
 import entkt.codegen.mutation.UpdateGenerator
 import entkt.codegen.mutation.ValidationGenerator
 import entkt.codegen.query.EntityDescriptorGenerator
@@ -62,7 +63,8 @@ class EntGenerator(
     private val createDraftGenerator = CreateDraftGenerator(packageName)
     private val createConverterGenerator = CreateConverterGenerator(packageName, viewer)
     private val deleteConverterGenerator = DeleteConverterGenerator(packageName)
-    private val updateGenerator = UpdateGenerator(packageName, viewer)
+    private val updateGenerator = UpdateGenerator(packageName)
+    private val updateAdapterGenerator = UpdateAdapterGenerator(packageName, viewer)
     private val entityDescriptorGenerator = EntityDescriptorGenerator(packageName)
     private val queryGenerator = QueryGenerator(packageName, viewer)
     private val readQueryGenerator = QueryGenerator(packageName, viewer, QuerySurface.ReadOnly)
@@ -98,6 +100,7 @@ class EntGenerator(
             add(createConverterGenerator.generateFileSpec(entitySpec))
             add(deleteConverterGenerator.generateFileSpec(entitySpec))
             add(updateGenerator.generateFileSpec(entitySpec))
+            add(updateAdapterGenerator.generateFileSpec(entitySpec))
             addAll(entityDescriptorGenerator.generateFileSpecs(entitySpec))
             add(queryGenerator.generateFileSpec(entitySpec))
             add(readQueryGenerator.generateFileSpec(entitySpec))

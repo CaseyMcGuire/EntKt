@@ -97,25 +97,26 @@ class EntGeneratorTest {
         val files = generator.generateFileSpecs(schemas)
 
         // Per schema: entity, descriptor, one descriptor per edge, three
-        // hook-state files, create draft, create/delete converters, update, full/read queries, query scope, repo, privacy, validation,
+        // hook-state files, create draft, create/delete converters, update draft, update adapter, full/read
+        // queries, query scope, repo, privacy, validation,
         // and same-named compound rule-input files for UPDATE and DELETE.
         // The schema-set-level files are EntReadRuntime, ReadOnlyEntClient, and the
         // public client DSL/facades.
         // User additionally gets full/read index-helper files; Car has no eligible
         // indexes and therefore has no corresponding file.
-        assertEquals(16 * schemas.size + 10 + 2 + 4, files.size)
+        assertEquals(17 * schemas.size + 10 + 2 + 4, files.size)
         val names = files.map { it.name }.toSet()
         assertEquals(
             setOf(
                 "Car", "CarDescriptor", "CarUserEdgeDescriptor",
                 "CarBeforeSaveState", "CarBeforeCreateState", "CarBeforeUpdateState",
                 "CarCreateDraft", "CarUpdateDraft", "CarQuery", "CarReadQuery", "CarQueryScope", "CarRepo", "CarPrivacy", "CarValidation",
-                "CarCreateConverter", "CarDeleteConverter",
+                "CarCreateConverter", "CarDeleteConverter", "CarUpdateAdapter",
                 "CarUpdateRuleInput", "CarDeleteRuleInput",
                 "User", "UserDescriptor", "UserCarsEdgeDescriptor",
                 "UserBeforeSaveState", "UserBeforeCreateState", "UserBeforeUpdateState",
                 "UserCreateDraft", "UserUpdateDraft", "UserQuery", "UserReadQuery", "UserQueryScope", "UserRepo", "UserPrivacy", "UserValidation",
-                "UserCreateConverter", "UserDeleteConverter",
+                "UserCreateConverter", "UserDeleteConverter", "UserUpdateAdapter",
                 "UserUpdateRuleInput", "UserDeleteRuleInput",
                 "UserIndexes", "UserReadIndexes",
                 "EntReadRuntime",

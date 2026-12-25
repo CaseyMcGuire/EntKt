@@ -146,7 +146,7 @@ class JsonCodegenTest {
         assertFalse("freshItem" in createBinding, createBinding)
         assertFalse("CreateRuleInput" in repo, repo)
 
-        val update = gen().getValue("JsonArticleUpdateDraft")
+        val update = gen().getValue("JsonArticleUpdateAdapter")
         assertTrue(
             """FieldPatch.Set(driver.copyJsonValue(JsonArticle.TABLE, "metadata", entry.value))""" in update,
             update,
