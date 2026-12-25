@@ -4,7 +4,7 @@ import entkt.codegen.fixtures.Car
 import entkt.codegen.fixtures.User
 import entkt.codegen.metadata.EntityGenerationSpec
 import entkt.codegen.mutation.CreateConverterGenerator
-import entkt.codegen.mutation.CreateGenerator
+import entkt.codegen.mutation.CreateDraftGenerator
 import entkt.codegen.validation.SchemaValidationResult
 import entkt.schema.EntId
 import entkt.schema.EntSchema
@@ -55,7 +55,7 @@ class ValidatedEntity : EntSchema("validated_entities", clientName = "validatedE
 }
 
 class CreateGeneratorTest {
-    private val generator = CreateGenerator("com.example.ent")
+    private val draftGenerator = CreateDraftGenerator("com.example.ent")
     private val converterGenerator = CreateConverterGenerator("com.example.ent", TEST_VIEWER)
 
     @Test
@@ -63,7 +63,7 @@ class CreateGeneratorTest {
         val car = Car()
         EntSchema.resolveEdges(listOf(car, User()))
 
-        val output = generator.generateFileSpec(EntityGenerationSpec.from(car)).toString()
+        val output = draftGenerator.generateFileSpec(EntityGenerationSpec.from(car)).toString()
 
         assertTrue(output.contains("class CarCreateDraft"), output)
         assertTrue(output.contains("CreateMutationDraft<Car>"), output)
@@ -78,7 +78,7 @@ class CreateGeneratorTest {
         val car = Car()
         EntSchema.resolveEdges(listOf(car, User()))
 
-        val output = generator.generateFileSpec(EntityGenerationSpec.from(car)).toString()
+        val output = draftGenerator.generateFileSpec(EntityGenerationSpec.from(car)).toString()
 
         assertTrue(!output.contains("EntClient"), output)
         assertTrue(!output.contains("MutationExecutor"), output)
@@ -164,7 +164,7 @@ class CreateGeneratorTest {
         val session = Session()
         EntSchema.resolveEdges(listOf(session))
 
-        val draft = generator.generateFileSpec(EntityGenerationSpec.from(session)).toString()
+        val draft = draftGenerator.generateFileSpec(EntityGenerationSpec.from(session)).toString()
         val resolver = resolve(session)
 
         assertTrue(draft.contains("class SessionCreateDraft @EntktInternal constructor("), draft)

@@ -12,8 +12,8 @@ import entkt.codegen.entity.EntityGenerator
 import entkt.codegen.entity.PrivacyGenerator
 import entkt.codegen.entity.EntExplorerGenerator
 import entkt.codegen.metadata.EntityGenerationSpec
-import entkt.codegen.mutation.CreateGenerator
 import entkt.codegen.mutation.CreateConverterGenerator
+import entkt.codegen.mutation.CreateDraftGenerator
 import entkt.codegen.mutation.DeleteConverterGenerator
 import entkt.codegen.mutation.LifecycleRuleInputGenerator
 import entkt.codegen.mutation.MutationGenerator
@@ -59,7 +59,7 @@ class EntGenerator(
     private val entityGenerator = EntityGenerator(packageName, jsonMapper)
     private val entExplorerGenerator = EntExplorerGenerator(packageName, viewer)
     private val mutationGenerator = MutationGenerator(packageName, viewer)
-    private val createGenerator = CreateGenerator(packageName)
+    private val createDraftGenerator = CreateDraftGenerator(packageName)
     private val createConverterGenerator = CreateConverterGenerator(packageName, viewer)
     private val deleteConverterGenerator = DeleteConverterGenerator(packageName)
     private val updateGenerator = UpdateGenerator(packageName, viewer)
@@ -94,7 +94,7 @@ class EntGenerator(
         return buildList {
             add(entityGenerator.generateFileSpec(entitySpec))
             addAll(mutationGenerator.generateFileSpecs(entitySpec))
-            add(createGenerator.generateFileSpec(entitySpec))
+            add(createDraftGenerator.generateFileSpec(entitySpec))
             add(createConverterGenerator.generateFileSpec(entitySpec))
             add(deleteConverterGenerator.generateFileSpec(entitySpec))
             add(updateGenerator.generateFileSpec(entitySpec))

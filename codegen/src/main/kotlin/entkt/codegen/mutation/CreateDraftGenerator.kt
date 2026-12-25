@@ -34,7 +34,7 @@ import entkt.schema.Field
  * Generates `${Entity}CreateDraft`, the receiver of a `create { }` block: a settable property for
  * each field and foreign key, with a record of which ones were assigned.
  */
-internal class CreateGenerator(
+internal class CreateDraftGenerator(
     private val packageName: String,
 ) {
     companion object {

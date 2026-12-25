@@ -7,7 +7,7 @@ import entkt.codegen.metadata.ColumnDescriptor
 import entkt.codegen.metadata.EdgeJoin
 import entkt.codegen.metadata.EntityGenerationSpec
 import entkt.codegen.mutation.CreateConverterGenerator
-import entkt.codegen.mutation.CreateGenerator
+import entkt.codegen.mutation.CreateDraftGenerator
 import entkt.codegen.mutation.MutationGenerator
 import entkt.codegen.mutation.UpdateGenerator
 import entkt.codegen.query.QueryGenerator
@@ -410,7 +410,7 @@ class EdgeCodegenTest {
     @Test
     fun `create draft gets FK property without entity setter for unique edge`() {
         val byName = createAllSchemas()
-        val output = CreateGenerator("com.example.ent")
+        val output = CreateDraftGenerator("com.example.ent")
             .generateFileSpec(EntityGenerationSpec.from(byName["Pet"]!!)).toString()
 
         assert(output.contains("var ownerId: Long?")) {
@@ -482,7 +482,7 @@ class EdgeCodegenTest {
     @Test
     fun `create draft required FK getter throws until assigned`() {
         val byName = createAllSchemas()
-        val output = CreateGenerator("com.example.ent")
+        val output = CreateDraftGenerator("com.example.ent")
             .generateFileSpec(EntityGenerationSpec.from(byName["RequiredPet"]!!)).toString()
             .replace("\\s+".toRegex(), " ")
 
@@ -495,7 +495,7 @@ class EdgeCodegenTest {
     @Test
     fun `create draft nullable FK getter returns null on unassigned read`() {
         val byName = createAllSchemas()
-        val output = CreateGenerator("com.example.ent")
+        val output = CreateDraftGenerator("com.example.ent")
             .generateFileSpec(EntityGenerationSpec.from(byName["Pet"]!!)).toString()
             .replace("\\s+".toRegex(), " ")
 
@@ -517,7 +517,7 @@ class EdgeCodegenTest {
             "Entity FK property should not carry framework KDoc\n$entityOutput"
         }
 
-        val createOutput = CreateGenerator("com.example.ent")
+        val createOutput = CreateDraftGenerator("com.example.ent")
             .generateFileSpec(EntityGenerationSpec.from(byName["RequiredPet"]!!)).toString()
         assert(!createOutput.contains("/**")) {
             "Create builder FK property should not carry framework KDoc\n$createOutput"
@@ -548,7 +548,7 @@ class EdgeCodegenTest {
             "Entity FK property should pick up the backing field's comment as KDoc\n$entityOutput"
         }
 
-        val createOutput = CreateGenerator("com.example.ent")
+        val createOutput = CreateDraftGenerator("com.example.ent")
             .generateFileSpec(EntityGenerationSpec.from(child)).toString()
         assert(createOutput.contains("FK to the owning user")) {
             "Create builder FK property should pick up the backing field's comment as KDoc\n$createOutput"
@@ -605,7 +605,7 @@ class EdgeCodegenTest {
         val child = ImmutableFkChild()
         EntSchema.resolveEdges(listOf(parent, child))
 
-        val createOutput = CreateGenerator("com.example.ent")
+        val createOutput = CreateDraftGenerator("com.example.ent")
             .generateFileSpec(EntityGenerationSpec.from(child)).toString()
         // Create still exposes the FK so callers can set it on insert.
         assert(createOutput.contains("var ownerId: Long\n")) {
@@ -730,7 +730,7 @@ class EdgeCodegenTest {
         val parent = DefaultedFkParent()
         val child = NullableFkWithDefaultChild()
         EntSchema.resolveEdges(listOf(parent, child))
-        val draftOutput = CreateGenerator("com.example.ent")
+        val draftOutput = CreateDraftGenerator("com.example.ent")
             .generateFileSpec(EntityGenerationSpec.from(child)).toString()
             .replace("\\s+".toRegex(), " ")
         val output = createResolution(child)
@@ -750,7 +750,7 @@ class EdgeCodegenTest {
     @Test
     fun `create draft applies required-FK semantics to field-backed FKs`() {
         val byName = createAllSchemas()
-        val output = CreateGenerator("com.example.ent")
+        val output = CreateDraftGenerator("com.example.ent")
             .generateFileSpec(EntityGenerationSpec.from(byName["TeamMember"]!!)).toString()
 
         // TeamMember has `val teamId = int("team_id"); val team =
@@ -801,7 +801,7 @@ class EdgeCodegenTest {
     @Test
     fun `create draft required FK property is non-null typed`() {
         val byName = createAllSchemas()
-        val output = CreateGenerator("com.example.ent")
+        val output = CreateDraftGenerator("com.example.ent")
             .generateFileSpec(EntityGenerationSpec.from(byName["RequiredPet"]!!)).toString()
 
         assert(output.contains("var ownerId: Long\n")) {
@@ -826,7 +826,7 @@ class EdgeCodegenTest {
     @Test
     fun `create draft required FK setter records assignment`() {
         val byName = createAllSchemas()
-        val output = CreateGenerator("com.example.ent")
+        val output = CreateDraftGenerator("com.example.ent")
             .generateFileSpec(EntityGenerationSpec.from(byName["RequiredPet"]!!)).toString()
             .replace("\\s+".toRegex(), " ")
 
