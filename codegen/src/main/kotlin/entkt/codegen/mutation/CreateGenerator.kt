@@ -45,6 +45,13 @@ internal fun entktInternalFileOptIn(): AnnotationSpec =
         addMember("%T::class", ENTKT_INTERNAL)
     }
 
+/**
+ * Generates `${Entity}CreateDraft`, the receiver of a `create { }` block: a settable property for
+ * each field and foreign key, with a record of which ones were assigned.
+ *
+ * Also builds the three functions that [CreateConverterGenerator] adds to `${Entity}CreateConverter`:
+ * `requiredInputViolations`, `resolve` and `fieldViolations`.
+ */
 internal class CreateGenerator(
     private val packageName: String,
 ) {
