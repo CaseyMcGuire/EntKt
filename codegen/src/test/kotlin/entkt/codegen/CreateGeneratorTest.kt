@@ -3,6 +3,7 @@ package entkt.codegen
 import entkt.codegen.fixtures.Car
 import entkt.codegen.fixtures.User
 import entkt.codegen.metadata.EntityGenerationSpec
+import entkt.codegen.mutation.CreateConverterGenerator
 import entkt.codegen.mutation.CreateGenerator
 import entkt.codegen.validation.SchemaValidationResult
 import entkt.schema.EntId
@@ -55,6 +56,7 @@ class ValidatedEntity : EntSchema("validated_entities", clientName = "validatedE
 
 class CreateGeneratorTest {
     private val generator = CreateGenerator("com.example.ent")
+    private val converterGenerator = CreateConverterGenerator("com.example.ent", TEST_VIEWER)
 
     @Test
     fun `generates a state-only create draft with assignment tracking`() {
@@ -172,11 +174,11 @@ class CreateGeneratorTest {
     }
 
     private fun resolve(schema: EntSchema): String =
-        generator.buildResolveFunction(EntityGenerationSpec.from(schema)).toString()
+        converterGenerator.buildResolveFunction(EntityGenerationSpec.from(schema)).toString()
 
     private fun requiredInputViolations(schema: EntSchema): String =
-        generator.buildRequiredInputViolationsFunction(EntityGenerationSpec.from(schema)).toString()
+        converterGenerator.buildRequiredInputViolationsFunction(EntityGenerationSpec.from(schema)).toString()
 
     private fun fieldViolations(schema: EntSchema): String =
-        generator.buildCreateFieldViolationsFunction(EntityGenerationSpec.from(schema)).toString()
+        converterGenerator.buildCreateFieldViolationsFunction(EntityGenerationSpec.from(schema)).toString()
 }

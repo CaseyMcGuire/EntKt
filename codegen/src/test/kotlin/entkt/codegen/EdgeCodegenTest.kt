@@ -6,6 +6,7 @@ import entkt.codegen.entity.PrivacyGenerator
 import entkt.codegen.metadata.ColumnDescriptor
 import entkt.codegen.metadata.EdgeJoin
 import entkt.codegen.metadata.EntityGenerationSpec
+import entkt.codegen.mutation.CreateConverterGenerator
 import entkt.codegen.mutation.CreateGenerator
 import entkt.codegen.mutation.MutationGenerator
 import entkt.codegen.mutation.UpdateGenerator
@@ -359,13 +360,15 @@ private class LinkPostTag : EntSchema("link_post_tags", clientName = "linkPostTa
 
 class EdgeCodegenTest {
 
-    private fun createResolution(schema: EntSchema): String = CreateGenerator("com.example.ent")
-        .buildResolveFunction(EntityGenerationSpec.from(schema))
-        .toString()
+    private fun createResolution(schema: EntSchema): String =
+        CreateConverterGenerator("com.example.ent", TEST_VIEWER)
+            .buildResolveFunction(EntityGenerationSpec.from(schema))
+            .toString()
 
-    private fun createRequiredInputViolations(schema: EntSchema): String = CreateGenerator("com.example.ent")
-        .buildRequiredInputViolationsFunction(EntityGenerationSpec.from(schema))
-        .toString()
+    private fun createRequiredInputViolations(schema: EntSchema): String =
+        CreateConverterGenerator("com.example.ent", TEST_VIEWER)
+            .buildRequiredInputViolationsFunction(EntityGenerationSpec.from(schema))
+            .toString()
 
     private fun createAllSchemas(): Map<String, EntSchema> {
         val owner = Owner()
