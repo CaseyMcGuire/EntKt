@@ -14,9 +14,11 @@ import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
 import com.squareup.kotlinpoet.PropertySpec
 import com.squareup.kotlinpoet.asClassName
 import entkt.codegen.columnName
+import entkt.codegen.kotlinpoet.ENTKT_INTERNAL
 import entkt.codegen.kotlinpoet.annotation
 import entkt.codegen.kotlinpoet.classType
 import entkt.codegen.kotlinpoet.codeBlock
+import entkt.codegen.kotlinpoet.entktInternalFileOptIn
 import entkt.codegen.kotlinpoet.function
 import entkt.codegen.kotlinpoet.getter
 import entkt.codegen.kotlinpoet.kotlinFile
@@ -35,15 +37,7 @@ import entkt.schema.Field
 import entkt.schema.FieldType
 
 internal val MUTATION_VALIDATION_VIOLATION = ClassName("entkt.runtime.result", "ValidationViolation")
-internal val ENTKT_INTERNAL = ClassName("entkt.query", "EntktInternal")
 internal val PREPARED_CREATE = ClassName("entkt.runtime.mutation", "PreparedCreate")
-
-/** Generated code calls opt-in runtime APIs from the application's module. */
-internal fun entktInternalFileOptIn(): AnnotationSpec =
-    annotation(ClassName("kotlin", "OptIn")) {
-        useSiteTarget(AnnotationSpec.UseSiteTarget.FILE)
-        addMember("%T::class", ENTKT_INTERNAL)
-    }
 
 /**
  * Generates `${Entity}CreateDraft`, the receiver of a `create { }` block: a settable property for

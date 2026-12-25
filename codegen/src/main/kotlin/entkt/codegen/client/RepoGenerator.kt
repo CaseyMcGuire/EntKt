@@ -1,6 +1,5 @@
 package entkt.codegen.client
 
-import com.squareup.kotlinpoet.AnnotationSpec
 import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.CodeBlock
 import com.squareup.kotlinpoet.FileSpec
@@ -17,9 +16,9 @@ import com.squareup.kotlinpoet.UNIT
 import entkt.codegen.GeneratedClassNames
 import entkt.codegen.apiName
 import entkt.codegen.kotlinpoet.MUST_USE_RETURN_VALUES
-import entkt.codegen.kotlinpoet.annotation
 import entkt.codegen.kotlinpoet.classType
 import entkt.codegen.kotlinpoet.codeBlock
+import entkt.codegen.kotlinpoet.entktInternalFileOptIn
 import entkt.codegen.kotlinpoet.function
 import entkt.codegen.kotlinpoet.getter
 import entkt.codegen.kotlinpoet.kotlinFile
@@ -170,10 +169,7 @@ internal class RepoGenerator(
         // requirement at the declaration site without propagating it to
         // application code using the repo.
         return kotlinFile(packageName, className) {
-            addAnnotation(annotation(ClassName("kotlin", "OptIn")) {
-                useSiteTarget(AnnotationSpec.UseSiteTarget.FILE)
-                addMember("%T::class", ClassName("entkt.query", "EntktInternal"))
-            })
+            addAnnotation(entktInternalFileOptIn())
             addType(typeSpec)
         }
     }

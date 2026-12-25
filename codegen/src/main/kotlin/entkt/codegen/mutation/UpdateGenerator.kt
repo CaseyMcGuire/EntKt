@@ -20,9 +20,11 @@ import entkt.codegen.metadata.LinkTableEdge
 import entkt.codegen.metadata.resolvedTypeName
 import entkt.codegen.metadata.toTypeName
 import entkt.codegen.metadata.viewerContextType
+import entkt.codegen.kotlinpoet.ENTKT_INTERNAL
 import entkt.codegen.kotlinpoet.annotation
 import entkt.codegen.kotlinpoet.classType
 import entkt.codegen.kotlinpoet.codeBlock
+import entkt.codegen.kotlinpoet.entktInternalFileOptIn
 import entkt.codegen.kotlinpoet.function
 import entkt.codegen.kotlinpoet.getter
 import entkt.codegen.kotlinpoet.kotlinFile

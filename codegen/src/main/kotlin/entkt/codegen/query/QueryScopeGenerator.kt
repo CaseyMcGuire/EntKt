@@ -1,6 +1,5 @@
 package entkt.codegen.query
 
-import com.squareup.kotlinpoet.AnnotationSpec
 import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.FileSpec
 import com.squareup.kotlinpoet.FunSpec
@@ -9,8 +8,8 @@ import com.squareup.kotlinpoet.LambdaTypeName
 import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
 import com.squareup.kotlinpoet.UNIT
 import entkt.codegen.GeneratedClassNames
-import entkt.codegen.kotlinpoet.annotation
 import entkt.codegen.kotlinpoet.classType
+import entkt.codegen.kotlinpoet.entktInternalFileOptIn
 import entkt.codegen.kotlinpoet.function
 import entkt.codegen.kotlinpoet.getter
 import entkt.codegen.kotlinpoet.kotlinFile
@@ -63,10 +62,7 @@ internal class QueryScopeGenerator(private val packageName: String) {
             }
         }
         return kotlinFile(packageName, scopeClass.simpleName) {
-            addAnnotation(annotation(ClassName("kotlin", "OptIn")) {
-                useSiteTarget(AnnotationSpec.UseSiteTarget.FILE)
-                addMember("%T::class", ClassName("entkt.query", "EntktInternal"))
-            })
+            addAnnotation(entktInternalFileOptIn())
             addType(type)
         }
     }

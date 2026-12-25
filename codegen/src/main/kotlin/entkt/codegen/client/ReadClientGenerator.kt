@@ -14,6 +14,7 @@ import entkt.codegen.kotlinpoet.annotation
 import entkt.codegen.kotlinpoet.body
 import entkt.codegen.kotlinpoet.classType
 import entkt.codegen.kotlinpoet.codeBlock
+import entkt.codegen.kotlinpoet.entktInternalFileOptIn
 import entkt.codegen.kotlinpoet.function
 import entkt.codegen.kotlinpoet.interfaceType
 import entkt.codegen.kotlinpoet.kotlinFile
@@ -95,12 +96,7 @@ internal class ReadClientGenerator(
             // surfaces, and the constructors are themselves guarded; the
             // file-level OptIn consumes the requirement here without
             // propagating it to rule code.
-            addAnnotation(
-                annotation(ClassName("kotlin", "OptIn")) {
-                    useSiteTarget(AnnotationSpec.UseSiteTarget.FILE)
-                    addMember("%T::class", ENTKT_INTERNAL)
-                },
-            )
+            addAnnotation(entktInternalFileOptIn())
 
             for (entitySpec in entitySpecs) {
                 addType(buildReadRepo(entitySpec))

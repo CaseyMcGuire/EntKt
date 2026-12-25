@@ -1,6 +1,5 @@
 package entkt.codegen.client
 
-import com.squareup.kotlinpoet.AnnotationSpec
 import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.FileSpec
 import com.squareup.kotlinpoet.FunSpec
@@ -13,6 +12,7 @@ import com.squareup.kotlinpoet.STAR
 import entkt.codegen.GeneratedClassNames
 import entkt.codegen.kotlinpoet.annotation
 import entkt.codegen.kotlinpoet.codeBlock
+import entkt.codegen.kotlinpoet.entktInternalFileOptIn
 import entkt.codegen.kotlinpoet.function
 import entkt.codegen.kotlinpoet.interfaceType
 import entkt.codegen.kotlinpoet.kotlinFile
@@ -67,12 +67,7 @@ internal class ReadRuntimeGenerator(
             // The declarations below reference each other and are all
             // `@EntktInternal`-marked; the file-level OptIn covers the
             // marked-type usages without re-marking every member.
-            addAnnotation(
-                annotation(ClassName("kotlin", "OptIn")) {
-                    useSiteTarget(AnnotationSpec.UseSiteTarget.FILE)
-                    addMember("%T::class", ENTKT_INTERNAL)
-                },
-            )
+            addAnnotation(entktInternalFileOptIn())
             for (entitySpec in entitySpecs) {
                 addType(buildReadSurface(entitySpec))
             }

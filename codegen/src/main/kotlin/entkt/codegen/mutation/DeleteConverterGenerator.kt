@@ -6,7 +6,9 @@ import com.squareup.kotlinpoet.KModifier
 import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
 import entkt.codegen.GeneratedClassNames
 import entkt.codegen.apiName
+import entkt.codegen.kotlinpoet.ENTKT_INTERNAL
 import entkt.codegen.kotlinpoet.codeBlock
+import entkt.codegen.kotlinpoet.entktInternalFileOptIn
 import entkt.codegen.kotlinpoet.function
 import entkt.codegen.kotlinpoet.kotlinFile
 import entkt.codegen.kotlinpoet.objectType

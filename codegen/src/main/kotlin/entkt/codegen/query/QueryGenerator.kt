@@ -1,6 +1,5 @@
 package entkt.codegen.query
 
-import com.squareup.kotlinpoet.AnnotationSpec
 import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.CodeBlock
 import com.squareup.kotlinpoet.FileSpec
@@ -11,9 +10,9 @@ import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
 import com.squareup.kotlinpoet.UNIT
 import entkt.codegen.GeneratedClassNames
 import entkt.codegen.kotlinpoet.MUST_USE_RETURN_VALUES
-import entkt.codegen.kotlinpoet.annotation
 import entkt.codegen.kotlinpoet.classType
 import entkt.codegen.kotlinpoet.constructor
+import entkt.codegen.kotlinpoet.entktInternalFileOptIn
 import entkt.codegen.kotlinpoet.function
 import entkt.codegen.kotlinpoet.kotlinFile
 import entkt.codegen.kotlinpoet.parameter
@@ -96,10 +95,7 @@ internal class QueryGenerator(
             }
         }
         return kotlinFile(packageName, queryClass.simpleName) {
-            addAnnotation(annotation(ClassName("kotlin", "OptIn")) {
-                useSiteTarget(AnnotationSpec.UseSiteTarget.FILE)
-                addMember("%T::class", ClassName("entkt.query", "EntktInternal"))
-            })
+            addAnnotation(entktInternalFileOptIn())
             addType(type)
         }
     }

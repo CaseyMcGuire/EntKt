@@ -14,6 +14,9 @@ import com.squareup.kotlinpoet.TypeSpec
 /** Kotlin's annotation that makes the compiler report a dropped value from the marked class's functions. */
 internal val MUST_USE_RETURN_VALUES = ClassName("kotlin", "MustUseReturnValues")
 
+/** The opt-in marker on the framework-internal runtime API that generated code calls. */
+internal val ENTKT_INTERNAL = ClassName("entkt.query", "EntktInternal")
+
 /** Build a Kotlin file while keeping KotlinPoet's builder available as the DSL receiver. */
 internal inline fun kotlinFile(
     packageName: String,
@@ -109,6 +112,13 @@ internal inline fun annotation(
     type: ClassName,
     build: AnnotationSpec.Builder.() -> Unit = {},
 ): AnnotationSpec = AnnotationSpec.builder(type).apply(build).build()
+
+/** Generated code calls opt-in runtime APIs from the application's module. */
+internal fun entktInternalFileOptIn(): AnnotationSpec =
+    annotation(ClassName("kotlin", "OptIn")) {
+        useSiteTarget(AnnotationSpec.UseSiteTarget.FILE)
+        addMember("%T::class", ENTKT_INTERNAL)
+    }
 
 /** Build a type alias declaration. */
 internal inline fun typeAlias(

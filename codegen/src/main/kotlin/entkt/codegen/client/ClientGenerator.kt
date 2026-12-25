@@ -1,6 +1,5 @@
 package entkt.codegen.client
 
-import com.squareup.kotlinpoet.AnnotationSpec
 import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.CodeBlock
 import com.squareup.kotlinpoet.FileSpec
@@ -21,6 +20,7 @@ import entkt.codegen.kotlinpoet.annotation
 import entkt.codegen.kotlinpoet.classType
 import entkt.codegen.kotlinpoet.codeBlock
 import entkt.codegen.kotlinpoet.constructor
+import entkt.codegen.kotlinpoet.entktInternalFileOptIn
 import entkt.codegen.kotlinpoet.function
 import entkt.codegen.kotlinpoet.interfaceType
 import entkt.codegen.kotlinpoet.kotlinFile
@@ -272,10 +272,7 @@ internal class ClientGenerator(
         fileName: String,
         content: FileSpec.Builder.() -> Unit,
     ): FileSpec = kotlinFile(packageName, fileName) {
-        addAnnotation(annotation(ClassName("kotlin", "OptIn")) {
-            useSiteTarget(AnnotationSpec.UseSiteTarget.FILE)
-            addMember("%T::class", ClassName("entkt.query", "EntktInternal"))
-        })
+        addAnnotation(entktInternalFileOptIn())
         content(this)
     }
 

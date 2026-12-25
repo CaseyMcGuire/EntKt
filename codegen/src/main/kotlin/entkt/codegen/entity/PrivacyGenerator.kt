@@ -12,6 +12,7 @@ import com.squareup.kotlinpoet.UNIT
 import entkt.codegen.metadata.EdgeForeignKey
 import entkt.codegen.metadata.EntityGenerationSpec
 import entkt.codegen.kotlinpoet.classType
+import entkt.codegen.kotlinpoet.entktInternalFileOptIn
 import entkt.codegen.kotlinpoet.function
 import entkt.codegen.kotlinpoet.kotlinFile
 import entkt.codegen.kotlinpoet.parameter
@@ -24,7 +25,6 @@ import entkt.codegen.metadata.entityValidationConfigType
 import entkt.codegen.metadata.resolvedTypeName
 import entkt.codegen.metadata.toTypeName
 import entkt.codegen.mutation.RULE_INPUT_KDOC
-import entkt.codegen.mutation.entktInternalFileOptIn
 import entkt.schema.Field
 
 /**
