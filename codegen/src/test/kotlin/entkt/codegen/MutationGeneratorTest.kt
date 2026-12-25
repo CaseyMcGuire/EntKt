@@ -3,7 +3,6 @@ package entkt.codegen
 import com.squareup.kotlinpoet.KModifier
 import com.squareup.kotlinpoet.TypeSpec
 import entkt.codegen.metadata.EntityGenerationSpec
-import entkt.codegen.mutation.MutationGenerator
 import entkt.schema.EntId
 import entkt.schema.EntSchema
 import kotlin.test.Test
@@ -28,8 +27,7 @@ class MutationGeneratorTest {
     }
 
     private fun states(schema: EntSchema): Map<String, TypeSpec> =
-        MutationGenerator("com.example.ent", TEST_VIEWER)
-            .generateFileSpecs(EntityGenerationSpec.from(schema))
+        generateHookStateFileSpecs(EntityGenerationSpec.from(schema))
             .associate { it.name to it.members.filterIsInstance<TypeSpec>().single() }
 
     @Test

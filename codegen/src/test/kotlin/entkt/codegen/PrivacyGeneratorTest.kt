@@ -10,7 +10,6 @@ import entkt.codegen.entity.PrivacyGenerator
 import entkt.codegen.fixtures.Car
 import entkt.codegen.fixtures.User
 import entkt.codegen.metadata.EntityGenerationSpec
-import entkt.codegen.mutation.MutationGenerator
 import entkt.runtime.driver.JsonMapperIds
 import entkt.runtime.mutation.FieldPatch
 import entkt.schema.EntId
@@ -247,8 +246,7 @@ class PrivacyGeneratorTest {
     fun `beforeUpdate state gains a pendingEdges field`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
-        val output = MutationGenerator("com.example.ent", TEST_VIEWER)
-            .generateFileSpecs(EntityGenerationSpec.from(user))
+        val output = generateHookStateFileSpecs(EntityGenerationSpec.from(user))
             .single { it.name == "UserBeforeUpdateState" }.toString()
             .replace("\\s+".toRegex(), " ")
 
@@ -261,8 +259,7 @@ class PrivacyGeneratorTest {
     fun `beforeSave state implements its lifecycle marker`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
-        val output = MutationGenerator("com.example.ent", TEST_VIEWER)
-            .generateFileSpecs(EntityGenerationSpec.from(user))
+        val output = generateHookStateFileSpecs(EntityGenerationSpec.from(user))
             .single { it.name == "UserBeforeSaveState" }.toString()
 
         assertContains(output, ": BeforeSaveHookState<User>")
@@ -343,8 +340,7 @@ private fun makeLinkM2MHookStateOutput(): String {
     val tag = PrivM2MTag()
     val postTag = PrivM2MPostTagJunction()
     EntSchema.resolveEdges(listOf(post, tag, postTag))
-    return MutationGenerator("com.example.ent", TEST_VIEWER)
-        .generateFileSpecs(EntityGenerationSpec.from(post))
+    return generateHookStateFileSpecs(EntityGenerationSpec.from(post))
         .single { it.name == "PrivM2MPostBeforeUpdateState" }
         .toString()
         .replace("\\s+".toRegex(), " ")

@@ -8,6 +8,9 @@ import com.tschuchort.compiletesting.JvmCompilationResult
 import com.tschuchort.compiletesting.KotlinCompilation
 import com.tschuchort.compiletesting.SourceFile
 import entkt.codegen.metadata.EntityGenerationSpec
+import entkt.codegen.mutation.BeforeCreateStateGenerator
+import entkt.codegen.mutation.BeforeSaveStateGenerator
+import entkt.codegen.mutation.BeforeUpdateStateGenerator
 import entkt.codegen.mutation.UpdateCallbacksGenerator
 import entkt.codegen.mutation.UpdateDraftGenerator
 import entkt.schema.EntSchema
@@ -27,6 +30,13 @@ internal fun generateUpdateDraftAndCallbacksSource(schema: EntSchema): String {
 
     return draftFile.toString() + callbacksFile.toString()
 }
+
+/** A schema's three generated hook-state files: before-save, before-create and before-update. */
+internal fun generateHookStateFileSpecs(entitySpec: EntityGenerationSpec): List<FileSpec> = listOf(
+    BeforeSaveStateGenerator("com.example.ent").generateFileSpec(entitySpec),
+    BeforeCreateStateGenerator("com.example.ent", TEST_VIEWER).generateFileSpec(entitySpec),
+    BeforeUpdateStateGenerator("com.example.ent", TEST_VIEWER).generateFileSpec(entitySpec),
+)
 
 /** The application's declaration of [TEST_VIEWER_TYPE]. Generated sources do not compile without it. */
 internal val testViewerSource: SourceFile = SourceFile.kotlin(

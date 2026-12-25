@@ -12,11 +12,13 @@ import entkt.codegen.entity.EntityGenerator
 import entkt.codegen.entity.PrivacyGenerator
 import entkt.codegen.entity.EntExplorerGenerator
 import entkt.codegen.metadata.EntityGenerationSpec
+import entkt.codegen.mutation.BeforeCreateStateGenerator
+import entkt.codegen.mutation.BeforeSaveStateGenerator
+import entkt.codegen.mutation.BeforeUpdateStateGenerator
 import entkt.codegen.mutation.CreateCallbacksGenerator
 import entkt.codegen.mutation.CreateDraftGenerator
 import entkt.codegen.mutation.DeleteCallbacksGenerator
 import entkt.codegen.mutation.DeleteRuleInputGenerator
-import entkt.codegen.mutation.MutationGenerator
 import entkt.codegen.mutation.UpdateCallbacksGenerator
 import entkt.codegen.mutation.UpdateDraftGenerator
 import entkt.codegen.mutation.UpdateRuleInputGenerator
@@ -60,7 +62,9 @@ class EntGenerator(
     private val viewer = parseViewerType(viewerType)
     private val entityGenerator = EntityGenerator(packageName, jsonMapper)
     private val entExplorerGenerator = EntExplorerGenerator(packageName, viewer)
-    private val mutationGenerator = MutationGenerator(packageName, viewer)
+    private val beforeSaveStateGenerator = BeforeSaveStateGenerator(packageName)
+    private val beforeCreateStateGenerator = BeforeCreateStateGenerator(packageName, viewer)
+    private val beforeUpdateStateGenerator = BeforeUpdateStateGenerator(packageName, viewer)
     private val createDraftGenerator = CreateDraftGenerator(packageName)
     private val createCallbacksGenerator = CreateCallbacksGenerator(packageName, viewer)
     private val deleteCallbacksGenerator = DeleteCallbacksGenerator(packageName)
@@ -97,7 +101,9 @@ class EntGenerator(
     private fun generateEntityFileSpecs(entitySpec: EntityGenerationSpec): List<FileSpec> {
         return buildList {
             add(entityGenerator.generateFileSpec(entitySpec))
-            addAll(mutationGenerator.generateFileSpecs(entitySpec))
+            add(beforeSaveStateGenerator.generateFileSpec(entitySpec))
+            add(beforeCreateStateGenerator.generateFileSpec(entitySpec))
+            add(beforeUpdateStateGenerator.generateFileSpec(entitySpec))
             add(createDraftGenerator.generateFileSpec(entitySpec))
             add(createCallbacksGenerator.generateFileSpec(entitySpec))
             add(deleteCallbacksGenerator.generateFileSpec(entitySpec))

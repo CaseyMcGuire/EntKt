@@ -8,7 +8,6 @@ import entkt.codegen.metadata.EdgeJoin
 import entkt.codegen.metadata.EntityGenerationSpec
 import entkt.codegen.mutation.CreateCallbacksGenerator
 import entkt.codegen.mutation.CreateDraftGenerator
-import entkt.codegen.mutation.MutationGenerator
 import entkt.codegen.query.QueryGenerator
 import entkt.codegen.query.QueryScopeGenerator
 import entkt.schema.EntId
@@ -524,8 +523,7 @@ class EdgeCodegenTest {
             "Update builder FK property should not carry framework KDoc\n$updateOutput"
         }
 
-        val mutationOutput = MutationGenerator("com.example.ent", TEST_VIEWER)
-            .generateFileSpecs(EntityGenerationSpec.from(byName["RequiredPet"]!!)).toString()
+        val mutationOutput = generateHookStateFileSpecs(EntityGenerationSpec.from(byName["RequiredPet"]!!)).toString()
         assert(!mutationOutput.contains("FK to")) {
             "Hook-state FK property should not invent framework KDoc\n$mutationOutput"
         }
@@ -554,8 +552,7 @@ class EdgeCodegenTest {
             "Update builder FK property should pick up the backing field's comment as KDoc\n$updateOutput"
         }
 
-        val mutationOutput = MutationGenerator("com.example.ent", TEST_VIEWER)
-            .generateFileSpecs(EntityGenerationSpec.from(child)).toString()
+        val mutationOutput = generateHookStateFileSpecs(EntityGenerationSpec.from(child)).toString()
         assert(mutationOutput.contains("FK to the owning user")) {
             "Mutation interface FK property should pick up the backing field's comment as KDoc\n$mutationOutput"
         }
@@ -641,8 +638,7 @@ class EdgeCodegenTest {
             "UpdatePatch must not include an FK slot for immutable FKs\n$privacyOutput"
         }
 
-        val stateFiles = MutationGenerator("com.example.ent", TEST_VIEWER)
-            .generateFileSpecs(EntityGenerationSpec.from(child)).associateBy { it.name }
+        val stateFiles = generateHookStateFileSpecs(EntityGenerationSpec.from(child)).associateBy { it.name }
         assert(stateFiles.getValue("ImmutableFkChildBeforeCreateState").toString().contains("ownerId: FieldPatch"))
         assert(!stateFiles.getValue("ImmutableFkChildBeforeSaveState").toString().contains("ownerId: FieldPatch"))
         assert(!stateFiles.getValue("ImmutableFkChildBeforeUpdateState").toString().contains("ownerId: FieldPatch"))
@@ -694,10 +690,9 @@ class EdgeCodegenTest {
     }
 
     @Test
-    fun `MutationGenerator emits separate immutable lifecycle state files`() {
+    fun `hook state generators emit separate immutable lifecycle state files`() {
         val byName = createAllSchemas()
-        val files = MutationGenerator("com.example.ent", TEST_VIEWER)
-            .generateFileSpecs(EntityGenerationSpec.from(byName["Pet"]!!))
+        val files = generateHookStateFileSpecs(EntityGenerationSpec.from(byName["Pet"]!!))
         val output = files.joinToString("\n").replace("\\s+".toRegex(), " ")
 
         assertEquals(
