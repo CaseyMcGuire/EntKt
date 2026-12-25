@@ -3,7 +3,7 @@ package entkt.codegen
 import entkt.codegen.fixtures.Car
 import entkt.codegen.fixtures.User
 import entkt.codegen.metadata.EntityGenerationSpec
-import entkt.codegen.mutation.CreateConverterGenerator
+import entkt.codegen.mutation.CreateCallbacksGenerator
 import entkt.codegen.mutation.CreateDraftGenerator
 import entkt.codegen.validation.SchemaValidationResult
 import entkt.schema.EntId
@@ -56,7 +56,7 @@ class ValidatedEntity : EntSchema("validated_entities", clientName = "validatedE
 
 class CreateGeneratorTest {
     private val draftGenerator = CreateDraftGenerator("com.example.ent")
-    private val converterGenerator = CreateConverterGenerator("com.example.ent", TEST_VIEWER)
+    private val callbacksGenerator = CreateCallbacksGenerator("com.example.ent", TEST_VIEWER)
 
     @Test
     fun `generates a state-only create draft with assignment tracking`() {
@@ -94,8 +94,8 @@ class CreateGeneratorTest {
 
         val requiredInputValidation = requiredInputViolations(schema)
             .replace("\\s+".toRegex(), " ")
-        val generatedResolver = resolve(schema)
-        val output = generatedResolver
+        val generatedFunction = buildWriteCandidate(schema)
+        val output = generatedFunction
             .replace("\\s+".toRegex(), " ")
         val fieldValidation = fieldViolations(schema)
             .replace("\\s+".toRegex(), " ")
@@ -114,7 +114,7 @@ class CreateGeneratorTest {
         assertTrue(fieldValidation.contains("= emptyList()"), fieldValidation)
         assertTrue(!fieldValidation.contains("candidate."), fieldValidation)
         assertTrue(output.indexOf("val _entktValueName") < output.indexOf("val values:"), output)
-        assertTrue(!generatedResolver.contains(Regex("return\\s*\\n")), generatedResolver)
+        assertTrue(!generatedFunction.contains(Regex("return\\s*\\n")), generatedFunction)
     }
 
     @Test
@@ -122,7 +122,7 @@ class CreateGeneratorTest {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
 
-        val output = resolve(user)
+        val output = buildWriteCandidate(user)
             .replace("\\s+".toRegex(), " ")
 
         assertTrue(
@@ -140,8 +140,8 @@ class CreateGeneratorTest {
         val enumSchema = DefaultedCreateEnum()
         EntSchema.resolveEdges(listOf(event, enumSchema))
 
-        val eventOutput = resolve(event)
-        val enumOutput = resolve(enumSchema)
+        val eventOutput = buildWriteCandidate(event)
+        val enumOutput = buildWriteCandidate(enumSchema)
 
         assertTrue(eventOutput.contains("Instant.now()"), eventOutput)
         assertTrue(enumOutput.contains("CreateStatus.LOW"), enumOutput)
@@ -153,7 +153,7 @@ class CreateGeneratorTest {
         val schema = PlanDefaultedCreate()
 
         val validation = SchemaInspector.validate(listOf(schema))
-        val output = resolve(schema)
+        val output = buildWriteCandidate(schema)
 
         assertEquals(SchemaValidationResult.Valid, validation)
         assertTrue(output.contains("CreatePlan.FREE"), output)
@@ -165,20 +165,20 @@ class CreateGeneratorTest {
         EntSchema.resolveEdges(listOf(session))
 
         val draft = draftGenerator.generateFileSpec(EntityGenerationSpec.from(session)).toString()
-        val resolver = resolve(session)
+        val generatedFunction = buildWriteCandidate(session)
 
         assertTrue(draft.contains("class SessionCreateDraft @EntktInternal constructor("), draft)
         assertTrue(draft.contains("@property:EntktInternal"), draft)
         assertTrue(draft.contains("internal val id: String,"), draft)
-        assertTrue(resolver.contains("\"id\" to originalDraft.id"), resolver)
+        assertTrue(generatedFunction.contains("\"id\" to originalDraft.id"), generatedFunction)
     }
 
-    private fun resolve(schema: EntSchema): String =
-        converterGenerator.buildResolveFunction(EntityGenerationSpec.from(schema)).toString()
+    private fun buildWriteCandidate(schema: EntSchema): String =
+        callbacksGenerator.buildBuildWriteCandidateFunction(EntityGenerationSpec.from(schema)).toString()
 
     private fun requiredInputViolations(schema: EntSchema): String =
-        converterGenerator.buildRequiredInputViolationsFunction(EntityGenerationSpec.from(schema)).toString()
+        callbacksGenerator.buildRequiredInputViolationsFunction(EntityGenerationSpec.from(schema)).toString()
 
     private fun fieldViolations(schema: EntSchema): String =
-        converterGenerator.buildCreateFieldViolationsFunction(EntityGenerationSpec.from(schema)).toString()
+        callbacksGenerator.buildCreateFieldViolationsFunction(EntityGenerationSpec.from(schema)).toString()
 }

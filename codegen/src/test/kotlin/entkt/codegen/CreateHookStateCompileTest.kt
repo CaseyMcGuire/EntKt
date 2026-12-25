@@ -28,7 +28,7 @@ class CreateHookStateCompileTest {
     private fun createTypes(beforeSave: String, beforeCreate: String): List<String> = listOf(
         "CreateMutationOperation<AppViewer, EntRuleClient, WidgetDraft, WidgetCandidate, Widget, $beforeSave, $beforeCreate>",
         "CreateManyMutationOperation<AppViewer, EntRuleClient, WidgetDraft, WidgetCandidate, Widget, $beforeSave, $beforeCreate>",
-        "CreateMutationHookStateConverter<AppViewer, WidgetDraft, Widget, $beforeSave, $beforeCreate>",
+        "CreateMutationCallbacks<AppViewer, WidgetDraft, WidgetCandidate, Widget, $beforeSave, $beforeCreate>",
     )
 
     private fun compileTypes(types: List<String>): JvmCompilationResult = compileSources(
@@ -64,7 +64,7 @@ class CreateHookStateCompileTest {
     )
 
     @Test
-    fun `create operations and converter accept hook states for their entity`() {
+    fun `create operations and callbacks accept hook states for their entity`() {
         val result = compileTypes(createTypes("SaveState", "CreateState"))
 
         assertEquals(KotlinCompilation.ExitCode.OK, result.exitCode, result.messages)
@@ -88,16 +88,6 @@ class CreateHookStateCompileTest {
     fun `each create type rejects hook states for another entity with the same ID type`() {
         createTypes("OtherSaveState", "CreateState").forEach(::assertHookStateBoundFailure)
         createTypes("SaveState", "OtherCreateState").forEach(::assertHookStateBoundFailure)
-    }
-
-    @Test
-    fun `create preparation converter accepts only before-create state for its entity`() {
-        val valid = compileTypes(listOf("CreateMutationConverter<WidgetDraft, WidgetCandidate, Widget, CreateState>"))
-        assertEquals(KotlinCompilation.ExitCode.OK, valid.exitCode, valid.messages)
-
-        for (state in listOf("String", "SaveState", "OtherCreateState")) {
-            assertHookStateBoundFailure("CreateMutationConverter<WidgetDraft, WidgetCandidate, Widget, $state>")
-        }
     }
 
     private fun assertHookStateBoundFailure(type: String) {

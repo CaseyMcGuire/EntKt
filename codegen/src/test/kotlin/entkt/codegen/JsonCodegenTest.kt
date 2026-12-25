@@ -126,7 +126,7 @@ class JsonCodegenTest {
 
     @Test
     fun `create preparation detaches typed JSON before the write map and candidate`() {
-        val create = gen().getValue("JsonArticleCreateConverter")
+        val create = gen().getValue("JsonArticleCreateCallbacks")
         assertTrue(
             """val _entktPreparedMetadata = driver.copyJsonValue(JsonArticle.TABLE, "metadata", _entktValueMetadata)""" in create,
             create,
@@ -217,7 +217,7 @@ class JsonCodegenTest {
 
     @Test
     fun `generic create preparation detaches the typed value without a cast`() {
-        val create = genGeneric().getValue("JsonBoardCreateConverter")
+        val create = genGeneric().getValue("JsonBoardCreateCallbacks")
         assertTrue(
             """val _entktPreparedRects = driver.copyJsonValue(JsonBoard.TABLE, "rects", _entktValueRects)""" in create,
             create,

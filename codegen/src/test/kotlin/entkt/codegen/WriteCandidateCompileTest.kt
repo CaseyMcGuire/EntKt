@@ -30,7 +30,7 @@ class WriteCandidateCompileTest {
     }
 
     private fun mutationTypes(candidate: String): List<String> = listOf(
-        "CreateMutationConverter<WidgetDraft, $candidate, Widget, BeforeCreate>",
+        "CreateMutationCallbacks<AppViewer, WidgetDraft, $candidate, Widget, BeforeSave, BeforeCreate>",
         "CreateMutationOperation<AppViewer, EntRuleClient, WidgetDraft, $candidate, Widget, BeforeSave, BeforeCreate>",
         "CreateManyMutationOperation<AppViewer, EntRuleClient, WidgetDraft, $candidate, Widget, BeforeSave, BeforeCreate>",
         "DeleteMutationCallbacks<Widget, $candidate>",
@@ -165,7 +165,7 @@ class WriteCandidateCompileTest {
         val call = when (factory) {
             "create" -> """
                 buildCreateOperations(
-                    entity, combinedCreateConverter, privacy, validation,
+                    entity, createCallbacks, privacy, validation,
                     beforeSave = emptyList(), beforeCreate = emptyList(), afterCreate = emptyList(),
                 )
             """.trimIndent()
@@ -178,7 +178,7 @@ class WriteCandidateCompileTest {
             """.trimIndent()
             "createMany" -> """
                 buildCreateManyMutationOperation(
-                    entity, createConverter, privacy, validation, createHooks,
+                    entity, createCallbacks, privacy, validation,
                     beforeSave = emptyList(), beforeCreate = emptyList(), afterCreate = emptyList(),
                 )
             """.trimIndent()
@@ -236,10 +236,6 @@ class WriteCandidateCompileTest {
                     class BeforeCreate : BeforeCreateHookState<Widget>
                     class BeforeUpdate : BeforeUpdateHookState<Widget>
 
-                    abstract class CombinedCreateConverter :
-                        CreateMutationConverter<WidgetCreateDraft, WidgetCandidate, Widget, BeforeCreate>,
-                        CreateMutationHookStateConverter<AppViewer, WidgetCreateDraft, Widget, BeforeSave, BeforeCreate>
-
                     abstract class CombinedUpdateAdapter :
                         UpdateMutationAdapter<WidgetUpdateDraft, Widget, PendingEdges, BeforeUpdate, UpdateInput>,
                         UpdateMutationHookStateConverter<AppViewer, WidgetUpdateDraft, Widget, PendingEdges, BeforeSave, BeforeUpdate>
@@ -253,10 +249,10 @@ class WriteCandidateCompileTest {
                         validation: EntityValidationConfig<
                             EntRuleClient, WidgetCandidate, UpdateInput, DeleteRuleInput<Widget, WidgetCandidate>,
                         >,
-                        combinedCreateConverter: CombinedCreateConverter,
+                        createCallbacks: CreateMutationCallbacks<
+                            AppViewer, WidgetCreateDraft, WidgetCandidate, Widget, BeforeSave, BeforeCreate,
+                        >,
                         updateAdapter: $updateAdapterType,
-                        createConverter: CreateMutationConverter<WidgetCreateDraft, WidgetCandidate, Widget, BeforeCreate>,
-                        createHooks: CreateMutationHookStateConverter<AppViewer, WidgetCreateDraft, Widget, BeforeSave, BeforeCreate>,
                         deleteCallbacks: DeleteMutationCallbacks<Widget, WidgetCandidate>,
                         driver: DatabaseDriver,
                         readHost: ReadQueryExecutionHost<AppViewer>,

@@ -6,7 +6,7 @@ import entkt.codegen.entity.PrivacyGenerator
 import entkt.codegen.metadata.ColumnDescriptor
 import entkt.codegen.metadata.EdgeJoin
 import entkt.codegen.metadata.EntityGenerationSpec
-import entkt.codegen.mutation.CreateConverterGenerator
+import entkt.codegen.mutation.CreateCallbacksGenerator
 import entkt.codegen.mutation.CreateDraftGenerator
 import entkt.codegen.mutation.MutationGenerator
 import entkt.codegen.query.QueryGenerator
@@ -359,13 +359,13 @@ private class LinkPostTag : EntSchema("link_post_tags", clientName = "linkPostTa
 
 class EdgeCodegenTest {
 
-    private fun createResolution(schema: EntSchema): String =
-        CreateConverterGenerator("com.example.ent", TEST_VIEWER)
-            .buildResolveFunction(EntityGenerationSpec.from(schema))
+    private fun createBuildWriteCandidate(schema: EntSchema): String =
+        CreateCallbacksGenerator("com.example.ent", TEST_VIEWER)
+            .buildBuildWriteCandidateFunction(EntityGenerationSpec.from(schema))
             .toString()
 
     private fun createRequiredInputViolations(schema: EntSchema): String =
-        CreateConverterGenerator("com.example.ent", TEST_VIEWER)
+        CreateCallbacksGenerator("com.example.ent", TEST_VIEWER)
             .buildRequiredInputViolationsFunction(EntityGenerationSpec.from(schema))
             .toString()
 
@@ -649,23 +649,31 @@ class EdgeCodegenTest {
     }
 
     @Test
-    fun `create operation receives generated immutable hook state converter`() {
+    fun `create operation receives the generated create callbacks`() {
         val byName = createAllSchemas()
         val output = entkt.codegen.client.RepoGenerator("com.example.ent", TEST_VIEWER)
             .generateFileSpec(EntityGenerationSpec.from(byName["Pet"]!!)).toString()
             .replace("\\s+".toRegex(), " ")
 
-        val converter = entkt.codegen.mutation.CreateConverterGenerator("com.example.ent", TEST_VIEWER)
+        val callbacks = entkt.codegen.mutation.CreateCallbacksGenerator("com.example.ent", TEST_VIEWER)
             .generateFileSpec(EntityGenerationSpec.from(byName["Pet"]!!)).toString()
             .replace("\\s+".toRegex(), " ")
-        assert(converter.contains("internal class PetCreateConverter"))
-        assert(converter.contains("CreateMutationHookStateConverter<AppViewer, PetCreateDraft, Pet, PetBeforeSaveState, PetBeforeCreateState>"))
-        assert(converter.contains("CreateMutationConverter<PetCreateDraft, PetWriteCandidate, Pet, PetBeforeCreateState>"))
-        assert(output.contains("converter = PetCreateConverter(driver, client.hookClientScopeForInternalUse)")) {
-            "the repo should construct its schema-specific converter\n$output"
+        assert(callbacks.contains("internal class PetCreateCallbacks"))
+        assert(
+            callbacks.contains(
+                "CreateMutationCallbacks<AppViewer, PetCreateDraft, PetWriteCandidate, Pet, PetBeforeSaveState, " +
+                    "PetBeforeCreateState>",
+            ),
+        )
+        assert(output.contains("callbacks = PetCreateCallbacks(driver, client.hookClientScopeForInternalUse)")) {
+            "the repo should construct its schema-specific callbacks\n$output"
         }
-        assert(!converter.contains("toPreparationDraft") && !converter.contains("PetCreateDraft()"))
-        assert(!output.contains("::requiredInputViolations") && !output.contains("::resolve") && !output.contains("fun resolve("))
+        assert(!callbacks.contains("toPreparationDraft") && !callbacks.contains("PetCreateDraft()"))
+        assert(
+            !output.contains("::requiredInputViolations") &&
+                !output.contains("::buildWriteCandidate") &&
+                !output.contains("fun buildWriteCandidate("),
+        )
         assert(
             output.contains("beforeSave = configuredHooks.beforeSave.hooks,") &&
                 output.contains("beforeCreate = configuredHooks.beforeCreate.hooks,"),
@@ -707,7 +715,7 @@ class EdgeCodegenTest {
         val parent = DefaultedFkParent()
         val child = RequiredFkWithDefaultChild()
         EntSchema.resolveEdges(listOf(parent, child))
-        val output = createResolution(child)
+        val output = createBuildWriteCandidate(child)
             .replace("\\s+".toRegex(), " ")
 
         // Save body reads staging directly so unset falls back to the
@@ -726,7 +734,7 @@ class EdgeCodegenTest {
         val draftOutput = CreateDraftGenerator("com.example.ent")
             .generateFileSpec(EntityGenerationSpec.from(child)).toString()
             .replace("\\s+".toRegex(), " ")
-        val output = createResolution(child)
+        val output = createBuildWriteCandidate(child)
             .replace("\\s+".toRegex(), " ")
 
         // The draft records assignment through the canonical column token.

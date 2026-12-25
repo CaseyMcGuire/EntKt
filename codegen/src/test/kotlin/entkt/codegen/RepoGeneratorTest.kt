@@ -26,7 +26,7 @@ class RepoGeneratorTest {
 
         assert(
             output.contains(
-                "buildCreateOperations( entity = RepoBytesRecordDescriptor, converter = RepoBytesRecordCreateConverter(driver, client.hookClientScopeForInternalUse),",
+                "buildCreateOperations( entity = RepoBytesRecordDescriptor, callbacks = RepoBytesRecordCreateCallbacks(driver, client.hookClientScopeForInternalUse),",
             ),
         ) {
             "CREATE evaluator construction belongs to the runtime\n$output"
@@ -232,8 +232,8 @@ class RepoGeneratorTest {
                 "Repositories must not override or retain operation properties\n$output"
             }
         }
-        assert(Regex(Regex.escape("CarCreateConverter(")).findAll(output).count() == 1)
-        assert(!output.contains("private val createConverter"))
+        assert(Regex(Regex.escape("CarCreateCallbacks(")).findAll(output).count() == 1)
+        assert(!output.contains("private val createCallbacks"))
         assert(output.contains("defaultUpdateConsistency = client.defaultUpdateConsistency"))
         assert(output.contains("defaultRelationshipLocking = client.defaultRelationshipLocking"))
         assert(output.contains("updateOperation = buildUpdateOperation("))
@@ -445,7 +445,7 @@ class RepoGeneratorTest {
         }
         assert(!output.contains("privacyConfig."))
         assert(output.contains("loadPrivacyRules = configuredPrivacy.loadRules"))
-        assert(output.contains("buildCreateOperations( entity = CarDescriptor, converter = CarCreateConverter(driver, client.hookClientScopeForInternalUse), privacy = configuredPrivacy, validation = configuredValidation,"))
+        assert(output.contains("buildCreateOperations( entity = CarDescriptor, callbacks = CarCreateCallbacks(driver, client.hookClientScopeForInternalUse), privacy = configuredPrivacy, validation = configuredValidation,"))
         assert(output.contains("buildDeleteMutationOperation( entity = CarDescriptor, callbacks = CarDeleteCallbacks, privacy = configuredPrivacy,"))
     }
 
@@ -531,14 +531,14 @@ class RepoGeneratorTest {
     }
 
     @Test
-    fun `delete factory receives its converter execution dependencies and rules directly`() {
+    fun `delete factory receives its callbacks execution dependencies and rules directly`() {
         val car = Car()
         EntSchema.resolveEdges(listOf(car, User()))
         val output = generator.generateFileSpec(EntityGenerationSpec.from(car)).toString()
             .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("callbacks = CarDeleteCallbacks")) {
-            "DELETE should use a schema-specific converter without calling back into the repo\n$output"
+            "DELETE should use schema-specific callbacks without calling back into the repo\n$output"
         }
         assert(output.contains("driver = driver, readExecutionHost = client")) {
             "The DELETE factory should construct its query executor from scoped dependencies\n$output"
@@ -583,7 +583,7 @@ class RepoGeneratorTest {
             .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("createOperations = buildCreateOperations("))
-        assert(output.contains("buildCreateOperations( entity = SessionDescriptor, converter = SessionCreateConverter(driver, client.hookClientScopeForInternalUse),"))
+        assert(output.contains("buildCreateOperations( entity = SessionDescriptor, callbacks = SessionCreateCallbacks(driver, client.hookClientScopeForInternalUse),"))
         assert(!output.contains("val createManyOperation:") && !output.contains("fun createMany"))
         assert(!output.contains("CreateManyMutationInput") && !output.contains("newDraft ="))
     }
@@ -599,7 +599,7 @@ class RepoGeneratorTest {
             "Validation configuration should only be a constructor input\n$output"
         }
         assert(!output.contains("validationConfig."))
-        assert(output.contains("buildCreateOperations( entity = CarDescriptor, converter = CarCreateConverter(driver, client.hookClientScopeForInternalUse), privacy = configuredPrivacy, validation = configuredValidation,"))
+        assert(output.contains("buildCreateOperations( entity = CarDescriptor, callbacks = CarCreateCallbacks(driver, client.hookClientScopeForInternalUse), privacy = configuredPrivacy, validation = configuredValidation,"))
         assert(output.contains("buildDeleteMutationOperation( entity = CarDescriptor, callbacks = CarDeleteCallbacks, privacy = configuredPrivacy, validation = configuredValidation,"))
     }
 

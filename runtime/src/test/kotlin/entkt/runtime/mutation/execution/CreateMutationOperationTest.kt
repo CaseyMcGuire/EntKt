@@ -135,13 +135,30 @@ class CreateMutationOperationTest {
         var afterCreateAction: (Widget) -> Unit = {}
         val receivedViewerContexts = mutableListOf<ViewerContext<TestViewer>>()
 
-        val converter = object : CreateMutationConverter<RecordingInput, Candidate, Widget, BeforeCreateState> {
+        val callbacks = object :
+            CreateMutationCallbacks<TestViewer, RecordingInput, Candidate, Widget, BeforeSaveState, BeforeCreateState> {
+            override fun toBeforeSaveState(draft: RecordingInput): BeforeSaveState =
+                BeforeSaveState(draft.beforeSaveHookValue())
+
+            override fun toBeforeCreateState(
+                viewerContext: ViewerContext<TestViewer>,
+                draft: RecordingInput,
+                beforeSaveState: BeforeSaveState,
+            ): BeforeCreateState = BeforeCreateState(
+                value = draft.beforeCreateHookValue(),
+                requiredViolations = draft.requiredViolations,
+                prepared = draft.prepared,
+            )
+
             override fun requiredInputViolations(state: BeforeCreateState): List<ValidationViolation> {
                 events += "required-input"
                 return state.requiredViolations
             }
 
-            override fun resolve(originalDraft: RecordingInput, state: BeforeCreateState): PreparedCreate<Candidate> {
+            override fun buildWriteCandidate(
+                originalDraft: RecordingInput,
+                state: BeforeCreateState,
+            ): PreparedCreate<Candidate> {
                 events += "prepare"
                 return state.prepared
             }
@@ -772,25 +789,9 @@ class CreateMutationOperationTest {
         val viewerContext = ViewerContext.AsViewer(TestViewer.User(7L))
         val transaction = ClientTransactionFixture(inTransaction)
         val mutationExecutor = MutationExecutor(driver, TransactionRequirement.Optional, transaction.binding)
-        val converter = object :
-            CreateMutationConverter<RecordingInput, Candidate, Widget, BeforeCreateState> by spec.converter,
-            CreateMutationHookStateConverter<TestViewer, RecordingInput, Widget, BeforeSaveState, BeforeCreateState> {
-            override fun toBeforeSaveState(draft: RecordingInput): BeforeSaveState =
-                BeforeSaveState(draft.beforeSaveHookValue())
-
-            override fun toBeforeCreateState(
-                viewerContext: ViewerContext<TestViewer>,
-                draft: RecordingInput,
-                beforeSaveState: BeforeSaveState,
-            ): BeforeCreateState = BeforeCreateState(
-                value = draft.beforeCreateHookValue(),
-                requiredViolations = draft.requiredViolations,
-                prepared = draft.prepared,
-            )
-        }
         val operations = buildCreateOperations(
             entity = mapping,
-            converter = converter,
+            callbacks = spec.callbacks,
             privacy = spec.privacy,
             validation = spec.validation,
             beforeSave = listOf(

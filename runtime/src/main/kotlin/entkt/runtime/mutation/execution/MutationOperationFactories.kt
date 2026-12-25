@@ -28,7 +28,7 @@ import entkt.runtime.rule.EntRuleClient
 import entkt.runtime.validation.EntityValidationConfig
 import entkt.runtime.validation.ValidationEvaluator
 
-/** Assemble scalar and bulk CREATE from one converter serving both preparation and hook conversion. */
+/** Assemble scalar and bulk CREATE from one set of callbacks. */
 @EntktInternal
 fun <
     Viewer : Any,
@@ -38,24 +38,20 @@ fun <
     Entity : EntEntity<*>,
     BeforeSaveState : BeforeSaveHookState<Entity>,
     BeforeCreateState : BeforeCreateHookState<Entity>,
-    Converter,
 > buildCreateOperations(
     entity: EntityMapping<Entity>,
-    converter: Converter,
+    callbacks: CreateMutationCallbacks<Viewer, Draft, Candidate, Entity, BeforeSaveState, BeforeCreateState>,
     privacy: EntityPrivacyConfig<Viewer, RuleClient, Entity, Candidate, *, *>,
     validation: EntityValidationConfig<RuleClient, Candidate, *, *>,
     beforeSave: List<BatchTransformingHook<BeforeSaveState>>,
     beforeCreate: List<BatchTransformingHook<BeforeCreateState>>,
     afterCreate: List<BatchActionHook<Entity>>,
-): CreateMutationOperations<Viewer, RuleClient, Draft, Entity>
-    where Converter : CreateMutationConverter<Draft, Candidate, Entity, BeforeCreateState>,
-          Converter : CreateMutationHookStateConverter<Viewer, Draft, Entity, BeforeSaveState, BeforeCreateState> {
+): CreateMutationOperations<Viewer, RuleClient, Draft, Entity> {
     val many = buildCreateManyMutationOperation(
         entity = entity,
-        converter = converter,
+        callbacks = callbacks,
         privacy = privacy,
         validation = validation,
-        hookStateConverter = converter,
         beforeSave = beforeSave,
         beforeCreate = beforeCreate,
         afterCreate = afterCreate,
@@ -78,10 +74,9 @@ fun <
     BeforeCreateState : BeforeCreateHookState<Entity>,
 > buildCreateManyMutationOperation(
     entity: EntityMapping<Entity>,
-    converter: CreateMutationConverter<Draft, Candidate, Entity, BeforeCreateState>,
+    callbacks: CreateMutationCallbacks<Viewer, Draft, Candidate, Entity, BeforeSaveState, BeforeCreateState>,
     privacy: EntityPrivacyConfig<Viewer, RuleClient, Entity, Candidate, *, *>,
     validation: EntityValidationConfig<RuleClient, Candidate, *, *>,
-    hookStateConverter: CreateMutationHookStateConverter<Viewer, Draft, Entity, BeforeSaveState, BeforeCreateState>,
     beforeSave: List<BatchTransformingHook<BeforeSaveState>>,
     beforeCreate: List<BatchTransformingHook<BeforeCreateState>>,
     afterCreate: List<BatchActionHook<Entity>>,
@@ -106,11 +101,10 @@ fun <
 
     return CreateManyMutationOperation(
         entity = entity,
-        converter = converter,
+        callbacks = callbacks,
         createPrivacyEvaluator = createPrivacyEvaluator,
         validationEvaluator = validationEvaluator,
         loadPrivacyEvaluator = loadPrivacyEvaluator,
-        hookStateConverter = hookStateConverter,
         beforeSave = beforeSave,
         beforeCreate = beforeCreate,
         afterCreate = afterCreate,

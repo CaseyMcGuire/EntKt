@@ -12,7 +12,7 @@ import entkt.codegen.entity.EntityGenerator
 import entkt.codegen.entity.PrivacyGenerator
 import entkt.codegen.entity.EntExplorerGenerator
 import entkt.codegen.metadata.EntityGenerationSpec
-import entkt.codegen.mutation.CreateConverterGenerator
+import entkt.codegen.mutation.CreateCallbacksGenerator
 import entkt.codegen.mutation.CreateDraftGenerator
 import entkt.codegen.mutation.DeleteCallbacksGenerator
 import entkt.codegen.mutation.LifecycleRuleInputGenerator
@@ -61,7 +61,7 @@ class EntGenerator(
     private val entExplorerGenerator = EntExplorerGenerator(packageName, viewer)
     private val mutationGenerator = MutationGenerator(packageName, viewer)
     private val createDraftGenerator = CreateDraftGenerator(packageName)
-    private val createConverterGenerator = CreateConverterGenerator(packageName, viewer)
+    private val createCallbacksGenerator = CreateCallbacksGenerator(packageName, viewer)
     private val deleteCallbacksGenerator = DeleteCallbacksGenerator(packageName)
     private val updateDraftGenerator = UpdateDraftGenerator(packageName)
     private val updateAdapterGenerator = UpdateAdapterGenerator(packageName, viewer)
@@ -97,7 +97,7 @@ class EntGenerator(
             add(entityGenerator.generateFileSpec(entitySpec))
             addAll(mutationGenerator.generateFileSpecs(entitySpec))
             add(createDraftGenerator.generateFileSpec(entitySpec))
-            add(createConverterGenerator.generateFileSpec(entitySpec))
+            add(createCallbacksGenerator.generateFileSpec(entitySpec))
             add(deleteCallbacksGenerator.generateFileSpec(entitySpec))
             add(updateDraftGenerator.generateFileSpec(entitySpec))
             add(updateAdapterGenerator.generateFileSpec(entitySpec))
@@ -177,7 +177,7 @@ class EntGenerator(
                     fileCollisions.keys.joinToString("\n") { (_, name) ->
                         "  - more than one artifact generates '$name.kt' — a schema name " +
                             "collides with a derived artifact name (<Schema>Descriptor/" +
-                            "<Schema><Edge>EdgeDescriptor/CreateDraft/CreateConverter/DeleteCallbacks/UpdateDraft/" +
+                            "<Schema><Edge>EdgeDescriptor/CreateDraft/CreateCallbacks/DeleteCallbacks/UpdateDraft/" +
                             "UpdateAdapter/Query/ReadQuery/QueryScope/Repo/" +
                             "Privacy/Validation/UpdateRuleInput/" +
                             "DeleteRuleInput/Indexes/ReadIndexes/Hooks) or a " +

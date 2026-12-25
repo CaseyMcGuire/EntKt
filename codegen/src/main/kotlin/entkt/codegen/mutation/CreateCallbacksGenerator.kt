@@ -28,18 +28,21 @@ import entkt.runtime.driver.IdStrategy
 import entkt.schema.Field
 import entkt.schema.FieldType
 
-/** Schema-specific conversions only; runtime owns hook folding, lifecycle ordering, and I/O. */
-internal class CreateConverterGenerator(
+/**
+ * Generates `${Entity}CreateCallbacks`, the schema-specific steps the runtime calls during a create:
+ * converting the draft into hook states, checking required inputs, building the write candidate with
+ * its row, and checking the candidate's storage shape. The runtime owns hook folding, lifecycle
+ * ordering, and I/O.
+ */
+internal class CreateCallbacksGenerator(
     private val packageName: String,
     private val viewer: ClassName,
 ) {
     companion object {
         private val DRIVER = ClassName("entkt.runtime.driver", "DatabaseDriver")
         private val FIELD_PATCH = ClassName("entkt.runtime.mutation", "FieldPatch")
-        private val CREATE_MUTATION_CONVERTER =
-            ClassName("entkt.runtime.mutation.execution", "CreateMutationConverter")
-        private val CREATE_MUTATION_HOOK_STATE_CONVERTER =
-            ClassName("entkt.runtime.mutation.execution", "CreateMutationHookStateConverter")
+        private val CREATE_MUTATION_CALLBACKS =
+            ClassName("entkt.runtime.mutation.execution", "CreateMutationCallbacks")
         private val MUTATION_VALIDATION_VIOLATION = ClassName("entkt.runtime.result", "ValidationViolation")
         private val PREPARED_CREATE = ClassName("entkt.runtime.mutation", "PreparedCreate")
         private val UUID_CLASS = ClassName("java.util", "UUID")
@@ -52,7 +55,7 @@ internal class CreateConverterGenerator(
 
     fun generateFileSpec(entitySpec: EntityGenerationSpec): FileSpec {
         val entityName = entitySpec.entityName
-        val className = classNames.createConverter(entityName).simpleName
+        val className = classNames.createCallbacks(entityName).simpleName
         val createDraftClass = classNames.createDraft(entityName)
         val entityClass = classNames.entity(entityName)
         val candidateClass = classNames.writeCandidate(entityName)
@@ -62,9 +65,10 @@ internal class CreateConverterGenerator(
         val edgeForeignKeys = entitySpec.edgeForeignKeys
         val mutableFields = fields.filterNot { it.immutable }
         val mutableEdgeForeignKeys = edgeForeignKeys.filterNot { it.immutable }
-        val converterType = CREATE_MUTATION_HOOK_STATE_CONVERTER.parameterizedBy(
+        val callbacksType = CREATE_MUTATION_CALLBACKS.parameterizedBy(
             viewer,
             createDraftClass,
+            candidateClass,
             entityClass,
             beforeSaveStateClass,
             beforeCreateStateClass,
@@ -72,13 +76,7 @@ internal class CreateConverterGenerator(
         val typeSpec = classType(className) {
             addModifiers(KModifier.INTERNAL)
             addAnnotation(ENTKT_INTERNAL)
-            addSuperinterface(converterType)
-            addSuperinterface(CREATE_MUTATION_CONVERTER.parameterizedBy(
-                createDraftClass,
-                candidateClass,
-                entityClass,
-                beforeCreateStateClass,
-            ))
+            addSuperinterface(callbacksType)
             primaryConstructor {
                 parameter("driver", DRIVER)
                 parameter("client", clientScopeClass)
@@ -168,7 +166,7 @@ internal class CreateConverterGenerator(
                 })
             }
             addFunction(buildRequiredInputViolationsFunction(entitySpec))
-            addFunction(buildResolveFunction(entitySpec))
+            addFunction(buildBuildWriteCandidateFunction(entitySpec))
             addFunction(buildCreateFieldViolationsFunction(entitySpec))
         }
         return kotlinFile(packageName, className) {
@@ -221,8 +219,8 @@ internal class CreateConverterGenerator(
         }
     }
 
-    /** Resolve final hook fields directly; the original draft supplies only an explicit ID. */
-    fun buildResolveFunction(entitySpec: EntityGenerationSpec): FunSpec {
+    /** Build the candidate and its row from the final hook fields; the original draft supplies only an explicit ID. */
+    fun buildBuildWriteCandidateFunction(entitySpec: EntityGenerationSpec): FunSpec {
         val entityName = entitySpec.entityName
         val draftClass = classNames.createDraft(entityName)
         val stateClass = classNames.beforeCreateState(entityName)
@@ -230,13 +228,13 @@ internal class CreateConverterGenerator(
         val allFields = entitySpec.nonForeignKeyFields
         val edgeForeignKeys = entitySpec.edgeForeignKeys
         return function(
-            "resolve",
+            "buildWriteCandidate",
             returnType = PREPARED_CREATE.parameterizedBy(candidateClass),
         ) {
             addModifiers(KModifier.OVERRIDE)
             parameter("originalDraft", draftClass)
             parameter("state", stateClass)
-            addCode(buildResolvedCreateStatements(entitySpec))
+            addCode(buildPreparedCreateStatements(entitySpec))
             val candidateArgs = buildCandidateArgs(allFields, edgeForeignKeys)
             addStatement("val candidate = %T(${candidateArgs.joinToString(", ")})", candidateClass)
             addCode(codeBlock {
@@ -299,7 +297,7 @@ internal class CreateConverterGenerator(
      * `values` map. Hooks, validation, entity rules, privacy, and I/O are
      * deliberately absent.
      */
-    private fun buildResolvedCreateStatements(entitySpec: EntityGenerationSpec): CodeBlock {
+    private fun buildPreparedCreateStatements(entitySpec: EntityGenerationSpec): CodeBlock {
         val builder = CodeBlock.builder()
         val entityName = entitySpec.entityName
         val allFields = entitySpec.nonForeignKeyFields

@@ -95,7 +95,7 @@ class ImmutableBelongsToCompileTest {
                 @JvmStatic
                 fun run(): String {
                     val client = EntClient(NoopDriver)
-                    val converter = RecordCreateConverter(NoopDriver, client.hookClientScopeForInternalUse)
+                    val callbacks = RecordCreateCallbacks(NoopDriver, client.hookClientScopeForInternalUse)
                     val viewer = ViewerContext.privacyBypass_DANGEROUS("immutable-belongs-to-test")
                     val draft = RecordCreateDraft("record-id").apply {
                         title = "original"
@@ -103,10 +103,10 @@ class ImmutableBelongsToCompileTest {
                         reviewerId = null
                         fixedId = 8L
                     }
-                    val beforeSave = converter.toBeforeSaveState(draft).setTitle("changed")
-                    val beforeCreate = converter.toBeforeCreateState(viewer, draft, beforeSave)
-                    check(converter.requiredInputViolations(beforeCreate).isEmpty())
-                    val prepared = converter.resolve(draft, beforeCreate)
+                    val beforeSave = callbacks.toBeforeSaveState(draft).setTitle("changed")
+                    val beforeCreate = callbacks.toBeforeCreateState(viewer, draft, beforeSave)
+                    check(callbacks.requiredInputViolations(beforeCreate).isEmpty())
+                    val prepared = callbacks.buildWriteCandidate(draft, beforeCreate)
                     check(prepared.values["id"] == "record-id")
                     check(prepared.candidate.title == "changed")
                     check(prepared.candidate.ownerId == 7L && prepared.values["owner_id"] == 7L)
@@ -114,11 +114,14 @@ class ImmutableBelongsToCompileTest {
                     check(prepared.candidate.writer == 42L && prepared.values["writer_id"] == 42L)
                     check(prepared.candidate.fixedId == 8L)
 
-                    val replaced = converter.resolve(draft, beforeCreate.setOwnerId(9L).setReviewerId(10L).setWriter(11L))
+                    val replaced = callbacks.buildWriteCandidate(
+                        draft,
+                        beforeCreate.setOwnerId(9L).setReviewerId(10L).setWriter(11L),
+                    )
                     check(replaced.candidate.ownerId == 9L)
                     check(replaced.candidate.reviewerId == 10L)
                     check(replaced.candidate.writer == 11L)
-                    check(converter.requiredInputViolations(beforeCreate.unsetOwnerId()).single().field == "ownerId")
+                    check(callbacks.requiredInputViolations(beforeCreate.unsetOwnerId()).single().field == "ownerId")
 
                     // Other relationships and scalar fields remain writable on update.
                     client.records.update("record-id") { title = "updated"; editorId = 12L }

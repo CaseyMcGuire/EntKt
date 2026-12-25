@@ -37,9 +37,21 @@ above it.
   the `converter` parameter of `buildDeleteMutationOperation`,
   `buildDeleteManyMutationOperation`, `DeleteMutationOperation` and
   `DeleteManyMutationOperation` is `callbacks`. `toCandidate` is unchanged.
+  For CREATE, `CreateMutationConverter` and
+  `CreateMutationHookStateConverter` merge into
+  `CreateMutationCallbacks<Viewer, Draft, Candidate, Entity, BeforeSaveState,
+  BeforeCreateState>`, which declares the same five functions, with
+  `resolve` renamed `buildWriteCandidate`. The generated
+  `${Entity}CreateConverter` is `${Entity}CreateCallbacks`.
+  `buildCreateOperations`, `buildCreateManyMutationOperation` and
+  `CreateManyMutationOperation` take one `callbacks` parameter in place of
+  `converter` and `hookStateConverter`, and `buildCreateOperations` loses
+  its `Converter` type parameter.
   All of these are `@EntktInternal`.
-  _Migration:_ regenerate code. Internal integrations rename the type and
-  the `converter` argument.
+  _Migration:_ regenerate code. Internal integrations rename the types and
+  the `converter` argument, implement `CreateMutationCallbacks` in place of
+  the two create interfaces, rename their `resolve` to
+  `buildWriteCandidate`, and pass that one object as `callbacks`.
 
 - **Replace `scalarFields(schema)` with `EntSchema.nonForeignKeyFields()`** (`schema`, `codegen`)
   The fields that are not the foreign key column of a `belongsTo` edge now

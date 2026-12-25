@@ -116,7 +116,7 @@ class BelongsToColumnTest {
                 val tagsEdge = Record.SCHEMA.edgeNameToEdgeMetadata.getValue("tags") as EdgeMetadata.Junction
                 check(tagsEdge.junctionSourceColumnName == "record_ref")
                 check(tagsEdge.junctionTargetColumnName == "tag_key")
-                val converter = RecordCreateConverter(NoopDriver, client.hookClientScopeForInternalUse)
+                val callbacks = RecordCreateCallbacks(NoopDriver, client.hookClientScopeForInternalUse)
                 val draft = RecordCreateDraft().apply {
                     ownerId = 1L
                     problemLanguageId = 2L
@@ -124,9 +124,9 @@ class BelongsToColumnTest {
                     writer = 4L
                 }
                 val viewer = ViewerContext.privacyBypass_DANGEROUS("literal-fk-test")
-                val shared = converter.toBeforeSaveState(draft)
-                val state = converter.toBeforeCreateState(viewer, draft, shared)
-                val prepared = converter.resolve(draft, state)
+                val shared = callbacks.toBeforeSaveState(draft)
+                val state = callbacks.toBeforeCreateState(viewer, draft, shared)
+                val prepared = callbacks.buildWriteCandidate(draft, state)
                 check(prepared.values["owner_ref"] == 1L)
                 check(prepared.values["problem_language_id"] == 2L)
                 check(prepared.values["plain"] == 3L)

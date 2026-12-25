@@ -42,7 +42,7 @@ internal class GeneratedClassNames(private val packageName: String) {
 
     fun createDraft(entityName: String): ClassName = buildEntityClassName(entityName, "CreateDraft")
 
-    fun createConverter(entityName: String): ClassName = buildEntityClassName(entityName, "CreateConverter")
+    fun createCallbacks(entityName: String): ClassName = buildEntityClassName(entityName, "CreateCallbacks")
 
     fun updateDraft(entityName: String): ClassName = buildEntityClassName(entityName, "UpdateDraft")
 

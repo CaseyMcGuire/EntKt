@@ -288,7 +288,7 @@ internal class RepoGenerator(
         add("%M(\n", BUILD_CREATE_OPERATIONS)
         indent()
         add("entity = %T,\n", classNames.descriptor(entityName))
-        add("converter = %T(driver, client.hookClientScopeForInternalUse),\n", classNames.createConverter(entityName))
+        add("callbacks = %T(driver, client.hookClientScopeForInternalUse),\n", classNames.createCallbacks(entityName))
         add("privacy = configuredPrivacy,\n")
         add("validation = configuredValidation,\n")
         add("beforeSave = configuredHooks.beforeSave.hooks,\n")

@@ -10,7 +10,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /** Execute generated preparation against final hook states, without a database. */
-class CreateConverterCompileTest {
+class CreateCallbacksCompileTest {
     private class Owner : EntSchema("owners", clientName = "owners") {
         override val id = EntId.long()
     }
@@ -39,7 +39,7 @@ class CreateConverterCompileTest {
             package com.example.app
 
             import com.example.ent.EntClient
-            import com.example.ent.RecordCreateConverter
+            import com.example.ent.RecordCreateCallbacks
             import com.example.ent.RecordCreateDraft
             import entkt.runtime.driver.DatabaseDriver
             import entkt.runtime.driver.NoopDriver
@@ -51,7 +51,7 @@ class CreateConverterCompileTest {
                 @JvmStatic
                 fun run(): String {
                     val client = EntClient(NoopDriver)
-                    val converter = RecordCreateConverter(NoopDriver, client.hookClientScopeForInternalUse)
+                    val callbacks = RecordCreateCallbacks(NoopDriver, client.hookClientScopeForInternalUse)
                     val viewer = ViewerContext.AsViewer(AppViewer(userId = java.util.UUID(0L, 7L)))
                     val fixedTime = Instant.parse("2000-01-01T00:00:00Z")
                     val draft = RecordCreateDraft("caller-id").apply {
@@ -62,13 +62,13 @@ class CreateConverterCompileTest {
                         ownerId = 7L
                         reviewerId = 8L
                     }
-                    val beforeSave = converter.toBeforeSaveState(draft)
+                    val beforeSave = callbacks.toBeforeSaveState(draft)
                         .unsetDescription().unsetPublished().unsetOwnerId().unsetReviewerId()
-                    val beforeCreate = converter.toBeforeCreateState(viewer, draft, beforeSave)
+                    val beforeCreate = callbacks.toBeforeCreateState(viewer, draft, beforeSave)
                     val state = beforeCreate.setTitle("hooked").unsetCreatedAt()
 
-                    check(converter.requiredInputViolations(state).isEmpty())
-                    val prepared = converter.resolve(draft, state)
+                    check(callbacks.requiredInputViolations(state).isEmpty())
+                    val prepared = callbacks.buildWriteCandidate(draft, state)
                     check(prepared.values["id"] == "caller-id")
                     check(prepared.candidate.title == "hooked")
                     check(prepared.candidate.description == "default-description")
@@ -79,19 +79,19 @@ class CreateConverterCompileTest {
                     check(prepared.values["created_at"] === prepared.candidate.createdAt)
 
                     val clearedState = state.setDescription(null).setReviewerId(null).setCreatedAt(fixedTime)
-                    check(converter.requiredInputViolations(clearedState).isEmpty())
-                    val cleared = converter.resolve(draft, clearedState)
+                    check(callbacks.requiredInputViolations(clearedState).isEmpty())
+                    val cleared = callbacks.buildWriteCandidate(draft, clearedState)
                     check(cleared.candidate.description == null && cleared.values["description"] == null)
                     check(cleared.candidate.reviewerId == null && cleared.values["reviewer_id"] == null)
                     check(cleared.candidate.createdAt == fixedTime)
 
-                    check(converter.requiredInputViolations(state.unsetPublished()).isEmpty())
-                    check(converter.requiredInputViolations(state.unsetOwnerId()).isEmpty())
-                    check(converter.requiredInputViolations(state.unsetTitle()).single().field == "title")
-                    check(converter.requiredInputViolations(state.setTitle("replaced")).isEmpty())
+                    check(callbacks.requiredInputViolations(state.unsetPublished()).isEmpty())
+                    check(callbacks.requiredInputViolations(state.unsetOwnerId()).isEmpty())
+                    check(callbacks.requiredInputViolations(state.unsetTitle()).single().field == "title")
+                    check(callbacks.requiredInputViolations(state.setTitle("replaced")).isEmpty())
 
                     // Immutable fields bypass beforeSave but still come from the original draft.
-                    val unchanged = converter.resolve(draft, beforeCreate)
+                    val unchanged = callbacks.buildWriteCandidate(draft, beforeCreate)
                     check(unchanged.candidate.title == "original")
                     check(unchanged.candidate.createdAt == fixedTime)
                     check(draft.title == "original" && draft.description == "provided")

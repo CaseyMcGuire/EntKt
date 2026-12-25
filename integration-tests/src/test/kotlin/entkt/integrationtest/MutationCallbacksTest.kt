@@ -2,14 +2,14 @@
 
 package entkt.integrationtest
 
-import entkt.integrationtest.ent.ArticleCreateConverter
+import entkt.integrationtest.ent.ArticleCreateCallbacks
 import entkt.integrationtest.ent.ArticleCreateDraft
 import entkt.integrationtest.ent.EntClient
 import entkt.integrationtest.ent.Note
-import entkt.integrationtest.ent.NoteCreateConverter
+import entkt.integrationtest.ent.NoteCreateCallbacks
 import entkt.integrationtest.ent.NoteCreateDraft
 import entkt.integrationtest.ent.NoteDeleteCallbacks
-import entkt.integrationtest.ent.ReminderCreateConverter
+import entkt.integrationtest.ent.ReminderCreateCallbacks
 import entkt.integrationtest.ent.ReminderCreateDraft
 import entkt.runtime.driver.DatabaseDriver
 import entkt.runtime.driver.NoopDriver
@@ -24,44 +24,44 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /** Exercise actual generated conversions without allowing any storage I/O. */
-class MutationConverterTest {
+class MutationCallbacksTest {
     private val client = EntClient(NoopDriver)
     private val viewerContext = ViewerContext.AsViewer(TestViewer.User(7L))
 
     @Test
     fun `hook conversion preserves its scope and maps required field-backed relationships`() {
-        val converter = NoteCreateConverter(NoopDriver, client.hookClientScopeForInternalUse)
+        val callbacks = NoteCreateCallbacks(NoopDriver, client.hookClientScopeForInternalUse)
         val original = NoteCreateDraft().apply {
             body = "draft"
             writer = 7L
         }
-        val beforeSave = converter.toBeforeSaveState(original).setBody("edited")
-        val beforeCreate = converter.toBeforeCreateState(viewerContext, original, beforeSave).setWriter(9L)
+        val beforeSave = callbacks.toBeforeSaveState(original).setBody("edited")
+        val beforeCreate = callbacks.toBeforeCreateState(viewerContext, original, beforeSave).setWriter(9L)
 
         assertSame(viewerContext, beforeCreate.viewerContext)
         assertSame(client.hookClientScopeForInternalUse, beforeCreate.client)
         assertEquals("draft", original.body)
         assertEquals(7L, original.writer)
-        assertTrue(converter.requiredInputViolations(beforeCreate).isEmpty())
-        val prepared = converter.resolve(original, beforeCreate)
+        assertTrue(callbacks.requiredInputViolations(beforeCreate).isEmpty())
+        val prepared = callbacks.buildWriteCandidate(original, beforeCreate)
         assertEquals(mapOf("body" to "edited", "author_id" to 9L), prepared.values)
         assertEquals("edited", prepared.candidate.body)
         assertEquals(9L, prepared.candidate.writer)
-        assertTrue(converter.fieldViolations(prepared.candidate).isEmpty())
+        assertTrue(callbacks.fieldViolations(prepared.candidate).isEmpty())
     }
 
     @Test
     fun `nullable relationship conversion preserves unset versus explicit null`() {
-        val converter = ReminderCreateConverter(NoopDriver, client.hookClientScopeForInternalUse)
+        val callbacks = ReminderCreateCallbacks(NoopDriver, client.hookClientScopeForInternalUse)
         val original = ReminderCreateDraft().apply { body = "reminder" }
-        val state = converter.toBeforeCreateState(viewerContext, original, converter.toBeforeSaveState(original))
+        val state = callbacks.toBeforeCreateState(viewerContext, original, callbacks.toBeforeSaveState(original))
 
         val cleared = state.setAssigneeId(null)
 
         assertIs<FieldPatch.Unset>(state.assigneeId)
         assertEquals(FieldPatch.Set(null), cleared.assigneeId)
-        assertNull(converter.resolve(original, state).values["assignee_id"])
-        assertNull(converter.resolve(original, cleared).values["assignee_id"])
+        assertNull(callbacks.buildWriteCandidate(original, state).values["assignee_id"])
+        assertNull(callbacks.buildWriteCandidate(original, cleared).values["assignee_id"])
     }
 
     @Test
@@ -73,7 +73,7 @@ class MutationConverterTest {
                 return value
             }
         }
-        val converter = ArticleCreateConverter(driver, client.hookClientScopeForInternalUse)
+        val callbacks = ArticleCreateCallbacks(driver, client.hookClientScopeForInternalUse)
         val bytes = byteArrayOf(1, 2)
         val payload = Bytes.of(bytes)
         val draft = ArticleCreateDraft().apply {
@@ -83,9 +83,9 @@ class MutationConverterTest {
             this.payload = payload
         }
 
-        val state = converter.toBeforeCreateState(viewerContext, draft, converter.toBeforeSaveState(draft))
-        assertTrue(converter.requiredInputViolations(state).isEmpty())
-        val prepared = converter.resolve(draft, state)
+        val state = callbacks.toBeforeCreateState(viewerContext, draft, callbacks.toBeforeSaveState(draft))
+        assertTrue(callbacks.requiredInputViolations(state).isEmpty())
+        val prepared = callbacks.buildWriteCandidate(draft, state)
         bytes[0] = 9
 
         assertEquals(Bytes.of(byteArrayOf(1, 2)), prepared.candidate.payload)

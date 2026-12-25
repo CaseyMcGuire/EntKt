@@ -111,7 +111,7 @@ class MutationNullabilityCompileTest {
             """
             fun verifyDrafts() {
                 val client = EntClient(NoopDriver)
-                val converter = RecordCreateConverter(NoopDriver, client.hookClientScopeForInternalUse)
+                val callbacks = RecordCreateCallbacks(NoopDriver, client.hookClientScopeForInternalUse)
                 val viewer = ViewerContext.privacyBypass_DANGEROUS("nullability test")
                 val draft = RecordCreateDraft("record")
                 check(!draft.isSet(Record.title) && !draft.isSet(Record.enabled))
@@ -121,11 +121,11 @@ class MutationNullabilityCompileTest {
                 check(runCatching { draft.writer }.exceptionOrNull() is IllegalStateException)
                 check(draft.notes == null && !draft.isSet(Record.notes))
 
-                val emptySave = converter.toBeforeSaveState(draft)
+                val emptySave = callbacks.toBeforeSaveState(draft)
                 check(emptySave.title === FieldPatch.Unset && emptySave.enabled === FieldPatch.Unset)
                 check(emptySave.ownerId === FieldPatch.Unset && emptySave.writer === FieldPatch.Unset)
-                val emptyCreate = converter.toBeforeCreateState(viewer, draft, emptySave)
-                check(converter.requiredInputViolations(emptyCreate).single().field == "title")
+                val emptyCreate = callbacks.toBeforeCreateState(viewer, draft, emptySave)
+                check(callbacks.requiredInputViolations(emptyCreate).single().field == "title")
 
                 draft.title = "assigned"
                 draft.enabled = false
@@ -138,7 +138,7 @@ class MutationNullabilityCompileTest {
                 val owner: Long = draft.ownerId
                 check(title == "assigned" && !enabled && owner == 7L && draft.writer == 8L)
                 check(draft.isSet(Record.title) && draft.isSet(Record.notes) && draft.isSet(Record.reviewerId))
-                val assigned = converter.toBeforeSaveState(draft)
+                val assigned = callbacks.toBeforeSaveState(draft)
                 val titlePatch: FieldPatch<String> = assigned.title
                 val ownerPatch: FieldPatch<Long> = assigned.ownerId
                 check(titlePatch == FieldPatch.Set("assigned") && ownerPatch == FieldPatch.Set(7L))

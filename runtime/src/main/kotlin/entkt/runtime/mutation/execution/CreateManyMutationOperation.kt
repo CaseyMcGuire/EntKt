@@ -31,10 +31,10 @@ import entkt.runtime.validation.ValidationRuleContext
 import java.util.concurrent.CancellationException
 
 /**
- * Executes the ordered-batch CREATE algorithm using schema-specific converters.
+ * Executes the ordered-batch CREATE algorithm using schema-specific callbacks.
  *
- * A create runs before hooks, validates required inputs, resolves the final hook states,
- * validates resolved fields, evaluates CREATE privacy, evaluates CREATE
+ * A create runs before hooks, validates required inputs, builds the write candidates from the
+ * final hook states, validates their fields, evaluates CREATE privacy, evaluates CREATE
  * validation, persists the rows, runs after hooks, and then applies
  * returned-entity LOAD privacy when the terminal exposes entities.
  */
@@ -49,12 +49,11 @@ class CreateManyMutationOperation<
     BeforeCreateState : BeforeCreateHookState<Entity>,
     >(
     private val entity: EntityMapping<Entity>,
-    private val converter: CreateMutationConverter<Draft, Candidate, Entity, BeforeCreateState>,
+    private val callbacks:
+        CreateMutationCallbacks<Viewer, Draft, Candidate, Entity, BeforeSaveState, BeforeCreateState>,
     private val createPrivacyEvaluator: PrivacyEvaluator<Viewer, RuleClient, Candidate>,
     private val validationEvaluator: ValidationEvaluator<RuleClient, Candidate>,
     private val loadPrivacyEvaluator: PrivacyEvaluator<Viewer, RuleClient, Entity>,
-    private val hookStateConverter:
-        CreateMutationHookStateConverter<Viewer, Draft, Entity, BeforeSaveState, BeforeCreateState>,
     private val beforeSave: List<BatchTransformingHook<BeforeSaveState>>,
     private val beforeCreate: List<BatchTransformingHook<BeforeCreateState>>,
     private val afterCreate: List<BatchActionHook<Entity>>,
@@ -120,11 +119,11 @@ class CreateManyMutationOperation<
     ): List<Entity> {
         val beforeSaveStates = runTransformingHooks(
             lifecycle = "$entityName.beforeSave",
-            states = MutationBatch.from(drafts.map(hookStateConverter::toBeforeSaveState)),
+            states = MutationBatch.from(drafts.map(callbacks::toBeforeSaveState)),
             hooks = beforeSave,
         )
         val beforeCreateStates = beforeSaveStates.mapStatesIndexed { index, beforeSaveState ->
-            hookStateConverter.toBeforeCreateState(
+            callbacks.toBeforeCreateState(
                 viewerContext = viewerContext,
                 draft = drafts[index],
                 beforeSaveState = beforeSaveState,
@@ -141,18 +140,18 @@ class CreateManyMutationOperation<
             states = finalHookStates,
             entityName = entityName,
         )
-        val resolvedCreates = finalHookStates.mapIndexed { index, state ->
-            converter.resolve(drafts[index], state)
+        val preparedCreates = finalHookStates.mapIndexed { index, state ->
+            callbacks.buildWriteCandidate(drafts[index], state)
         }
         rejectFieldViolations(
             attempt = attempt,
             entityName = entityName,
-            prepared = resolvedCreates,
+            prepared = preparedCreates,
         )
         evaluateCreatePrivacy(
             attempt = attempt,
             entityName = entityName,
-            prepared = resolvedCreates,
+            prepared = preparedCreates,
             viewerContext = viewerContext,
             ruleClient = ruleClient,
         )
@@ -160,12 +159,12 @@ class CreateManyMutationOperation<
             attempt = attempt,
             context = ValidationRuleContext(ruleClient),
             entityName = entityName,
-            prepared = resolvedCreates,
+            prepared = preparedCreates,
         )
 
         val createdEntities = persistCreates(
             attempt = attempt,
-            prepared = resolvedCreates,
+            prepared = preparedCreates,
             entity = entity,
             persistence = persistence,
             promoteDriverNotPersisted = promoteDriverNotPersisted,
@@ -182,7 +181,7 @@ class CreateManyMutationOperation<
         entityName: String,
     ) {
         for (state in states) {
-            val violations = converter.requiredInputViolations(state)
+            val violations = callbacks.requiredInputViolations(state)
             if (violations.isNotEmpty()) {
                 attempt.reject(
                     EntValidationException(
@@ -202,7 +201,7 @@ class CreateManyMutationOperation<
         prepared: List<PreparedCreate<Candidate>>,
     ) {
         for (create in prepared) {
-            val violations = converter.fieldViolations(create.candidate)
+            val violations = callbacks.fieldViolations(create.candidate)
             if (violations.isNotEmpty()) {
                 attempt.reject(
                     EntValidationException(

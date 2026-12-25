@@ -58,10 +58,10 @@ class PgVectorCodegenTest {
 
     @Test
     fun `create field validation checks the vector dimension`() {
-        val converter = gen().getValue("VecArticleCreateConverter")
+        val callbacks = gen().getValue("VecArticleCreateCallbacks")
         assertTrue(
-            "if (candidate.embedding != null && candidate.embedding.dimensions != 1_536) return listOf(ValidationViolation(\"embedding expects vector(1536)\", field = \"embedding\"))" in converter,
-            converter,
+            "if (candidate.embedding != null && candidate.embedding.dimensions != 1_536) return listOf(ValidationViolation(\"embedding expects vector(1536)\", field = \"embedding\"))" in callbacks,
+            callbacks,
         )
     }
 
