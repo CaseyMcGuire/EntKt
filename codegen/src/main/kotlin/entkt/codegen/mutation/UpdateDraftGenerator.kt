@@ -40,7 +40,7 @@ import entkt.schema.Field
  * each mutable field and foreign key, a mutator for each link-table edge, and a record of which
  * properties were assigned.
  */
-internal class UpdateGenerator(
+internal class UpdateDraftGenerator(
     private val packageName: String,
 ) {
     companion object {

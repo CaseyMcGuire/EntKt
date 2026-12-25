@@ -3,10 +3,10 @@ package entkt.codegen
 import entkt.codegen.fixtures.Car
 import entkt.codegen.fixtures.Ticket
 import entkt.codegen.fixtures.User
-import entkt.codegen.mutation.UpdateGenerator
 import entkt.codegen.client.RepoGenerator
 import entkt.codegen.metadata.EntityGenerationSpec
 import entkt.codegen.mutation.UpdateAdapterGenerator
+import entkt.codegen.mutation.UpdateDraftGenerator
 import entkt.schema.EntId
 import entkt.schema.EntSchema
 import kotlin.test.Test
@@ -27,7 +27,7 @@ private class LongUpdateAssignmentEntity : EntSchema(
 
 class UpdateGeneratorTest {
 
-    private val generator = UpdateGenerator("com.example.ent")
+    private val draftGenerator = UpdateDraftGenerator("com.example.ent")
     private val adapterGenerator = UpdateAdapterGenerator("com.example.ent", TEST_VIEWER)
 
     @Test
@@ -370,9 +370,9 @@ class UpdateGeneratorTest {
         // Cover both scalar-only and relationship-capable adapters. Junction
         // reads and writes are schema-specific; owner access and policy are not.
         for (file in listOf(
-            generator.generateFileSpec(EntityGenerationSpec.from(user)),
+            draftGenerator.generateFileSpec(EntityGenerationSpec.from(user)),
             adapterGenerator.generateFileSpec(EntityGenerationSpec.from(user)),
-            generator.generateFileSpec(EntityGenerationSpec.from(post)),
+            draftGenerator.generateFileSpec(EntityGenerationSpec.from(post)),
             adapterGenerator.generateFileSpec(EntityGenerationSpec.from(post)),
         )) {
             val output = file.toString()
@@ -1596,7 +1596,7 @@ private fun makeMultiEdgeSchemas(): MultiEdgeSchemas {
 
 // Two link-table edges to the *same* junction with the same FK pair.
 // Contrived (a full-codegen run would reject the same-orientation alias), but
-// it lets the UpdateGenerator unit test exercise the canonical-lock de-dup:
+// it lets UpdateGeneratorTest exercise the canonical-lock de-dup:
 // both edges resolve to one canonical key, so save() must take exactly one
 // relationship lock whose guard ORs both mutators.
 private class DupJunctionDoc : EntSchema("dup_junction_docs", clientName = "dupJunctionDocs") {
