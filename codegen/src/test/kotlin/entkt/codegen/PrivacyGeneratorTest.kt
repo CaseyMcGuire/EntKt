@@ -68,20 +68,6 @@ class PrivacyGeneratorTest {
     }
 
     @Test
-    fun `the write candidate tells rule authors to treat it as read-only`() {
-        val user = User()
-        EntSchema.resolveEdges(listOf(user, Car()))
-        val candidate = generator.generateFileSpec(EntityGenerationSpec.from(user)).members.filterIsInstance<TypeSpec>()
-            .single { it.name == "UserWriteCandidate" }
-
-        assertEquals(
-            "Rule inputs share their values without per-rule defensive copies.\n" +
-                "Treat all properties and nested values as read-only.\n",
-            candidate.kdoc.toString(),
-        )
-    }
-
-    @Test
     fun `redacting an immutable field preserves array display and leaves the patch formatter alone`() {
         class Credential : EntSchema("credentials", clientName = "credentials") {
             override val id = EntId.long()

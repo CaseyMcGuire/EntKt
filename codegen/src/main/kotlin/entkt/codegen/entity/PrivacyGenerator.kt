@@ -24,7 +24,6 @@ import entkt.codegen.metadata.entityPrivacyConfigType
 import entkt.codegen.metadata.entityValidationConfigType
 import entkt.codegen.metadata.resolvedTypeName
 import entkt.codegen.metadata.toTypeName
-import entkt.codegen.mutation.RULE_INPUT_KDOC
 import entkt.schema.Field
 
 /**
@@ -171,7 +170,6 @@ internal class PrivacyGenerator(
             }
         }
         return immutableValueType(candidateClass, members).toBuilder()
-            .addKdoc(RULE_INPUT_KDOC)
             .addSuperinterface(WRITE_CANDIDATE.parameterizedBy(entityClass))
             .build()
     }

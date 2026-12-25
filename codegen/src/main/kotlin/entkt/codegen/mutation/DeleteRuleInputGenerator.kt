@@ -29,9 +29,7 @@ internal class DeleteRuleInputGenerator(
         val deleteRuleInputName = classNames.deleteRuleInput(entityName).simpleName
 
         return kotlinFile(packageName, deleteRuleInputName) {
-            typeAlias(deleteRuleInputName, DELETE_RULE_INPUT.parameterizedBy(entity, candidate)) {
-                addKdoc(RULE_INPUT_KDOC)
-            }
+            typeAlias(deleteRuleInputName, DELETE_RULE_INPUT.parameterizedBy(entity, candidate))
         }
     }
 }

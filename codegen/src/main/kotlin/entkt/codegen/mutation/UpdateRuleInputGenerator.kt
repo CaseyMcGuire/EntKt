@@ -14,10 +14,6 @@ import entkt.codegen.kotlinpoet.primaryConstructor
 import entkt.codegen.kotlinpoet.property
 import entkt.codegen.metadata.EntityGenerationSpec
 
-internal const val RULE_INPUT_KDOC =
-    "Rule inputs share their values without per-rule defensive copies.\n" +
-        "Treat all properties and nested values as read-only.\n"
-
 /**
  * Generates `${Entity}UpdateRuleInput`, the class UPDATE privacy and validation rules receive. UPDATE needs
  * a class because its patch and edge-change types are per-entity; CREATE privacy and validation rules receive
@@ -61,7 +57,6 @@ internal class UpdateRuleInputGenerator(
             classType(inputClass) {
                 addModifiers(KModifier.DATA)
                 addSuperinterface(marker)
-                addKdoc(RULE_INPUT_KDOC)
                 primaryConstructor {
                     members.forEach { (name, type) -> parameter(name, type) }
                 }

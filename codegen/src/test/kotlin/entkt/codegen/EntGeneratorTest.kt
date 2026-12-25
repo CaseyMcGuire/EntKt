@@ -135,7 +135,7 @@ class EntGeneratorTest {
     }
 
     @Test
-    fun `generated files only document rule inputs and required creation when schemas have no comments`() {
+    fun `generated files only document required creation when schemas have no comments`() {
         val car = Car()
         val user = User()
         EntSchema.resolveEdges(listOf(car, user))
@@ -146,12 +146,9 @@ class EntGeneratorTest {
             .map { it.name }
 
         assertEquals(
-            setOf(
-                "CarRepo", "CarPrivacy", "CarUpdateRuleInput", "CarDeleteRuleInput",
-                "UserRepo", "UserPrivacy", "UserUpdateRuleInput", "UserDeleteRuleInput",
-            ),
+            setOf("CarRepo", "UserRepo"),
             commentedFiles.toSet(),
-            "Only rule input ownership and required-parameter creation should add generated documentation",
+            "Only required-parameter creation should add generated documentation",
         )
     }
 
