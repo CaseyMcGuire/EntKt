@@ -229,14 +229,14 @@ internal class RepoGenerator(
     }
 
     private fun updateOperationExpression(entityName: String): CodeBlock {
-        val adapterClass = classNames.updateAdapter(entityName)
+        val callbacksClass = classNames.updateCallbacks(entityName)
         return codeBlock {
             add("%M(\n", BUILD_UPDATE_OPERATION)
             indent()
             add("entity = %T,\n", classNames.descriptor(entityName))
             add("privacy = configuredPrivacy,\n")
             add("validation = configuredValidation,\n")
-            add("adapter = %T(driver, client.hookClientScopeForInternalUse),\n", adapterClass)
+            add("callbacks = %T(driver, client.hookClientScopeForInternalUse),\n", callbacksClass)
             add("beforeSave = configuredHooks.beforeSave.hooks,\n")
             add("beforeUpdate = configuredHooks.beforeUpdate.hooks,\n")
             add("afterUpdate = configuredHooks.afterUpdate.hooks,\n")

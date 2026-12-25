@@ -46,7 +46,7 @@ internal class GeneratedClassNames(private val packageName: String) {
 
     fun updateDraft(entityName: String): ClassName = buildEntityClassName(entityName, "UpdateDraft")
 
-    fun updateAdapter(entityName: String): ClassName = buildEntityClassName(entityName, "UpdateAdapter")
+    fun updateCallbacks(entityName: String): ClassName = buildEntityClassName(entityName, "UpdateCallbacks")
 
     fun updatePatch(entityName: String): ClassName = buildEntityClassName(entityName, "UpdatePatch")
 

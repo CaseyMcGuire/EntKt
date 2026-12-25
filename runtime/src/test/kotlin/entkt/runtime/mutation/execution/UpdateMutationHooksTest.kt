@@ -8,7 +8,10 @@ import entkt.runtime.hook.ActionHook
 import entkt.runtime.hook.TransformingHook
 import entkt.runtime.mutation.BeforeSaveHookState
 import entkt.runtime.mutation.BeforeUpdateHookState
+import entkt.runtime.mutation.UpdateMutationDraft
+import entkt.runtime.mutation.UpdateMutationRequest
 import entkt.runtime.mutation.UpdatePendingEdges
+import entkt.runtime.mutation.UpdateRuleInput
 import entkt.runtime.privacy.TestViewer
 import entkt.runtime.privacy.ViewerContext
 import kotlin.test.Test
@@ -36,23 +39,49 @@ class UpdateMutationHooksTest {
 
     private data class BeforeUpdateState(val description: String) : BeforeUpdateHookState<Widget>
 
+    private data class Draft(val description: String) : UpdateMutationDraft<Widget>
+
+    private class RuleInput : UpdateRuleInput<Widget>
+
+    /** Callbacks for these tests: the hooks call only the two hook-state conversions. */
+    private abstract class HookStateCallbacks :
+        UpdateMutationCallbacks<
+            TestViewer,
+            Draft,
+            Widget,
+            PendingEdges,
+            BeforeSaveState,
+            BeforeUpdateState,
+            RuleInput,
+        > {
+        override fun capturePendingEdges(draft: Draft): PendingEdges = error("The hooks do not call this")
+
+        override fun prepare(
+            request: UpdateMutationRequest<Draft>,
+            before: Widget,
+            pendingEdges: PendingEdges,
+            hookState: BeforeUpdateState,
+            scope: UpdatePreparationScope,
+        ): UpdatePreparation<RuleInput> = error("The hooks do not call this")
+
+        override fun persistRelationships(
+            request: UpdateMutationRequest<Draft>,
+            state: RuleInput,
+            writes: UpdateWriteTracker,
+        ) {
+            error("The hooks do not call this")
+        }
+    }
+
     @Test
     fun `before phases convert and transform state in lifecycle order`() {
         val events = mutableListOf<String>()
         val expectedViewerContext = ViewerContext.AsViewer(TestViewer.User(7L))
         val hooks = UpdateMutationHooks(
-            converter = object :
-                UpdateMutationHookStateConverter<
-                    TestViewer,
-                    String,
-                    Widget,
-                    PendingEdges,
-                    BeforeSaveState,
-                    BeforeUpdateState,
-                > {
-                override fun toBeforeSaveState(draft: String): BeforeSaveState {
-                    events += "convert-save:$draft"
-                    return BeforeSaveState(draft)
+            callbacks = object : HookStateCallbacks() {
+                override fun toBeforeSaveState(draft: Draft): BeforeSaveState {
+                    events += "convert-save:${draft.description}"
+                    return BeforeSaveState(draft.description)
                 }
 
                 override fun toBeforeUpdateState(
@@ -86,7 +115,7 @@ class UpdateMutationHooksTest {
         val result = hooks.runBefore(
             entity = mapping,
             viewerContext = expectedViewerContext,
-            draft = "draft",
+            draft = Draft("draft"),
             before = Widget(1L, "entity"),
             pendingEdges = PendingEdges("edges"),
         )
@@ -107,16 +136,8 @@ class UpdateMutationHooksTest {
     fun `after phase runs the supplied hooks with the updated entity`() {
         val seen = mutableListOf<Widget>()
         val hooks = UpdateMutationHooks(
-            converter = object :
-                UpdateMutationHookStateConverter<
-                    TestViewer,
-                    Unit,
-                    Widget,
-                    PendingEdges,
-                    BeforeSaveState,
-                    BeforeUpdateState,
-                > {
-                override fun toBeforeSaveState(draft: Unit) = BeforeSaveState("unused")
+            callbacks = object : HookStateCallbacks() {
+                override fun toBeforeSaveState(draft: Draft) = BeforeSaveState("unused")
 
                 override fun toBeforeUpdateState(
                     viewerContext: ViewerContext<TestViewer>,

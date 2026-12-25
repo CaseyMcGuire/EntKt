@@ -25,10 +25,10 @@ import entkt.codegen.metadata.viewerContextType
 import entkt.schema.Field
 
 /**
- * Generates `${Entity}UpdateAdapter`, the schema-specific operations the runtime calls during an
- * update: converting the draft into hook states, preparing the write, and writing relationship changes.
+ * Generates `${Entity}UpdateCallbacks`, the schema-specific steps the runtime calls during an update:
+ * converting the draft into hook states, preparing the write, and writing relationship changes.
  */
-internal class UpdateAdapterGenerator(
+internal class UpdateCallbacksGenerator(
     private val packageName: String,
     private val viewer: ClassName,
 ) {
@@ -37,10 +37,8 @@ internal class UpdateAdapterGenerator(
         private val COMPUTE_EDGE_CHANGES = MemberName("entkt.runtime.mutation", "computeEdgeChanges")
         private val PREDICATE = ClassName("entkt.query", "Predicate")
         private val OP_CLASS = ClassName("entkt.query", "Op")
-        private val UPDATE_MUTATION_ADAPTER =
-            ClassName("entkt.runtime.mutation.execution", "UpdateMutationAdapter")
-        private val UPDATE_MUTATION_HOOK_STATE_CONVERTER =
-            ClassName("entkt.runtime.mutation.execution", "UpdateMutationHookStateConverter")
+        private val UPDATE_MUTATION_CALLBACKS =
+            ClassName("entkt.runtime.mutation.execution", "UpdateMutationCallbacks")
     }
 
     private val classNames = GeneratedClassNames(packageName)
@@ -59,7 +57,7 @@ internal class UpdateAdapterGenerator(
         val edgeForeignKeys = allEdgeForeignKeys.filter { !it.immutable }
 
         val entityClass = classNames.entity(entityName)
-        val adapterClass = classNames.updateAdapter(entityName)
+        val callbacksClass = classNames.updateCallbacks(entityName)
         val beforeSaveStateClass = classNames.beforeSaveState(entityName)
         val beforeUpdateStateClass = classNames.beforeUpdateState(entityName)
         val ruleInputClass = classNames.updateRuleInput(entityName)
@@ -76,13 +74,15 @@ internal class UpdateAdapterGenerator(
         ).build()
 
         val pendingEdgeOpsClass = classNames.pendingEdgeOps(entityName)
-        val adapterType = classType(adapterClass.simpleName) {
+        val callbacksType = classType(callbacksClass.simpleName) {
             addModifiers(KModifier.INTERNAL)
             addSuperinterface(
-                UPDATE_MUTATION_ADAPTER.parameterizedBy(
+                UPDATE_MUTATION_CALLBACKS.parameterizedBy(
+                    viewer,
                     draftClass,
                     entityClass,
                     pendingEdgeOpsClass,
+                    beforeSaveStateClass,
                     beforeUpdateStateClass,
                     ruleInputClass,
                 ),
@@ -99,16 +99,6 @@ internal class UpdateAdapterGenerator(
                 addModifiers(KModifier.PRIVATE)
                 initializer("client")
             }
-            addSuperinterface(
-                UPDATE_MUTATION_HOOK_STATE_CONVERTER.parameterizedBy(
-                    viewer,
-                    draftClass,
-                    entityClass,
-                    pendingEdgeOpsClass,
-                    beforeSaveStateClass,
-                    beforeUpdateStateClass,
-                ),
-            )
             function("toBeforeSaveState", beforeSaveStateClass) {
                 addModifiers(KModifier.OVERRIDE)
                 parameter("draft", draftClass)
@@ -119,9 +109,9 @@ internal class UpdateAdapterGenerator(
             saveFunctions.forEach(::addFunction)
         }
 
-        return kotlinFile(packageName, adapterClass.simpleName) {
+        return kotlinFile(packageName, callbacksClass.simpleName) {
             addAnnotation(entktInternalFileOptIn())
-            addType(adapterType)
+            addType(callbacksType)
         }
     }
 

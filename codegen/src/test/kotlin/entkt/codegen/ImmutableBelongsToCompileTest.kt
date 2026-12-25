@@ -60,7 +60,7 @@ class ImmutableBelongsToCompileTest {
             assertEquals(!fks.getValue(name).required, property.type.isNullable, name)
             assertEquals("kotlin.Long", property.type.copy(nullable = false).toString(), name)
             assertContains(types.getValue("RecordBeforeCreateState").toString(), "$name: entkt.runtime.mutation.FieldPatch")
-            assertContains(types.getValue("RecordUpdateAdapter").toString(), "$name = before.$name")
+            assertContains(types.getValue("RecordUpdateCallbacks").toString(), "$name = before.$name")
             for (artifact in listOf("RecordUpdateDraft", "RecordUpdatePatch", "RecordBeforeSaveState", "RecordBeforeUpdateState")) {
                 assertFalse(types.getValue(artifact).toString().contains("$name:"), "$artifact exposes $name")
             }

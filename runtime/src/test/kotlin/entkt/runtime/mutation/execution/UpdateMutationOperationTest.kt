@@ -233,9 +233,16 @@ class UpdateMutationOperationTest {
             deleteRules = emptyList<Nothing>(),
         )
 
-        private val adapter = object :
-            UpdateMutationAdapter<Draft, Widget, PendingEdges, BeforeUpdateState, State>,
-            UpdateMutationHookStateConverter<TestViewer, Draft, Widget, PendingEdges, BeforeSaveState, BeforeUpdateState> {
+        private val callbacks = object :
+            UpdateMutationCallbacks<
+                TestViewer,
+                Draft,
+                Widget,
+                PendingEdges,
+                BeforeSaveState,
+                BeforeUpdateState,
+                State,
+            > {
             override fun toBeforeSaveState(draft: Draft): BeforeSaveState =
                 BeforeSaveState("before-save:before")
 
@@ -285,7 +292,7 @@ class UpdateMutationOperationTest {
             entity = mapping,
             privacy = privacy,
             validation = validation,
-            adapter = adapter,
+            callbacks = callbacks,
             beforeSave = listOf(
                 TransformingHook { value: BeforeSaveState ->
                     events += value.description

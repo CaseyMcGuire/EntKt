@@ -139,7 +139,7 @@ class UpdateHookStateIntegrationTest : PostgresTestBase() {
     }
 
     @Test
-    fun `combined adapter carries beforeSave changes and the transaction scope into beforeUpdate`() {
+    fun `update callbacks carry beforeSave changes and the transaction scope into beforeUpdate`() {
         var replacementAuthor: User? = null
         var captured: ArticleBeforeUpdateState? = null
         val client = EntClient(driver) {

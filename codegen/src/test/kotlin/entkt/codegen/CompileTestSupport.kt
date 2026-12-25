@@ -8,7 +8,7 @@ import com.tschuchort.compiletesting.JvmCompilationResult
 import com.tschuchort.compiletesting.KotlinCompilation
 import com.tschuchort.compiletesting.SourceFile
 import entkt.codegen.metadata.EntityGenerationSpec
-import entkt.codegen.mutation.UpdateAdapterGenerator
+import entkt.codegen.mutation.UpdateCallbacksGenerator
 import entkt.codegen.mutation.UpdateDraftGenerator
 import entkt.schema.EntSchema
 import java.io.OutputStream
@@ -19,13 +19,13 @@ internal const val TEST_VIEWER_TYPE = "com.example.auth.AppViewer"
 /** [TEST_VIEWER_TYPE] as the class name the per-file generators take. */
 internal val TEST_VIEWER = ClassName("com.example.auth", "AppViewer")
 
-/** The source of a schema's generated update draft file, followed by that of its update adapter file. */
-internal fun generateUpdateDraftAndAdapterSource(schema: EntSchema): String {
+/** The source of a schema's generated update draft file, followed by that of its update callbacks file. */
+internal fun generateUpdateDraftAndCallbacksSource(schema: EntSchema): String {
     val entitySpec = EntityGenerationSpec.from(schema)
     val draftFile = UpdateDraftGenerator("com.example.ent").generateFileSpec(entitySpec)
-    val adapterFile = UpdateAdapterGenerator("com.example.ent", TEST_VIEWER).generateFileSpec(entitySpec)
+    val callbacksFile = UpdateCallbacksGenerator("com.example.ent", TEST_VIEWER).generateFileSpec(entitySpec)
 
-    return draftFile.toString() + adapterFile.toString()
+    return draftFile.toString() + callbacksFile.toString()
 }
 
 /** The application's declaration of [TEST_VIEWER_TYPE]. Generated sources do not compile without it. */

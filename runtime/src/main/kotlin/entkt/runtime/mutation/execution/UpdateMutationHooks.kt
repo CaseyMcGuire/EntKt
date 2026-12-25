@@ -10,6 +10,7 @@ import entkt.runtime.hook.runActionHooks
 import entkt.runtime.hook.runTransformingHooks
 import entkt.runtime.mutation.BeforeSaveHookState
 import entkt.runtime.mutation.BeforeUpdateHookState
+import entkt.runtime.mutation.UpdateMutationDraft
 import entkt.runtime.mutation.UpdatePendingEdges
 import entkt.runtime.privacy.ViewerContext
 
@@ -17,20 +18,21 @@ import entkt.runtime.privacy.ViewerContext
 @EntktInternal
 class UpdateMutationHooks<
     Viewer : Any,
-    Draft,
+    Draft : UpdateMutationDraft<Entity>,
     Entity : EntEntity<*>,
     PendingEdges : UpdatePendingEdges<Entity>,
     BeforeSaveState : BeforeSaveHookState<Entity>,
     BeforeUpdateState : BeforeUpdateHookState<Entity>,
     >(
-    private val converter:
-        UpdateMutationHookStateConverter<
+    private val callbacks:
+        UpdateMutationCallbacks<
             Viewer,
             Draft,
             Entity,
             PendingEdges,
             BeforeSaveState,
             BeforeUpdateState,
+            *,
         >,
     private val beforeSave: List<BatchTransformingHook<BeforeSaveState>>,
     private val beforeUpdate: List<BatchTransformingHook<BeforeUpdateState>>,
@@ -46,10 +48,10 @@ class UpdateMutationHooks<
     ): BeforeUpdateState {
         val beforeSaveState = runTransformingHooks(
             lifecycle = "${entity.entityName}.beforeSave",
-            states = MutationBatch.from(listOf(converter.toBeforeSaveState(draft))),
+            states = MutationBatch.from(listOf(callbacks.toBeforeSaveState(draft))),
             hooks = beforeSave,
         ).single()
-        val beforeUpdateState = converter.toBeforeUpdateState(
+        val beforeUpdateState = callbacks.toBeforeUpdateState(
             viewerContext = viewerContext,
             before = before,
             pendingEdges = pendingEdges,

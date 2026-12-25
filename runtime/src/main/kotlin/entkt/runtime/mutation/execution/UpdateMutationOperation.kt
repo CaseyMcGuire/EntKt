@@ -31,7 +31,7 @@ import entkt.runtime.validation.ValidationEvaluator
 import entkt.runtime.validation.ValidationRuleContext
 import java.util.concurrent.CancellationException
 
-/** Runs the reusable UPDATE lifecycle around generated schema adapters. */
+/** Runs the reusable UPDATE lifecycle around generated schema-specific callbacks. */
 @EntktInternal
 class UpdateMutationOperation<
     Viewer : Any,
@@ -47,8 +47,8 @@ class UpdateMutationOperation<
     private val updatePrivacyEvaluator: PrivacyEvaluator<Viewer, RuleClient, RuleInput>,
     private val validationEvaluator: ValidationEvaluator<RuleClient, RuleInput>,
     private val loadPrivacyEvaluator: PrivacyEvaluator<Viewer, RuleClient, Entity>,
-    private val adapter:
-        UpdateMutationAdapter<Draft, Entity, PendingEdges, BeforeUpdateState, RuleInput>,
+    private val callbacks:
+        UpdateMutationCallbacks<Viewer, Draft, Entity, PendingEdges, BeforeSaveState, BeforeUpdateState, RuleInput>,
     private val hooks:
         UpdateMutationHooks<
             Viewer,
@@ -69,7 +69,7 @@ class UpdateMutationOperation<
     ): MutationCompletion<Entity> {
         val viewerContext = input.viewerContext
         val request = input.request
-        val relationshipRequirements = adapter.relationshipRequirements(request.draft)
+        val relationshipRequirements = callbacks.relationshipRequirements(request.draft)
         validateRequirementsAndAcquireLocks(execution, request, relationshipRequirements)
         val before = loadTarget(execution, request, relationshipRequirements)
         val prepared = prepareUpdate(execution, viewerContext, request, before)
@@ -102,7 +102,7 @@ class UpdateMutationOperation<
         request: UpdateMutationRequest<Draft>,
         before: Entity,
     ): PreparedUpdate<RuleInput> {
-        val pendingEdges = adapter.capturePendingEdges(request.draft)
+        val pendingEdges = callbacks.capturePendingEdges(request.draft)
         val beforeUpdateState = hooks.runBefore(
             entity = entity,
             viewerContext = viewerContext,
@@ -111,7 +111,7 @@ class UpdateMutationOperation<
             pendingEdges = pendingEdges,
         )
         return when (
-            val preparation = adapter.prepare(
+            val preparation = callbacks.prepare(
                 request,
                 before,
                 pendingEdges,
@@ -324,7 +324,7 @@ class UpdateMutationOperation<
     ) {
         val tracker = RelationshipWriteTracker()
         try {
-            adapter.persistRelationships(request, prepared.state, tracker)
+            callbacks.persistRelationships(request, prepared.state, tracker)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

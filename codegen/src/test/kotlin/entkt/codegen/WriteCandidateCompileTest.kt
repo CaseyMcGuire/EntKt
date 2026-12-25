@@ -40,7 +40,8 @@ class WriteCandidateCompileTest {
     )
 
     private fun updateRuleInputTypes(updateInput: String): List<String> = listOf(
-        "UpdateMutationAdapter<WidgetUpdateDraft, Widget, PendingEdges, BeforeUpdate, $updateInput>",
+        "UpdateMutationCallbacks<AppViewer, WidgetUpdateDraft, Widget, PendingEdges, BeforeSave, BeforeUpdate, " +
+            "$updateInput>",
         "UpdateMutationOperation<AppViewer, EntRuleClient, WidgetUpdateDraft, Widget, PendingEdges, BeforeSave, BeforeUpdate, $updateInput>",
     )
 
@@ -160,7 +161,6 @@ class WriteCandidateCompileTest {
     private fun compileOperationFactory(
         factory: String,
         mappingEntity: String = "Widget",
-        updateAdapterType: String = "CombinedUpdateAdapter",
     ): JvmCompilationResult {
         val call = when (factory) {
             "create" -> """
@@ -172,7 +172,7 @@ class WriteCandidateCompileTest {
             "update" -> """
                 buildUpdateOperation(
                     entity, privacy, validation,
-                    adapter = updateAdapter,
+                    callbacks = updateCallbacks,
                     beforeSave = emptyList(), beforeUpdate = emptyList(), afterUpdate = emptyList(),
                 )
             """.trimIndent()
@@ -236,10 +236,6 @@ class WriteCandidateCompileTest {
                     class BeforeCreate : BeforeCreateHookState<Widget>
                     class BeforeUpdate : BeforeUpdateHookState<Widget>
 
-                    abstract class CombinedUpdateAdapter :
-                        UpdateMutationAdapter<WidgetUpdateDraft, Widget, PendingEdges, BeforeUpdate, UpdateInput>,
-                        UpdateMutationHookStateConverter<AppViewer, WidgetUpdateDraft, Widget, PendingEdges, BeforeSave, BeforeUpdate>
-
                     fun bind(
                         entity: EntityDescriptor<$mappingEntity, *>,
                         privacy: EntityPrivacyConfig<
@@ -252,7 +248,9 @@ class WriteCandidateCompileTest {
                         createCallbacks: CreateMutationCallbacks<
                             AppViewer, WidgetCreateDraft, WidgetCandidate, Widget, BeforeSave, BeforeCreate,
                         >,
-                        updateAdapter: $updateAdapterType,
+                        updateCallbacks: UpdateMutationCallbacks<
+                            AppViewer, WidgetUpdateDraft, Widget, PendingEdges, BeforeSave, BeforeUpdate, UpdateInput,
+                        >,
                         deleteCallbacks: DeleteMutationCallbacks<Widget, WidgetCandidate>,
                         driver: DatabaseDriver,
                         readHost: ReadQueryExecutionHost<AppViewer>,
@@ -261,22 +259,6 @@ class WriteCandidateCompileTest {
                 ),
             ),
         )
-    }
-
-    @Test
-    fun `update factory requires one adapter implementing preparation and hook conversion`() {
-        val incompleteAdapters = mapOf(
-            "UpdateMutationAdapter<WidgetUpdateDraft, Widget, PendingEdges, BeforeUpdate, UpdateInput>" to
-                "UpdateMutationHookStateConverter",
-            "UpdateMutationHookStateConverter<AppViewer, WidgetUpdateDraft, Widget, PendingEdges, BeforeSave, BeforeUpdate>" to
-                "UpdateMutationAdapter",
-        )
-        for ((type, missingContract) in incompleteAdapters) {
-            val result = compileOperationFactory("update", updateAdapterType = type)
-
-            assertEquals(KotlinCompilation.ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
-            assertTrue(result.messages.contains(missingContract), result.messages)
-        }
     }
 
     @Test

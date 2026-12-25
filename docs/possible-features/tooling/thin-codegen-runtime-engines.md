@@ -9,7 +9,7 @@ to introduce runtime execution engines.
 ## Implemented Baseline
 
 Generated code now supplies schema-specific types, descriptors, mappings,
-converters, and dependency wiring. Ordinary Kotlin runtime code owns the shared
+callbacks, and dependency wiring. Ordinary Kotlin runtime code owns the shared
 execution paths:
 
 - `EntityQueryBuilder`, `ReadQueryExecutor`, and `EntityGraphLoader` own row

@@ -86,7 +86,7 @@ Detailed note: [Coherent Write Concurrency Model](mutation/coherent-write-concur
 
 The core extraction has landed: shared runtime code now owns query, graph,
 privacy, validation, and mutation execution. Generated code supplies types,
-descriptors, converters, and wiring. Remaining work concerns ownership audits,
+descriptors, callbacks, and wiring. Remaining work concerns ownership audits,
 contributor documentation, and reproducible size/performance verification.
 
 Detailed note: [Thin Codegen And Runtime Execution Engines](tooling/thin-codegen-runtime-engines.md).

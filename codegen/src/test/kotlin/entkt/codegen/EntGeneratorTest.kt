@@ -97,7 +97,7 @@ class EntGeneratorTest {
         val files = generator.generateFileSpecs(schemas)
 
         // Per schema: entity, descriptor, one descriptor per edge, three
-        // hook-state files, create draft, create/delete callbacks, update draft, update adapter, full/read
+        // hook-state files, create draft, create/delete callbacks, update draft, update callbacks, full/read
         // queries, query scope, repo, privacy, validation,
         // and same-named compound rule-input files for UPDATE and DELETE.
         // The schema-set-level files are EntReadRuntime, ReadOnlyEntClient, and the
@@ -111,12 +111,12 @@ class EntGeneratorTest {
                 "Car", "CarDescriptor", "CarUserEdgeDescriptor",
                 "CarBeforeSaveState", "CarBeforeCreateState", "CarBeforeUpdateState",
                 "CarCreateDraft", "CarUpdateDraft", "CarQuery", "CarReadQuery", "CarQueryScope", "CarRepo", "CarPrivacy", "CarValidation",
-                "CarCreateCallbacks", "CarDeleteCallbacks", "CarUpdateAdapter",
+                "CarCreateCallbacks", "CarDeleteCallbacks", "CarUpdateCallbacks",
                 "CarUpdateRuleInput", "CarDeleteRuleInput",
                 "User", "UserDescriptor", "UserCarsEdgeDescriptor",
                 "UserBeforeSaveState", "UserBeforeCreateState", "UserBeforeUpdateState",
                 "UserCreateDraft", "UserUpdateDraft", "UserQuery", "UserReadQuery", "UserQueryScope", "UserRepo", "UserPrivacy", "UserValidation",
-                "UserCreateCallbacks", "UserDeleteCallbacks", "UserUpdateAdapter",
+                "UserCreateCallbacks", "UserDeleteCallbacks", "UserUpdateCallbacks",
                 "UserUpdateRuleInput", "UserDeleteRuleInput",
                 "UserIndexes", "UserReadIndexes",
                 "EntReadRuntime",

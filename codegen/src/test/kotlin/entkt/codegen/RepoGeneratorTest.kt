@@ -237,16 +237,16 @@ class RepoGeneratorTest {
         assert(output.contains("defaultUpdateConsistency = client.defaultUpdateConsistency"))
         assert(output.contains("defaultRelationshipLocking = client.defaultRelationshipLocking"))
         assert(output.contains("updateOperation = buildUpdateOperation("))
-        assert(Regex(Regex.escape("CarUpdateAdapter(driver, client.hookClientScopeForInternalUse)")).findAll(output).count() == 1)
+        assert(Regex(Regex.escape("CarUpdateCallbacks(driver, client.hookClientScopeForInternalUse)")).findAll(output).count() == 1)
         assert(output.contains("buildUpdateOperation( entity = CarDescriptor, privacy = configuredPrivacy, validation = configuredValidation,"))
-        assert(!output.contains("private val updateAdapter:") && !output.contains("updateAdapter.updateOperation"))
+        assert(!output.contains("private val updateCallbacks:") && !output.contains("updateCallbacks.updateOperation"))
         assert(!output.contains("fun executeUpdate(") && !output.contains("mutationExecutor.execute(")) {
-            "Execution forwarding belongs to the base, not the generated repository or adapter\n$output"
+            "Execution forwarding belongs to the base, not the generated repository or callbacks\n$output"
         }
     }
 
     @Test
-    fun `update delegates rule input construction to its typed adapter`() {
+    fun `update delegates rule input construction to its typed callbacks`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
         val output = generator.generateFileSpec(EntityGenerationSpec.from(user)).toString()
@@ -255,10 +255,10 @@ class RepoGeneratorTest {
             .substringBefore("deleteOperation =")
         assert(operation.contains("buildUpdateOperation( entity = UserDescriptor, privacy = configuredPrivacy, validation = configuredValidation,"))
         val preparedUpdate = "PreparedUpdate( state = UserUpdateRuleInput( before = before, requestedPatch = requestedPatch, effectivePatch = effectivePatch, candidate = candidate, edgeChanges = edgeChanges, ), values = values, isNoOp = false, )"
-        val adapter = entkt.codegen.mutation.UpdateAdapterGenerator("com.example.ent", TEST_VIEWER)
+        val callbacks = entkt.codegen.mutation.UpdateCallbacksGenerator("com.example.ent", TEST_VIEWER)
             .generateFileSpec(EntityGenerationSpec.from(user)).toString().replace("\\s+".toRegex(), " ")
-        assert(adapter.contains(preparedUpdate)) {
-            "The adapter should prepare only the rule input, built from all prepared values, and the owner values\n$adapter"
+        assert(callbacks.contains(preparedUpdate)) {
+            "The callbacks should prepare only the rule input, built from all prepared values, and the owner values\n$callbacks"
         }
         assert(!operation.contains("ruleInput ="))
         assert(!operation.contains("candidate =")) {
@@ -286,16 +286,16 @@ class RepoGeneratorTest {
 
         assert(
             output.contains(
-                "adapter = UserUpdateAdapter(driver, client.hookClientScopeForInternalUse), beforeSave = configuredHooks.beforeSave.hooks, beforeUpdate = configuredHooks.beforeUpdate.hooks, afterUpdate = configuredHooks.afterUpdate.hooks,",
+                "callbacks = UserUpdateCallbacks(driver, client.hookClientScopeForInternalUse), beforeSave = configuredHooks.beforeSave.hooks, beforeUpdate = configuredHooks.beforeUpdate.hooks, afterUpdate = configuredHooks.afterUpdate.hooks,",
             ),
         ) {
-            "The repository should supply one combined adapter and hook lists to the runtime factory\n$output"
+            "The repository should supply one callbacks object and hook lists to the runtime factory\n$output"
         }
         assert(!output.contains("UpdateMutationHooks(") && !output.contains("buildUpdateMutationOperation(")) {
             "The runtime factory should construct the hooks and UPDATE operation\n$output"
         }
         assert(!output.contains("fun toBeforeSaveState(") && !output.contains("fun toBeforeUpdateState(")) {
-            "Hook-state construction should belong to the schema adapter, not the repository\n$output"
+            "Hook-state construction should belong to the schema callbacks, not the repository\n$output"
         }
     }
 

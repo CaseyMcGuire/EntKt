@@ -111,7 +111,7 @@ fun <
     )
 }
 
-/** Bind UPDATE policy and hooks with one adapter serving preparation and hook conversion. */
+/** Bind UPDATE policy and hooks with one set of callbacks. */
 @EntktInternal
 fun <
     Viewer : Any,
@@ -122,18 +122,16 @@ fun <
     BeforeSaveState : BeforeSaveHookState<Entity>,
     BeforeUpdateState : BeforeUpdateHookState<Entity>,
     RuleInput : UpdateRuleInput<Entity>,
-    Adapter,
 > buildUpdateOperation(
     entity: EntityMapping<Entity>,
     privacy: EntityPrivacyConfig<Viewer, RuleClient, Entity, *, RuleInput, *>,
     validation: EntityValidationConfig<RuleClient, *, RuleInput, *>,
-    adapter: Adapter,
+    callbacks:
+        UpdateMutationCallbacks<Viewer, Draft, Entity, PendingEdges, BeforeSaveState, BeforeUpdateState, RuleInput>,
     beforeSave: List<BatchTransformingHook<BeforeSaveState>>,
     beforeUpdate: List<BatchTransformingHook<BeforeUpdateState>>,
     afterUpdate: List<BatchActionHook<Entity>>,
-): MutationOperation<RuleClient, UpdateMutationInput<Viewer, Draft>, Entity>
-    where Adapter : UpdateMutationAdapter<Draft, Entity, PendingEdges, BeforeUpdateState, RuleInput>,
-          Adapter : UpdateMutationHookStateConverter<Viewer, Draft, Entity, PendingEdges, BeforeSaveState, BeforeUpdateState> {
+): MutationOperation<RuleClient, UpdateMutationInput<Viewer, Draft>, Entity> {
     val updatePrivacyEvaluator = PrivacyEvaluator(
         entityName = entity.entityName,
         operation = PrivacyOperation.UPDATE,
@@ -153,7 +151,7 @@ fun <
     )
 
     val hooks = UpdateMutationHooks(
-        converter = adapter,
+        callbacks = callbacks,
         beforeSave = beforeSave,
         beforeUpdate = beforeUpdate,
         afterUpdate = afterUpdate,
@@ -164,7 +162,7 @@ fun <
         updatePrivacyEvaluator = updatePrivacyEvaluator,
         validationEvaluator = validationEvaluator,
         loadPrivacyEvaluator = loadPrivacyEvaluator,
-        adapter = adapter,
+        callbacks = callbacks,
         hooks = hooks,
     )
 }

@@ -23,7 +23,7 @@ import entkt.schema.Field
 import entkt.schema.FieldType
 import entkt.schema.UpdateDefault
 
-/** Emits only schema-specific UPDATE adapters; runtime owns lifecycle sequencing. */
+/** Emits the schema-specific UPDATE callback functions; runtime owns lifecycle sequencing. */
 internal class UpdateSaveEmitter(
     private val packageName: String,
     private val entityName: String,

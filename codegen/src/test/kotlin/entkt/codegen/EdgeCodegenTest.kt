@@ -436,7 +436,7 @@ class EdgeCodegenTest {
     @Test
     fun `update builder gets FK property without entity setter for unique edge`() {
         val byName = createAllSchemas()
-        val output = generateUpdateDraftAndAdapterSource(byName["Pet"]!!)
+        val output = generateUpdateDraftAndCallbacksSource(byName["Pet"]!!)
 
         assert(output.contains("var ownerId: Long?")) {
             "Should have ownerId: Long? property\n$output"
@@ -449,7 +449,7 @@ class EdgeCodegenTest {
     @Test
     fun `update builder save lowers edge FK dirty tracking to FieldPatch`() {
         val byName = createAllSchemas()
-        val output = generateUpdateDraftAndAdapterSource(byName["Pet"]!!)
+        val output = generateUpdateDraftAndCallbacksSource(byName["Pet"]!!)
 
         // Optional edge FK: Set(this.ownerId) — Set(null) is an explicit clear.
         assert(
@@ -468,7 +468,7 @@ class EdgeCodegenTest {
     @Test
     fun `update builder edge FK setter tracks dirty state`() {
         val byName = createAllSchemas()
-        val output = generateUpdateDraftAndAdapterSource(byName["Pet"]!!)
+        val output = generateUpdateDraftAndCallbacksSource(byName["Pet"]!!)
 
         assert(output.contains("dirtyFields.add(\"ownerId\")")) {
             "Setting ownerId should add to dirtyFields\n$output"
@@ -519,7 +519,7 @@ class EdgeCodegenTest {
             "Create builder FK property should not carry framework KDoc\n$createOutput"
         }
 
-        val updateOutput = generateUpdateDraftAndAdapterSource(byName["RequiredPet"]!!)
+        val updateOutput = generateUpdateDraftAndCallbacksSource(byName["RequiredPet"]!!)
         assert(!updateOutput.contains("/**")) {
             "Update builder FK property should not carry framework KDoc\n$updateOutput"
         }
@@ -549,7 +549,7 @@ class EdgeCodegenTest {
             "Create builder FK property should pick up the backing field's comment as KDoc\n$createOutput"
         }
 
-        val updateOutput = generateUpdateDraftAndAdapterSource(child)
+        val updateOutput = generateUpdateDraftAndCallbacksSource(child)
         assert(updateOutput.contains("FK to the owning user")) {
             "Update builder FK property should pick up the backing field's comment as KDoc\n$updateOutput"
         }
@@ -606,7 +606,7 @@ class EdgeCodegenTest {
             "Create should still expose the immutable FK on its draft\n$createOutput"
         }
 
-        val updateOutput = generateUpdateDraftAndAdapterSource(child)
+        val updateOutput = generateUpdateDraftAndCallbacksSource(child)
         // Update must not expose the FK at all — no setter, no staging,
         // no patch entry, no values-map line.
         assert(!updateOutput.contains("override var ownerId")) {
@@ -765,7 +765,7 @@ class EdgeCodegenTest {
     @Test
     fun `update builder applies required-FK semantics to field-backed FKs`() {
         val byName = createAllSchemas()
-        val output = generateUpdateDraftAndAdapterSource(byName["TeamMember"]!!)
+        val output = generateUpdateDraftAndCallbacksSource(byName["TeamMember"]!!)
             .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("var teamId: Int ")) {
@@ -812,7 +812,7 @@ class EdgeCodegenTest {
     @Test
     fun `update builder required FK property is non-null typed`() {
         val byName = createAllSchemas()
-        val output = generateUpdateDraftAndAdapterSource(byName["RequiredPet"]!!)
+        val output = generateUpdateDraftAndCallbacksSource(byName["RequiredPet"]!!)
 
         assert(output.contains("var ownerId: Long\n")) {
             "Required Update FK property should be non-null typed (Long, not Long?)\n$output"
@@ -838,7 +838,7 @@ class EdgeCodegenTest {
     @Test
     fun `update builder required FK setter rejects null at entry`() {
         val byName = createAllSchemas()
-        val output = generateUpdateDraftAndAdapterSource(byName["RequiredPet"]!!)
+        val output = generateUpdateDraftAndCallbacksSource(byName["RequiredPet"]!!)
             .replace("\\s+".toRegex(), " ")
 
         // Same defensive entry-time check on the update builder so
@@ -851,7 +851,7 @@ class EdgeCodegenTest {
     @Test
     fun `update builder edge FK getter throws on untouched read`() {
         val byName = createAllSchemas()
-        val output = generateUpdateDraftAndAdapterSource(byName["Pet"]!!)
+        val output = generateUpdateDraftAndCallbacksSource(byName["Pet"]!!)
             .replace("\\s+".toRegex(), " ")
 
         // Reading an untouched edge FK on the update builder must throw

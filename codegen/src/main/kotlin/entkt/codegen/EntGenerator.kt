@@ -17,7 +17,7 @@ import entkt.codegen.mutation.CreateDraftGenerator
 import entkt.codegen.mutation.DeleteCallbacksGenerator
 import entkt.codegen.mutation.LifecycleRuleInputGenerator
 import entkt.codegen.mutation.MutationGenerator
-import entkt.codegen.mutation.UpdateAdapterGenerator
+import entkt.codegen.mutation.UpdateCallbacksGenerator
 import entkt.codegen.mutation.UpdateDraftGenerator
 import entkt.codegen.mutation.ValidationGenerator
 import entkt.codegen.query.EntityDescriptorGenerator
@@ -64,7 +64,7 @@ class EntGenerator(
     private val createCallbacksGenerator = CreateCallbacksGenerator(packageName, viewer)
     private val deleteCallbacksGenerator = DeleteCallbacksGenerator(packageName)
     private val updateDraftGenerator = UpdateDraftGenerator(packageName)
-    private val updateAdapterGenerator = UpdateAdapterGenerator(packageName, viewer)
+    private val updateCallbacksGenerator = UpdateCallbacksGenerator(packageName, viewer)
     private val entityDescriptorGenerator = EntityDescriptorGenerator(packageName)
     private val queryGenerator = QueryGenerator(packageName, viewer)
     private val readQueryGenerator = QueryGenerator(packageName, viewer, QuerySurface.ReadOnly)
@@ -100,7 +100,7 @@ class EntGenerator(
             add(createCallbacksGenerator.generateFileSpec(entitySpec))
             add(deleteCallbacksGenerator.generateFileSpec(entitySpec))
             add(updateDraftGenerator.generateFileSpec(entitySpec))
-            add(updateAdapterGenerator.generateFileSpec(entitySpec))
+            add(updateCallbacksGenerator.generateFileSpec(entitySpec))
             addAll(entityDescriptorGenerator.generateFileSpecs(entitySpec))
             add(queryGenerator.generateFileSpec(entitySpec))
             add(readQueryGenerator.generateFileSpec(entitySpec))
@@ -178,7 +178,7 @@ class EntGenerator(
                         "  - more than one artifact generates '$name.kt' — a schema name " +
                             "collides with a derived artifact name (<Schema>Descriptor/" +
                             "<Schema><Edge>EdgeDescriptor/CreateDraft/CreateCallbacks/DeleteCallbacks/UpdateDraft/" +
-                            "UpdateAdapter/Query/ReadQuery/QueryScope/Repo/" +
+                            "UpdateCallbacks/Query/ReadQuery/QueryScope/Repo/" +
                             "Privacy/Validation/UpdateRuleInput/" +
                             "DeleteRuleInput/Indexes/ReadIndexes/Hooks) or a " +
                             "generated client-support file"
