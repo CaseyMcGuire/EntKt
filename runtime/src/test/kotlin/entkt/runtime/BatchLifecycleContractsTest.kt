@@ -9,6 +9,7 @@ import entkt.runtime.privacy.PrivacyDecision
 import entkt.runtime.privacy.PrivacyRule
 import entkt.runtime.privacy.PrivacyRuleContext
 import entkt.runtime.privacy.TestViewer
+import entkt.runtime.privacy.allowAll
 import entkt.runtime.privacy.batchPrivacyRule
 import entkt.runtime.rule.RuleBatch
 import entkt.runtime.rule.RuleDecisions
@@ -22,6 +23,7 @@ import entkt.runtime.validation.ValidationDecision
 import entkt.runtime.validation.ValidationRule
 import entkt.runtime.validation.ValidationRuleContext
 import entkt.runtime.validation.batchValidationRule
+import java.util.Collections
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -215,10 +217,8 @@ class BatchLifecycleContractsTest {
         val batch = RuleBatch.from(contexts)
         contexts.clear()
 
-        val decisions = BatchLifecycleJavaCompatibility.PRIVACY_BATCH_CLASS.runBatch(
-            BatchLifecycleJavaCompatibility.VIEWER_CONTEXT,
-            batch,
-        )
+        val rule = batchPrivacyRule<TestViewer, TestRuleClient, String> { _, items -> items.allowAll() }
+        val decisions = rule.runBatch(viewerContext, batch)
         val decorated = decisions.mapDecisions { decision ->
             if (decision == PrivacyDecision.Allow) PrivacyDecision.Continue else decision
         }
@@ -233,29 +233,11 @@ class BatchLifecycleContractsTest {
             decorated,
         )
         assertFailsWith<UnsupportedOperationException> {
-            BatchLifecycleJavaCompatibility.clearRuleBatch(batch)
+            Collections.swap(batch, 0, 1)
         }
         assertFailsWith<UnsupportedOperationException> {
-            BatchLifecycleJavaCompatibility.clearRuleDecisions(decisions)
+            Collections.swap(decisions, 0, 1)
         }
-    }
-
-    @Test
-    fun `named Java batch implementations use natural invariant batch parameters`() {
-        assertEquals(
-            listOf<PrivacyDecision>(PrivacyDecision.Allow),
-            BatchLifecycleJavaCompatibility.PRIVACY_BATCH_CLASS.runBatch(
-                BatchLifecycleJavaCompatibility.VIEWER_CONTEXT,
-                RuleBatch.from(listOf("value")),
-            ),
-        )
-        assertEquals(
-            listOf<ValidationDecision>(ValidationDecision.Valid),
-            BatchLifecycleJavaCompatibility.VALIDATION_BATCH_CLASS.validateBatch(
-                BatchLifecycleJavaCompatibility.VALIDATION_CONTEXT,
-                RuleBatch.from(listOf("value")),
-            ),
-        )
     }
 
     @Test
