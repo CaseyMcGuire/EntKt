@@ -54,5 +54,39 @@ internal class EntityGenerationSpec private constructor(
                 indexesWithHelpers = IndexGenerationSpec.allOf(schema),
                 indexHelperTree = IndexPrefixNode.rootOf(schema),
             )
+
+        /**
+         * Orders [entitySpecs] so that an entity comes after the entities its foreign keys point to.
+         * Entities with no such relationship keep the order they were given in.
+         */
+        fun sortByDependencies(entitySpecs: List<EntityGenerationSpec>): List<EntityGenerationSpec> {
+            val schemaToEntitySpec = entitySpecs.associateBy { entitySpec -> entitySpec.schema }
+            // Build adjacency: entity → set of entities it depends on (FK targets)
+            val deps = entitySpecs.associate { entitySpec ->
+                entitySpec to entitySpec.schema.edges()
+                    .filter { edge -> edge.kind is entkt.schema.EdgeKind.BelongsTo }
+                    .mapNotNull { edge -> schemaToEntitySpec[edge.target] }
+                    .toSet()
+            }
+
+            val result = mutableListOf<EntityGenerationSpec>()
+            val visited = mutableSetOf<EntityGenerationSpec>()
+            val visiting = mutableSetOf<EntityGenerationSpec>() // cycle guard
+
+            fun visit(entitySpec: EntityGenerationSpec) {
+                if (entitySpec in visited) return
+                if (entitySpec in visiting) return // cycle — break it
+                visiting.add(entitySpec)
+                for (dep in deps[entitySpec].orEmpty()) {
+                    visit(dep)
+                }
+                visiting.remove(entitySpec)
+                visited.add(entitySpec)
+                result.add(entitySpec)
+            }
+
+            for (entitySpec in entitySpecs) visit(entitySpec)
+            return result
+        }
     }
 }

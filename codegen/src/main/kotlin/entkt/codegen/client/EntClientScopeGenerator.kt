@@ -17,8 +17,8 @@ internal class EntClientScopeGenerator(
 ) {
     private val classNames = GeneratedClassNames(packageName)
 
-    fun generateFileSpec(entitySpecs: List<EntityGenerationSpec>): FileSpec {
-        val clientScopeType = buildClientScope(classNames.entClientScope, topologicalSort(entitySpecs))
+    fun generateFileSpec(entitySpecsInDependencyOrder: List<EntityGenerationSpec>): FileSpec {
+        val clientScopeType = buildClientScope(classNames.entClientScope, entitySpecsInDependencyOrder)
 
         return kotlinFile(packageName, requireNotNull(clientScopeType.name)) {
             addAnnotation(entktInternalFileOptIn())

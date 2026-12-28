@@ -63,11 +63,11 @@ internal class ClientGenerator(
 
     private val classNames = GeneratedClassNames(packageName)
 
-    fun generateFileSpec(entitySpecs: List<EntityGenerationSpec>): FileSpec {
-        // Sort schemas so that FK dependencies are registered before
-        // dependents — e.g. User before Friendship (which references User).
-        val sorted = topologicalSort(entitySpecs)
-
+    /**
+     * Repositories are declared in the order of [entitySpecsInDependencyOrder], so that an entity's schema
+     * is registered after the ones its foreign keys point to, such as User before Friendship.
+     */
+    fun generateFileSpec(entitySpecsInDependencyOrder: List<EntityGenerationSpec>): FileSpec {
         val clientClass = classNames.entClient
         val clientScopeClass = classNames.entClientScope
         val transactionClientClass = classNames.entTransactionClient
@@ -185,14 +185,14 @@ internal class ClientGenerator(
                 addModifiers(KModifier.INTERNAL)
                 initializer("%M(this)", newHookClientScope)
             }
-            addProperties(sorted.map { buildRepoProperty(it) })
-            addProperty(buildReadOnlyClientProperty(sorted))
+            addProperties(entitySpecsInDependencyOrder.map { buildRepoProperty(it) })
+            addProperty(buildReadOnlyClientProperty(entitySpecsInDependencyOrder))
             function("checkReadExecution") {
                 addModifiers(KModifier.OVERRIDE)
                 statement("transactionBinding.checkClientOperation()")
             }
             addFunction(buildWithTransaction(clientClass, transactionClientClass, t))
-            addType(buildCompanionObject(sorted))
+            addType(buildCompanionObject(entitySpecsInDependencyOrder))
         }
 
         return kotlinFile(packageName, requireNotNull(typeSpec.name)) {
@@ -296,45 +296,4 @@ internal class ClientGenerator(
             delegate(body)
         }
     }
-}
-
-/**
- * Topologically sort entities so that FK dependencies come before the
- * entities that reference them. Falls back to the original order for
- * entities with no dependency relationship (stable sort).
- *
- * Shared by [ClientGenerator], [ReadRuntimeGenerator], and
- * [ReadClientGenerator] so the per-entity accessor order is identical
- * across `EntClient`, `EntReadRuntime`, and `ReadOnlyEntClient` — and so
- * `buildReadOnlyClientProperty()`'s positional host arguments line up with
- * `ReadOnlyEntClientImpl`'s constructor parameters.
- */
-internal fun topologicalSort(entitySpecs: List<EntityGenerationSpec>): List<EntityGenerationSpec> {
-    val schemaToEntitySpec = entitySpecs.associateBy { entitySpec -> entitySpec.schema }
-    // Build adjacency: entity → set of entities it depends on (FK targets)
-    val deps = entitySpecs.associate { entitySpec ->
-        entitySpec to entitySpec.schema.edges()
-            .filter { edge -> edge.kind is entkt.schema.EdgeKind.BelongsTo }
-            .mapNotNull { edge -> schemaToEntitySpec[edge.target] }
-            .toSet()
-    }
-
-    val result = mutableListOf<EntityGenerationSpec>()
-    val visited = mutableSetOf<EntityGenerationSpec>()
-    val visiting = mutableSetOf<EntityGenerationSpec>() // cycle guard
-
-    fun visit(entitySpec: EntityGenerationSpec) {
-        if (entitySpec in visited) return
-        if (entitySpec in visiting) return // cycle — break it
-        visiting.add(entitySpec)
-        for (dep in deps[entitySpec].orEmpty()) {
-            visit(dep)
-        }
-        visiting.remove(entitySpec)
-        visited.add(entitySpec)
-        result.add(entitySpec)
-    }
-
-    for (entitySpec in entitySpecs) visit(entitySpec)
-    return result
 }

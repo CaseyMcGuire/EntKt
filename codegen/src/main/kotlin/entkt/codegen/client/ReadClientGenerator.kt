@@ -85,11 +85,15 @@ internal class ReadClientGenerator(
     private val classNames = GeneratedClassNames(packageName)
     private val viewerContext = viewerContextType(viewer)
 
-    fun generateFileSpec(entitySpecs: List<EntityGenerationSpec>): FileSpec {
-        // Same accessor/parameter order as EntClient's repo properties and
-        // ReadOnlyEntClientImpl's positional host arguments.
-        val sorted = topologicalSort(entitySpecs)
-
+    /**
+     * The read repositories are declared in the order of [entitySpecs]. The client's accessors and
+     * constructor parameters follow [entitySpecsInDependencyOrder], the order in which `EntClient` passes
+     * its repositories.
+     */
+    fun generateFileSpec(
+        entitySpecs: List<EntityGenerationSpec>,
+        entitySpecsInDependencyOrder: List<EntityGenerationSpec>,
+    ): FileSpec {
         return kotlinFile(packageName, classNames.readOnlyEntClient.simpleName) {
             // The impl implements the `@EntktInternal`-guarded
             // EntReadRuntime, the repos implement the guarded read
@@ -101,8 +105,8 @@ internal class ReadClientGenerator(
             for (entitySpec in entitySpecs) {
                 addType(buildReadRepo(entitySpec))
             }
-            addType(buildClientInterface(sorted))
-            addType(buildClientImpl(sorted))
+            addType(buildClientInterface(entitySpecsInDependencyOrder))
+            addType(buildClientImpl(entitySpecsInDependencyOrder))
         }
     }
 

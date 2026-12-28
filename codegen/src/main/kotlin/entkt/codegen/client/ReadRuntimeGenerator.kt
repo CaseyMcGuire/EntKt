@@ -59,10 +59,14 @@ internal class ReadRuntimeGenerator(
     private val classNames = GeneratedClassNames(packageName)
     private val viewerContext = viewerContextType(viewer)
 
-    fun generateFileSpec(entitySpecs: List<EntityGenerationSpec>): FileSpec {
-        // Same accessor order as EntClient's repo properties.
-        val sorted = topologicalSort(entitySpecs)
-
+    /**
+     * The read surfaces are declared in the order of [entitySpecs]. The runtime's accessors follow
+     * [entitySpecsInDependencyOrder], the order of `EntClient`'s repository properties.
+     */
+    fun generateFileSpec(
+        entitySpecs: List<EntityGenerationSpec>,
+        entitySpecsInDependencyOrder: List<EntityGenerationSpec>,
+    ): FileSpec {
         return kotlinFile(packageName, classNames.entReadRuntime.simpleName) {
             // The declarations below reference each other and are all
             // `@EntktInternal`-marked; the file-level OptIn covers the
@@ -71,7 +75,7 @@ internal class ReadRuntimeGenerator(
             for (entitySpec in entitySpecs) {
                 addType(buildReadSurface(entitySpec))
             }
-            addType(buildReadRuntime(sorted))
+            addType(buildReadRuntime(entitySpecsInDependencyOrder))
         }
     }
 

@@ -144,17 +144,21 @@ class EntGenerator(
     }
 
     private fun generateClientFileSpecs(entitySpecs: List<EntityGenerationSpec>): List<FileSpec> {
+        // EntClient hands its repositories to ReadOnlyEntClient by position, so the four files that list
+        // the entities in dependency order are all given this one list.
+        val entitySpecsInDependencyOrder = EntityGenerationSpec.sortByDependencies(entitySpecs)
+
         return listOf(
-            readRuntimeGenerator.generateFileSpec(entitySpecs),
-            readClientGenerator.generateFileSpec(entitySpecs),
+            readRuntimeGenerator.generateFileSpec(entitySpecs, entitySpecsInDependencyOrder),
+            readClientGenerator.generateFileSpec(entitySpecs, entitySpecsInDependencyOrder),
             entClientHooksGenerator.generateFileSpec(entitySpecs),
             entClientPoliciesGenerator.generateFileSpec(entitySpecs),
             entClientInterceptorsGenerator.generateFileSpec(entitySpecs),
             entClientConfigGenerator.generateFileSpec(),
-            entClientScopeGenerator.generateFileSpec(entitySpecs),
+            entClientScopeGenerator.generateFileSpec(entitySpecsInDependencyOrder),
             hookClientScopeGenerator.generateFileSpec(),
             entTransactionClientGenerator.generateFileSpec(),
-            clientGenerator.generateFileSpec(entitySpecs),
+            clientGenerator.generateFileSpec(entitySpecsInDependencyOrder),
         )
     }
 

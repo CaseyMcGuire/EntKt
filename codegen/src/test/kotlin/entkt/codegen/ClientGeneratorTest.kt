@@ -32,16 +32,17 @@ class ClientGeneratorTest {
     /** The eight client files, in the order EntGenerator emits them. */
     private fun generateClientFileSpecs(schemas: List<EntSchema>): List<FileSpec> {
         val entitySpecs = schemas.map { schema -> EntityGenerationSpec.from(schema) }
+        val entitySpecsInDependencyOrder = EntityGenerationSpec.sortByDependencies(entitySpecs)
 
         return listOf(
             EntClientHooksGenerator("com.example.ent").generateFileSpec(entitySpecs),
             EntClientPoliciesGenerator("com.example.ent", TEST_VIEWER).generateFileSpec(entitySpecs),
             EntClientInterceptorsGenerator("com.example.ent", TEST_VIEWER).generateFileSpec(entitySpecs),
             EntClientConfigGenerator("com.example.ent").generateFileSpec(),
-            EntClientScopeGenerator("com.example.ent").generateFileSpec(entitySpecs),
+            EntClientScopeGenerator("com.example.ent").generateFileSpec(entitySpecsInDependencyOrder),
             HookClientScopeGenerator("com.example.ent").generateFileSpec(),
             EntTransactionClientGenerator("com.example.ent").generateFileSpec(),
-            ClientGenerator("com.example.ent", TEST_VIEWER).generateFileSpec(entitySpecs),
+            ClientGenerator("com.example.ent", TEST_VIEWER).generateFileSpec(entitySpecsInDependencyOrder),
         )
     }
 
