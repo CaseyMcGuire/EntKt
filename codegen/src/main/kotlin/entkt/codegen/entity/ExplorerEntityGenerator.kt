@@ -27,8 +27,8 @@ import entkt.schema.EntSchema
 import entkt.schema.FieldType
 
 /**
- * Emits the opt-in Ent Explorer adapters (`entkt { generateEntExplorer.set(true) }`): one
- * `<Name>ExplorerEntity` object per entity plus `GeneratedEntExplorerRegistry`.
+ * Generates `${Entity}ExplorerEntity`, the opt-in Ent Explorer adapter of one entity
+ * (`entkt { generateEntExplorer.set(true) }`).
  * Each adapter is an `EntExplorerEntity` bound to the application's viewer type and
  * `EntClient`. Adapters go through the generated typed repos
  * (`client.<repo>.query { ... }.all()`, `findById(...).visibleOrNull()`) so the
@@ -38,7 +38,7 @@ import entkt.schema.FieldType
  * When the flag is off (the default) no explorer files are emitted and the
  * application needs no `io.entkt:ent-explorer-core` dependency.
  */
-internal class EntExplorerGenerator(
+internal class ExplorerEntityGenerator(
     private val packageName: String,
     private val viewer: ClassName,
 ) {
@@ -64,13 +64,7 @@ internal class EntExplorerGenerator(
     private val classNames = GeneratedClassNames(packageName)
     private val viewerContext = viewerContextType(viewer)
 
-    fun generateFileSpecs(entitySpecs: List<EntityGenerationSpec>): List<FileSpec> {
-        val files = entitySpecs.map { generateAdapter(it) }
-        return files + generateRegistry(entitySpecs)
-    }
-
-
-    private fun generateAdapter(entitySpec: EntityGenerationSpec): FileSpec {
+    fun generateFileSpec(entitySpec: EntityGenerationSpec): FileSpec {
         val schema = entitySpec.schema
         val entityName = entitySpec.entityName
         val entityClass = classNames.entity(entityName)
@@ -381,20 +375,6 @@ internal class EntExplorerGenerator(
                 statement("return %T.predicate(column, filter, enumNames[column.name])", EXPLORER_FILTERS)
             })
         }
-
-    private fun generateRegistry(entitySpecs: List<EntityGenerationSpec>): FileSpec {
-        val clientClass = classNames.entClient
-        val entityList = entitySpecs.joinToString(", ") { classNames.explorerEntity(it.entityName).simpleName }
-        return kotlinFile(packageName, classNames.entExplorerRegistry.simpleName) {
-            property(
-                    classNames.entExplorerRegistry.simpleName,
-                    ClassName("kotlin.collections", "List")
-                        .parameterizedBy(EXPLORER_ENTITY.parameterizedBy(viewer, clientClass)),
-                ) {
-                initializer("listOf(%L)", entityList)
-            }
-        }
-    }
 }
 
 private fun List<CodeBlock>.joinToCodeList(): CodeBlock {

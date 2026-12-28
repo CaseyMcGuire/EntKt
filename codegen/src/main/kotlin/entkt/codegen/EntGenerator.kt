@@ -8,9 +8,10 @@ import entkt.codegen.client.ClientGenerator
 import entkt.codegen.client.ReadClientGenerator
 import entkt.codegen.client.ReadRuntimeGenerator
 import entkt.codegen.client.RepoGenerator
+import entkt.codegen.entity.EntExplorerRegistryGenerator
 import entkt.codegen.entity.EntityGenerator
+import entkt.codegen.entity.ExplorerEntityGenerator
 import entkt.codegen.entity.PrivacyGenerator
-import entkt.codegen.entity.EntExplorerGenerator
 import entkt.codegen.metadata.EntityGenerationSpec
 import entkt.codegen.mutation.BeforeCreateStateGenerator
 import entkt.codegen.mutation.BeforeSaveStateGenerator
@@ -62,7 +63,8 @@ class EntGenerator(
 ) {
     private val viewer = parseViewerType(viewerType)
     private val entityGenerator = EntityGenerator(packageName, jsonMapper)
-    private val entExplorerGenerator = EntExplorerGenerator(packageName, viewer)
+    private val explorerEntityGenerator = ExplorerEntityGenerator(packageName, viewer)
+    private val entExplorerRegistryGenerator = EntExplorerRegistryGenerator(packageName, viewer)
     private val beforeSaveStateGenerator = BeforeSaveStateGenerator(packageName)
     private val beforeCreateStateGenerator = BeforeCreateStateGenerator(packageName, viewer)
     private val beforeUpdateStateGenerator = BeforeUpdateStateGenerator(packageName, viewer)
@@ -139,7 +141,11 @@ class EntGenerator(
         if (!generateEntExplorer) {
             return emptyList()
         }
-        return entExplorerGenerator.generateFileSpecs(entitySpecs)
+        val explorerEntityFileSpecs = entitySpecs.map { entitySpec ->
+            explorerEntityGenerator.generateFileSpec(entitySpec)
+        }
+
+        return explorerEntityFileSpecs + entExplorerRegistryGenerator.generateFileSpec(entitySpecs)
     }
 
     /**
