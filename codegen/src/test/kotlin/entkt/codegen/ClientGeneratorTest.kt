@@ -2,6 +2,13 @@ package entkt.codegen
 
 import com.squareup.kotlinpoet.FileSpec
 import entkt.codegen.client.ClientGenerator
+import entkt.codegen.client.EntClientConfigGenerator
+import entkt.codegen.client.EntClientHooksGenerator
+import entkt.codegen.client.EntClientInterceptorsGenerator
+import entkt.codegen.client.EntClientPoliciesGenerator
+import entkt.codegen.client.EntClientScopeGenerator
+import entkt.codegen.client.EntTransactionClientGenerator
+import entkt.codegen.client.HookClientScopeGenerator
 import entkt.codegen.fixtures.Car
 import entkt.codegen.fixtures.User
 import entkt.codegen.metadata.EntityGenerationSpec
@@ -11,8 +18,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class ClientGeneratorTest {
-
-    private val generator = ClientGenerator("com.example.ent", TEST_VIEWER)
 
     private fun buildSchemas(): List<EntSchema> {
         val car = Car()
@@ -24,8 +29,21 @@ class ClientGeneratorTest {
         )
     }
 
-    private fun generateClientFileSpecs(schemas: List<EntSchema>): List<FileSpec> =
-        generator.generateFileSpecs(schemas.map { schema -> EntityGenerationSpec.from(schema) })
+    /** The eight client files, in the order EntGenerator emits them. */
+    private fun generateClientFileSpecs(schemas: List<EntSchema>): List<FileSpec> {
+        val entitySpecs = schemas.map { schema -> EntityGenerationSpec.from(schema) }
+
+        return listOf(
+            EntClientHooksGenerator("com.example.ent").generateFileSpec(entitySpecs),
+            EntClientPoliciesGenerator("com.example.ent", TEST_VIEWER).generateFileSpec(entitySpecs),
+            EntClientInterceptorsGenerator("com.example.ent", TEST_VIEWER).generateFileSpec(entitySpecs),
+            EntClientConfigGenerator("com.example.ent").generateFileSpec(),
+            EntClientScopeGenerator("com.example.ent").generateFileSpec(entitySpecs),
+            HookClientScopeGenerator("com.example.ent").generateFileSpec(),
+            EntTransactionClientGenerator("com.example.ent").generateFileSpec(),
+            ClientGenerator("com.example.ent", TEST_VIEWER).generateFileSpec(entitySpecs),
+        )
+    }
 
     @Test
     fun `generates EntClient class`() {
@@ -477,9 +495,7 @@ class ClientGeneratorTest {
         val schemas = listOf(Person(), NewsItem(), Audit())
         EntSchema.resolveEdges(schemas)
 
-        val output = ClientGenerator("com.example.ent", TEST_VIEWER)
-            .generateFileSpecs(schemas.map { schema -> EntityGenerationSpec.from(schema) })
-            .toString()
+        val output = generateClientFileSpecs(schemas).toString()
 
         for (prop in listOf("people", "news", "audit")) {
             assert(output.contains("val $prop:")) { "expected client property '$prop'\n$output" }

@@ -13,31 +13,23 @@ import com.squareup.kotlinpoet.PropertySpec
 import com.squareup.kotlinpoet.TypeSpec
 import com.squareup.kotlinpoet.TypeVariableName
 import com.squareup.kotlinpoet.UNIT
-import com.squareup.kotlinpoet.asClassName
 import entkt.codegen.GeneratedClassNames
 import entkt.codegen.kotlinpoet.MUST_USE_RETURN_VALUES
-import entkt.codegen.kotlinpoet.annotation
 import entkt.codegen.kotlinpoet.classType
 import entkt.codegen.kotlinpoet.codeBlock
 import entkt.codegen.kotlinpoet.constructor
 import entkt.codegen.kotlinpoet.entktInternalFileOptIn
 import entkt.codegen.kotlinpoet.function
-import entkt.codegen.kotlinpoet.interfaceType
 import entkt.codegen.kotlinpoet.kotlinFile
 import entkt.codegen.kotlinpoet.parameter
 import entkt.codegen.kotlinpoet.primaryConstructor
 import entkt.codegen.kotlinpoet.property
 import entkt.codegen.kotlinpoet.statement
-import entkt.codegen.metadata.ENTITY_PRIVACY_CONFIG
 import entkt.codegen.metadata.ENTITY_SCHEMA
-import entkt.codegen.metadata.ENTITY_VALIDATION_CONFIG
 import entkt.codegen.metadata.EntityGenerationSpec
-import entkt.codegen.metadata.entityPrivacyConfigType
-import entkt.codegen.metadata.entityValidationConfigType
 
 /**
- * Emits the top-level `EntClient` that wires every per-schema repo together,
- * plus one same-named file for each generated client-support type.
+ * Generates `EntClient`, the top-level client that wires every per-schema repo together.
  *
  * The client takes a [DatabaseDriver] and an optional configuration lambda:
  *
@@ -62,10 +54,7 @@ internal class ClientGenerator(
 ) {
     companion object {
         private val DRIVER = ClassName("entkt.runtime.driver", "DatabaseDriver")
-        private val ENTKT_DSL = ClassName("entkt.schema", "EntktDsl")
         private val MUTATION_EXECUTOR = ClassName("entkt.runtime.mutation.execution", "MutationExecutor")
-        private val ENTITY_POLICY = ClassName("entkt.runtime.privacy", "EntityPolicy")
-        private val TRANSACTION_REQUIREMENT = ClassName("entkt.runtime.mutation", "TransactionRequirement")
         private val UPDATE_CONSISTENCY = ClassName("entkt.runtime.mutation", "UpdateConsistency")
         private val RELATIONSHIP_LOCKING = ClassName("entkt.runtime.mutation", "RelationshipLocking")
         private val CLIENT_TRANSACTION_BINDING = ClassName("entkt.runtime.result", "ClientTransactionBinding")
@@ -74,7 +63,7 @@ internal class ClientGenerator(
 
     private val classNames = GeneratedClassNames(packageName)
 
-    fun generateFileSpecs(entitySpecs: List<EntityGenerationSpec>): List<FileSpec> {
+    fun generateFileSpec(entitySpecs: List<EntityGenerationSpec>): FileSpec {
         // Sort schemas so that FK dependencies are registered before
         // dependents — e.g. User before Friendship (which references User).
         val sorted = topologicalSort(entitySpecs)
@@ -82,11 +71,13 @@ internal class ClientGenerator(
         val clientClass = classNames.entClient
         val clientScopeClass = classNames.entClientScope
         val transactionClientClass = classNames.entTransactionClient
-        val hookClientScopeFacadeClass = classNames.hookClientScope
         val newHookClientScope = MemberName(packageName, "newEntHookClientScopeForInternalUse")
         val configClass = classNames.entClientConfig
-        val hooksClass = classNames.entClientHooks
         val t = TypeVariableName("T")
+        val configLambda = LambdaTypeName.get(
+            receiver = configClass,
+            returnType = UNIT,
+        )
 
         // Generated EntClient reads / writes the
         // `entityInterceptors` property (marked `@EntktInternal`
@@ -97,30 +88,6 @@ internal class ClientGenerator(
         // `@OptIn(EntktInternal::class)` and own the consequences
         // (untyped scope-key-keyed registration can pair a
         // QueryInterceptor<Viewer, E> with the wrong scope).
-        val hooksType = buildHooksClass(hooksClass, entitySpecs)
-
-        // Generate EntClientPolicies
-        val policiesClass = classNames.entClientPolicies
-        val policiesType = buildPoliciesClass(policiesClass, entitySpecs)
-
-        // Generate EntClientInterceptors (per-entity + global registration DSL)
-        val interceptorsClass = classNames.entClientInterceptors
-        val interceptorsType = buildInterceptorsClass(interceptorsClass, entitySpecs)
-
-        // Generate EntClientConfig
-        val configType = buildConfigClass(
-            configClass,
-            hooksClass,
-            policiesClass,
-            interceptorsClass,
-        )
-
-        // Generate EntClient
-        val configLambda = LambdaTypeName.get(
-            receiver = configClass,
-            returnType = UNIT,
-        )
-
         val typeSpec = classType(classNames.entClient) {
             addAnnotation(MUST_USE_RETURN_VALUES)
             // EntClient satisfies the generated read-runtime contract, so
@@ -228,189 +195,9 @@ internal class ClientGenerator(
             addType(buildCompanionObject(sorted))
         }
 
-        val clientScopeType = buildClientScope(clientScopeClass, sorted)
-        val hookClientScopeType = buildHookClientScopeFacade(
-            clientClass,
-            clientScopeClass,
-            hookClientScopeFacadeClass,
-        )
-        val transactionClientType = buildTransactionClient(
-            clientClass,
-            clientScopeClass,
-            transactionClientClass,
-        )
-
-        return buildList {
-            add(buildClientFile(hooksType))
-            add(buildClientFile(policiesType))
-            add(buildClientFile(interceptorsType))
-            add(buildClientFile(configType))
-            add(buildClientFile(clientScopeType))
-            add(
-                buildClientFile(requireNotNull(hookClientScopeType.name)) {
-                    addFunction(
-                        buildHookClientScopeFactory(
-                            clientClass,
-                            clientScopeClass,
-                            hookClientScopeFacadeClass,
-                        ),
-                    )
-                    addType(hookClientScopeType)
-                },
-            )
-            add(buildClientFile(transactionClientType))
-            add(buildClientFile(typeSpec))
-        }
-    }
-
-    /** Emit one generated top-level client type in its own same-named file. */
-    private fun buildClientFile(type: TypeSpec): FileSpec =
-        buildClientFile(requireNotNull(type.name)) { addType(type) }
-
-    /** Emit a generated client-support file with the internal API opt-in. */
-    private fun buildClientFile(
-        fileName: String,
-        content: FileSpec.Builder.() -> Unit,
-    ): FileSpec = kotlinFile(packageName, fileName) {
-        addAnnotation(entktInternalFileOptIn())
-        content(this)
-    }
-
-    private fun buildHooksClass(
-        hooksClass: ClassName,
-        entitySpecs: List<EntityGenerationSpec>,
-    ): TypeSpec {
-        // Every hooks property is assigned by one of two constructors: the public one
-        // starts empty, and the private one copies another instance for deepCopy().
-        val emptyHooks = CodeBlock.builder()
-        val copiedHooks = CodeBlock.builder()
-        return classType(hooksClass) {
-            addAnnotation(annotation(ENTKT_DSL))
-            for (entitySpec in entitySpecs) {
-                val entityHooks = entityHooksType(classNames, entitySpec.entityName)
-                val propName = entitySpec.clientName
-                property(propName, entityHooks) {
-                    addModifiers(KModifier.INTERNAL)
-                }
-                emptyHooks.addStatement("%L = %T()", propName, ENTITY_HOOKS)
-                copiedHooks.addStatement("%L = source.%L.deepCopy()", propName, propName)
-
-                function(propName) {
-                    parameter(
-                        "block",
-                        LambdaTypeName.get(receiver = entityHooks, returnType = UNIT),
-                    )
-                    statement("%L.apply(block)", propName)
-                }
-            }
-            addFunction(constructor { addCode(emptyHooks.build()) })
-            addFunction(
-                constructor {
-                    addModifiers(KModifier.PRIVATE)
-                    parameter("source", hooksClass)
-                    addCode(copiedHooks.build())
-                },
-            )
-            // Copies every entity's hooks, so later registrations on this instance
-            // do not reach the copy.
-            function("deepCopy", hooksClass) {
-                addAnnotation(ClassName("entkt.query", "EntktInternal"))
-                addModifiers(KModifier.INTERNAL)
-                statement("return %T(this)", hooksClass)
-            }
-        }
-    }
-
-    private fun buildConfigClass(
-        configClass: ClassName,
-        hooksClass: ClassName,
-        policiesClass: ClassName,
-        interceptorsClass: ClassName,
-    ): TypeSpec {
-        val hooksBlockLambda = LambdaTypeName.get(
-            receiver = hooksClass,
-            returnType = UNIT,
-        )
-        val policiesBlockLambda = LambdaTypeName.get(
-            receiver = policiesClass,
-            returnType = UNIT,
-        )
-        val interceptorsBlockLambda = LambdaTypeName.get(
-            receiver = interceptorsClass,
-            returnType = UNIT,
-        )
-        return classType(configClass) {
-            addAnnotation(annotation(ENTKT_DSL))
-            // The three nested configurations are assigned by one of two constructors: the
-            // public one starts empty, and the private one copies another instance for deepCopy().
-            property("hooksConfig", hooksClass) {
-                addModifiers(KModifier.INTERNAL)
-            }
-            property("policiesConfig", policiesClass) {
-                addModifiers(KModifier.INTERNAL)
-            }
-            property("interceptorsConfig", interceptorsClass) {
-                addModifiers(KModifier.INTERNAL)
-            }
-                // Configurable per-client transaction requirement. The config
-                // exposes it as a public DSL property so callers write
-                // `EntClient(driver) { transactionRequirement = TransactionRequirement.RequiredForAllWrites }`.
-            property("transactionRequirement", TRANSACTION_REQUIREMENT) {
-                mutable(true)
-                initializer("%T.Optional", TRANSACTION_REQUIREMENT)
-            }
-                // Configurable client-wide default UpdateConsistency. The
-                // per-save `consistency = ...` argument on `update(...)`
-                // always overrides this default.
-            property("defaultUpdateConsistency", UPDATE_CONSISTENCY) {
-                mutable(true)
-                initializer("%T.ReadCurrent", UPDATE_CONSISTENCY)
-            }
-                // Configurable client-wide default RelationshipLocking.
-                // The per-save `relationshipLocking = ...` argument
-                // on `update(...)` always overrides this default.
-            property("defaultRelationshipLocking", RELATIONSHIP_LOCKING) {
-                mutable(true)
-                initializer("%T.OwnerOnly", RELATIONSHIP_LOCKING)
-            }
-            function("hooks") {
-                parameter("block", hooksBlockLambda)
-                statement("hooksConfig.apply(block)")
-            }
-            function("policies") {
-                parameter("block", policiesBlockLambda)
-                statement("policiesConfig.apply(block)")
-            }
-            function("interceptors") {
-                parameter("block", interceptorsBlockLambda)
-                statement("interceptorsConfig.apply(block)")
-            }
-            addFunction(
-                constructor {
-                    statement("hooksConfig = %T()", hooksClass)
-                    statement("policiesConfig = %T()", policiesClass)
-                    statement("interceptorsConfig = %T()", interceptorsClass)
-                },
-            )
-            addFunction(
-                constructor {
-                    addModifiers(KModifier.PRIVATE)
-                    parameter("source", configClass)
-                    statement("hooksConfig = source.hooksConfig.deepCopy()")
-                    statement("policiesConfig = source.policiesConfig.deepCopy()")
-                    statement("interceptorsConfig = source.interceptorsConfig.deepCopy()")
-                    statement("transactionRequirement = source.transactionRequirement")
-                    statement("defaultUpdateConsistency = source.defaultUpdateConsistency")
-                    statement("defaultRelationshipLocking = source.defaultRelationshipLocking")
-                },
-            )
-            // Copies the nested configurations and the settings, so later changes to this
-            // instance do not reach the copy. A client is constructed from such a copy.
-            function("deepCopy", configClass) {
-                addAnnotation(ClassName("entkt.query", "EntktInternal"))
-                addModifiers(KModifier.INTERNAL)
-                statement("return %T(this)", configClass)
-            }
+        return kotlinFile(packageName, requireNotNull(typeSpec.name)) {
+            addAnnotation(entktInternalFileOptIn())
+            addType(typeSpec)
         }
     }
 
@@ -452,77 +239,6 @@ internal class ClientGenerator(
         }
     }
 
-    /**
-     * Public transaction-scoped client capability. It delegates every
-     * repository operation to the hidden transaction-bound [EntClient]
-     * while deliberately omitting `withTransaction`, so nested client
-     * transactions fail at compile time rather than at execution.
-     */
-    private fun buildTransactionClient(
-        clientClass: ClassName,
-        clientScopeClass: ClassName,
-        transactionClientClass: ClassName,
-    ): TypeSpec {
-        return classType(transactionClientClass) {
-            primaryConstructor {
-                addAnnotation(ClassName("entkt.query", "EntktInternal"))
-                addModifiers(KModifier.INTERNAL)
-                parameter("client", clientClass)
-            }
-            addSuperinterface(clientScopeClass, "client")
-        }
-    }
-
-    /**
-     * Repository capability shared by root and transaction-scoped clients.
-     * It deliberately omits transaction entry and configuration APIs, so
-     * helpers can operate on either client without
-     * regaining capabilities that are invalid from nested contexts.
-     */
-    private fun buildClientScope(
-        clientScopeClass: ClassName,
-        entitySpecs: List<EntityGenerationSpec>,
-    ): TypeSpec {
-        return interfaceType(clientScopeClass) {
-            for (entitySpec in entitySpecs) {
-                property(entitySpec.clientName, classNames.repo(entitySpec.entityName)) {
-                    addModifiers(KModifier.ABSTRACT)
-                }
-            }
-        }
-    }
-
-    /**
-     * Actual object handed to hook states. Although both public clients
-     * implement [clientScopeClass], passing either concrete client would let
-     * application code cast back to it and recover broader capabilities. This
-     * private facade exposes only the common interface while delegating to the
-     * repositories already bound to the correct driver and transaction.
-     */
-    private fun buildHookClientScopeFacade(
-        clientClass: ClassName,
-        clientScopeClass: ClassName,
-        facadeClass: ClassName,
-    ): TypeSpec {
-        return classType(facadeClass) {
-            addModifiers(KModifier.PRIVATE)
-            primaryConstructor { parameter("client", clientClass) }
-            addSuperinterface(clientScopeClass, "client")
-        }
-    }
-
-    /** Keep the concrete hook facade file-private while allowing EntClient to construct it. */
-    private fun buildHookClientScopeFactory(
-        clientClass: ClassName,
-        clientScopeClass: ClassName,
-        facadeClass: ClassName,
-    ): FunSpec = function("newEntHookClientScopeForInternalUse", clientScopeClass) {
-        addAnnotation(ClassName("entkt.query", "EntktInternal"))
-        addModifiers(KModifier.INTERNAL)
-        parameter("client", clientClass)
-        statement("return %T(client)", facadeClass)
-    }
-
     private fun buildCompanionObject(entitySpecs: List<EntityGenerationSpec>): TypeSpec {
         val listType = ClassName("kotlin.collections", "List")
             .parameterizedBy(ENTITY_SCHEMA)
@@ -536,162 +252,6 @@ internal class ClientGenerator(
         }
         return entkt.codegen.kotlinpoet.companionObject {
             property("SCHEMAS", listType) { initializer(value) }
-        }
-    }
-
-    /**
-     * `EntClientInterceptors` is the receiver of the
-     * `interceptors { ... }` config block. Holds an
-     * [EntInterceptorsConfig] internally and exposes one DSL
-     * method per entity (e.g. `posts(name = ..., interceptor)`)
-     * plus `global(name, interceptor)`.
-     *
-     * Generated DSL surface:
-     *
-     *     EntClient(driver) {
-     *         interceptors {
-     *             posts(TenantReadInterceptor(...), name = "tenant-scope")
-     *             global(EnforceMaxLimit(...), name = "global-max-limit")
-     *         }
-     *     }
-     *
-     * Name validation (mandatory, framework: prefix reserved,
-     * unique within scope) lives in EntInterceptorsConfig at the
-     * runtime layer; the generated DSL methods just forward.
-     */
-    private fun buildInterceptorsClass(
-        interceptorsClass: ClassName,
-        entitySpecs: List<EntityGenerationSpec>,
-    ): TypeSpec {
-        val interceptorsConfigType = ENT_INTERCEPTORS_CONFIG.parameterizedBy(viewer)
-        val QUERY_INTERCEPTOR = ClassName("entkt.runtime.query", "QueryInterceptor")
-        val GLOBAL_QUERY_INTERCEPTOR =
-            ClassName("entkt.runtime.query", "GlobalQueryInterceptor").parameterizedBy(viewer)
-
-        return classType(interceptorsClass) {
-            addAnnotation(annotation(ENTKT_DSL))
-            // `config` is the raw `EntInterceptorsConfig` that holds
-            // the per-entity and global interceptor lists. Marked
-            // `@EntktInternal internal` so application code in the
-            // `interceptors { ... }` block can't reach it as
-            // `config.addEntity("posts", ..., QueryInterceptor<Viewer, User> { ... })`
-            // and bypass the typed DSL — `addEntity` itself is also
-            // `@EntktInternal` (defense in depth). The typed helper
-            // methods below (`posts(...)`, `users(...)`, `global(...)`)
-            // live in a generated client-support file which carries
-            // `@file:OptIn(EntktInternal::class)`, so the call sites
-            // here compile cleanly.
-            //
-            // It is assigned by one of two constructors: the public one starts
-            // empty, and the private one copies another instance for deepCopy().
-            property("config", interceptorsConfigType) {
-                addAnnotation(ClassName("entkt.query", "EntktInternal"))
-                addModifiers(KModifier.INTERNAL)
-            }
-            addFunction(constructor { statement("config = %T()", interceptorsConfigType) })
-            addFunction(
-                constructor {
-                    addModifiers(KModifier.PRIVATE)
-                    parameter("source", interceptorsClass)
-                    statement("config = source.config.deepCopy()")
-                },
-            )
-
-        // Per-entity DSL methods: `posts(interceptor, name = "...")`.
-        for (entitySpec in entitySpecs) {
-            val entityClass = classNames.entity(entitySpec.entityName)
-            val propName = entitySpec.clientName
-            val interceptorType = QUERY_INTERCEPTOR.parameterizedBy(viewer, entityClass)
-            function(propName) {
-                parameter("interceptor", interceptorType)
-                parameter("name", String::class.asClassName())
-                statement(
-                        "config.addEntity(%S, name, interceptor)",
-                        propName,
-                    )
-            }
-        }
-
-        // Global: `global(interceptor, name = "...")`.
-            function("global") {
-                parameter("interceptor", GLOBAL_QUERY_INTERCEPTOR)
-                parameter("name", String::class.asClassName())
-                statement("config.addGlobal(name, interceptor)")
-            }
-            // Copies the registrations, so later registrations on this instance
-            // do not reach the copy.
-            function("deepCopy", interceptorsClass) {
-                addAnnotation(ClassName("entkt.query", "EntktInternal"))
-                addModifiers(KModifier.INTERNAL)
-                statement("return %T(this)", interceptorsClass)
-            }
-        }
-    }
-
-    private fun buildPoliciesClass(
-        policiesClass: ClassName,
-        entitySpecs: List<EntityGenerationSpec>,
-    ): TypeSpec {
-        // Every config property is assigned by one of two constructors: the public one
-        // starts empty, and the private one copies another instance for deepCopy().
-        val emptyConfigs = CodeBlock.builder()
-        val copiedConfigs = CodeBlock.builder()
-        return classType(policiesClass) {
-            addAnnotation(annotation(ENTKT_DSL))
-            for (entitySpec in entitySpecs) {
-                val entityClass = classNames.entity(entitySpec.entityName)
-                val policyScopeClass = classNames.policyScope(entitySpec.entityName)
-                val privacyConfigType = entityPrivacyConfigType(classNames, entitySpec.entityName, viewer)
-                val validationConfigType = entityValidationConfigType(classNames, entitySpec.entityName)
-                val propName = entitySpec.clientName
-                val policyType = ENTITY_POLICY.parameterizedBy(entityClass, policyScopeClass)
-
-                property("${propName}PrivacyConfig", privacyConfigType) {
-                    addModifiers(KModifier.INTERNAL)
-                }
-                emptyConfigs.addStatement("%LPrivacyConfig = %T()", propName, ENTITY_PRIVACY_CONFIG)
-                copiedConfigs.addStatement(
-                    "%LPrivacyConfig = source.%LPrivacyConfig.deepCopy()",
-                    propName,
-                    propName,
-                )
-
-                property("${propName}ValidationConfig", validationConfigType) {
-                    addModifiers(KModifier.INTERNAL)
-                }
-                emptyConfigs.addStatement("%LValidationConfig = %T()", propName, ENTITY_VALIDATION_CONFIG)
-                copiedConfigs.addStatement(
-                    "%LValidationConfig = source.%LValidationConfig.deepCopy()",
-                    propName,
-                    propName,
-                )
-
-                // DSL method: users(policy)
-                function(propName) {
-                    parameter("policy", policyType)
-                    statement(
-                        "policy.configure(%T(%LPrivacyConfig, %LValidationConfig))",
-                        policyScopeClass,
-                        propName,
-                        propName,
-                    )
-                }
-            }
-            addFunction(constructor { addCode(emptyConfigs.build()) })
-            addFunction(
-                constructor {
-                    addModifiers(KModifier.PRIVATE)
-                    parameter("source", policiesClass)
-                    addCode(copiedConfigs.build())
-                },
-            )
-            // Copies every entity's privacy and validation configuration, so later
-            // registrations on this instance do not reach the copy.
-            function("deepCopy", policiesClass) {
-                addAnnotation(ClassName("entkt.query", "EntktInternal"))
-                addModifiers(KModifier.INTERNAL)
-                statement("return %T(this)", policiesClass)
-            }
         }
     }
 

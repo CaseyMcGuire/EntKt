@@ -5,6 +5,13 @@ import com.squareup.kotlinpoet.FileSpec
 import com.squareup.kotlinpoet.TypeAliasSpec
 import com.squareup.kotlinpoet.TypeSpec
 import entkt.codegen.client.ClientGenerator
+import entkt.codegen.client.EntClientConfigGenerator
+import entkt.codegen.client.EntClientHooksGenerator
+import entkt.codegen.client.EntClientInterceptorsGenerator
+import entkt.codegen.client.EntClientPoliciesGenerator
+import entkt.codegen.client.EntClientScopeGenerator
+import entkt.codegen.client.EntTransactionClientGenerator
+import entkt.codegen.client.HookClientScopeGenerator
 import entkt.codegen.client.ReadClientGenerator
 import entkt.codegen.client.ReadRuntimeGenerator
 import entkt.codegen.client.RepoGenerator
@@ -87,6 +94,13 @@ class EntGenerator(
     private val deleteRuleInputGenerator = DeleteRuleInputGenerator(packageName)
     private val readRuntimeGenerator = ReadRuntimeGenerator(packageName, viewer)
     private val readClientGenerator = ReadClientGenerator(packageName, viewer)
+    private val entClientHooksGenerator = EntClientHooksGenerator(packageName)
+    private val entClientPoliciesGenerator = EntClientPoliciesGenerator(packageName, viewer)
+    private val entClientInterceptorsGenerator = EntClientInterceptorsGenerator(packageName, viewer)
+    private val entClientConfigGenerator = EntClientConfigGenerator(packageName)
+    private val entClientScopeGenerator = EntClientScopeGenerator(packageName)
+    private val hookClientScopeGenerator = HookClientScopeGenerator(packageName)
+    private val entTransactionClientGenerator = EntTransactionClientGenerator(packageName)
     private val clientGenerator = ClientGenerator(packageName, viewer)
 
     fun generateFileSpecs(schemas: List<EntSchema>): List<FileSpec> {
@@ -130,11 +144,18 @@ class EntGenerator(
     }
 
     private fun generateClientFileSpecs(entitySpecs: List<EntityGenerationSpec>): List<FileSpec> {
-        val readFileSpecs = listOf(
+        return listOf(
             readRuntimeGenerator.generateFileSpec(entitySpecs),
             readClientGenerator.generateFileSpec(entitySpecs),
+            entClientHooksGenerator.generateFileSpec(entitySpecs),
+            entClientPoliciesGenerator.generateFileSpec(entitySpecs),
+            entClientInterceptorsGenerator.generateFileSpec(entitySpecs),
+            entClientConfigGenerator.generateFileSpec(),
+            entClientScopeGenerator.generateFileSpec(entitySpecs),
+            hookClientScopeGenerator.generateFileSpec(),
+            entTransactionClientGenerator.generateFileSpec(),
+            clientGenerator.generateFileSpec(entitySpecs),
         )
-        return readFileSpecs + clientGenerator.generateFileSpecs(entitySpecs)
     }
 
     private fun generateExplorerFileSpecs(entitySpecs: List<EntityGenerationSpec>): List<FileSpec> {
