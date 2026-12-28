@@ -23,6 +23,7 @@ import entkt.codegen.mutation.UpdateCallbacksGenerator
 import entkt.codegen.mutation.UpdateDraftGenerator
 import entkt.codegen.mutation.UpdateRuleInputGenerator
 import entkt.codegen.mutation.ValidationGenerator
+import entkt.codegen.query.EdgeDescriptorGenerator
 import entkt.codegen.query.EntityDescriptorGenerator
 import entkt.codegen.query.IndexHelperGenerator
 import entkt.codegen.query.QueryGenerator
@@ -71,6 +72,7 @@ class EntGenerator(
     private val updateDraftGenerator = UpdateDraftGenerator(packageName)
     private val updateCallbacksGenerator = UpdateCallbacksGenerator(packageName, viewer)
     private val entityDescriptorGenerator = EntityDescriptorGenerator(packageName)
+    private val edgeDescriptorGenerator = EdgeDescriptorGenerator(packageName)
     private val queryGenerator = QueryGenerator(packageName, viewer)
     private val readQueryGenerator = QueryGenerator(packageName, viewer, QuerySurface.ReadOnly)
     private val queryScopeGenerator = QueryScopeGenerator(packageName)
@@ -109,7 +111,8 @@ class EntGenerator(
             add(deleteCallbacksGenerator.generateFileSpec(entitySpec))
             add(updateDraftGenerator.generateFileSpec(entitySpec))
             add(updateCallbacksGenerator.generateFileSpec(entitySpec))
-            addAll(entityDescriptorGenerator.generateFileSpecs(entitySpec))
+            add(entityDescriptorGenerator.generateFileSpec(entitySpec))
+            addAll(edgeDescriptorGenerator.generateFileSpecs(entitySpec))
             add(queryGenerator.generateFileSpec(entitySpec))
             add(readQueryGenerator.generateFileSpec(entitySpec))
             add(queryScopeGenerator.generateFileSpec(entitySpec))

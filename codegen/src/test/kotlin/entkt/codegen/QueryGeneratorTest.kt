@@ -4,7 +4,6 @@ import entkt.codegen.fixtures.Car
 import entkt.codegen.fixtures.Ticket
 import entkt.codegen.fixtures.User
 import entkt.codegen.metadata.EntityGenerationSpec
-import entkt.codegen.query.EntityDescriptorGenerator
 import entkt.codegen.query.QueryGenerator
 import entkt.codegen.query.QueryScopeGenerator
 import entkt.schema.EntSchema
@@ -14,7 +13,6 @@ class QueryGeneratorTest {
 
     private val generator = QueryGenerator("com.example.ent", TEST_VIEWER)
     private val scopeGenerator = QueryScopeGenerator("com.example.ent")
-    private val descriptorGenerator = EntityDescriptorGenerator("com.example.ent")
 
     @Test
     fun `does not generate storage aggregate terminals`() {
@@ -161,7 +159,7 @@ class QueryGeneratorTest {
         val car = Car()
         val user = User()
         EntSchema.resolveEdges(listOf(car, user))
-        val output = descriptorGenerator.generateFileSpecs(EntityGenerationSpec.from(user)).joinToString("\n")
+        val output = generateDescriptorFileSpecs(EntityGenerationSpec.from(user)).joinToString("\n")
             .replace("\\s+".toRegex(), " ")
 
         assert(output.contains("internal object UserDescriptor : EntityDescriptor<User, UUID>")) {
@@ -233,7 +231,7 @@ class QueryGeneratorTest {
         val pet = Pet()
         val owner = Owner()
         EntSchema.resolveEdges(listOf(team, member, pet, owner))
-        val output = descriptorGenerator.generateFileSpecs(EntityGenerationSpec.from(team)).joinToString("\n")
+        val output = generateDescriptorFileSpecs(EntityGenerationSpec.from(team)).joinToString("\n")
             .replace("\\s+".toRegex(), " ")
 
         assert(

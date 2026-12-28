@@ -2,7 +2,6 @@ package entkt.codegen
 
 import entkt.codegen.entity.EntityGenerator
 import entkt.codegen.metadata.EntityGenerationSpec
-import entkt.codegen.query.EntityDescriptorGenerator
 import entkt.codegen.query.QueryGenerator
 import entkt.schema.EntId
 import entkt.schema.EntSchema
@@ -51,8 +50,7 @@ class DeclarationNamePathsTest {
                 QueryGenerator("com.example.ent", TEST_VIEWER)
                     .generateFileSpec(EntityGenerationSpec.from(dir)),
             )
-            EntityDescriptorGenerator("com.example.ent")
-                .generateFileSpecs(EntityGenerationSpec.from(dir))
+            generateDescriptorFileSpecs(EntityGenerationSpec.from(dir))
                 .forEach(::append)
         }
     }

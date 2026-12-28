@@ -13,6 +13,8 @@ import entkt.codegen.mutation.BeforeSaveStateGenerator
 import entkt.codegen.mutation.BeforeUpdateStateGenerator
 import entkt.codegen.mutation.UpdateCallbacksGenerator
 import entkt.codegen.mutation.UpdateDraftGenerator
+import entkt.codegen.query.EdgeDescriptorGenerator
+import entkt.codegen.query.EntityDescriptorGenerator
 import entkt.schema.EntSchema
 import java.io.OutputStream
 
@@ -37,6 +39,11 @@ internal fun generateHookStateFileSpecs(entitySpec: EntityGenerationSpec): List<
     BeforeCreateStateGenerator("com.example.ent", TEST_VIEWER).generateFileSpec(entitySpec),
     BeforeUpdateStateGenerator("com.example.ent", TEST_VIEWER).generateFileSpec(entitySpec),
 )
+
+/** A schema's generated entity descriptor file, followed by one file for each of its edge descriptors. */
+internal fun generateDescriptorFileSpecs(entitySpec: EntityGenerationSpec): List<FileSpec> =
+    listOf(EntityDescriptorGenerator("com.example.ent").generateFileSpec(entitySpec)) +
+        EdgeDescriptorGenerator("com.example.ent").generateFileSpecs(entitySpec)
 
 /** The application's declaration of [TEST_VIEWER_TYPE]. Generated sources do not compile without it. */
 internal val testViewerSource: SourceFile = SourceFile.kotlin(
