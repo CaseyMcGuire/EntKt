@@ -14,7 +14,6 @@ import entkt.codegen.columnName
 import entkt.codegen.kotlinpoet.ENTKT_INTERNAL
 import entkt.codegen.kotlinpoet.classType
 import entkt.codegen.kotlinpoet.codeBlock
-import entkt.codegen.kotlinpoet.entktInternalFileOptIn
 import entkt.codegen.kotlinpoet.function
 import entkt.codegen.kotlinpoet.kotlinFile
 import entkt.codegen.kotlinpoet.parameter
@@ -170,7 +169,6 @@ internal class CreateCallbacksGenerator(
       addFunction(buildCreateFieldViolationsFunction(entitySpec))
     }
     return kotlinFile(packageName, className) {
-      addAnnotation(entktInternalFileOptIn())
       addType(typeSpec)
     }
   }

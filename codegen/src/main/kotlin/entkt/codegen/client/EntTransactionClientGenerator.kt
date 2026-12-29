@@ -6,7 +6,6 @@ import com.squareup.kotlinpoet.KModifier
 import com.squareup.kotlinpoet.TypeSpec
 import entkt.codegen.GeneratedClassNames
 import entkt.codegen.kotlinpoet.classType
-import entkt.codegen.kotlinpoet.entktInternalFileOptIn
 import entkt.codegen.kotlinpoet.kotlinFile
 import entkt.codegen.kotlinpoet.parameter
 import entkt.codegen.kotlinpoet.primaryConstructor
@@ -25,7 +24,6 @@ internal class EntTransactionClientGenerator(
     )
 
     return kotlinFile(packageName, requireNotNull(transactionClientType.name)) {
-      addAnnotation(entktInternalFileOptIn())
       addType(transactionClientType)
     }
   }

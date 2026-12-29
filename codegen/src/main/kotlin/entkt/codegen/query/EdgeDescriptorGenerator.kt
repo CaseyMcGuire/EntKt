@@ -10,7 +10,6 @@ import com.squareup.kotlinpoet.TypeSpec
 import com.squareup.kotlinpoet.asClassName
 import entkt.codegen.GeneratedClassNames
 import entkt.codegen.kotlinpoet.ENTKT_INTERNAL
-import entkt.codegen.kotlinpoet.entktInternalFileOptIn
 import entkt.codegen.kotlinpoet.function
 import entkt.codegen.kotlinpoet.kotlinFile
 import entkt.codegen.kotlinpoet.objectType
@@ -42,7 +41,6 @@ internal class EdgeDescriptorGenerator(
   fun generateFileSpecs(entitySpec: EntityGenerationSpec): List<FileSpec> =
     buildEdgeDescriptors(entitySpec).map { edgeDescriptor ->
       kotlinFile(packageName, checkNotNull(edgeDescriptor.name)) {
-        addAnnotation(entktInternalFileOptIn())
         addType(edgeDescriptor)
       }
     }
