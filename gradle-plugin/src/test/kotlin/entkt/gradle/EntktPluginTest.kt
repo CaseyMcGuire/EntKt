@@ -220,7 +220,7 @@ class EntktPluginTest {
         "Repo should supply its schema-specific query",
       )
       assertTrue(
-        repoFlat.contains("fun query(block: PetQueryScope.() -> Unit = {}): PetQuery"),
+        repoFlat.contains("override fun query(block: PetQueryScope.() -> Unit): PetQuery"),
         "Repo should expose its schema-specific query configuration scope",
       )
       assertTrue(

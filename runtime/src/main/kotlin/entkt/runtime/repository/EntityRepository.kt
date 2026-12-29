@@ -68,7 +68,7 @@ abstract class EntityRepository<
   protected val deleteManyOperation: MutationOperation<RuleClient, DeleteManyMutationInput<Viewer, Entity>, Int>,
   private val defaultUpdateConsistency: UpdateConsistency = UpdateConsistency.ReadCurrent,
   private val defaultRelationshipLocking: RelationshipLocking = RelationshipLocking.OwnerOnly,
-) {
+) : EntityReadRepository<Viewer, Entity, ID, Query> {
   init {
     driver.checkRequiredOneConstraintsSupported(entity.schema)
     driver.register(entity.schema)
@@ -82,14 +82,7 @@ abstract class EntityRepository<
 
   protected abstract val self: Self
 
-  /**
-   * Resolve only when an entry point is called, after client/repository construction is complete.
-   *
-   * The read-only client currently delegates LOAD privacy to the client's repositories, so
-   * constructor injection would resolve it before those repositories are initialized. Generated
-   * subclasses use a getter to defer access until the repository graph and transaction scope
-   * are ready.
-   */
+  /** The client that this repository's privacy and validation rules read through. */
   protected abstract val ruleClient: RuleClient
 
   protected abstract fun newQuery(): Query
@@ -105,9 +98,9 @@ abstract class EntityRepository<
     block: TransactionScope.(Self) -> Result,
   ): TransactionResult<Result>
 
-  fun query(): Query = newQuery()
+  final override fun query(): Query = newQuery()
 
-  fun findById(viewerContext: ViewerContext<Viewer>, id: ID): ReadResult<Entity?> {
+  final override fun findById(viewerContext: ViewerContext<Viewer>, id: ID): ReadResult<Entity?> {
     return newQuery().readOne(
       viewerContext = viewerContext,
       operation = ReadOperation.BY_ID,

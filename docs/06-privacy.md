@@ -642,8 +642,9 @@ returns `MutationResult.Failed(EntMutationPrivacyDeniedException)` with
 
 Every privacy rule receives one shared `PrivacyRuleContext` parameter.
 Item-aware and batch rules also receive their item or item batch; context-only
-rules receive just the context. Its `client` is an
-`ReadOnlyEntClient`: a stable read-only client shared with validation rules.
+rules receive just the context. Its `client` is typed
+`ReadOnlyEntClient`: the read-only interface of the client the operation runs
+on, which validation rules get too.
 Rules normally pass the
 **caller's** `context.viewerContext` when querying the graph to decide (ownership
 walks, parent-visibility checks). Every row those reads **materialize** then
@@ -654,14 +655,18 @@ retain the outer operation's viewer explicitly pass `context.viewerContext`,
 preserving that exact instance. Privacy rules are trusted authorization code
 and may deliberately supply another context, including an explicit
 `ViewerContext.privacyBypass_DANGEROUS(reason)`. Writes, transactions, and
-configuration do not exist on the client type, so a rule that tries to write
-through `context.client` does not compile:
+configuration are not on the `ReadOnlyEntClient` type, so a rule that tries to
+write through `context.client` does not compile:
 
 ```kotlin
 val author = context.client.users
     .findById(context.viewerContext, item.authorId)
     .getOrThrow()
 ```
+
+The type keeps a rule from writing by accident; it is not a sandbox. The object
+is the operation's own client, so a deliberate cast to `EntClient` reaches
+everything that client has.
 
 Rule repositories return the same `{Entity}Query` and `{Entity}Indexes` as the
 full client's. A rule query can lock rows with `forUpdate()`, which needs a
@@ -679,7 +684,9 @@ never the row. Validation rules receive the same client and normally pass their 
 materialize every row. The client type deliberately carries no privacy
 posture: the `ViewerContext` supplied to each terminal determines that read's
 behavior. Helpers accept `ReadOnlyEntClient` and should also take or document
-the context they expect.
+the context they expect. Every client is a `ReadOnlyEntClient`, so application
+code can call the same helper with its root client, with `tx` inside a
+transaction, or with a hook state's `client`.
 
 Generated clients do not expose privacy-skipping count, existence, or aggregate
 terminals. Privacy rules that deliberately need storage-wide facts may supply
@@ -1159,4 +1166,4 @@ For each schema with a policy, entkt provides:
 | `{Entity}DeleteRuleInput` | Shared per-entity input for DELETE privacy and validation rules |
 | `{Entity}PrivacyScope` | DSL scope inside `privacy { }` |
 | `{Entity}PolicyScope` | Outer scope for `EntityPolicy.configure` (exposes `privacy {}` and `validation {}`) |
-| `ReadOnlyEntClient` | Stable read-only client shared by privacy and validation rule contexts; each terminal requires an explicit `ViewerContext` (schema-set-level) |
+| `ReadOnlyEntClient` | Read-only interface of every client, and the type of the client in privacy and validation rule contexts; each terminal requires an explicit `ViewerContext` (schema-set-level) |

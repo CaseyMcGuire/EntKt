@@ -84,11 +84,11 @@ class EntGeneratorTest {
     // query, query scope, repo, read surface, read repo, write candidate, update patch, pending edge ops,
     // edge changes view, privacy scope, policy scope, validation scope,
     // and same-named compound rule-input files for UPDATE and DELETE.
-    // The schema-set-level files are EntReadRuntime, ReadOnlyEntClient, ReadOnlyEntClientImpl, and the
+    // The schema-set-level files are EntReadRuntime, ReadOnlyEntClient, and the
     // public client DSL/facades.
     // User additionally gets an index-helper file; Car has no eligible
     // indexes and therefore has no corresponding file.
-    assertEquals(23 * schemas.size + 10 + 1 + 4, files.size)
+    assertEquals(23 * schemas.size + 9 + 1 + 4, files.size)
     val names = files.map { it.name }.toSet()
     assertEquals(
       setOf(
@@ -109,7 +109,6 @@ class EntGeneratorTest {
         "UserIndexes",
         "EntReadRuntime",
         "ReadOnlyEntClient",
-        "ReadOnlyEntClientImpl",
         "EntClientHooks",
         "EntClientPolicies",
         "EntClientInterceptors",

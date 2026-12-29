@@ -11,7 +11,7 @@ internal object NoClientMemberAsClientNameRule : SchemaValidationRule.PerSchema 
     "defaultRelationshipLocking", "defaultUpdateConsistency",
     "delegate", "driver", "entityInterceptors", "global",
     "hooks", "hooksConfig", "interceptors", "interceptorsConfig", "mutationExecutor", "mutations", "policies",
-    "policiesConfig", "readOnlyClient", "transactionBinding", "transactionRequirement",
+    "policiesConfig", "transactionBinding", "transactionRequirement",
     "withTransaction",
   )
 

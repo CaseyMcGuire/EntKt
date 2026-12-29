@@ -10,7 +10,6 @@ import entkt.codegen.client.EntClientPoliciesGenerator
 import entkt.codegen.client.EntClientScopeGenerator
 import entkt.codegen.client.EntTransactionClientGenerator
 import entkt.codegen.client.ReadClientGenerator
-import entkt.codegen.client.ReadClientImplGenerator
 import entkt.codegen.client.ReadRepoGenerator
 import entkt.codegen.client.ReadRuntimeGenerator
 import entkt.codegen.client.ReadSurfaceGenerator
@@ -103,7 +102,6 @@ class EntGenerator(
   private val deleteRuleInputGenerator = DeleteRuleInputGenerator(packageName)
   private val readRuntimeGenerator = ReadRuntimeGenerator(packageName, viewer)
   private val readClientGenerator = ReadClientGenerator(packageName)
-  private val readClientImplGenerator = ReadClientImplGenerator(packageName, viewer)
   private val entClientHooksGenerator = EntClientHooksGenerator(packageName)
   private val entClientPoliciesGenerator = EntClientPoliciesGenerator(packageName, viewer)
   private val entClientInterceptorsGenerator = EntClientInterceptorsGenerator(packageName, viewer)
@@ -157,14 +155,13 @@ class EntGenerator(
   }
 
   private fun generateClientFileSpecs(entitySpecs: List<EntityGenerationSpec>): List<FileSpec> {
-    // EntClient hands its repositories to ReadOnlyEntClientImpl by position, so the five files that list
-    // the entities in dependency order are all given this one list.
+    // EntClient declares its repositories in dependency order, and the interfaces it implements list
+    // them in the same order.
     val entitySpecsInDependencyOrder = EntityGenerationSpec.sortByDependencies(entitySpecs)
 
     return listOf(
       readRuntimeGenerator.generateFileSpec(entitySpecsInDependencyOrder),
       readClientGenerator.generateFileSpec(entitySpecsInDependencyOrder),
-      readClientImplGenerator.generateFileSpec(entitySpecsInDependencyOrder),
       entClientHooksGenerator.generateFileSpec(entitySpecs),
       entClientPoliciesGenerator.generateFileSpec(entitySpecs),
       entClientInterceptorsGenerator.generateFileSpec(entitySpecs),

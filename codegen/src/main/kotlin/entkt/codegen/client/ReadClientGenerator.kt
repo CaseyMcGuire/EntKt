@@ -12,7 +12,8 @@ import entkt.codegen.kotlinpoet.property
 import entkt.codegen.metadata.EntityGenerationSpec
 
 /**
- * Generates `ReadOnlyEntClient`, the read-only client that privacy and validation rules receive.
+ * Generates `ReadOnlyEntClient`, the read-only interface that every client implements and that privacy
+ * and validation rules receive their operation's client as.
  *
  * Privacy and validation rules receive the same stable, contextless client.
  * Every nested terminal takes a `ViewerContext` explicitly: privacy rules
@@ -21,7 +22,7 @@ import entkt.codegen.metadata.EntityGenerationSpec
  * that convention because callers may explicitly choose another context.
  *
  * The interface does not extend `EntReadRuntime`; that framework-internal
- * contract stays on the implementation.
+ * contract stays on `EntClient`.
  */
 internal class ReadClientGenerator(
   private val packageName: String,

@@ -172,12 +172,12 @@ class ClientGeneratorTest {
   }
 
   @Test
-  fun `EntClient exposes one stable read-only rule client for entity-local evaluators`() {
+  fun `EntClient is itself the read-only client that rules are given`() {
     val output = generateClientFileSpecs(buildSchemas()).toString().replace("\\s+".toRegex(), " ")
 
-    assert(output.contains(": EntReadRuntime, EntClientScope"))
-    assert(output.contains("internal val readOnlyClient: ReadOnlyEntClient by lazy"))
-    assert(output.contains("ReadOnlyEntClientImpl("))
+    assert(output.contains(": EntReadRuntime, EntClientScope {")) { output }
+    assert(output.contains("public interface EntClientScope : ReadOnlyEntClient {")) { output }
+    assert(!output.contains("readOnlyClient") && !output.contains("ReadOnlyEntClientImpl")) { output }
     assert(!output.contains("CreateMutationOperation"))
     assert(!output.contains("DeleteMutationOperation"))
     assert(!output.contains("UpdateMutationOperation"))
@@ -417,12 +417,10 @@ class ClientGeneratorTest {
   }
 
   @Test
-  fun `EntClient has one stable contextless read-only client`() {
+  fun `EntClient has no read-client adapters`() {
     val schemas = buildSchemas()
     val output = generateClientFileSpecs(schemas).toString()
 
-    assert(output.contains("internal val readOnlyClient: ReadOnlyEntClient by lazy"))
-    assert(output.contains("lazy { ReadOnlyEntClientImpl("))
     assert(!output.contains("EntPrivacyReadClient"))
     assert(!output.contains("EntValidationReadClient"))
     assert(!output.contains("asValidationReadClientForInternalUse"))

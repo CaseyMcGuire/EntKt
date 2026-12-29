@@ -199,7 +199,7 @@ class IndexHelperGeneratorTest {
   fun `repo without eligible indexes has no indexes namespace and no file`() {
     val s = IdxNoIndex(); EntSchema.resolveEdges(listOf(s))
     val repoOut = repo.generateFileSpec(EntityGenerationSpec.from(s)).toString()
-    assertTrue("public val indexes:" !in repoOut, repoOut)
+    assertTrue("val indexes:" !in repoOut, repoOut)
     assertNull(gen.generateFileSpec(EntityGenerationSpec.from(s)), "no eligible index → no Indexes file")
   }
 

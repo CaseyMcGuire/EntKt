@@ -379,7 +379,7 @@ writes, not reads.
 Every validator receives a shared `ValidationRuleContext` containing the
 read-only `ReadOnlyEntClient`. Generated mutation rule inputs are shared with
 privacy and contain only values that
-differ per candidate. The write surface does not exist on the shared client,
+differ per candidate. The write surface is not on that type,
 so a validator that tries to create, update, or delete does not compile. One
 phase constructs one rule context and passes that exact instance to every
 validator. Inputs share their values without per-rule defensive copies and
@@ -583,7 +583,9 @@ operation runs in a transaction.
 mutate fails to compile. Validators answer "is this state valid?", not
 "make it valid" — mutating inside a validator would bypass the calling
 operation's hooks, privacy, and validation ordering, which is why the
-API makes it impossible rather than merely documented.
+type leaves the write methods out rather than merely documenting the rule.
+The type guards against accidents, not intent: the object is the operation's
+own client, and a cast to `EntClient` gets the write methods back.
 
 **Validators do not replace database constraints.** Validation runs
 before the database write with no lock held, so queries like "is this
@@ -694,8 +696,8 @@ For each schema, entkt provides:
 | `{Entity}UpdateRuleInput` | Shared per-entity input for update privacy and validation rules |
 | `{Entity}DeleteRuleInput` | Shared per-entity input for delete privacy and validation rules |
 | `{Entity}ValidationScope` | DSL scope inside `validation { }` |
-| `{Entity}ReadRepo` | Read-only repo exposed to validators (`findById`, `query { }`, index helpers) |
-| `ReadOnlyEntClient` | Stable read-only client shared by validation and privacy rule contexts; each terminal requires an explicit `ViewerContext` (schema-set-level) |
+| `{Entity}ReadRepo` | Read-only interface of `{Entity}Repo`, the repo type validators see (`findById`, `query { }`, index helpers) |
+| `ReadOnlyEntClient` | Read-only interface of every client, and the type of the client in validation and privacy rule contexts; each terminal requires an explicit `ViewerContext` (schema-set-level) |
 
 The `{Entity}PolicyScope` gains a `validation { }` method alongside
 the existing `privacy { }` method. The `{Entity}WriteCandidate` is

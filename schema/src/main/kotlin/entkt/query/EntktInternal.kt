@@ -45,10 +45,6 @@ package entkt.query
  *   `${Entity}ReadSurface`): the seam between generated queries and
  *   their host clients — implementing or invoking it directly is
  *   framework wiring, not application API.
- * - **Read-client construction** (`ReadOnlyEntClientImpl` / `${Entity}ReadRepo`
- *   constructors): mints the stable contextless readers owned by a generated
- *   client; generated client initialization is the supported construction
- *   path.
  * - **Interfaces that generated code implements** (the `EntEntity` id
  *   interfaces, `WriteCandidate`, the mutation drafts, the hook state
  *   markers, `UpdateRuleInput`, `UpdatePendingEdges`, `EntRuleClient`): the

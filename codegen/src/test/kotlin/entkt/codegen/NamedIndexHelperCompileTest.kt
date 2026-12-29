@@ -129,7 +129,8 @@ class NamedIndexHelperCompileTest {
               }
               val named = client.testCases.indexes.byProblemAndPosition(problemId = 7L, position = 3)
               val chained = client.testCases.indexes.problemId(7L).position(3)
-              val read = client.readOnlyClient.testCases.indexes.byProblemAndPosition(7L, 3)
+              val rules: ReadOnlyEntClient = client
+              val read = rules.testCases.indexes.byProblemAndPosition(7L, 3)
               val expected = listOf(TestCase.problemId.eq(7L), TestCase.position.eq(3))
               val viewer = ViewerContext.AsViewer(AppViewer(userId = java.util.UUID(0L, 1L)))
           }

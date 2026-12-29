@@ -27,8 +27,8 @@ import entkt.codegen.metadata.viewerContextType
  * host — the read-execution guard, the `@EntktInternal` interceptor
  * registry, and one accessor per entity typed to that entity's read surface
  * (`evaluateLoadPrivacy(...)`, the only repo member query terminals call).
- * Both `EntClient` and `ReadOnlyEntClientImpl` implement it, so generated query and
- * index-stage constructors can accept the contract instead of the full client.
+ * `EntClient` implements it, and generated query and index-stage constructors take
+ * the contract instead of the full client.
  *
  * It and the read surfaces it names are `public` + `@EntktInternal`, not Kotlin-`internal`:
  * the public query constructors cannot expose an internal parameter

@@ -73,9 +73,7 @@ internal class IndexHelperGenerator(
     val entityClass = classNames.entity(entityName)
     val queryClass = classNames.query(entityName)
     val indexesClass = classNames.indexes(entityName)
-    // Index stages carry the read-runtime contract, not the full EntClient —
-    // otherwise the validation read repos could not expose `indexes` without
-    // smuggling a full client into validator-reachable objects.
+    // Index stages take the read-runtime contract as their host, as the queries they build do.
     val clientClass = classNames.entReadRuntime
     val emitter = Emitter(entityClass, queryClass, indexesClass, clientClass)
 

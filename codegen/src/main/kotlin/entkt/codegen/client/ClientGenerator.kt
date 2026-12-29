@@ -177,7 +177,6 @@ internal class ClientGenerator(
         initializer("configuration.interceptorsConfig.config")
       }
       addProperties(entitySpecsInDependencyOrder.map { buildRepoProperty(it) })
-      addProperty(buildReadOnlyClientProperty(entitySpecsInDependencyOrder))
       function("checkReadExecution") {
         addModifiers(KModifier.OVERRIDE)
         statement("transactionBinding.checkClientOperation()")
@@ -267,24 +266,6 @@ internal class ClientGenerator(
         propertyName,
         propertyName,
       )
-    }
-  }
-
-  /** One stable, contextless read-only client shared by every rule context. */
-  private fun buildReadOnlyClientProperty(entitySpecs: List<EntityGenerationSpec>): PropertySpec {
-    val clientClass = classNames.readOnlyEntClient
-    val implClass = classNames.readOnlyEntClientImpl
-    val body = codeBlock {
-      add("lazy { %T(\n", implClass)
-      add("  driver,\n")
-      add("  entityInterceptors,\n")
-      add("  transactionBinding,\n")
-      for (entitySpec in entitySpecs) add("  %L,\n", entitySpec.clientName)
-      add(") }\n")
-    }
-    return property("readOnlyClient", clientClass) {
-      addModifiers(KModifier.INTERNAL)
-      delegate(body)
     }
   }
 }

@@ -31,15 +31,17 @@ internal class EntClientScopeGenerator(
    * It deliberately omits transaction entry and configuration APIs, so
    * helpers can operate on either client without
    * regaining capabilities that are invalid from nested contexts.
+   * It extends `ReadOnlyEntClient`, so every client can be given to code that only reads.
    */
   private fun buildClientScope(
     clientScopeClass: ClassName,
     entitySpecs: List<EntityGenerationSpec>,
   ): TypeSpec {
     return interfaceType(clientScopeClass) {
+      addSuperinterface(classNames.readOnlyEntClient)
       for (entitySpec in entitySpecs) {
         property(entitySpec.clientName, classNames.repo(entitySpec.entityName)) {
-          addModifiers(KModifier.ABSTRACT)
+          addModifiers(KModifier.ABSTRACT, KModifier.OVERRIDE)
         }
       }
     }

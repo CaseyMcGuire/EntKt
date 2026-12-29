@@ -246,7 +246,7 @@ class QuerySurfaceCompileTest {
                     users(QueryInterceptor { _, context -> operations += context.operation }, name = "observe")
                 }
             }
-            val rules = client.readOnlyClient
+            val rules: ReadOnlyEntClient = client
             val full = client.users.query { where(User.active.eq(true)) }
             val read = rules.users.query { where(User.active.eq(true)) }
             check(full.captureEntityQuery().predicates == read.captureEntityQuery().predicates)

@@ -34,7 +34,7 @@ internal class PrivacyScopeGenerator(
   fun generateFileSpec(entitySpec: EntityGenerationSpec): FileSpec {
     val entityName = entitySpec.entityName
     val entityClass = classNames.entity(entityName)
-    // Privacy rule contexts get the stable read-only client plus the caller's explicit
+    // Privacy rule contexts get the client as its read-only interface plus the caller's explicit
     // viewerContext — rule writes are compile errors, and nested rule reads
     // pass that context to their terminals. The concrete type makes the
     // viewer-scoped read posture visible in helper signatures.

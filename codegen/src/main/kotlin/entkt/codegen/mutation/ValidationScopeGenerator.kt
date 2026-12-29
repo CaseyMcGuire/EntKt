@@ -34,10 +34,9 @@ internal class ValidationScopeGenerator(
 
   fun generateFileSpec(entitySpec: EntityGenerationSpec): FileSpec {
     val entityName = entitySpec.entityName
-    // The shared ValidationRuleContext exposes the stable read-only client,
-    // not the full EntClient — validator writes are compile errors,
-    // not a documentation convention. Generated evaluators reuse the
-    // client's stable validation reader; ValidationRuleContext supplies
+    // The shared ValidationRuleContext exposes the client as its read-only
+    // interface, so validator writes are compile errors,
+    // not a documentation convention. ValidationRuleContext supplies
     // the explicit PrivacyBypass("validation read") context. The concrete
     // type makes the privacy-bypass read posture visible in helper
     // signatures.

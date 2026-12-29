@@ -29,6 +29,18 @@ above it.
 
 ## Unreleased
 
+- **Give rules the client itself, typed as `ReadOnlyEntClient`** (`runtime`, `codegen`)
+  `{Entity}ReadRepo` is now an interface that `{Entity}Repo` implements. It
+  extends the new runtime interface `EntityReadRepository`, which has `query()`
+  and `findById`. `EntClientScope` extends `ReadOnlyEntClient`, so the root
+  client, a transaction client and a hook state's `client` are all read-only
+  clients, and a rule's `context.client` is the client its operation runs on.
+  The generated `ReadOnlyEntClientImpl` and `EntClient.readOnlyClient` are
+  removed. The type still has no write methods, so a rule that writes through
+  `context.client` does not compile, but a cast to `EntClient` now succeeds.
+  _Migration:_ code that read `client.readOnlyClient` uses `client`. Rule code
+  needs no change.
+
 - **Use one query type and one set of index helpers per entity** (`codegen`)
   The generated `{Entity}ReadQuery` and `{Entity}ReadIndexes` classes are
   removed. The repositories of `ReadOnlyEntClient` return `{Entity}Query` and

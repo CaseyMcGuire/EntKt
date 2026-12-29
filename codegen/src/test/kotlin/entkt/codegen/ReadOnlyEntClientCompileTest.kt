@@ -25,7 +25,7 @@ class ReadOnlyEntClientCompileTest {
   }
 
   @Test
-  fun `one read-only helper accepts privacy and validation contexts`() {
+  fun `one read-only helper accepts rule contexts and every client`() {
     val result = compileSources(
       generatedSources() + SourceFile.kotlin(
         "SharedReadClientSnippet.kt",
@@ -34,6 +34,8 @@ class ReadOnlyEntClientCompileTest {
 
         import com.example.ent.Car
         import com.example.ent.CarWriteCandidate
+        import com.example.ent.EntClient
+        import com.example.ent.EntClientScope
         import com.example.ent.ReadOnlyEntClient
         import com.example.auth.AppViewer
         import entkt.runtime.privacy.PrivacyDecision
@@ -54,6 +56,16 @@ class ReadOnlyEntClientCompileTest {
         fun anyCarExists(client: ReadOnlyEntClient, viewerContext: ViewerContext<AppViewer>): Boolean =
             client.cars.query { }.firstOrNull(viewerContext).getOrThrow() != null
 
+        fun fromApplication(client: EntClient, viewerContext: ViewerContext<AppViewer>): Boolean =
+            anyCarExists(client, viewerContext)
+
+        fun inTransaction(client: EntClient, viewerContext: ViewerContext<AppViewer>) =
+            client.withTransaction { tx -> anyCarExists(tx, viewerContext) }
+
+        // A hook state's client has this type.
+        fun fromHook(client: EntClientScope, viewerContext: ViewerContext<AppViewer>): Boolean =
+            anyCarExists(client, viewerContext)
+
         val validation = ValidationRule<ReadOnlyEntClient, CarWriteCandidate> { ctx, _ ->
             val client: ReadOnlyEntClient = clientFrom(ctx)
             anyCarExists(client, ctx.readViewerContext)
@@ -71,12 +83,12 @@ class ReadOnlyEntClientCompileTest {
     assertEquals(
       KotlinCompilation.ExitCode.OK,
       result.exitCode,
-      "Expected ReadOnlyEntClient to be shared by both contexts, got:\n${result.messages}",
+      "Expected ReadOnlyEntClient to be shared by both contexts and every client, got:\n${result.messages}",
     )
   }
 
   @Test
-  fun `rule client bounds reject unrelated types and the writable client`() {
+  fun `rule client bounds reject unrelated types`() {
     val invalidTypes = mapOf(
       "Repository" to "GeneratedIdRepository<AppViewer, Car, Int, CarCreateDraft, CarUpdateDraft, CarQuery, Any>",
       "ExplicitRepository" to "ExplicitIdRepository<AppViewer, Car, Int, CarCreateDraft, CarUpdateDraft, CarQuery, Any>",
@@ -87,7 +99,6 @@ class ReadOnlyEntClientCompileTest {
       "ValidationContext" to "ValidationRuleContext<Any>",
       "PrivacyRule" to "BatchPrivacyRule<AppViewer, Any, Car>",
       "ValidationRule" to "BatchValidationRule<Any, Car>",
-      "WritableClient" to "PrivacyRuleContext<AppViewer, EntClient>",
     )
     val probes = invalidTypes.map { (name, type) ->
       SourceFile.kotlin(
@@ -115,6 +126,42 @@ class ReadOnlyEntClientCompileTest {
         "Expected $name to reject the unmarked client, got:\n${result.messages}",
       )
     }
+  }
+
+  @Test
+  fun `a rule that asks for the full client cannot be registered`() {
+    val result = compileSources(
+      generatedSources() + SourceFile.kotlin(
+        "FullClientRuleSnippet.kt",
+        """
+        package com.example.app
+
+        import com.example.ent.Car
+        import com.example.ent.CarPolicyScope
+        import com.example.ent.EntClient
+        import com.example.auth.AppViewer
+        import entkt.runtime.privacy.EntityPolicy
+        import entkt.runtime.privacy.PrivacyDecision
+        import entkt.runtime.privacy.PrivacyRule
+
+        val fullClientRule = PrivacyRule<AppViewer, EntClient, Car> { _, _ -> PrivacyDecision.Continue }
+
+        object CarPolicy : EntityPolicy<Car, CarPolicyScope> {
+            override fun configure(scope: CarPolicyScope) = scope.run {
+                privacy { load(fullClientRule) }
+            }
+        }
+        """.trimIndent(),
+      ),
+    )
+
+    assertEquals(KotlinCompilation.ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
+    assertTrue(
+      result.messages.lineSequence().any {
+        it.contains("FullClientRuleSnippet.kt:") && it.contains("ReadOnlyEntClient")
+      },
+      "Expected the rule to be rejected where a ReadOnlyEntClient rule is required, got:\n${result.messages}",
+    )
   }
 
   @Test

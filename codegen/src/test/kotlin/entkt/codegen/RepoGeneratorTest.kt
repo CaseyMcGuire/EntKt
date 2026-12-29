@@ -119,7 +119,7 @@ class RepoGeneratorTest {
       assert(output.contains(
         "      defaultUpdateConsistency = client.defaultUpdateConsistency,\n" +
           "      defaultRelationshipLocking = client.defaultRelationshipLocking,\n" +
-          "    ),\n    ${name}ReadSurface {",
+          "    ),\n    ${name}ReadRepo,\n    ${name}ReadSurface {",
       ))
     }
   }
@@ -266,8 +266,8 @@ class RepoGeneratorTest {
     }
     assert(operation.contains("privacy = configuredPrivacy, validation = configuredValidation,"))
     assert(output.contains("updateOperation = buildUpdateOperation("))
-    assert(!output.contains("ruleClientProvider") && !operation.contains("client.readOnlyClient")) {
-      "update operation construction must not resolve or capture a read client\n$output"
+    assert(!output.contains("ruleClientProvider") && !operation.contains("ruleClient")) {
+      "update operation construction must not resolve or capture a rule client\n$output"
     }
     assert(!operation.contains("lifecycle") && !operation.contains("unresolvedReason")) {
       "UPDATE privacy and validation diagnostics should belong to runtime\n$output"
@@ -637,17 +637,16 @@ class RepoGeneratorTest {
   }
 
   @Test
-  fun `repo resolves its concrete rule client only through a protected getter`() {
+  fun `repo implements the read repo and gives rules the client it belongs to`() {
     val car = Car()
     EntSchema.resolveEdges(listOf(car, User()))
     val output = generator.generateFileSpec(EntityGenerationSpec.from(car)).toString()
       .replace("\\s+".toRegex(), " ")
 
-    assert(output.contains("protected override val ruleClient: ReadOnlyEntClient get() = client.readOnlyClient"))
-    assert(Regex("client.readOnlyClient").findAll(output).count() == 1) {
-      "The concrete client must be resolved only by the getter, after repository construction\n$output"
-    }
-    assert(!output.contains("ruleClientProvider") && !output.contains("ruleClient = client.readOnlyClient"))
+    assert(output.contains("), CarReadRepo, CarReadSurface {")) { output }
+    assert(output.contains("override fun query(block: CarQueryScope.() -> Unit): CarQuery")) { output }
+    assert(output.contains("protected override val ruleClient: ReadOnlyEntClient get() = client")) { output }
+    assert(!output.contains("ruleClientProvider") && !output.contains("readOnlyClient")) { output }
   }
 
 }

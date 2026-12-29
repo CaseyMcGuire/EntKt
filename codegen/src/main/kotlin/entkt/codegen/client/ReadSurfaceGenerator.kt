@@ -16,7 +16,7 @@ import entkt.codegen.metadata.viewerContextType
 
 /**
  * Generates `${Entity}ReadSurface`, the one repository member generated queries call, `evaluateLoadPrivacy`.
- * The entity's repo and read repo implement it, and `EntReadRuntime` has an accessor of this type.
+ * The entity's repo implements it, and `EntReadRuntime` has an accessor of this type.
  */
 internal class ReadSurfaceGenerator(
   private val packageName: String,

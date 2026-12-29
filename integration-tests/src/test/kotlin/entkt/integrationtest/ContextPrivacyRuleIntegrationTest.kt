@@ -44,7 +44,7 @@ class ContextPrivacyRuleIntegrationTest : PostgresTestBase() {
     assertEquals(5, seen.size, "CREATE, returned LOAD, UPDATE, explicit LOAD, DELETE")
     seen.forEach { context ->
       assertSame(viewer, context.viewerContext)
-      assertSame(client.readOnlyClient, context.client)
+      assertSame(client, context.client)
     }
 
     seen.clear()
@@ -52,7 +52,7 @@ class ContextPrivacyRuleIntegrationTest : PostgresTestBase() {
     assertEquals(4, seen.size, "two CREATE items and two returned LOAD items")
     seen.forEach { assertSame(viewer, it.viewerContext) }
     val transactionClient = seen[0].client
-    assertTrue(transactionClient !== client.readOnlyClient, "owned execution must supply its transaction's read client")
+    assertTrue(transactionClient !== client, "owned execution must supply its transaction's client")
     seen.forEach { assertSame(transactionClient, it.client) }
     assertSame(seen[0], seen[1], "items share their CREATE phase context")
     assertSame(seen[2], seen[3], "items share their LOAD phase context")

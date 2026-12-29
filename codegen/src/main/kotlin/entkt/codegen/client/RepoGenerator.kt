@@ -10,6 +10,7 @@ import com.squareup.kotlinpoet.MemberName
 import com.squareup.kotlinpoet.NameAllocator
 import com.squareup.kotlinpoet.ParameterSpec
 import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
+import com.squareup.kotlinpoet.PropertySpec
 import com.squareup.kotlinpoet.TypeName
 import com.squareup.kotlinpoet.TypeVariableName
 import com.squareup.kotlinpoet.UNIT
@@ -107,6 +108,8 @@ internal class RepoGenerator(
         repeat(3) { unindent() }
         add("    ")
       })
+      // Rules are given the repo as this interface, which leaves the write methods out.
+      addSuperinterface(classNames.readRepo(entityName))
       // The repo is the entity's read surface: query terminals reach
       // `evaluateLoadPrivacy(...)` through the
       // EntReadRuntime contract's `${prop}: ${Entity}ReadSurface`
@@ -133,19 +136,19 @@ internal class RepoGenerator(
       }
       property("ruleClient", ruleClientClass) {
         addModifiers(KModifier.PROTECTED, KModifier.OVERRIDE)
-        getter { statement("return client.readOnlyClient") }
+        getter { statement("return client") }
       }
       // Index-helper namespace. Emitted only when the schema has at
       // least one eligible index (matching the conditional
       // `${entityName}Indexes` file).
       if (entitySpec.indexHelperTree != null) {
-        addProperty(buildIndexesProperty(indexesClass, clientRef = "client"))
+        addProperty(buildIndexesProperty(indexesClass))
       }
       function("newQuery", queryClass) {
         addModifiers(KModifier.PROTECTED, KModifier.OVERRIDE)
         statement("return %T(driver, client)", queryClass)
       }
-      addFunction(buildQueryEntry(classNames.queryScope(entityName), queryClass, clientRef = "client"))
+      addFunction(buildQueryEntry(classNames.queryScope(entityName), queryClass))
       function("newUpdateDraft", updateDraftClass) {
         addModifiers(KModifier.PROTECTED, KModifier.OVERRIDE)
         statement("return %T()", updateDraftClass)
@@ -170,6 +173,26 @@ internal class RepoGenerator(
     return kotlinFile(packageName, className) {
       addAnnotation(entktInternalFileOptIn())
       addType(typeSpec)
+    }
+  }
+
+  /** The read repo's `indexes` accessor. The namespace holds no state, so each read builds one. */
+  private fun buildIndexesProperty(indexesClass: ClassName): PropertySpec =
+    property("indexes", indexesClass) {
+      addModifiers(KModifier.OVERRIDE)
+      getter {
+        statement("return %T(driver, client)", indexesClass)
+      }
+    }
+
+  /** The read repo's `query(block)`: builds the entity's query and configures it with the block. */
+  private fun buildQueryEntry(scopeClass: ClassName, queryClass: ClassName): FunSpec {
+    val queryLambda = LambdaTypeName.get(receiver = scopeClass, returnType = UNIT)
+
+    return function("query", returnType = queryClass) {
+      addModifiers(KModifier.OVERRIDE)
+      parameter("block", queryLambda)
+      statement("return %T(driver, client).configure(block)", queryClass)
     }
   }
 
