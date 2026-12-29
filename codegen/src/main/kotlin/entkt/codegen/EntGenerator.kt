@@ -14,6 +14,7 @@ import entkt.codegen.client.EntTransactionClientGenerator
 import entkt.codegen.client.HookClientScopeGenerator
 import entkt.codegen.client.ReadClientGenerator
 import entkt.codegen.client.ReadRuntimeGenerator
+import entkt.codegen.client.ReadSurfaceGenerator
 import entkt.codegen.client.RepoGenerator
 import entkt.codegen.entity.EntExplorerRegistryGenerator
 import entkt.codegen.entity.EntityGenerator
@@ -86,6 +87,7 @@ class EntGenerator(
     private val readQueryGenerator = QueryGenerator(packageName, viewer, QuerySurface.ReadOnly)
     private val queryScopeGenerator = QueryScopeGenerator(packageName)
     private val repoGenerator = RepoGenerator(packageName, viewer)
+    private val readSurfaceGenerator = ReadSurfaceGenerator(packageName, viewer)
     private val indexHelperGenerator = IndexHelperGenerator(packageName, viewer)
     private val readIndexHelperGenerator = IndexHelperGenerator(packageName, viewer, QuerySurface.ReadOnly)
     private val privacyGenerator = PrivacyGenerator(packageName, viewer)
@@ -133,6 +135,7 @@ class EntGenerator(
             add(readQueryGenerator.generateFileSpec(entitySpec))
             add(queryScopeGenerator.generateFileSpec(entitySpec))
             add(repoGenerator.generateFileSpec(entitySpec))
+            add(readSurfaceGenerator.generateFileSpec(entitySpec))
             // A schema with no eligible index gets no index-helper files.
             indexHelperGenerator.generateFileSpec(entitySpec)?.let { add(it) }
             readIndexHelperGenerator.generateFileSpec(entitySpec)?.let { add(it) }
@@ -149,7 +152,7 @@ class EntGenerator(
         val entitySpecsInDependencyOrder = EntityGenerationSpec.sortByDependencies(entitySpecs)
 
         return listOf(
-            readRuntimeGenerator.generateFileSpec(entitySpecs, entitySpecsInDependencyOrder),
+            readRuntimeGenerator.generateFileSpec(entitySpecsInDependencyOrder),
             readClientGenerator.generateFileSpec(entitySpecs, entitySpecsInDependencyOrder),
             entClientHooksGenerator.generateFileSpec(entitySpecs),
             entClientPoliciesGenerator.generateFileSpec(entitySpecs),
@@ -221,7 +224,7 @@ class EntGenerator(
                         "  - more than one artifact generates '$name.kt' — a schema name " +
                             "collides with a derived artifact name (<Schema>Descriptor/" +
                             "<Schema><Edge>EdgeDescriptor/CreateDraft/CreateCallbacks/DeleteCallbacks/UpdateDraft/" +
-                            "UpdateCallbacks/Query/ReadQuery/QueryScope/Repo/" +
+                            "UpdateCallbacks/Query/ReadQuery/QueryScope/Repo/ReadSurface/" +
                             "Privacy/Validation/UpdateRuleInput/" +
                             "DeleteRuleInput/Indexes/ReadIndexes/Hooks) or a " +
                             "generated client-support file"

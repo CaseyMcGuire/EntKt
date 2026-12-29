@@ -34,6 +34,9 @@ class ReadClientGeneratorTest {
     private fun readRuntimeOutput(): String =
         generateFiles().first { it.name == "EntReadRuntime" }.toString()
 
+    private fun carReadSurfaceOutput(): String =
+        generateFiles().first { it.name == "CarReadSurface" }.toString()
+
     /** The generated findById member of one repository class. */
     private fun findByIdSpan(source: String): String {
         val start = source.indexOf("public fun findById")
@@ -122,15 +125,15 @@ class ReadClientGeneratorTest {
 
     @Test
     fun `read surface exposes correlated LOAD evaluation and read repo delegates it to its host`() {
-        val runtimeOutput = readRuntimeOutput().replace("\\s+".toRegex(), " ")
+        val readSurfaceOutput = carReadSurfaceOutput().replace("\\s+".toRegex(), " ")
         val clientOutput = readClientOutput().replace("\\s+".toRegex(), " ")
 
         assert(
-            runtimeOutput.contains(
+            readSurfaceOutput.contains(
                 "public interface CarReadSurface { public fun evaluateLoadPrivacy(viewerContext: ViewerContext<AppViewer>, entities: List<Car>): PrivacyEvaluation<Car>",
             ),
         ) {
-            "CarReadSurface should expose the correlated LOAD evaluation contract\n$runtimeOutput"
+            "CarReadSurface should expose the correlated LOAD evaluation contract\n$readSurfaceOutput"
         }
         assert(
             clientOutput.contains(
@@ -139,7 +142,8 @@ class ReadClientGeneratorTest {
         ) {
             "CarReadRepo should delegate the complete LOAD evaluation to its host surface\n$clientOutput"
         }
-        assertFalse(runtimeOutput.contains("hasLoadPrivacy"))
+        assertFalse(readSurfaceOutput.contains("hasLoadPrivacy"))
+        assertFalse(readRuntimeOutput().contains("hasLoadPrivacy"))
         assertFalse(clientOutput.contains("hasLoadPrivacy"))
     }
 

@@ -22,8 +22,7 @@ import entkt.codegen.metadata.EntityGenerationSpec
 import entkt.codegen.metadata.viewerContextType
 
 /**
- * Emits the generated read-runtime contract: `EntReadRuntime` plus one
- * `${Entity}ReadSurface` interface per schema.
+ * Generates `EntReadRuntime`, the read-runtime contract.
  *
  * `EntReadRuntime` names exactly what generated queries need from their
  * host — the read-execution guard, the `@EntktInternal` interceptor
@@ -32,7 +31,7 @@ import entkt.codegen.metadata.viewerContextType
  * Both `EntClient` and `ReadOnlyEntClientImpl` implement it, so generated query and
  * index-stage constructors can accept the contract instead of the full client.
  *
- * Everything here is `public` + `@EntktInternal`, not Kotlin-`internal`:
+ * It and the read surfaces it names are `public` + `@EntktInternal`, not Kotlin-`internal`:
  * the public query constructors cannot expose an internal parameter
  * type, the public `EntClient` cannot
  * expose an internal supertype, and `internal` would be no guard anyway
@@ -59,38 +58,11 @@ internal class ReadRuntimeGenerator(
     private val classNames = GeneratedClassNames(packageName)
     private val viewerContext = viewerContextType(viewer)
 
-    /**
-     * The read surfaces are declared in the order of [entitySpecs]. The runtime's accessors follow
-     * [entitySpecsInDependencyOrder], the order of `EntClient`'s repository properties.
-     */
-    fun generateFileSpec(
-        entitySpecs: List<EntityGenerationSpec>,
-        entitySpecsInDependencyOrder: List<EntityGenerationSpec>,
-    ): FileSpec {
+    fun generateFileSpec(entitySpecsInDependencyOrder: List<EntityGenerationSpec>): FileSpec {
         return kotlinFile(packageName, classNames.entReadRuntime.simpleName) {
-            // The declarations below reference each other and are all
-            // `@EntktInternal`-marked; the file-level OptIn covers the
-            // marked-type usages without re-marking every member.
+            // EntReadRuntime names `@EntktInternal`-marked types, such as the read surfaces.
             addAnnotation(entktInternalFileOptIn())
-            for (entitySpec in entitySpecs) {
-                addType(buildReadSurface(entitySpec))
-            }
             addType(buildReadRuntime(entitySpecsInDependencyOrder))
-        }
-    }
-
-    private fun buildReadSurface(entitySpec: EntityGenerationSpec): TypeSpec {
-        val entityClass = classNames.entity(entitySpec.entityName)
-        return interfaceType(classNames.readSurface(entitySpec.entityName)) {
-            addAnnotation(ENTKT_INTERNAL)
-            function(
-                "evaluateLoadPrivacy",
-                returnType = PRIVACY_EVALUATION.parameterizedBy(entityClass),
-            ) {
-                addModifiers(KModifier.ABSTRACT)
-                parameter("viewerContext", viewerContext)
-                parameter("entities", LIST.parameterizedBy(entityClass))
-            }
         }
     }
 
