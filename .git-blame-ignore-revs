@@ -1,0 +1,5 @@
+# Commits that git blame should look past: mechanical changes to many lines.
+# Turn it on in a clone with: git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# Indent Kotlin with two spaces
+254529c1c7d45485c8394a1549387c8bd8791014
