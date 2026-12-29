@@ -112,7 +112,7 @@ does not define a new bulk partial-success result.
 
 - Shared `WriteConsistency` versus parallel update/delete enums.
 - Deterministic per-candidate locks versus one locking candidate query; see
-  [Query Row Locking](../query/for-update-query-locking.md).
+  [Locking Reads](../../04-queries.md#locking-reads).
 - Behavior when a candidate disappears or leaves the effective predicate set
   before its lock is acquired, while retaining the current skip/count contract.
 - Whether schemas may require a minimum delete consistency or client defaults

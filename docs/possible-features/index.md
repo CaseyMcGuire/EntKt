@@ -31,7 +31,6 @@ see [EntKt ORM Design Improvements](orm-design-improvements.md).
 - [Junction Interceptors: Traversal And Edge Predicates](query/junction-read-interceptors.md)
 - [Request-Scoped Entity Loading](query/request-scoped-entity-loading.md)
 - [Privacy-Aware Visible Pagination](query/privacy-aware-visible-pagination.md)
-- [Query `forUpdate()` Row Locking](query/for-update-query-locking.md)
 - [Query Observability Diagnostics](query/query-observability-diagnostics.md)
 - [Cursor Pagination](query/cursor-pagination.md)
 - [Projection / Select API](query/projection-select-api.md)

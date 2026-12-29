@@ -211,5 +211,5 @@ fall back to a read-then-write check that reopens the race.
 - [Optimistic Locking](../schema/optimistic-locking.md)
 - [Compare-And-Set Mutations](compare-and-set-mutations.md)
 - [Delete Consistency](delete-consistency.md)
-- [Query `forUpdate()` Row Locking](../query/for-update-query-locking.md)
+- [Locking Reads](../../04-queries.md#locking-reads)
 - [Transaction Options And Savepoints](transaction-options-savepoints.md)
