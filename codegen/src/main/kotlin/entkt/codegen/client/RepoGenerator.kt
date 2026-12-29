@@ -98,6 +98,7 @@ internal class RepoGenerator(
         add("entity = %T,\n", entityDescriptorClass)
         add("driver = driver,\n")
         add("mutationExecutor = client.mutationExecutor,\n")
+        add("ruleClient = client,\n")
         add("loadPrivacyRules = configuredPrivacy.loadRules,\n")
         add("createOperations = %L,\n", createOperationsExpression(entityName))
         add("updateOperation = %L,\n", updateOperationExpression(entityName))
@@ -133,10 +134,6 @@ internal class RepoGenerator(
       property("client", clientClass) {
         addModifiers(KModifier.PRIVATE)
         initializer("client")
-      }
-      property("ruleClient", ruleClientClass) {
-        addModifiers(KModifier.PROTECTED, KModifier.OVERRIDE)
-        getter { statement("return client") }
       }
       // Index-helper namespace. Emitted only when the schema has at
       // least one eligible index (matching the conditional

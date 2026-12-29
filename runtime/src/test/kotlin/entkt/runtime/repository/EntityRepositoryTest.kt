@@ -88,18 +88,17 @@ class EntityRepositoryTest {
   }
 
   @Test
-  fun `construction does not resolve the rule client or execute operations`() {
+  fun `construction does not execute operations`() {
     val fixture = Fixture()
 
     fixture.generated
     fixture.explicit
 
-    assertEquals(0, fixture.clientResolutions)
     assertTrue(fixture.calls.isEmpty())
   }
 
   @Test
-  fun `both repository variants bind LOAD rules without resolving a client during construction`() {
+  fun `both repository variants evaluate LOAD rules with their rule client`() {
     for (inTransaction in listOf(false, true)) {
       for (explicit in listOf(false, true)) {
         val fixture = Fixture(inTransaction)
@@ -111,10 +110,7 @@ class EntityRepositoryTest {
 
         val repo: WidgetReadSurface = if (explicit) fixture.explicit else fixture.generated
 
-        assertEquals(0, fixture.clientResolutions)
         assertTrue(contexts.isEmpty())
-        val ruleClient = RuleClient("current-${fixture.driver.scope}")
-        fixture.client = ruleClient
         val visible = Widget(1L, "visible")
         val hidden = Widget(2L, "hidden")
 
@@ -127,21 +123,17 @@ class EntityRepositoryTest {
         assertEquals(2, contexts.size)
         contexts.forEach { context ->
           assertSame(viewerContext, context.viewerContext)
-          assertSame(ruleClient, context.client)
+          assertSame(fixture.client, context.client)
         }
-        assertEquals(1, fixture.clientResolutions)
       }
     }
   }
 
   @Test
-  fun `generated ID create stays configurable and binds execution without a repository callback`() {
+  fun `generated ID create stays configurable and saves once with the repository's rule client`() {
     val fixture = Fixture()
-    val client = fixture.client
     val pending = fixture.generated.create { name = "first" }
     pending.configure { name += " second" }
-    fixture.client = RuleClient("replacement")
-    val resolutions = fixture.clientResolutions
 
     assertEquals(MutationResult.Success(Widget(1L, "first second")), pending.saveAndLoad(viewerContext))
 
@@ -149,8 +141,7 @@ class EntityRepositoryTest {
     val input = assertIs<CreateMutationInput<*, *>>(call.input)
     assertSame(viewerContext, input.viewerContext)
     assertTrue(input.checkReturnedEntityPrivacy)
-    assertSame(client, call.client)
-    assertEquals(resolutions, fixture.clientResolutions)
+    assertSame(fixture.client, call.client)
     assertFailsWith<EntMutationAlreadyConsumedException> { pending.save(viewerContext) }
   }
 
@@ -257,7 +248,6 @@ class EntityRepositoryTest {
           fixture.generated.query()
         }
         assertTrue(fixture.readOperations.isEmpty())
-        assertEquals(0, fixture.clientResolutions)
         val predicates = listOf(Predicate.Leaf<Widget>("name", Op.EQ, "one"))
         val filtered = query.where(predicates.single())
 
@@ -448,8 +438,7 @@ class EntityRepositoryTest {
     val calls = mutableListOf<Call>()
     val readOperations = mutableListOf<ReadOperation>()
     val readViewers = mutableListOf<ViewerContext<TestViewer>>()
-    var client = RuleClient(driver.scope)
-    var clientResolutions = 0
+    val client = RuleClient(driver.scope)
     var draftsCreated = 0
     var deleted = true
     var denyReturnedEntity = false
@@ -526,11 +515,10 @@ class EntityRepositoryTest {
 
   private class GeneratedRepo(private val fixture: Fixture) :
     GeneratedIdRepository<TestViewer, Widget, Long, CreateDraft, UpdateDraft, WidgetQuery, RuleClient>(
-      Descriptor, fixture.driver, fixture.mutationExecutor, fixture.loadPrivacyRules,
+      Descriptor, fixture.driver, fixture.mutationExecutor, fixture.client, fixture.loadPrivacyRules,
       CreateMutationOperations(fixture.create, fixture.createMany), fixture.update, fixture.delete, fixture.deleteMany,
       UpdateConsistency.Pessimistic, RelationshipLocking.Canonical,
     ), WidgetReadSurface {
-    override val ruleClient: RuleClient get() = fixture.client.also { fixture.clientResolutions++ }
     override fun newQuery(): WidgetQuery = WidgetQuery(fixture)
     override fun newUpdateDraft(): UpdateDraft = UpdateDraft()
     override fun newCreateDraft(): CreateDraft = CreateDraft().also { fixture.draftsCreated++ }
@@ -551,11 +539,10 @@ class EntityRepositoryTest {
 
   private class ExplicitRepo(private val fixture: Fixture) :
     ExplicitIdRepository<TestViewer, Widget, Long, CreateDraft, UpdateDraft, WidgetQuery, RuleClient>(
-      Descriptor, fixture.driver, fixture.mutationExecutor, fixture.loadPrivacyRules,
+      Descriptor, fixture.driver, fixture.mutationExecutor, fixture.client, fixture.loadPrivacyRules,
       CreateMutationOperations(fixture.create, fixture.createMany), fixture.update, fixture.delete, fixture.deleteMany,
     ),
     WidgetReadSurface {
-    override val ruleClient: RuleClient get() = fixture.client.also { fixture.clientResolutions++ }
     override fun newQuery(): WidgetQuery = WidgetQuery(fixture)
     override fun newUpdateDraft(): UpdateDraft = UpdateDraft()
     override fun newCreateDraft(id: Long): CreateDraft = CreateDraft(id)

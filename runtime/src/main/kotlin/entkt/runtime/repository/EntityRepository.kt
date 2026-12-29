@@ -61,6 +61,8 @@ abstract class EntityRepository<
   private val entity: EntityDescriptor<Entity, ID>,
   driver: DatabaseDriver,
   private val mutationExecutor: MutationExecutor,
+  /** The client that this repository's privacy and validation rules read through. */
+  private val ruleClient: RuleClient,
   loadPrivacyRules: List<BatchPrivacyRule<Viewer, RuleClient, Entity>>,
   protected val createOperations: CreateMutationOperations<Viewer, RuleClient, CreateDraft, Entity>,
   protected val updateOperation: MutationOperation<RuleClient, UpdateMutationInput<Viewer, UpdateDraft>, Entity>,
@@ -81,9 +83,6 @@ abstract class EntityRepository<
   )
 
   protected abstract val self: Self
-
-  /** The client that this repository's privacy and validation rules read through. */
-  protected abstract val ruleClient: RuleClient
 
   protected abstract fun newQuery(): Query
 

@@ -29,6 +29,14 @@ above it.
 
 ## Unreleased
 
+- **Pass a repository its rule client through the constructor** (`runtime`, `codegen`)
+  `EntityRepository`, `GeneratedIdRepository` and `ExplicitIdRepository` take a
+  `ruleClient` constructor argument after `mutationExecutor`. The abstract
+  `ruleClient` property is removed. A generated repository passes the client it
+  belongs to.
+  _Migration:_ regenerate. A hand-written repository subclass passes its rule
+  client to the superclass constructor where it overrode `ruleClient`.
+
 - **Give rules the client itself, typed as `ReadOnlyEntClient`** (`runtime`, `codegen`)
   `{Entity}ReadRepo` is now an interface that `{Entity}Repo` implements. It
   extends the new runtime interface `EntityReadRepository`, which has `query()`

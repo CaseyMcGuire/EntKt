@@ -99,6 +99,7 @@ class RepoGeneratorTest {
                 entity = ${name}Descriptor,
                 driver = driver,
                 mutationExecutor = client.mutationExecutor,
+                ruleClient = client,
                 loadPrivacyRules = configuredPrivacy.loadRules,
                 createOperations = buildCreateOperations(
       """.trimIndent()
@@ -220,7 +221,12 @@ class RepoGeneratorTest {
     val output = generator.generateFileSpec(EntityGenerationSpec.from(car)).toString()
       .replace("\\s+".toRegex(), " ")
 
-    assert(output.contains("driver = driver, mutationExecutor = client.mutationExecutor, loadPrivacyRules = configuredPrivacy.loadRules,")) {
+    assert(
+      output.contains(
+        "driver = driver, mutationExecutor = client.mutationExecutor, ruleClient = client, " +
+          "loadPrivacyRules = configuredPrivacy.loadRules,",
+      ),
+    ) {
       "The base should receive its execution dependencies and LOAD rules\n$output"
     }
     val constructor = output.substringBefore("CarReadSurface {")
@@ -637,7 +643,7 @@ class RepoGeneratorTest {
   }
 
   @Test
-  fun `repo implements the read repo and gives rules the client it belongs to`() {
+  fun `repo implements the read repo and has the client it belongs to as its rule client`() {
     val car = Car()
     EntSchema.resolveEdges(listOf(car, User()))
     val output = generator.generateFileSpec(EntityGenerationSpec.from(car)).toString()
@@ -645,8 +651,8 @@ class RepoGeneratorTest {
 
     assert(output.contains("), CarReadRepo, CarReadSurface {")) { output }
     assert(output.contains("override fun query(block: CarQueryScope.() -> Unit): CarQuery")) { output }
-    assert(output.contains("protected override val ruleClient: ReadOnlyEntClient get() = client")) { output }
-    assert(!output.contains("ruleClientProvider") && !output.contains("readOnlyClient")) { output }
+    assert(output.contains("mutationExecutor = client.mutationExecutor, ruleClient = client,")) { output }
+    assert(!output.contains("val ruleClient") && !output.contains("readOnlyClient")) { output }
   }
 
 }
