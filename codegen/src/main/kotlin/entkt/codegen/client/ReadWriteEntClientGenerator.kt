@@ -5,7 +5,6 @@ import com.squareup.kotlinpoet.FileSpec
 import com.squareup.kotlinpoet.KModifier
 import com.squareup.kotlinpoet.TypeSpec
 import entkt.codegen.GeneratedClassNames
-import entkt.codegen.kotlinpoet.entktInternalFileOptIn
 import entkt.codegen.kotlinpoet.interfaceType
 import entkt.codegen.kotlinpoet.kotlinFile
 import entkt.codegen.kotlinpoet.property
@@ -21,7 +20,6 @@ internal class ReadWriteEntClientGenerator(
     val readWriteClientType = buildReadWriteClient(classNames.readWriteEntClient, entitySpecsInDependencyOrder)
 
     return kotlinFile(packageName, requireNotNull(readWriteClientType.name)) {
-      addAnnotation(entktInternalFileOptIn())
       addType(readWriteClientType)
     }
   }
