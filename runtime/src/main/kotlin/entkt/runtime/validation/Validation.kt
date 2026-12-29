@@ -14,16 +14,16 @@ import entkt.runtime.privacy.ViewerContext
  * in that phase.
  */
 class ValidationRuleContext<out Client : EntRuleClient>(
-    val client: Client,
+  val client: Client,
 ) {
-    /** Explicit privileged context for reads performed while validating invariants. */
-    val readViewerContext: ViewerContext.PrivacyBypass
-        get() = VALIDATION_READ_VIEWER_CONTEXT
+  /** Explicit privileged context for reads performed while validating invariants. */
+  val readViewerContext: ViewerContext.PrivacyBypass
+    get() = VALIDATION_READ_VIEWER_CONTEXT
 
-    private companion object {
-        val VALIDATION_READ_VIEWER_CONTEXT: ViewerContext.PrivacyBypass =
-            ViewerContext.privacyBypass_DANGEROUS("validation read")
-    }
+  private companion object {
+    val VALIDATION_READ_VIEWER_CONTEXT: ViewerContext.PrivacyBypass =
+      ViewerContext.privacyBypass_DANGEROUS("validation read")
+  }
 }
 
 /**
@@ -39,12 +39,12 @@ class ValidationRuleContext<out Client : EntRuleClient>(
  */
 @MustUseReturnValues
 sealed interface ValidationDecision {
-    data object Valid : ValidationDecision
-    data class Invalid(
-        val message: String,
-        val field: String? = null,
-        val code: String? = null,
-    ) : ValidationDecision
+  data object Valid : ValidationDecision
+  data class Invalid(
+    val message: String,
+    val field: String? = null,
+    val code: String? = null,
+  ) : ValidationDecision
 }
 
 /**
@@ -56,11 +56,11 @@ sealed interface ValidationDecision {
  * Generated lifecycle evaluators never invoke a rule with an empty batch.
  */
 interface BatchValidationRule<in Client : EntRuleClient, in Item> {
-    @JvmSuppressWildcards
-    fun validateBatch(
-        context: ValidationRuleContext<Client>,
-        batch: RuleBatch<Item>,
-    ): RuleDecisions<ValidationDecision>
+  @JvmSuppressWildcards
+  fun validateBatch(
+    context: ValidationRuleContext<Client>,
+    batch: RuleBatch<Item>,
+  ): RuleDecisions<ValidationDecision>
 }
 
 /**
@@ -71,31 +71,31 @@ interface BatchValidationRule<in Client : EntRuleClient, in Item> {
  * [ValidationDecision.Invalid] results are collected, not short-circuited.
  */
 fun interface ValidationRule<in Client : EntRuleClient, in Item> : BatchValidationRule<Client, Item> {
-    @JvmSuppressWildcards
-    fun validate(
-        context: ValidationRuleContext<Client>,
-        item: Item,
-    ): ValidationDecision
+  @JvmSuppressWildcards
+  fun validate(
+    context: ValidationRuleContext<Client>,
+    item: Item,
+  ): ValidationDecision
 
-    @JvmSuppressWildcards
-    override fun validateBatch(
-        context: ValidationRuleContext<Client>,
-        batch: RuleBatch<Item>,
-    ): RuleDecisions<ValidationDecision> =
-        batch.decideEach { validate(context, it) }
+  @JvmSuppressWildcards
+  override fun validateBatch(
+    context: ValidationRuleContext<Client>,
+    batch: RuleBatch<Item>,
+  ): RuleDecisions<ValidationDecision> =
+    batch.decideEach { validate(context, it) }
 }
 
 /** Construct an explicitly batch-aware validation rule. */
 fun <Client : EntRuleClient, Item> batchValidationRule(
-    block: (
-        context: ValidationRuleContext<Client>,
-        batch: RuleBatch<Item>,
-    ) -> RuleDecisions<ValidationDecision>,
+  block: (
+    context: ValidationRuleContext<Client>,
+    batch: RuleBatch<Item>,
+  ) -> RuleDecisions<ValidationDecision>,
 ): BatchValidationRule<Client, Item> = object : BatchValidationRule<Client, Item> {
-    override fun validateBatch(
-        context: ValidationRuleContext<Client>,
-        batch: RuleBatch<Item>,
-    ): RuleDecisions<ValidationDecision> = block(context, batch)
+  override fun validateBatch(
+    context: ValidationRuleContext<Client>,
+    batch: RuleBatch<Item>,
+  ): RuleDecisions<ValidationDecision> = block(context, batch)
 }
 
 /**
@@ -105,8 +105,8 @@ fun <Client : EntRuleClient, Item> batchValidationRule(
  * validation payload.
  */
 class ValidationException(
-    val entity: String,
-    val violations: List<ValidationDecision.Invalid>,
+  val entity: String,
+  val violations: List<ValidationDecision.Invalid>,
 ) : RuntimeException(
-    "Validation failed on $entity: ${violations.joinToString("; ") { it.message }}",
+  "Validation failed on $entity: ${violations.joinToString("; ") { it.message }}",
 )

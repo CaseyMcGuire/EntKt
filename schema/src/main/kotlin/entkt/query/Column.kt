@@ -11,7 +11,7 @@ interface Nullable
 
 /** Common typed identity shared by every generated column-reference kind. */
 interface ColumnReference<E : Any> {
-    val name: String
+  val name: String
 }
 
 /**
@@ -24,8 +24,8 @@ interface ColumnReference<E : Any> {
  * grouping by those is rejected at compile time.
  */
 interface GroupableColumn<E : Any, K> {
-    val name: String
-    fun decodeKey(raw: Any?): K?
+  val name: String
+  fun decodeKey(raw: Any?): K?
 }
 
 /**
@@ -53,21 +53,21 @@ interface NullableGroupableColumn<E : Any, K> : GroupableColumn<E, K>
  * `FieldType.BYTES`) rejects `orderBy(col.asc())` at compile time.
  */
 open class Column<E : Any, T>(override val name: String) : ColumnReference<E> {
-    open infix fun eq(value: T): Predicate<E> = Predicate.Leaf(name, Op.EQ, value)
-    open infix fun neq(value: T): Predicate<E> = Predicate.Leaf(name, Op.NEQ, value)
+  open infix fun eq(value: T): Predicate<E> = Predicate.Leaf(name, Op.EQ, value)
+  open infix fun neq(value: T): Predicate<E> = Predicate.Leaf(name, Op.NEQ, value)
 
-    // Deliberately NO eager copy of the collection: operands are
-    // semantically snapshotted at terminal entry, AFTER the driver's
-    // bind-capacity check has consulted the collection's O(1) size —
-    // so an over-budget operand is rejected without ever being
-    // materialized, and the DSL behaves exactly like raw
-    // `Predicate.Leaf` construction (mutations between construction
-    // and the terminal are observed at chain entry, as everywhere
-    // else).
-    open infix fun `in`(values: Collection<T>): Predicate<E> =
-        Predicate.Leaf(name, Op.IN, values)
-    open infix fun notIn(values: Collection<T>): Predicate<E> =
-        Predicate.Leaf(name, Op.NOT_IN, values)
+  // Deliberately NO eager copy of the collection: operands are
+  // semantically snapshotted at terminal entry, AFTER the driver's
+  // bind-capacity check has consulted the collection's O(1) size —
+  // so an over-budget operand is rejected without ever being
+  // materialized, and the DSL behaves exactly like raw
+  // `Predicate.Leaf` construction (mutations between construction
+  // and the terminal are observed at chain entry, as everywhere
+  // else).
+  open infix fun `in`(values: Collection<T>): Predicate<E> =
+    Predicate.Leaf(name, Op.IN, values)
+  open infix fun notIn(values: Collection<T>): Predicate<E> =
+    Predicate.Leaf(name, Op.NOT_IN, values)
 }
 
 /**
@@ -75,25 +75,25 @@ open class Column<E : Any, T>(override val name: String) : ColumnReference<E> {
  * database's: for a UUID it is not the order of `UUID.compareTo`.
  */
 open class OrderedColumn<E : Any, T>(name: String) :
-    Column<E, T>(name), GroupableColumn<E, T> {
-    // Group keys for ordered columns are already decoded to their Kotlin type
-    // by the driver (e.g. INSTANT → Instant, INT → Int), so decoding is identity.
-    @Suppress("UNCHECKED_CAST")
-    override fun decodeKey(raw: Any?): T? = raw as T?
+  Column<E, T>(name), GroupableColumn<E, T> {
+  // Group keys for ordered columns are already decoded to their Kotlin type
+  // by the driver (e.g. INSTANT → Instant, INT → Int), so decoding is identity.
+  @Suppress("UNCHECKED_CAST")
+  override fun decodeKey(raw: Any?): T? = raw as T?
 
-    infix fun gt(value: T): Predicate<E> = Predicate.Leaf(name, Op.GT, value)
-    infix fun gte(value: T): Predicate<E> = Predicate.Leaf(name, Op.GTE, value)
-    infix fun lt(value: T): Predicate<E> = Predicate.Leaf(name, Op.LT, value)
-    infix fun lte(value: T): Predicate<E> = Predicate.Leaf(name, Op.LTE, value)
+  infix fun gt(value: T): Predicate<E> = Predicate.Leaf(name, Op.GT, value)
+  infix fun gte(value: T): Predicate<E> = Predicate.Leaf(name, Op.GTE, value)
+  infix fun lt(value: T): Predicate<E> = Predicate.Leaf(name, Op.LT, value)
+  infix fun lte(value: T): Predicate<E> = Predicate.Leaf(name, Op.LTE, value)
 
-    fun asc(): OrderField<E> = OrderField(name, OrderDirection.ASC)
-    fun desc(): OrderField<E> = OrderField(name, OrderDirection.DESC)
+  fun asc(): OrderField<E> = OrderField(name, OrderDirection.ASC)
+  fun desc(): OrderField<E> = OrderField(name, OrderDirection.DESC)
 
-    /**
-     * Order by a [direction] chosen at runtime — lets dynamic-sort callers
-     * write `column.order(dir)` instead of branching on [asc]/[desc].
-     */
-    fun order(direction: OrderDirection): OrderField<E> = OrderField(name, direction)
+  /**
+   * Order by a [direction] chosen at runtime — lets dynamic-sort callers
+   * write `column.order(dir)` instead of branching on [asc]/[desc].
+   */
+  fun order(direction: OrderDirection): OrderField<E> = OrderField(name, direction)
 }
 
 /** An ordered column that MIN and MAX also accept. */
@@ -104,12 +104,12 @@ open class ComparableColumn<E : Any, T : Comparable<T>>(name: String) : OrderedC
  * comparable ops.
  */
 open class StringColumn<E : Any>(name: String) : ComparableColumn<E, String>(name) {
-    infix fun contains(value: String): Predicate<E> =
-        Predicate.Leaf(name, Op.CONTAINS, value)
-    infix fun hasPrefix(value: String): Predicate<E> =
-        Predicate.Leaf(name, Op.HAS_PREFIX, value)
-    infix fun hasSuffix(value: String): Predicate<E> =
-        Predicate.Leaf(name, Op.HAS_SUFFIX, value)
+  infix fun contains(value: String): Predicate<E> =
+    Predicate.Leaf(name, Op.CONTAINS, value)
+  infix fun hasPrefix(value: String): Predicate<E> =
+    Predicate.Leaf(name, Op.HAS_PREFIX, value)
+  infix fun hasSuffix(value: String): Predicate<E> =
+    Predicate.Leaf(name, Op.HAS_SUFFIX, value)
 }
 
 /**
@@ -128,8 +128,8 @@ open class FloatingColumn<E : Any, T : Comparable<T>>(name: String) : NumericCol
  * A groupable scalar column with no order (BOOL).
  */
 open class GroupableScalarColumn<E : Any, T>(name: String) : Column<E, T>(name), GroupableColumn<E, T> {
-    @Suppress("UNCHECKED_CAST")
-    override fun decodeKey(raw: Any?): T? = raw as T?
+  @Suppress("UNCHECKED_CAST")
+  override fun decodeKey(raw: Any?): T? = raw as T?
 }
 
 // ---------- Nullable variants ----------
@@ -149,69 +149,69 @@ open class GroupableScalarColumn<E : Any, T>(name: String) : Column<E, T>(name),
  * representation is `T.name: String`, set by the overrides below.
  */
 open class EnumColumn<E : Any, T : Enum<T>>(
-    name: String,
-    /**
-     * Maps a stored enum-name `String` back to the enum constant for typed
-     * low-level aggregate adapters. Codegen always supplies
-     * `{ MyEnum.valueOf(it) }`.
-     */
-    private val fromName: (String) -> T = {
-        error("EnumColumn '$name' has no enum-decode metadata; build it via codegen to group by it")
-    },
+  name: String,
+  /**
+   * Maps a stored enum-name `String` back to the enum constant for typed
+   * low-level aggregate adapters. Codegen always supplies
+   * `{ MyEnum.valueOf(it) }`.
+   */
+  private val fromName: (String) -> T = {
+    error("EnumColumn '$name' has no enum-decode metadata; build it via codegen to group by it")
+  },
 ) : Column<E, T>(name), GroupableColumn<E, T> {
-    /** Decode an enum group key — the driver returns the stored `.name` String. */
-    override fun decodeKey(raw: Any?): T? = (raw as String?)?.let(fromName)
+  /** Decode an enum group key — the driver returns the stored `.name` String. */
+  override fun decodeKey(raw: Any?): T? = (raw as String?)?.let(fromName)
 
-    override infix fun eq(value: T): Predicate<E> =
-        Predicate.Leaf(name, Op.EQ, value.name)
-    override infix fun neq(value: T): Predicate<E> =
-        Predicate.Leaf(name, Op.NEQ, value.name)
+  override infix fun eq(value: T): Predicate<E> =
+    Predicate.Leaf(name, Op.EQ, value.name)
+  override infix fun neq(value: T): Predicate<E> =
+    Predicate.Leaf(name, Op.NEQ, value.name)
 
-    // The `.name` mapping is applied through a lazy view, not an
-    // eager `map`: the collection LENGTH is caller-controlled (a
-    // huge list of repeated constants is legal), so materializing
-    // the mapped list here would bypass the driver's bind-capacity
-    // check exactly like the eager `toList()` the base column
-    // dropped. The view's `size` is O(1); elements map only when
-    // iterated — at the chain-entry snapshot for client reads, or
-    // at render for direct driver calls, both after that check.
-    override infix fun `in`(values: Collection<T>): Predicate<E> =
-        Predicate.Leaf(name, Op.IN, LazilyMappedOperands(values) { it.name })
-    override infix fun notIn(values: Collection<T>): Predicate<E> =
-        Predicate.Leaf(name, Op.NOT_IN, LazilyMappedOperands(values) { it.name })
+  // The `.name` mapping is applied through a lazy view, not an
+  // eager `map`: the collection LENGTH is caller-controlled (a
+  // huge list of repeated constants is legal), so materializing
+  // the mapped list here would bypass the driver's bind-capacity
+  // check exactly like the eager `toList()` the base column
+  // dropped. The view's `size` is O(1); elements map only when
+  // iterated — at the chain-entry snapshot for client reads, or
+  // at render for direct driver calls, both after that check.
+  override infix fun `in`(values: Collection<T>): Predicate<E> =
+    Predicate.Leaf(name, Op.IN, LazilyMappedOperands(values) { it.name })
+  override infix fun notIn(values: Collection<T>): Predicate<E> =
+    Predicate.Leaf(name, Op.NOT_IN, LazilyMappedOperands(values) { it.name })
 
-    // Enums serialize to their .name string; ordering is alphabetical
-    // on the name (not by ordinal). Declared here so EnumColumn can
-    // be used in orderBy(...). EnumColumn does not extend OrderedColumn,
-    // whose range predicates would bind the enum instead of its .name.
-    fun asc(): OrderField<E> = OrderField(name, OrderDirection.ASC)
-    fun desc(): OrderField<E> = OrderField(name, OrderDirection.DESC)
+  // Enums serialize to their .name string; ordering is alphabetical
+  // on the name (not by ordinal). Declared here so EnumColumn can
+  // be used in orderBy(...). EnumColumn does not extend OrderedColumn,
+  // whose range predicates would bind the enum instead of its .name.
+  fun asc(): OrderField<E> = OrderField(name, OrderDirection.ASC)
+  fun desc(): OrderField<E> = OrderField(name, OrderDirection.DESC)
 
-    /**
-     * Order by a [direction] chosen at runtime — lets dynamic-sort callers
-     * write `column.order(dir)` instead of branching on [asc]/[desc].
-     */
-    fun order(direction: OrderDirection): OrderField<E> = OrderField(name, direction)
+  /**
+   * Order by a [direction] chosen at runtime — lets dynamic-sort callers
+   * write `column.order(dir)` instead of branching on [asc]/[desc].
+   */
+  fun order(direction: OrderDirection): OrderField<E> = OrderField(name, direction)
 }
 
 class NullableColumn<E : Any, T>(name: String) : Column<E, T>(name), Nullable
 class NullableOrderedColumn<E : Any, T>(name: String) :
-    OrderedColumn<E, T>(name), Nullable, NullableGroupableColumn<E, T>
+  OrderedColumn<E, T>(name), Nullable, NullableGroupableColumn<E, T>
 class NullableComparableColumn<E : Any, T : Comparable<T>>(name: String) :
-    ComparableColumn<E, T>(name), Nullable, NullableGroupableColumn<E, T>
+  ComparableColumn<E, T>(name), Nullable, NullableGroupableColumn<E, T>
 class NullableStringColumn<E : Any>(name: String) :
-    StringColumn<E>(name), Nullable, NullableGroupableColumn<E, String>
+  StringColumn<E>(name), Nullable, NullableGroupableColumn<E, String>
 class NullableIntegralColumn<E : Any, T : Comparable<T>>(name: String) :
-    IntegralColumn<E, T>(name), Nullable, NullableGroupableColumn<E, T>
+  IntegralColumn<E, T>(name), Nullable, NullableGroupableColumn<E, T>
 class NullableFloatingColumn<E : Any, T : Comparable<T>>(name: String) :
-    FloatingColumn<E, T>(name), Nullable, NullableGroupableColumn<E, T>
+  FloatingColumn<E, T>(name), Nullable, NullableGroupableColumn<E, T>
 class NullableGroupableScalarColumn<E : Any, T>(name: String) :
-    GroupableScalarColumn<E, T>(name), Nullable, NullableGroupableColumn<E, T>
+  GroupableScalarColumn<E, T>(name), Nullable, NullableGroupableColumn<E, T>
 class NullableEnumColumn<E : Any, T : Enum<T>>(
-    name: String,
-    fromName: (String) -> T = {
-        error("EnumColumn '$name' has no enum-decode metadata; build it via codegen to group by it")
-    },
+  name: String,
+  fromName: (String) -> T = {
+    error("EnumColumn '$name' has no enum-decode metadata; build it via codegen to group by it")
+  },
 ) : EnumColumn<E, T>(name, fromName), Nullable, NullableGroupableColumn<E, T>
 
 /**
@@ -221,10 +221,10 @@ class NullableEnumColumn<E : Any, T : Enum<T>>(
  * from the receiver into the resulting predicate.
  */
 fun <E : Any, C> C.isNull(): Predicate<E> where C : Column<E, *>, C : Nullable =
-    Predicate.Leaf(name, Op.IS_NULL, null)
+  Predicate.Leaf(name, Op.IS_NULL, null)
 
 fun <E : Any, C> C.isNotNull(): Predicate<E> where C : Column<E, *>, C : Nullable =
-    Predicate.Leaf(name, Op.IS_NOT_NULL, null)
+  Predicate.Leaf(name, Op.IS_NOT_NULL, null)
 
 /**
  * Lazily-mapped view of an `IN` / `NOT_IN` operand collection whose
@@ -239,9 +239,9 @@ fun <E : Any, C> C.isNotNull(): Predicate<E> where C : Column<E, *>, C : Nullabl
  * into a plain list at chain entry.
  */
 private class LazilyMappedOperands<T, R>(
-    private val source: Collection<T>,
-    private val transform: (T) -> R,
+  private val source: Collection<T>,
+  private val transform: (T) -> R,
 ) : AbstractCollection<R>() {
-    override val size: Int get() = source.size
-    override fun iterator(): Iterator<R> = source.asSequence().map(transform).iterator()
+  override val size: Int get() = source.size
+  override fun iterator(): Iterator<R> = source.asSequence().map(transform).iterator()
 }

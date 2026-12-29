@@ -12,20 +12,20 @@ package entkt.runtime.result
  * privacy, validation, and other typed failures harder to diagnose.
  */
 abstract class EntException(
-    message: String,
-    cause: Throwable? = null,
+  message: String,
+  cause: Throwable? = null,
 ) : RuntimeException(message, cause)
 
 /** A one-shot mutation was configured or executed after a terminal had consumed it. */
 class EntMutationAlreadyConsumedException(
-    val operation: EntOperation,
-    val attemptedAction: String,
+  val operation: EntOperation,
+  val attemptedAction: String,
 ) : EntException(
-    "Cannot $attemptedAction: $operation mutation has already been consumed",
+  "Cannot $attemptedAction: $operation mutation has already been consumed",
 ) {
-    init {
-        require(attemptedAction.isNotBlank()) { "attemptedAction must not be blank" }
-    }
+  init {
+    require(attemptedAction.isNotBlank()) { "attemptedAction must not be blank" }
+  }
 }
 
 /**
@@ -40,39 +40,39 @@ class EntMutationAlreadyConsumedException(
  * different invocation's `RuleBatch`.
  */
 class EntBatchRuleContractException(
-    val lifecycle: String,
-    val expectedSize: Int,
-    val actualSize: Int?,
-    val invalidDecisionIndex: Int? = null,
-    val foreignBatchResult: Boolean = false,
+  val lifecycle: String,
+  val expectedSize: Int,
+  val actualSize: Int?,
+  val invalidDecisionIndex: Int? = null,
+  val foreignBatchResult: Boolean = false,
 ) : EntException(
-    when {
-        foreignBatchResult ->
-            "Batch rule contract violation for $lifecycle: decisions belong to a different rule batch"
-        actualSize == null ->
-            "Batch rule contract violation for $lifecycle: expected $expectedSize decisions but received null"
-        invalidDecisionIndex == null ->
-            "Batch rule contract violation for $lifecycle: expected $expectedSize decisions but received $actualSize"
-        else ->
-            "Batch rule contract violation for $lifecycle: invalid decision at index $invalidDecisionIndex"
-    },
+  when {
+    foreignBatchResult ->
+      "Batch rule contract violation for $lifecycle: decisions belong to a different rule batch"
+    actualSize == null ->
+      "Batch rule contract violation for $lifecycle: expected $expectedSize decisions but received null"
+    invalidDecisionIndex == null ->
+      "Batch rule contract violation for $lifecycle: expected $expectedSize decisions but received $actualSize"
+    else ->
+      "Batch rule contract violation for $lifecycle: invalid decision at index $invalidDecisionIndex"
+  },
 ) {
-    init {
-        require(lifecycle.isNotBlank()) { "lifecycle must not be blank" }
-        require(expectedSize >= 0) { "expectedSize must not be negative" }
-        require(actualSize == null || actualSize >= 0) { "actualSize must not be negative" }
-        require(
-            when {
-                foreignBatchResult -> actualSize != null && invalidDecisionIndex == null
-                actualSize == null -> invalidDecisionIndex == null
-                invalidDecisionIndex != null ->
-                    actualSize == expectedSize && invalidDecisionIndex in 0 until expectedSize
-                else -> actualSize != expectedSize
-            },
-        ) {
-            "batch-rule contract diagnostics describe contradictory states"
-        }
+  init {
+    require(lifecycle.isNotBlank()) { "lifecycle must not be blank" }
+    require(expectedSize >= 0) { "expectedSize must not be negative" }
+    require(actualSize == null || actualSize >= 0) { "actualSize must not be negative" }
+    require(
+      when {
+        foreignBatchResult -> actualSize != null && invalidDecisionIndex == null
+        actualSize == null -> invalidDecisionIndex == null
+        invalidDecisionIndex != null ->
+          actualSize == expectedSize && invalidDecisionIndex in 0 until expectedSize
+        else -> actualSize != expectedSize
+      },
+    ) {
+      "batch-rule contract diagnostics describe contradictory states"
     }
+  }
 }
 
 /**
@@ -82,34 +82,34 @@ class EntBatchRuleContractException(
  * [actualSize] means a Java or unchecked implementation returned null.
  */
 class EntBatchMutationHookContractException(
-    val lifecycle: String,
-    val expectedSize: Int,
-    val actualSize: Int?,
-    val foreignBatchResult: Boolean = false,
+  val lifecycle: String,
+  val expectedSize: Int,
+  val actualSize: Int?,
+  val foreignBatchResult: Boolean = false,
 ) : EntException(
-    when {
-        foreignBatchResult ->
-            "Batch mutation-hook contract violation for $lifecycle: states belong to a different mutation batch"
-        actualSize == null ->
-            "Batch mutation-hook contract violation for $lifecycle: expected $expectedSize states but received null"
-        else ->
-            "Batch mutation-hook contract violation for $lifecycle: expected $expectedSize states but received $actualSize"
-    },
+  when {
+    foreignBatchResult ->
+      "Batch mutation-hook contract violation for $lifecycle: states belong to a different mutation batch"
+    actualSize == null ->
+      "Batch mutation-hook contract violation for $lifecycle: expected $expectedSize states but received null"
+    else ->
+      "Batch mutation-hook contract violation for $lifecycle: expected $expectedSize states but received $actualSize"
+  },
 ) {
-    init {
-        require(lifecycle.isNotBlank()) { "lifecycle must not be blank" }
-        require(expectedSize >= 0) { "expectedSize must not be negative" }
-        require(actualSize == null || actualSize >= 0) { "actualSize must not be negative" }
-        require(
-            when {
-                foreignBatchResult -> actualSize != null
-                actualSize == null -> true
-                else -> actualSize != expectedSize
-            },
-        ) {
-            "batch mutation-hook contract diagnostics describe contradictory states"
-        }
+  init {
+    require(lifecycle.isNotBlank()) { "lifecycle must not be blank" }
+    require(expectedSize >= 0) { "expectedSize must not be negative" }
+    require(actualSize == null || actualSize >= 0) { "actualSize must not be negative" }
+    require(
+      when {
+        foreignBatchResult -> actualSize != null
+        actualSize == null -> true
+        else -> actualSize != expectedSize
+      },
+    ) {
+      "batch mutation-hook contract diagnostics describe contradictory states"
     }
+  }
 }
 
 /**
@@ -146,9 +146,9 @@ sealed interface EntPrivacyFailure
  * even if application code constructed an EntKt exception type.
  */
 sealed class EntMutationException(
-    val writeState: MutationWriteState,
-    message: String,
-    cause: Throwable? = null,
+  val writeState: MutationWriteState,
+  message: String,
+  cause: Throwable? = null,
 ) : EntException(message, cause)
 
 /**
@@ -160,11 +160,11 @@ sealed class EntMutationException(
  * `Success(false)` when the row is already absent.
  */
 class EntTargetAbsentException(
-    val entityType: String,
-    val key: EntityKey,
+  val entityType: String,
+  val key: EntityKey,
 ) : EntMutationException(
-    MutationWriteState.NotPersisted,
-    "$entityType with ${key.field}=${key.value} not found",
+  MutationWriteState.NotPersisted,
+  "$entityType with ${key.field}=${key.value} not found",
 )
 
 /**
@@ -187,14 +187,14 @@ class EntTargetAbsentException(
  * A *read* LOAD denial uses [EntPrivacyDeniedException] instead.
  */
 class EntMutationPrivacyDeniedException(
-    writeState: MutationWriteState,
-    val entityType: String,
-    val operation: EntOperation,
-    val entityKey: EntityKey?,
-    val reason: String,
+  writeState: MutationWriteState,
+  val entityType: String,
+  val operation: EntOperation,
+  val entityKey: EntityKey?,
+  val reason: String,
 ) : EntMutationException(
-    writeState,
-    "$operation denied on $entityType: $reason",
+  writeState,
+  "$operation denied on $entityType: $reason",
 ), EntPrivacyFailure
 
 /**
@@ -203,18 +203,18 @@ class EntMutationPrivacyDeniedException(
  * before persistence. [violations] is never empty.
  */
 class EntValidationException(
-    val entityType: String,
-    val operation: EntOperation,
-    val violations: List<ValidationViolation>,
+  val entityType: String,
+  val operation: EntOperation,
+  val violations: List<ValidationViolation>,
 ) : EntMutationException(
-    MutationWriteState.NotPersisted,
-    "Validation failed on $entityType",
+  MutationWriteState.NotPersisted,
+  "Validation failed on $entityType",
 ) {
-    init {
-        require(violations.isNotEmpty()) {
-            "EntValidationException requires at least one violation"
-        }
+  init {
+    require(violations.isNotEmpty()) {
+      "EntValidationException requires at least one violation"
     }
+  }
 }
 
 /**
@@ -226,13 +226,13 @@ class EntValidationException(
  * driver-specific code (e.g. PostgreSQL SQLSTATE `"23505"`).
  */
 class EntConstraintViolationException(
-    val entityType: String,
-    val operation: EntOperation,
-    val constraint: String?,
-    val field: String?,
-    val driverCode: String?,
-    message: String,
-    cause: Exception,
+  val entityType: String,
+  val operation: EntOperation,
+  val constraint: String?,
+  val field: String?,
+  val driverCode: String?,
+  message: String,
+  cause: Exception,
 ) : EntMutationException(MutationWriteState.NotPersisted, message, cause)
 
 /**
@@ -243,11 +243,11 @@ class EntConstraintViolationException(
  * underlying [cause].
  */
 class EntConflictException(
-    val entityType: String,
-    val operation: EntOperation,
-    val code: String?,
-    message: String,
-    cause: Exception? = null,
+  val entityType: String,
+  val operation: EntOperation,
+  val code: String?,
+  message: String,
+  cause: Exception? = null,
 ) : EntMutationException(MutationWriteState.NotPersisted, message, cause), EntConflictFailure
 
 /**
@@ -262,12 +262,12 @@ class EntConflictException(
  * conflicts instead use [EntMutationDatabaseConflictException].
  */
 class EntUnexpectedMutationException(
-    writeState: MutationWriteState,
-    cause: Exception,
+  writeState: MutationWriteState,
+  cause: Exception,
 ) : EntMutationException(
-    writeState,
-    "Unexpected mutation failure with write state $writeState",
-    cause,
+  writeState,
+  "Unexpected mutation failure with write state $writeState",
+  cause,
 )
 
 /**
@@ -276,10 +276,10 @@ class EntUnexpectedMutationException(
  * interceptor's stable registration name (or `"framework:<id>"`).
  */
 class EntQueryRejectedException(
-    val entityType: String,
-    val reason: String,
-    val code: String?,
-    val interceptor: String,
+  val entityType: String,
+  val reason: String,
+  val code: String?,
+  val interceptor: String,
 ) : EntException(reason)
 
 /**
@@ -300,8 +300,8 @@ class EntQueryRejectedException(
  * and the declaration-derived edge paths involved.
  */
 class EntQueryConfigurationException(
-    val entityType: String,
-    val reason: String,
+  val entityType: String,
+  val reason: String,
 ) : EntException(reason)
 
 /**
@@ -321,14 +321,14 @@ class EntQueryConfigurationException(
  * hydrated entities or non-key field values.
  */
 class EntPrivacyDeniedException(
-    val origin: LoadDenialOrigin,
-    val denials: List<PrivacyDenial>,
+  val origin: LoadDenialOrigin,
+  val denials: List<PrivacyDenial>,
 ) : EntException(
-    "LOAD denied for ${denials.size} ${denials.singleOrNull()?.entityType ?: "entities"}",
+  "LOAD denied for ${denials.size} ${denials.singleOrNull()?.entityType ?: "entities"}",
 ), EntPrivacyFailure {
-    init {
-        require(denials.isNotEmpty()) {
-            "EntPrivacyDeniedException requires at least one denial"
-        }
+  init {
+    require(denials.isNotEmpty()) {
+      "EntPrivacyDeniedException requires at least one denial"
     }
+  }
 }

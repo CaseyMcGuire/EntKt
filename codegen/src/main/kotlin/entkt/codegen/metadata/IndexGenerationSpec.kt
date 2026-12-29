@@ -8,88 +8,88 @@ import entkt.schema.Index
  * and whether it is unique.
  */
 internal data class IndexGenerationSpec(
-    val name: String,
-    val columns: List<IndexColumnGenerationSpec>,
-    val unique: Boolean,
-    val declarationName: String? = null,
+  val name: String,
+  val columns: List<IndexColumnGenerationSpec>,
+  val unique: Boolean,
+  val declarationName: String? = null,
 ) {
-    companion object {
-        /**
-         * Builds one [IndexGenerationSpec] for each index of [schema] that generates helpers,
-         * whether it is declared or is the unique index of a unique column.
-         */
-        fun allOf(schema: EntSchema): List<IndexGenerationSpec> {
-            val cols = IndexColumnGenerationSpec.allOf(schema).associateBy { column -> column.columnName }
-            val result = mutableListOf<IndexGenerationSpec>()
-            val seen = mutableSetOf<Pair<List<String>, Boolean>>()
+  companion object {
+    /**
+     * Builds one [IndexGenerationSpec] for each index of [schema] that generates helpers,
+     * whether it is declared or is the unique index of a unique column.
+     */
+    fun allOf(schema: EntSchema): List<IndexGenerationSpec> {
+      val cols = IndexColumnGenerationSpec.allOf(schema).associateBy { column -> column.columnName }
+      val result = mutableListOf<IndexGenerationSpec>()
+      val seen = mutableSetOf<Pair<List<String>, Boolean>>()
 
-            for (idx in schema.indexes()) {
-                if (findIneligibilityReason(idx, cols) != null) {
-                    continue
-                }
-                val rc = idx.fields.map { cols.getValue(it) }
-                val key = rc.map { it.columnName } to idx.unique
-                if (seen.add(key)) result.add(IndexGenerationSpec(idx.name, rc, idx.unique, idx.declarationName))
-            }
-
-            val table = schema.tableName
-            for (col in ColumnDescriptor.allOf(schema)) {
-                if (!col.unique || col.primaryKey) continue
-                val rc = cols[col.name] ?: continue
-                if (!rc.equalityEligible) continue
-                val key = listOf(rc.columnName) to true
-                if (seen.add(key)) {
-                    result.add(IndexGenerationSpec("idx_${table}_${col.name}_unique", listOf(rc), true))
-                }
-            }
-
-            return result
+      for (idx in schema.indexes()) {
+        if (findIneligibilityReason(idx, cols) != null) {
+          continue
         }
+        val rc = idx.fields.map { cols.getValue(it) }
+        val key = rc.map { it.columnName } to idx.unique
+        if (seen.add(key)) result.add(IndexGenerationSpec(idx.name, rc, idx.unique, idx.declarationName))
+      }
 
-        /**
-         * Why [index] generates no equality helpers, or null when it does. [columnNameToColumn] holds
-         * the columns from [IndexColumnGenerationSpec.allOf], keyed by column name.
-         */
-        fun findIneligibilityReason(
-            index: Index,
-            columnNameToColumn: Map<String, IndexColumnGenerationSpec>,
-        ): String? {
-            if (index.where != null) {
-                return "partial indexes do not support equality helpers"
-            }
-            if (index.using != null || index.opclasses != null || index.with != null) {
-                return "native indexes do not support equality helpers"
-            }
-
-            val hasIneligibleColumn = index.fields.any { columnName ->
-                !columnNameToColumn.getValue(columnName).equalityEligible
-            }
-            if (hasIneligibleColumn) {
-                return "one or more indexed column types do not support equality helpers"
-            }
-
-            return null
+      val table = schema.tableName
+      for (col in ColumnDescriptor.allOf(schema)) {
+        if (!col.unique || col.primaryKey) continue
+        val rc = cols[col.name] ?: continue
+        if (!rc.equalityEligible) continue
+        val key = listOf(rc.columnName) to true
+        if (seen.add(key)) {
+          result.add(IndexGenerationSpec("idx_${table}_${col.name}_unique", listOf(rc), true))
         }
+      }
+
+      return result
     }
 
     /**
-     * The chained helper paths this index generates, one per left prefix, used by the schema
-     * printer. Example for `(author_id, created_at)`:
-     *
-     * ```text
-     * indexes.authorId(authorId).query()
-     * indexes.authorId(authorId).createdAt(createdAt).query()
-     * ```
+     * Why [index] generates no equality helpers, or null when it does. [columnNameToColumn] holds
+     * the columns from [IndexColumnGenerationSpec.allOf], keyed by column name.
      */
-    fun buildHelperPaths(): List<String> = buildList {
-        for (k in 1..columns.size) {
-            val chain = columns.take(k)
-                .joinToString(".") { "${it.propertyName}(${it.valueParameterName})" }
-            add("indexes.$chain.query()")
-        }
-        if (declarationName != null) {
-            val args = columns.joinToString(", ") { "${it.propertyName} = ${it.propertyName}" }
-            add("indexes.$declarationName($args).query()")
-        }
+    fun findIneligibilityReason(
+      index: Index,
+      columnNameToColumn: Map<String, IndexColumnGenerationSpec>,
+    ): String? {
+      if (index.where != null) {
+        return "partial indexes do not support equality helpers"
+      }
+      if (index.using != null || index.opclasses != null || index.with != null) {
+        return "native indexes do not support equality helpers"
+      }
+
+      val hasIneligibleColumn = index.fields.any { columnName ->
+        !columnNameToColumn.getValue(columnName).equalityEligible
+      }
+      if (hasIneligibleColumn) {
+        return "one or more indexed column types do not support equality helpers"
+      }
+
+      return null
     }
+  }
+
+  /**
+   * The chained helper paths this index generates, one per left prefix, used by the schema
+   * printer. Example for `(author_id, created_at)`:
+   *
+   * ```text
+   * indexes.authorId(authorId).query()
+   * indexes.authorId(authorId).createdAt(createdAt).query()
+   * ```
+   */
+  fun buildHelperPaths(): List<String> = buildList {
+    for (k in 1..columns.size) {
+      val chain = columns.take(k)
+        .joinToString(".") { "${it.propertyName}(${it.valueParameterName})" }
+      add("indexes.$chain.query()")
+    }
+    if (declarationName != null) {
+      val args = columns.joinToString(", ") { "${it.propertyName} = ${it.propertyName}" }
+      add("indexes.$declarationName($args).query()")
+    }
+  }
 }

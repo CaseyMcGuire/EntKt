@@ -10,11 +10,11 @@ import java.time.Instant
 
 @Component
 class PostHooksConfig {
-    fun apply(
-        hooks: EntityHooks<PostBeforeSaveState, PostBeforeCreateState, PostBeforeUpdateState, Post>,
-    ) {
-        hooks.beforeSave { it.setUpdatedAt(Instant.now()) }
-        hooks.beforeCreate { it.setCreatedAt(Instant.now()) }
-        // Ownership checks moved to PostPolicy privacy rules
-    }
+  fun apply(
+    hooks: EntityHooks<PostBeforeSaveState, PostBeforeCreateState, PostBeforeUpdateState, Post>,
+  ) {
+    hooks.beforeSave { it.setUpdatedAt(Instant.now()) }
+    hooks.beforeCreate { it.setCreatedAt(Instant.now()) }
+    // Ownership checks moved to PostPolicy privacy rules
+  }
 }

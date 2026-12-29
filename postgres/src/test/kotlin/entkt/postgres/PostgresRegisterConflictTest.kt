@@ -22,81 +22,81 @@ import kotlin.test.assertTrue
  */
 class PostgresRegisterConflictTest {
 
-    private fun schema(vararg columns: ColumnMetadata) = EntitySchema(
-        tableName = "widgets",
-        idColumnName = "id",
-        idStrategy = IdStrategy.AUTO_LONG,
-        columns = columns.toList(),
-        edgeNameToEdgeMetadata = emptyMap(),
+  private fun schema(vararg columns: ColumnMetadata) = EntitySchema(
+    tableName = "widgets",
+    idColumnName = "id",
+    idStrategy = IdStrategy.AUTO_LONG,
+    columns = columns.toList(),
+    edgeNameToEdgeMetadata = emptyMap(),
+  )
+
+  private val idColumn = ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true)
+
+  private fun driver() = PostgresDriver(dataSource = NoDdlDataSource, autoDdl = false)
+
+  @Test
+  fun `re-registering the same schema is a no-op`() {
+    // The generated client registers EntClient.SCHEMAS in its init
+    // block, so building a second client over one driver replays the
+    // identical list. That has to stay silent.
+    val driver = driver()
+    val first = schema(idColumn, ColumnMetadata("name", FieldType.STRING, isNullable = false))
+    driver.register(first)
+    driver.register(first)
+  }
+
+  @Test
+  fun `re-registering an equal-but-distinct instance is a no-op`() {
+    // EntitySchema is a data class, so the check is structural —
+    // two schema sets built from the same source compare equal.
+    val driver = driver()
+    driver.register(schema(idColumn, ColumnMetadata("name", FieldType.STRING, isNullable = false)))
+    driver.register(schema(idColumn, ColumnMetadata("name", FieldType.STRING, isNullable = false)))
+  }
+
+  @Test
+  fun `registering a different schema under a claimed table fails`() {
+    val driver = driver()
+    driver.register(schema(idColumn, ColumnMetadata("name", FieldType.STRING, isNullable = false)))
+
+    val ex = assertFailsWith<IllegalStateException> {
+      driver.register(schema(idColumn, ColumnMetadata("label", FieldType.INT, isNullable = true)))
+    }
+    assertTrue(
+      ex.message!!.contains("widgets") && ex.message!!.contains("different metadata"),
+      "message should name the table and the conflict; got: ${ex.message}",
     )
+  }
 
-    private val idColumn = ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true)
-
-    private fun driver() = PostgresDriver(dataSource = NoDdlDataSource, autoDdl = false)
-
-    @Test
-    fun `re-registering the same schema is a no-op`() {
-        // The generated client registers EntClient.SCHEMAS in its init
-        // block, so building a second client over one driver replays the
-        // identical list. That has to stay silent.
-        val driver = driver()
-        val first = schema(idColumn, ColumnMetadata("name", FieldType.STRING, isNullable = false))
-        driver.register(first)
-        driver.register(first)
+  @Test
+  fun `a failed conflicting registration leaves the original in place`() {
+    // The loser of a conflict must not corrupt the registry — the
+    // first schema is what every subsequent query lowers against.
+    val driver = driver()
+    val original = schema(idColumn, ColumnMetadata("name", FieldType.STRING, isNullable = false))
+    driver.register(original)
+    assertFailsWith<IllegalStateException> {
+      driver.register(schema(idColumn, ColumnMetadata("label", FieldType.INT, isNullable = true)))
     }
 
-    @Test
-    fun `re-registering an equal-but-distinct instance is a no-op`() {
-        // EntitySchema is a data class, so the check is structural —
-        // two schema sets built from the same source compare equal.
-        val driver = driver()
-        driver.register(schema(idColumn, ColumnMetadata("name", FieldType.STRING, isNullable = false)))
-        driver.register(schema(idColumn, ColumnMetadata("name", FieldType.STRING, isNullable = false)))
+    // Re-registering the original is still a no-op and the conflicting
+    // schema still loses — neither would hold if the failed attempt
+    // had swapped the registry entry.
+    driver.register(original)
+    assertFailsWith<IllegalStateException> {
+      driver.register(schema(idColumn, ColumnMetadata("label", FieldType.INT, isNullable = true)))
     }
+  }
 
-    @Test
-    fun `registering a different schema under a claimed table fails`() {
-        val driver = driver()
-        driver.register(schema(idColumn, ColumnMetadata("name", FieldType.STRING, isNullable = false)))
-
-        val ex = assertFailsWith<IllegalStateException> {
-            driver.register(schema(idColumn, ColumnMetadata("label", FieldType.INT, isNullable = true)))
-        }
-        assertTrue(
-            ex.message!!.contains("widgets") && ex.message!!.contains("different metadata"),
-            "message should name the table and the conflict; got: ${ex.message}",
-        )
-    }
-
-    @Test
-    fun `a failed conflicting registration leaves the original in place`() {
-        // The loser of a conflict must not corrupt the registry — the
-        // first schema is what every subsequent query lowers against.
-        val driver = driver()
-        val original = schema(idColumn, ColumnMetadata("name", FieldType.STRING, isNullable = false))
-        driver.register(original)
-        assertFailsWith<IllegalStateException> {
-            driver.register(schema(idColumn, ColumnMetadata("label", FieldType.INT, isNullable = true)))
-        }
-
-        // Re-registering the original is still a no-op and the conflicting
-        // schema still loses — neither would hold if the failed attempt
-        // had swapped the registry entry.
-        driver.register(original)
-        assertFailsWith<IllegalStateException> {
-            driver.register(schema(idColumn, ColumnMetadata("label", FieldType.INT, isNullable = true)))
-        }
-    }
-
-    private object NoDdlDataSource : javax.sql.DataSource {
-        override fun getConnection() = error("test fixture: autoDdl = false must not open a connection")
-        override fun getConnection(username: String?, password: String?) = getConnection()
-        override fun getLogWriter() = error("not used")
-        override fun setLogWriter(out: java.io.PrintWriter?) {}
-        override fun setLoginTimeout(seconds: Int) {}
-        override fun getLoginTimeout() = 0
-        override fun getParentLogger() = error("not used")
-        override fun <T : Any?> unwrap(iface: Class<T>?) = error("not used")
-        override fun isWrapperFor(iface: Class<*>?) = false
-    }
+  private object NoDdlDataSource : javax.sql.DataSource {
+    override fun getConnection() = error("test fixture: autoDdl = false must not open a connection")
+    override fun getConnection(username: String?, password: String?) = getConnection()
+    override fun getLogWriter() = error("not used")
+    override fun setLogWriter(out: java.io.PrintWriter?) {}
+    override fun setLoginTimeout(seconds: Int) {}
+    override fun getLoginTimeout() = 0
+    override fun getParentLogger() = error("not used")
+    override fun <T : Any?> unwrap(iface: Class<T>?) = error("not used")
+    override fun isWrapperFor(iface: Class<*>?) = false
+  }
 }

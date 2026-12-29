@@ -8,12 +8,12 @@ package entkt.runtime.hook
  * order is the logical operation's encounter order.
  */
 interface BatchActionHook<in T> {
-    fun runBatch(elements: List<T>)
+  fun runBatch(elements: List<T>)
 }
 
 /** Construct an explicitly batch-aware action hook. */
 fun <T> batchActionHook(
-    block: (List<T>) -> Unit,
+  block: (List<T>) -> Unit,
 ): BatchActionHook<T> = object : BatchActionHook<T> {
-    override fun runBatch(elements: List<T>) = block(elements)
+  override fun runBatch(elements: List<T>) = block(elements)
 }

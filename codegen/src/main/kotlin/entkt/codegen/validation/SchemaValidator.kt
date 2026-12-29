@@ -5,110 +5,110 @@ import entkt.schema.EntSchema
 /** Decides whether a set of schemas is valid for code generation and migrations. */
 object SchemaValidator {
 
-    /** Resolving edges looks schemas up by class and reads their declarations, so these must hold first. */
-    internal val rulesBeforeResolvingEdges: List<SchemaValidationRule> = listOf(
-        NamedSchemaClassRule,
-        UniqueSchemaClassRule,
-        FieldEdgeAndIndexDeclarationRule,
-        ResolvableEdgeRule,
-    )
+  /** Resolving edges looks schemas up by class and reads their declarations, so these must hold first. */
+  internal val rulesBeforeResolvingEdges: List<SchemaValidationRule> = listOf(
+    NamedSchemaClassRule,
+    UniqueSchemaClassRule,
+    FieldEdgeAndIndexDeclarationRule,
+    ResolvableEdgeRule,
+  )
 
-    internal val rules: List<SchemaValidationRule> = listOf(
-        UniqueEntityNameRule,
-        UniqueTableNameRule,
-        UniqueIndexNameRule,
-        UniqueColumnNameRule,
-        BackingFieldTypeRule,
-        BackingFieldNullabilityRule,
-        BackingFieldUniquenessRule,
-        OneEdgePerBackingFieldRule,
-        NoUpdateDefaultOnImmutableFieldRule,
-        FiniteDefaultRule,
-        NoSetNullOnRequiredEdgeRule,
-        NoEmptyIndexRule,
-        NoIdOnlyIndexRule,
-        NoJsonIndexColumnRule,
-        NoUniqueVectorIndexRule,
-        NoDuplicateIndexRule,
-        RequiredInverseEdgeRule,
-        SingleInverseEdgeRule,
-        InverseEdgeTargetRule,
-        InverseEdgeUniquenessRule,
-        ManyToManyDistinctEdgesRule,
-        ManyToManyJunctionEdgeTargetRule,
-        ManyToManyWriteModelRule,
-        ManyToManyOrientationRule,
-        ThroughLinkJunctionTwoEdgesRule,
-        ThroughLinkJunctionNoPayloadRule,
-        ThroughLinkJunctionRequiredEdgesRule,
-        ThroughLinkJunctionNoWriteModifiersRule,
-        ThroughLinkJunctionCascadeDeleteRule,
-        ThroughLinkJunctionNoUniqueEdgeRule,
-        ThroughLinkJunctionGeneratedIdRule,
-        ThroughLinkJunctionUniquePairIndexRule,
-        ThroughLinkJunctionNoSingleColumnUniqueIndexRule,
-        ThroughLinkJunctionSourceLeadingIndexRule,
-        TableAndColumnNameLengthRule,
-        NamedIndexEligibilityRule,
-        UniqueIndexAccessorNameRule,
-        NamedIndexDistinctColumnsRule,
-        UniqueIndexStageClassNameRule,
-        UniqueIndexStageMethodNameRule,
-        NoRangeColumnNamedQueryRule,
-        UniqueConstraintNameRule,
-        UniqueGeneratedMemberNameRule,
-        NoClientMemberAsClientNameRule,
-        UniqueClientNameRule,
-        NoKotlinTypeAsSchemaClassNameRule,
-        NoClientTypeAsSchemaClassNameRule,
-    )
+  internal val rules: List<SchemaValidationRule> = listOf(
+    UniqueEntityNameRule,
+    UniqueTableNameRule,
+    UniqueIndexNameRule,
+    UniqueColumnNameRule,
+    BackingFieldTypeRule,
+    BackingFieldNullabilityRule,
+    BackingFieldUniquenessRule,
+    OneEdgePerBackingFieldRule,
+    NoUpdateDefaultOnImmutableFieldRule,
+    FiniteDefaultRule,
+    NoSetNullOnRequiredEdgeRule,
+    NoEmptyIndexRule,
+    NoIdOnlyIndexRule,
+    NoJsonIndexColumnRule,
+    NoUniqueVectorIndexRule,
+    NoDuplicateIndexRule,
+    RequiredInverseEdgeRule,
+    SingleInverseEdgeRule,
+    InverseEdgeTargetRule,
+    InverseEdgeUniquenessRule,
+    ManyToManyDistinctEdgesRule,
+    ManyToManyJunctionEdgeTargetRule,
+    ManyToManyWriteModelRule,
+    ManyToManyOrientationRule,
+    ThroughLinkJunctionTwoEdgesRule,
+    ThroughLinkJunctionNoPayloadRule,
+    ThroughLinkJunctionRequiredEdgesRule,
+    ThroughLinkJunctionNoWriteModifiersRule,
+    ThroughLinkJunctionCascadeDeleteRule,
+    ThroughLinkJunctionNoUniqueEdgeRule,
+    ThroughLinkJunctionGeneratedIdRule,
+    ThroughLinkJunctionUniquePairIndexRule,
+    ThroughLinkJunctionNoSingleColumnUniqueIndexRule,
+    ThroughLinkJunctionSourceLeadingIndexRule,
+    TableAndColumnNameLengthRule,
+    NamedIndexEligibilityRule,
+    UniqueIndexAccessorNameRule,
+    NamedIndexDistinctColumnsRule,
+    UniqueIndexStageClassNameRule,
+    UniqueIndexStageMethodNameRule,
+    NoRangeColumnNamedQueryRule,
+    UniqueConstraintNameRule,
+    UniqueGeneratedMemberNameRule,
+    NoClientMemberAsClientNameRule,
+    UniqueClientNameRule,
+    NoKotlinTypeAsSchemaClassNameRule,
+    NoClientTypeAsSchemaClassNameRule,
+  )
 
-    /** Applies every rule to [schemas] and returns every reason they are not valid. */
-    fun validate(schemas: List<EntSchema>): SchemaValidationResult {
-        // Resolving edges and the rules after it need these to hold, so validation stops here when they do not.
-        val resultBeforeResolvingEdges = applyRules(rulesBeforeResolvingEdges, schemas)
-        if (resultBeforeResolvingEdges is SchemaValidationResult.Invalid) {
-            return resultBeforeResolvingEdges
-        }
-
-        // Resolving changes the schemas, so it is a step of its own and not a rule.
-        EntSchema.resolveEdges(schemas)
-
-        return applyRules(rules, schemas)
+  /** Applies every rule to [schemas] and returns every reason they are not valid. */
+  fun validate(schemas: List<EntSchema>): SchemaValidationResult {
+    // Resolving edges and the rules after it need these to hold, so validation stops here when they do not.
+    val resultBeforeResolvingEdges = applyRules(rulesBeforeResolvingEdges, schemas)
+    if (resultBeforeResolvingEdges is SchemaValidationResult.Invalid) {
+      return resultBeforeResolvingEdges
     }
 
-    /** Throws one error listing every reason when [schemas] are not valid. */
-    internal fun validateOrThrow(schemas: List<EntSchema>) {
-        val result = validate(schemas)
-        if (result is SchemaValidationResult.Invalid) {
-            error(
-                "Schema validation failed:\n" +
-                    result.reasons.joinToString("\n") { "  - $it" },
-            )
-        }
+    // Resolving changes the schemas, so it is a step of its own and not a rule.
+    EntSchema.resolveEdges(schemas)
+
+    return applyRules(rules, schemas)
+  }
+
+  /** Throws one error listing every reason when [schemas] are not valid. */
+  internal fun validateOrThrow(schemas: List<EntSchema>) {
+    val result = validate(schemas)
+    if (result is SchemaValidationResult.Invalid) {
+      error(
+        "Schema validation failed:\n" +
+          result.reasons.joinToString("\n") { "  - $it" },
+      )
     }
+  }
 
-    private fun applyRules(rules: List<SchemaValidationRule>, schemas: List<EntSchema>): SchemaValidationResult =
-        mergeResults(rules.map { rule -> applyRule(rule, schemas) })
+  private fun applyRules(rules: List<SchemaValidationRule>, schemas: List<EntSchema>): SchemaValidationResult =
+    mergeResults(rules.map { rule -> applyRule(rule, schemas) })
 
-    private fun applyRule(rule: SchemaValidationRule, schemas: List<EntSchema>): SchemaValidationResult = when (rule) {
-        is SchemaValidationRule.PerSchema -> applyRuleToEachSchema(rule, schemas)
-        is SchemaValidationRule.AcrossSchemas -> rule.validate(schemas)
+  private fun applyRule(rule: SchemaValidationRule, schemas: List<EntSchema>): SchemaValidationResult = when (rule) {
+    is SchemaValidationRule.PerSchema -> applyRuleToEachSchema(rule, schemas)
+    is SchemaValidationRule.AcrossSchemas -> rule.validate(schemas)
+  }
+
+  private fun applyRuleToEachSchema(
+    rule: SchemaValidationRule.PerSchema,
+    schemas: List<EntSchema>,
+  ): SchemaValidationResult = mergeResults(schemas.map { schema -> rule.validate(schema) })
+
+  private fun mergeResults(results: List<SchemaValidationResult>): SchemaValidationResult {
+    val reasons = mutableListOf<String>()
+    for (result in results) {
+      if (result is SchemaValidationResult.Invalid) {
+        reasons.addAll(result.reasons)
+      }
     }
-
-    private fun applyRuleToEachSchema(
-        rule: SchemaValidationRule.PerSchema,
-        schemas: List<EntSchema>,
-    ): SchemaValidationResult = mergeResults(schemas.map { schema -> rule.validate(schema) })
-
-    private fun mergeResults(results: List<SchemaValidationResult>): SchemaValidationResult {
-        val reasons = mutableListOf<String>()
-        for (result in results) {
-            if (result is SchemaValidationResult.Invalid) {
-                reasons.addAll(result.reasons)
-            }
-        }
-        // A cause can be reported more than once in the same words.
-        return SchemaValidationResult.fromReasons(reasons.distinct())
-    }
+    // A cause can be reported more than once in the same words.
+    return SchemaValidationResult.fromReasons(reasons.distinct())
+  }
 }

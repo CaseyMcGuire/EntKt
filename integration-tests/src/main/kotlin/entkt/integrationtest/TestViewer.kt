@@ -11,7 +11,7 @@ package entkt.integrationtest
  * user by an entity id in some places and by a label in others.
  */
 sealed interface TestViewer {
-    data object Anonymous : TestViewer
+  data object Anonymous : TestViewer
 
-    data class User(val id: Any) : TestViewer
+  data class User(val id: Any) : TestViewer
 }

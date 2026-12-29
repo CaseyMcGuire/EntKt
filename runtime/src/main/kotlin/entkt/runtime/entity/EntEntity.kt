@@ -12,22 +12,22 @@ import java.util.UUID
  * Implementing a nested interface needs the [EntktInternal] opt-in, which generated code declares.
  */
 sealed interface EntEntity<out Id : Any> {
-    /** Stable primary-key value for this entity. */
-    val id: Id
+  /** Stable primary-key value for this entity. */
+  val id: Id
 
-    /** Entity whose primary key is an [Int]. */
-    @SubclassOptInRequired(EntktInternal::class)
-    interface IntId : EntEntity<Int>
+  /** Entity whose primary key is an [Int]. */
+  @SubclassOptInRequired(EntktInternal::class)
+  interface IntId : EntEntity<Int>
 
-    /** Entity whose primary key is a [Long]. */
-    @SubclassOptInRequired(EntktInternal::class)
-    interface LongId : EntEntity<Long>
+  /** Entity whose primary key is a [Long]. */
+  @SubclassOptInRequired(EntktInternal::class)
+  interface LongId : EntEntity<Long>
 
-    /** Entity whose primary key is a [UUID]. */
-    @SubclassOptInRequired(EntktInternal::class)
-    interface UuidId : EntEntity<UUID>
+  /** Entity whose primary key is a [UUID]. */
+  @SubclassOptInRequired(EntktInternal::class)
+  interface UuidId : EntEntity<UUID>
 
-    /** Entity whose primary key is a [String]. */
-    @SubclassOptInRequired(EntktInternal::class)
-    interface StringId : EntEntity<String>
+  /** Entity whose primary key is a [String]. */
+  @SubclassOptInRequired(EntktInternal::class)
+  interface StringId : EntEntity<String>
 }

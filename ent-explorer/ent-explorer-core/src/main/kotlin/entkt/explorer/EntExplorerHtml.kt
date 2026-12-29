@@ -24,51 +24,51 @@ import entkt.explorer.html.schemaIndexPage
  */
 internal class EntExplorerHtml(basePath: String) {
 
-    private val urls = ExplorerUrls(basePath)
+  private val urls = ExplorerUrls(basePath)
 
-    fun error(status: Int, message: String): EntExplorerResponse =
-        errorPage(status, message, urls)
+  fun error(status: Int, message: String): EntExplorerResponse =
+    errorPage(status, message, urls)
 
-    fun home(entities: List<EntExplorerEntity<*, *>>): EntExplorerResponse =
-        homePage(entities, urls)
+  fun home(entities: List<EntExplorerEntity<*, *>>): EntExplorerResponse =
+    homePage(entities, urls)
 
-    fun entityIndex(entities: List<EntExplorerEntity<*, *>>): EntExplorerResponse =
-        entityIndexPage(entities, urls)
+  fun entityIndex(entities: List<EntExplorerEntity<*, *>>): EntExplorerResponse =
+    entityIndexPage(entities, urls)
 
-    fun schemaIndex(matches: List<SchemaMatch>, q: String): EntExplorerResponse =
-        schemaIndexPage(matches, q, urls)
+  fun schemaIndex(matches: List<SchemaMatch>, q: String): EntExplorerResponse =
+    schemaIndexPage(matches, q, urls)
 
-    fun schemaDetail(
-        entity: EntExplorerEntity<*, *>,
-        columns: List<EntExplorerColumn>,
-        visibleRoutes: Set<String>,
-    ): EntExplorerResponse = schemaDetailPage(entity, columns, visibleRoutes, urls)
+  fun schemaDetail(
+    entity: EntExplorerEntity<*, *>,
+    columns: List<EntExplorerColumn>,
+    visibleRoutes: Set<String>,
+  ): EntExplorerResponse = schemaDetailPage(entity, columns, visibleRoutes, urls)
 
-    fun listPage(
-        entity: EntExplorerEntity<*, *>,
-        columns: List<EntExplorerColumn>,
-        rows: List<EntExplorerRow>,
-        filters: List<EntExplorerFilter>,
-        order: EntExplorerOrder?,
-        page: Int,
-        size: Int,
-        hasNext: Boolean?,
-        privacyFiltered: Boolean,
-    ): EntExplorerResponse = listPage(
-        entity = entity,
-        columns = columns,
-        rows = rows,
-        ctx = ListContext(entity.routeName, filters, order, page, size),
-        hasNext = hasNext,
-        privacyFiltered = privacyFiltered,
-        urls = urls,
-    )
+  fun listPage(
+    entity: EntExplorerEntity<*, *>,
+    columns: List<EntExplorerColumn>,
+    rows: List<EntExplorerRow>,
+    filters: List<EntExplorerFilter>,
+    order: EntExplorerOrder?,
+    page: Int,
+    size: Int,
+    hasNext: Boolean?,
+    privacyFiltered: Boolean,
+  ): EntExplorerResponse = listPage(
+    entity = entity,
+    columns = columns,
+    rows = rows,
+    ctx = ListContext(entity.routeName, filters, order, page, size),
+    hasNext = hasNext,
+    privacyFiltered = privacyFiltered,
+    urls = urls,
+  )
 
-    fun detailPage(
-        entity: EntExplorerEntity<*, *>,
-        columns: List<EntExplorerColumn>,
-        row: EntExplorerRow,
-        visibleRoutes: Set<String>,
-        edges: List<EntExplorerEdge> = entity.edges,
-    ): EntExplorerResponse = detailPage(entity, columns, row, visibleRoutes, edges, urls)
+  fun detailPage(
+    entity: EntExplorerEntity<*, *>,
+    columns: List<EntExplorerColumn>,
+    row: EntExplorerRow,
+    visibleRoutes: Set<String>,
+    edges: List<EntExplorerEdge> = entity.edges,
+  ): EntExplorerResponse = detailPage(entity, columns, row, visibleRoutes, edges, urls)
 }

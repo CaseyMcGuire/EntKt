@@ -15,48 +15,48 @@ import kotlin.test.assertTrue
  */
 class JsonColumnMetadataTest {
 
-    @Test
-    fun `kotlinx mapper requires a serializer`() {
-        val ex = assertFailsWith<IllegalArgumentException> {
-            JsonColumnMetadata(
-                kotlinClass = String::class,
-                kotlinType = typeOf<String>(),
-                kotlinTypeName = "kotlin.String",
-                mapperId = JsonMapperIds.KOTLINX,
-                kotlinxSerializer = null,
-            )
-        }
-        assertTrue("requires kotlinxSerializer" in ex.message!!, ex.message ?: "")
+  @Test
+  fun `kotlinx mapper requires a serializer`() {
+    val ex = assertFailsWith<IllegalArgumentException> {
+      JsonColumnMetadata(
+        kotlinClass = String::class,
+        kotlinType = typeOf<String>(),
+        kotlinTypeName = "kotlin.String",
+        mapperId = JsonMapperIds.KOTLINX,
+        kotlinxSerializer = null,
+      )
     }
+    assertTrue("requires kotlinxSerializer" in ex.message!!, ex.message ?: "")
+  }
 
-    @Test
-    fun `non-kotlinx mappers must not carry a kotlinx serializer`() {
-        val ex = assertFailsWith<IllegalArgumentException> {
-            JsonColumnMetadata(
-                kotlinClass = String::class,
-                kotlinType = typeOf<String>(),
-                kotlinTypeName = "kotlin.String",
-                mapperId = JsonMapperIds.JACKSON,
-                kotlinxSerializer = String.serializer(),
-            )
-        }
-        assertTrue("must be null" in ex.message!!, ex.message ?: "")
+  @Test
+  fun `non-kotlinx mappers must not carry a kotlinx serializer`() {
+    val ex = assertFailsWith<IllegalArgumentException> {
+      JsonColumnMetadata(
+        kotlinClass = String::class,
+        kotlinType = typeOf<String>(),
+        kotlinTypeName = "kotlin.String",
+        mapperId = JsonMapperIds.JACKSON,
+        kotlinxSerializer = String.serializer(),
+      )
     }
+    assertTrue("must be null" in ex.message!!, ex.message ?: "")
+  }
 
-    @Test
-    fun `both valid combinations construct`() {
-        JsonColumnMetadata(
-            kotlinClass = String::class,
-            kotlinType = typeOf<String>(),
-            kotlinTypeName = "kotlin.String",
-            mapperId = JsonMapperIds.KOTLINX,
-            kotlinxSerializer = String.serializer(),
-        )
-        JsonColumnMetadata(
-            kotlinClass = String::class,
-            kotlinType = typeOf<String>(),
-            kotlinTypeName = "kotlin.String",
-            mapperId = "moshi", // third-party ids are open by design
-        )
-    }
+  @Test
+  fun `both valid combinations construct`() {
+    JsonColumnMetadata(
+      kotlinClass = String::class,
+      kotlinType = typeOf<String>(),
+      kotlinTypeName = "kotlin.String",
+      mapperId = JsonMapperIds.KOTLINX,
+      kotlinxSerializer = String.serializer(),
+    )
+    JsonColumnMetadata(
+      kotlinClass = String::class,
+      kotlinType = typeOf<String>(),
+      kotlinTypeName = "kotlin.String",
+      mapperId = "moshi", // third-party ids are open by design
+    )
+  }
 }

@@ -16,15 +16,15 @@ import java.util.UUID
 @Component
 class AuthFilter(private val authContext: AuthContext) : OncePerRequestFilter() {
 
-    override fun doFilterInternal(
-        request: HttpServletRequest,
-        response: HttpServletResponse,
-        filterChain: FilterChain,
-    ) {
-        request.getHeader("X-User-Id")?.let { header ->
-            runCatching { UUID.fromString(header) }
-                .onSuccess { authContext.userId = it }
-        }
-        filterChain.doFilter(request, response)
+  override fun doFilterInternal(
+    request: HttpServletRequest,
+    response: HttpServletResponse,
+    filterChain: FilterChain,
+  ) {
+    request.getHeader("X-User-Id")?.let { header ->
+      runCatching { UUID.fromString(header) }
+        .onSuccess { authContext.userId = it }
     }
+    filterChain.doFilter(request, response)
+  }
 }

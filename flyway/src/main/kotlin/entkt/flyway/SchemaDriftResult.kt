@@ -8,8 +8,8 @@ import entkt.migrations.MigrationOp
  * schemas without writing any files.
  */
 data class SchemaDriftResult(
-    val ops: List<MigrationOp>,
-    val manual: List<MigrationOp>,
+  val ops: List<MigrationOp>,
+  val manual: List<MigrationOp>,
 ) {
-    val hasDrift: Boolean get() = ops.isNotEmpty() || manual.isNotEmpty()
+  val hasDrift: Boolean get() = ops.isNotEmpty() || manual.isNotEmpty()
 }

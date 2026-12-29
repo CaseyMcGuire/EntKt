@@ -23,67 +23,67 @@ import entkt.schema.Field
 
 /** Generates `${Entity}WriteCandidate`, the snapshot of an entity's writable fields that write rules receive. */
 internal class WriteCandidateGenerator(
-    private val packageName: String,
+  private val packageName: String,
 ) {
-    companion object {
-        private val WRITE_CANDIDATE = ClassName("entkt.runtime.mutation", "WriteCandidate")
+  companion object {
+    private val WRITE_CANDIDATE = ClassName("entkt.runtime.mutation", "WriteCandidate")
+  }
+
+  private val classNames = GeneratedClassNames(packageName)
+
+  fun generateFileSpec(entitySpec: EntityGenerationSpec): FileSpec {
+    val entityName = entitySpec.entityName
+    val entityClass = classNames.entity(entityName)
+    val candidateClass = classNames.writeCandidate(entityName)
+
+    // Backing FK columns flow through `edgeForeignKeys` so their type/nullability come from the
+    // relationship, not the scalar field declaration.
+    val fields = entitySpec.nonForeignKeyFields
+    val edgeForeignKeys = entitySpec.edgeForeignKeys
+    val writeCandidateType = buildWriteCandidate(candidateClass, entityClass, fields, edgeForeignKeys)
+      .redactSensitiveFieldsInToString(entitySpec.schema)
+
+    return kotlinFile(packageName, requireNotNull(writeCandidateType.name)) {
+      // The write candidate implements an interface that requires the opt-in.
+      addAnnotation(entktInternalFileOptIn())
+      addType(writeCandidateType)
     }
+  }
 
-    private val classNames = GeneratedClassNames(packageName)
-
-    fun generateFileSpec(entitySpec: EntityGenerationSpec): FileSpec {
-        val entityName = entitySpec.entityName
-        val entityClass = classNames.entity(entityName)
-        val candidateClass = classNames.writeCandidate(entityName)
-
-        // Backing FK columns flow through `edgeForeignKeys` so their type/nullability come from the
-        // relationship, not the scalar field declaration.
-        val fields = entitySpec.nonForeignKeyFields
-        val edgeForeignKeys = entitySpec.edgeForeignKeys
-        val writeCandidateType = buildWriteCandidate(candidateClass, entityClass, fields, edgeForeignKeys)
-            .redactSensitiveFieldsInToString(entitySpec.schema)
-
-        return kotlinFile(packageName, requireNotNull(writeCandidateType.name)) {
-            // The write candidate implements an interface that requires the opt-in.
-            addAnnotation(entktInternalFileOptIn())
-            addType(writeCandidateType)
+  /** Immutable generated value whose constructor parameters are also properties. */
+  private fun immutableValueType(
+    type: ClassName,
+    members: List<Pair<String, TypeName>>,
+  ): TypeSpec = classType(type) {
+    if (members.isNotEmpty()) {
+      addModifiers(KModifier.DATA)
+      primaryConstructor {
+        for ((name, memberType) in members) {
+          parameter(name, memberType)
         }
+      }
+      for ((name, memberType) in members) {
+        property(name, memberType) { initializer(name) }
+      }
     }
+  }
 
-    /** Immutable generated value whose constructor parameters are also properties. */
-    private fun immutableValueType(
-        type: ClassName,
-        members: List<Pair<String, TypeName>>,
-    ): TypeSpec = classType(type) {
-        if (members.isNotEmpty()) {
-            addModifiers(KModifier.DATA)
-            primaryConstructor {
-                for ((name, memberType) in members) {
-                    parameter(name, memberType)
-                }
-            }
-            for ((name, memberType) in members) {
-                property(name, memberType) { initializer(name) }
-            }
-        }
+  private fun buildWriteCandidate(
+    candidateClass: ClassName,
+    entityClass: ClassName,
+    fields: List<Field>,
+    edgeForeignKeys: List<EdgeForeignKey>,
+  ): TypeSpec {
+    val members = buildList {
+      fields.forEach { field ->
+        add(field.apiName to field.resolvedTypeName().copy(nullable = field.nullable))
+      }
+      edgeForeignKeys.forEach { foreignKey ->
+        add(foreignKey.propertyName to foreignKey.idType.toTypeName().copy(nullable = !foreignKey.required))
+      }
     }
-
-    private fun buildWriteCandidate(
-        candidateClass: ClassName,
-        entityClass: ClassName,
-        fields: List<Field>,
-        edgeForeignKeys: List<EdgeForeignKey>,
-    ): TypeSpec {
-        val members = buildList {
-            fields.forEach { field ->
-                add(field.apiName to field.resolvedTypeName().copy(nullable = field.nullable))
-            }
-            edgeForeignKeys.forEach { foreignKey ->
-                add(foreignKey.propertyName to foreignKey.idType.toTypeName().copy(nullable = !foreignKey.required))
-            }
-        }
-        return immutableValueType(candidateClass, members).toBuilder()
-            .addSuperinterface(WRITE_CANDIDATE.parameterizedBy(entityClass))
-            .build()
-    }
+    return immutableValueType(candidateClass, members).toBuilder()
+      .addSuperinterface(WRITE_CANDIDATE.parameterizedBy(entityClass))
+      .build()
+  }
 }

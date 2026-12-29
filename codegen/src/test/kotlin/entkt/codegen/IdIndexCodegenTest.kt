@@ -11,19 +11,19 @@ import kotlin.test.assertContains
 import kotlin.test.assertEquals
 
 private class IdIndexChat : EntSchema("chats", clientName = "idIndexChats") {
-    override val id = EntId.long()
+  override val id = EntId.long()
 }
 
 private class IdIndexMessage : EntSchema("messages", clientName = "idIndexMessages") {
-    override val id = EntId.long()
-    val chat by belongsTo<IdIndexChat>("chat_id")
-    val byChat = index("idx_messages_chat_id_id", chat.fk, id)
+  override val id = EntId.long()
+  val chat by belongsTo<IdIndexChat>("chat_id")
+  val byChat = index("idx_messages_chat_id_id", chat.fk, id)
 }
 
 private class IdIndexToken : EntSchema("tokens", clientName = "idIndexTokens") {
-    override val id = EntId.uuid()
-    val tenantId by long("tenant_id")
-    val byTenant = index("idx_tokens_tenant_id_id", tenantId, id)
+  override val id = EntId.uuid()
+  val tenantId by long("tenant_id")
+  val byTenant = index("idx_tokens_tenant_id_id", tenantId, id)
 }
 
 /**
@@ -32,80 +32,80 @@ private class IdIndexToken : EntSchema("tokens", clientName = "idIndexTokens") {
  */
 class IdIndexCodegenTest {
 
-    private fun inputs(): List<EntSchema> =
-        listOf(IdIndexChat(), IdIndexMessage())
+  private fun inputs(): List<EntSchema> =
+    listOf(IdIndexChat(), IdIndexMessage())
 
-    @Test
-    fun `schema validation accepts an index that includes the id`() {
-        val result = SchemaInspector.validate(inputs())
+  @Test
+  fun `schema validation accepts an index that includes the id`() {
+    val result = SchemaInspector.validate(inputs())
 
-        assertEquals(SchemaValidationResult.Valid, result)
-    }
+    assertEquals(SchemaValidationResult.Valid, result)
+  }
 
-    @Test
-    fun `explain lists the id column and the helper paths that reach it`() {
-        val graph = SchemaInspector.explain(inputs())
+  @Test
+  fun `explain lists the id column and the helper paths that reach it`() {
+    val graph = SchemaInspector.explain(inputs())
 
-        val message = graph.schemas.first { it.entityName == "IdIndexMessage" }
-        val index = message.indexes.single { it.name == "idx_messages_chat_id_id" }
-        assertEquals(listOf("chat_id", "id"), index.columns)
-        assertEquals(
-            listOf(
-                "indexes.chatId(chatId).query()",
-                "indexes.chatId(chatId).id(id).query()",
-            ),
-            index.helpers,
-        )
-    }
+    val message = graph.schemas.first { it.entityName == "IdIndexMessage" }
+    val index = message.indexes.single { it.name == "idx_messages_chat_id_id" }
+    assertEquals(listOf("chat_id", "id"), index.columns)
+    assertEquals(
+      listOf(
+        "indexes.chatId(chatId).query()",
+        "indexes.chatId(chatId).id(id).query()",
+      ),
+      index.helpers,
+    )
+  }
 
-    @Test
-    fun `runtime metadata carries the id column in the index`() {
-        val message = EntitySchemaBuilder.buildEntitySchemas(inputs()).single { it.tableName == "messages" }
+  @Test
+  fun `runtime metadata carries the id column in the index`() {
+    val message = EntitySchemaBuilder.buildEntitySchemas(inputs()).single { it.tableName == "messages" }
 
-        assertEquals(listOf("chat_id", "id"), message.indexes.single().columnNames)
-    }
+    assertEquals(listOf("chat_id", "id"), message.indexes.single().columnNames)
+  }
 
-    @Test
-    fun `the generated entity schema names the id column in the index`() {
-        val chat = IdIndexChat()
-        val message = IdIndexMessage()
-        EntSchema.resolveEdges(listOf(chat, message))
+  @Test
+  fun `the generated entity schema names the id column in the index`() {
+    val chat = IdIndexChat()
+    val message = IdIndexMessage()
+    EntSchema.resolveEdges(listOf(chat, message))
 
-        val output = EntityGenerator("com.example.ent")
-            .generateFileSpec(EntityGenerationSpec.from(message))
-            .toString()
+    val output = EntityGenerator("com.example.ent")
+      .generateFileSpec(EntityGenerationSpec.from(message))
+      .toString()
 
-        assertContains(output, "IndexMetadata(columnNames = listOf(\"chat_id\", \"id\")")
-    }
+    assertContains(output, "IndexMetadata(columnNames = listOf(\"chat_id\", \"id\")")
+  }
 
-    @Test
-    fun `index helpers expose equality and range stages for the id`() {
-        val chat = IdIndexChat()
-        val message = IdIndexMessage()
-        EntSchema.resolveEdges(listOf(chat, message))
+  @Test
+  fun `index helpers expose equality and range stages for the id`() {
+    val chat = IdIndexChat()
+    val message = IdIndexMessage()
+    EntSchema.resolveEdges(listOf(chat, message))
 
-        val output = IndexHelperGenerator("com.example.ent", TEST_VIEWER)
-            .generateFileSpec(EntityGenerationSpec.from(message))!!
-            .toString()
-            .replace("\\s+".toRegex(), " ")
+    val output = IndexHelperGenerator("com.example.ent", TEST_VIEWER)
+      .generateFileSpec(EntityGenerationSpec.from(message))!!
+      .toString()
+      .replace("\\s+".toRegex(), " ")
 
-        assertContains(output, "fun id(id: Long)")
-        assertContains(output, "fun id(block: IndexRangeBuilder<IdIndexMessage, Long>")
-        assertContains(output, "class ChatIdId internal")
-        assertContains(output, "class ChatIdIdRange internal")
-    }
+    assertContains(output, "fun id(id: Long)")
+    assertContains(output, "fun id(block: IndexRangeBuilder<IdIndexMessage, Long>")
+    assertContains(output, "class ChatIdId internal")
+    assertContains(output, "class ChatIdIdRange internal")
+  }
 
-    @Test
-    fun `a uuid id gets an equality stage and a range block`() {
-        val token = IdIndexToken()
-        EntSchema.resolveEdges(listOf(token))
+  @Test
+  fun `a uuid id gets an equality stage and a range block`() {
+    val token = IdIndexToken()
+    EntSchema.resolveEdges(listOf(token))
 
-        val output = IndexHelperGenerator("com.example.ent", TEST_VIEWER)
-            .generateFileSpec(EntityGenerationSpec.from(token))!!
-            .toString()
-            .replace("\\s+".toRegex(), " ")
+    val output = IndexHelperGenerator("com.example.ent", TEST_VIEWER)
+      .generateFileSpec(EntityGenerationSpec.from(token))!!
+      .toString()
+      .replace("\\s+".toRegex(), " ")
 
-        assertContains(output, "fun id(id: UUID)")
-        assertContains(output, "fun id(block: IndexRangeBuilder<IdIndexToken, UUID>")
-    }
+    assertContains(output, "fun id(id: UUID)")
+    assertContains(output, "fun id(block: IndexRangeBuilder<IdIndexToken, UUID>")
+  }
 }

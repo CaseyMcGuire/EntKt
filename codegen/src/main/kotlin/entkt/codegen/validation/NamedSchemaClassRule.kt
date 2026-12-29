@@ -5,10 +5,10 @@ import entkt.schema.EntSchema
 
 /** An entity takes its name from its schema class, so that class cannot be anonymous. */
 internal object NamedSchemaClassRule : SchemaValidationRule.PerSchema {
-    override fun validate(schema: EntSchema): SchemaValidationResult {
-        if (schema::class.simpleName == null) {
-            return SchemaValidationResult.Invalid(listOf(ANONYMOUS_SCHEMA_ERROR))
-        }
-        return SchemaValidationResult.Valid
+  override fun validate(schema: EntSchema): SchemaValidationResult {
+    if (schema::class.simpleName == null) {
+      return SchemaValidationResult.Invalid(listOf(ANONYMOUS_SCHEMA_ERROR))
     }
+    return SchemaValidationResult.Valid
+  }
 }

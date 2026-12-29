@@ -38,56 +38,56 @@ import kotlin.system.exitProcess
  * register() cross-check at startup.
  */
 fun main(args: Array<String>) {
-    require(args.size >= 3) {
-        "Usage: GenerateMain <packageName> <outputDir> <viewerType> [jsonMapper] [generateEntExplorer]\n" +
-            "viewerType is required: the fully qualified name of the application's viewer type, " +
-            "such as com.example.auth.AppViewer"
+  require(args.size >= 3) {
+    "Usage: GenerateMain <packageName> <outputDir> <viewerType> [jsonMapper] [generateEntExplorer]\n" +
+      "viewerType is required: the fully qualified name of the application's viewer type, " +
+      "such as com.example.auth.AppViewer"
+  }
+  val packageName = args[0]
+  val outputDir = Path.of(args[1])
+  val viewerType = args[2]
+  val jsonMapper = args.getOrNull(3) ?: entkt.runtime.driver.JsonMapperIds.KOTLINX
+  // arg 5 (optional, default false): generate the Ent Explorer adapters and registry.
+  val generateEntExplorer = args.getOrNull(4)?.toBooleanStrictOrNull() ?: false
+
+  val generator = try {
+    EntGenerator(packageName, viewerType, jsonMapper, generateEntExplorer)
+  } catch (e: IllegalArgumentException) {
+    System.err.println("Invalid code generation options:")
+    System.err.println("  - ${e.message ?: e}")
+    exitProcess(1)
+  }
+
+  val classpath = System.getProperty("java.class.path")
+    .split(File.pathSeparator)
+    .map { File(it) }
+  val schemas = try {
+    SchemaCollector(classpath).collectSchemas()
+  } catch (e: Exception) {
+    System.err.println("Schema collection failed:")
+    System.err.println("  - ${e.message ?: e}")
+    exitProcess(1)
+  }
+  if (schemas.isEmpty()) {
+    System.err.println("No EntSchema classes found on the classpath")
+    exitProcess(1)
+  }
+
+  val validation = SchemaInspector.validate(schemas)
+  if (validation is SchemaValidationResult.Invalid) {
+    System.err.println("Schema validation failed:")
+    for (reason in validation.reasons) {
+      System.err.println("  - $reason")
     }
-    val packageName = args[0]
-    val outputDir = Path.of(args[1])
-    val viewerType = args[2]
-    val jsonMapper = args.getOrNull(3) ?: entkt.runtime.driver.JsonMapperIds.KOTLINX
-    // arg 5 (optional, default false): generate the Ent Explorer adapters and registry.
-    val generateEntExplorer = args.getOrNull(4)?.toBooleanStrictOrNull() ?: false
+    exitProcess(1)
+  }
 
-    val generator = try {
-        EntGenerator(packageName, viewerType, jsonMapper, generateEntExplorer)
-    } catch (e: IllegalArgumentException) {
-        System.err.println("Invalid code generation options:")
-        System.err.println("  - ${e.message ?: e}")
-        exitProcess(1)
-    }
+  outputDir.toFile().deleteRecursively()
+  outputDir.toFile().mkdirs()
 
-    val classpath = System.getProperty("java.class.path")
-        .split(File.pathSeparator)
-        .map { File(it) }
-    val schemas = try {
-        SchemaCollector(classpath).collectSchemas()
-    } catch (e: Exception) {
-        System.err.println("Schema collection failed:")
-        System.err.println("  - ${e.message ?: e}")
-        exitProcess(1)
-    }
-    if (schemas.isEmpty()) {
-        System.err.println("No EntSchema classes found on the classpath")
-        exitProcess(1)
-    }
+  val fileSpecs = generator.generateFileSpecs(schemas)
+  fileSpecs.forEach { it.writeTo(outputDir) }
 
-    val validation = SchemaInspector.validate(schemas)
-    if (validation is SchemaValidationResult.Invalid) {
-        System.err.println("Schema validation failed:")
-        for (reason in validation.reasons) {
-            System.err.println("  - $reason")
-        }
-        exitProcess(1)
-    }
-
-    outputDir.toFile().deleteRecursively()
-    outputDir.toFile().mkdirs()
-
-    val fileSpecs = generator.generateFileSpecs(schemas)
-    fileSpecs.forEach { it.writeTo(outputDir) }
-
-    println("Generated ${fileSpecs.size} files for ${schemas.size} schemas")
-    println("Output directory: ${outputDir.toAbsolutePath()}")
+  println("Generated ${fileSpecs.size} files for ${schemas.size} schemas")
+  println("Output directory: ${outputDir.toAbsolutePath()}")
 }

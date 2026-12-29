@@ -5,25 +5,25 @@ import entkt.schema.EntSchema
 
 /** A schema's `clientName` becomes a property on the generated client, so it cannot be one the client already has. */
 internal object NoClientMemberAsClientNameRule : SchemaValidationRule.PerSchema {
-    /** Members the generated clients always declare. Kept in step with the client generators by hand. */
-    private val FIXED_CLIENT_MEMBERS: Set<String> = setOf(
-        "SCHEMAS", "checkReadExecution", "config",
-        "defaultRelationshipLocking", "defaultUpdateConsistency",
-        "delegate", "driver", "entityInterceptors", "global", "hookClientScopeForInternalUse",
-        "hooks", "hooksConfig", "interceptors", "interceptorsConfig", "mutationExecutor", "mutations", "policies",
-        "policiesConfig", "readOnlyClient", "transactionBinding", "transactionRequirement",
-        "withTransaction",
-    )
+  /** Members the generated clients always declare. Kept in step with the client generators by hand. */
+  private val FIXED_CLIENT_MEMBERS: Set<String> = setOf(
+    "SCHEMAS", "checkReadExecution", "config",
+    "defaultRelationshipLocking", "defaultUpdateConsistency",
+    "delegate", "driver", "entityInterceptors", "global", "hookClientScopeForInternalUse",
+    "hooks", "hooksConfig", "interceptors", "interceptorsConfig", "mutationExecutor", "mutations", "policies",
+    "policiesConfig", "readOnlyClient", "transactionBinding", "transactionRequirement",
+    "withTransaction",
+  )
 
-    override fun validate(schema: EntSchema): SchemaValidationResult {
-        if (schema.clientName !in FIXED_CLIENT_MEMBERS) {
-            return SchemaValidationResult.Valid
-        }
-        return SchemaValidationResult.Invalid(
-            listOf(
-                "Schema '${schema.entityName}': clientName = '${schema.clientName}' collides with a fixed member " +
-                    "of the generated client. Choose another clientName.",
-            ),
-        )
+  override fun validate(schema: EntSchema): SchemaValidationResult {
+    if (schema.clientName !in FIXED_CLIENT_MEMBERS) {
+      return SchemaValidationResult.Valid
     }
+    return SchemaValidationResult.Invalid(
+      listOf(
+        "Schema '${schema.entityName}': clientName = '${schema.clientName}' collides with a fixed member " +
+          "of the generated client. Choose another clientName.",
+      ),
+    )
+  }
 }

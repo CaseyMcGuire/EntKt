@@ -21,15 +21,15 @@ import javax.sql.DataSource
  */
 internal object SharedPostgres {
 
-    private val container: PostgreSQLContainer by lazy {
-        PostgreSQLContainer("postgres:16-alpine").apply { start() }
-    }
+  private val container: PostgreSQLContainer by lazy {
+    PostgreSQLContainer("postgres:16-alpine").apply { start() }
+  }
 
-    val dataSource: DataSource by lazy {
-        PGSimpleDataSource().apply {
-            setURL(container.jdbcUrl)
-            user = container.username
-            password = container.password
-        }
+  val dataSource: DataSource by lazy {
+    PGSimpleDataSource().apply {
+      setURL(container.jdbcUrl)
+      user = container.username
+      password = container.password
     }
+  }
 }

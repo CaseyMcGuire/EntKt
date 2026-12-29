@@ -47,265 +47,265 @@ import kotlin.test.assertTrue
  */
 class NativeDirectToManyWindowIntegrationTest : PostgresTestBase() {
 
-    /**
-     * Forces phase-1 emulation over the real PostgreSQL driver. The
-     * native read throws rather than forwarding, so a parity test
-     * that compares "native vs emulated" provably exercised two
-     * different code paths — if the runtime ever ignored the
-     * capability and called the native operation anyway, the
-     * emulated side would fail loudly instead of silently comparing
-     * native against native.
-     */
-    private class EmulatedWindowsDriver(private val real: DatabaseDriver) : DatabaseDriver by real {
-        override fun directToManyWindowCapability() = DirectToManyWindowCapability.EMULATED
+  /**
+   * Forces phase-1 emulation over the real PostgreSQL driver. The
+   * native read throws rather than forwarding, so a parity test
+   * that compares "native vs emulated" provably exercised two
+   * different code paths — if the runtime ever ignored the
+   * capability and called the native operation anyway, the
+   * emulated side would fail loudly instead of silently comparing
+   * native against native.
+   */
+  private class EmulatedWindowsDriver(private val real: DatabaseDriver) : DatabaseDriver by real {
+    override fun directToManyWindowCapability() = DirectToManyWindowCapability.EMULATED
 
-        override fun queryDirectToMany(query: DirectToManyQuery): RelatedRows =
-            throw AssertionError(
-                "queryDirectToMany reached a driver reporting EMULATED — the runtime must " +
-                    "fall back to DatabaseDriver.query",
-            )
+    override fun queryDirectToMany(query: DirectToManyQuery): RelatedRows =
+      throw AssertionError(
+        "queryDirectToMany reached a driver reporting EMULATED — the runtime must " +
+          "fall back to DatabaseDriver.query",
+      )
 
-        override fun <T> withTransaction(
-            isolation: entkt.runtime.driver.IsolationLevel?,
-            block: (DatabaseDriver) -> T,
-        ): DriverTransactionResult<T> =
-            real.withTransaction(isolation = isolation) { tx -> block(EmulatedWindowsDriver(tx)) }
+    override fun <T> withTransaction(
+      isolation: entkt.runtime.driver.IsolationLevel?,
+      block: (DatabaseDriver) -> T,
+    ): DriverTransactionResult<T> =
+      real.withTransaction(isolation = isolation) { tx -> block(EmulatedWindowsDriver(tx)) }
+  }
+
+  /** Counts rows crossing each read path, native and emulated. */
+  private class RowObservingDriver(
+    private val real: DatabaseDriver,
+    val nativeQueries: MutableList<DirectToManyQuery> = mutableListOf(),
+    val nativeRowCounts: MutableList<Int> = mutableListOf(),
+    val emulatedRowCounts: MutableList<Int> = mutableListOf(),
+    private val emulated: Boolean = false,
+  ) : DatabaseDriver by real {
+
+    override fun directToManyWindowCapability() =
+      if (emulated) DirectToManyWindowCapability.EMULATED
+      else real.directToManyWindowCapability()
+
+    override fun queryDirectToMany(query: DirectToManyQuery): RelatedRows {
+      nativeQueries.add(query)
+      return real.queryDirectToMany(query).also { nativeRowCounts.add(it.rows.size) }
     }
 
-    /** Counts rows crossing each read path, native and emulated. */
-    private class RowObservingDriver(
-        private val real: DatabaseDriver,
-        val nativeQueries: MutableList<DirectToManyQuery> = mutableListOf(),
-        val nativeRowCounts: MutableList<Int> = mutableListOf(),
-        val emulatedRowCounts: MutableList<Int> = mutableListOf(),
-        private val emulated: Boolean = false,
-    ) : DatabaseDriver by real {
+    override fun query(
+      table: String,
+      predicates: List<Predicate<*>>,
+      orderBy: List<OrderField<*>>,
+      limit: Int?,
+      offset: Int?,
+      lockMode: entkt.runtime.query.QueryLockMode,
+    ): List<Map<String, Any?>> =
+      real.query(table, predicates, orderBy, limit, offset, lockMode).also {
+        if (table == Article.TABLE) emulatedRowCounts.add(it.size)
+      }
 
-        override fun directToManyWindowCapability() =
-            if (emulated) DirectToManyWindowCapability.EMULATED
-            else real.directToManyWindowCapability()
+    override fun <T> withTransaction(
+      isolation: entkt.runtime.driver.IsolationLevel?,
+      block: (DatabaseDriver) -> T,
+    ): DriverTransactionResult<T> =
+      real.withTransaction(isolation = isolation) { tx ->
+        block(RowObservingDriver(tx, nativeQueries, nativeRowCounts, emulatedRowCounts, emulated))
+      }
+  }
 
-        override fun queryDirectToMany(query: DirectToManyQuery): RelatedRows {
-            nativeQueries.add(query)
-            return real.queryDirectToMany(query).also { nativeRowCounts.add(it.rows.size) }
-        }
+  private fun bypassClient(driver: DatabaseDriver): EntClient =
+    EntClient(driver)
 
-        override fun query(
-            table: String,
-            predicates: List<Predicate<*>>,
-            orderBy: List<OrderField<*>>,
-            limit: Int?,
-            offset: Int?,
-            lockMode: entkt.runtime.query.QueryLockMode,
-        ): List<Map<String, Any?>> =
-            real.query(table, predicates, orderBy, limit, offset, lockMode).also {
-                if (table == Article.TABLE) emulatedRowCounts.add(it.size)
+  /**
+   * Seed [perAuthor] articles for each of three users plus one user
+   * with no articles at all. Titles repeat across authors ("t1"..)
+   * so caller ordering produces ties the primary key must break.
+   */
+  private fun seed(client: EntClient, perAuthor: Int): List<User> {
+    val users = ('a'..'d').map { name ->
+      client.users.create { this.name = "$name"; email = "$name@example.com" }
+        .saveAndLoad(testViewerContext).getOrThrow()
+    }
+    for (user in users.take(3)) {
+      for (i in 1..perAuthor) {
+        client.articles.create { title = "t$i"; authorId = user.id }.save(testViewerContext).getOrThrow()
+      }
+    }
+    return users
+  }
+
+  private fun loadedTitlesByUser(users: List<User>): Map<Long, List<Pair<String, Long>>> =
+    users.associate { user ->
+      user.id to user.edges.articles.requireLoaded().map { it.title to it.id }
+    }
+
+  @Test
+  fun `native windows select exactly the rows phase-1 emulation selects`() {
+    val real = resetAndDriver()
+    val nativeClient = bypassClient(real)
+    val emulatedClient = bypassClient(EmulatedWindowsDriver(real))
+    seed(nativeClient, perAuthor = 5)
+
+    val block: entkt.integrationtest.ent.UserQueryScope.() -> Unit = {
+      loadArticles {
+        orderBy(Article.title.desc())
+        offset(1)
+        limit(2)
+      }
+    }
+    val native = nativeClient.users.query(block).all(testViewerContext).getOrThrow()
+    val emulated = emulatedClient.users.query(block).all(testViewerContext).getOrThrow()
+
+    // Same parents, same per-parent rows, same order — including
+    // the empty fourth group and the tie-breaking primary-key
+    // term on the repeated titles.
+    assertEquals(loadedTitlesByUser(emulated), loadedTitlesByUser(native))
+    val perUser = loadedTitlesByUser(native)
+    assertEquals(4, perUser.size)
+    assertTrue(perUser.values.count { it.isEmpty() } == 1, "the article-less user stays empty")
+    for (rows in perUser.values.filter { it.isNotEmpty() }) {
+      assertEquals(listOf("t4", "t3"), rows.map { it.first })
+    }
+  }
+
+  @Test
+  fun `an offset without a limit is also identical across strategies`() {
+    val real = resetAndDriver()
+    val nativeClient = bypassClient(real)
+    val emulatedClient = bypassClient(EmulatedWindowsDriver(real))
+    seed(nativeClient, perAuthor = 4)
+
+    val block: entkt.integrationtest.ent.UserQueryScope.() -> Unit = {
+      loadArticles { offset(2) }
+    }
+    val native = nativeClient.users.query(block).all(testViewerContext).getOrThrow()
+    val emulated = emulatedClient.users.query(block).all(testViewerContext).getOrThrow()
+
+    assertEquals(loadedTitlesByUser(emulated), loadedTitlesByUser(native))
+    for (rows in loadedTitlesByUser(native).values.filter { it.isNotEmpty() }) {
+      assertEquals(listOf("t3", "t4"), rows.map { it.first })
+    }
+  }
+
+  @Test
+  fun `the native path fetches only in-window rows while emulation overfetches`() {
+    val real = resetAndDriver()
+    val nativeObserver = RowObservingDriver(real)
+    val emulatedObserver = RowObservingDriver(real, emulated = true)
+    val nativeClient = bypassClient(nativeObserver)
+    val emulatedClient = bypassClient(emulatedObserver)
+    seed(nativeClient, perAuthor = 10)
+    nativeObserver.nativeRowCounts.clear()
+    emulatedObserver.emulatedRowCounts.clear()
+
+    val block: entkt.integrationtest.ent.UserQueryScope.() -> Unit = {
+      loadArticles { limit(2) }
+    }
+    nativeClient.users.query(block).all(testViewerContext).getOrThrow()
+    emulatedClient.users.query(block).all(testViewerContext).getOrThrow()
+
+    // 3 populated parents × limit 2: the native statement returns
+    // 6 rows; the emulated fetch transfers all 30 and discards 24
+    // in memory. That asymmetry IS the phase-2A overfetch fix.
+    assertEquals(listOf(6), nativeObserver.nativeRowCounts)
+    assertEquals(listOf(30), emulatedObserver.emulatedRowCounts)
+  }
+
+  @Test
+  fun `interceptors see the complete relationship constraint while the driver receives it separately`() {
+    val real = resetAndDriver()
+    val observer = RowObservingDriver(real)
+    val structuralValues = mutableListOf<List<Any?>>()
+    val client = EntClient(observer) {
+
+      interceptors {
+        articles(
+          QueryInterceptor { scope, ctx ->
+            if (ctx.operation == ReadOperation.EAGER_LOAD) {
+              val leaf = scope.shape.predicates
+                .filterIsInstance<Predicate.Leaf<*>>()
+                .single { it.field == "author_id" && it.op == Op.IN }
+              structuralValues.add((leaf.value as List<*>).toList())
+              // Contribute a predicate so the driver-side
+              // remainder is observably non-structural.
+              scope.addPredicate(Article.title.hasPrefix("t"))
             }
-
-        override fun <T> withTransaction(
-            isolation: entkt.runtime.driver.IsolationLevel?,
-            block: (DatabaseDriver) -> T,
-        ): DriverTransactionResult<T> =
-            real.withTransaction(isolation = isolation) { tx ->
-                block(RowObservingDriver(tx, nativeQueries, nativeRowCounts, emulatedRowCounts, emulated))
-            }
-    }
-
-    private fun bypassClient(driver: DatabaseDriver): EntClient =
-        EntClient(driver)
-
-    /**
-     * Seed [perAuthor] articles for each of three users plus one user
-     * with no articles at all. Titles repeat across authors ("t1"..)
-     * so caller ordering produces ties the primary key must break.
-     */
-    private fun seed(client: EntClient, perAuthor: Int): List<User> {
-        val users = ('a'..'d').map { name ->
-            client.users.create { this.name = "$name"; email = "$name@example.com" }
-                .saveAndLoad(testViewerContext).getOrThrow()
-        }
-        for (user in users.take(3)) {
-            for (i in 1..perAuthor) {
-                client.articles.create { title = "t$i"; authorId = user.id }.save(testViewerContext).getOrThrow()
-            }
-        }
-        return users
-    }
-
-    private fun loadedTitlesByUser(users: List<User>): Map<Long, List<Pair<String, Long>>> =
-        users.associate { user ->
-            user.id to user.edges.articles.requireLoaded().map { it.title to it.id }
-        }
-
-    @Test
-    fun `native windows select exactly the rows phase-1 emulation selects`() {
-        val real = resetAndDriver()
-        val nativeClient = bypassClient(real)
-        val emulatedClient = bypassClient(EmulatedWindowsDriver(real))
-        seed(nativeClient, perAuthor = 5)
-
-        val block: entkt.integrationtest.ent.UserQueryScope.() -> Unit = {
-            loadArticles {
-                orderBy(Article.title.desc())
-                offset(1)
-                limit(2)
-            }
-        }
-        val native = nativeClient.users.query(block).all(testViewerContext).getOrThrow()
-        val emulated = emulatedClient.users.query(block).all(testViewerContext).getOrThrow()
-
-        // Same parents, same per-parent rows, same order — including
-        // the empty fourth group and the tie-breaking primary-key
-        // term on the repeated titles.
-        assertEquals(loadedTitlesByUser(emulated), loadedTitlesByUser(native))
-        val perUser = loadedTitlesByUser(native)
-        assertEquals(4, perUser.size)
-        assertTrue(perUser.values.count { it.isEmpty() } == 1, "the article-less user stays empty")
-        for (rows in perUser.values.filter { it.isNotEmpty() }) {
-            assertEquals(listOf("t4", "t3"), rows.map { it.first })
-        }
-    }
-
-    @Test
-    fun `an offset without a limit is also identical across strategies`() {
-        val real = resetAndDriver()
-        val nativeClient = bypassClient(real)
-        val emulatedClient = bypassClient(EmulatedWindowsDriver(real))
-        seed(nativeClient, perAuthor = 4)
-
-        val block: entkt.integrationtest.ent.UserQueryScope.() -> Unit = {
-            loadArticles { offset(2) }
-        }
-        val native = nativeClient.users.query(block).all(testViewerContext).getOrThrow()
-        val emulated = emulatedClient.users.query(block).all(testViewerContext).getOrThrow()
-
-        assertEquals(loadedTitlesByUser(emulated), loadedTitlesByUser(native))
-        for (rows in loadedTitlesByUser(native).values.filter { it.isNotEmpty() }) {
-            assertEquals(listOf("t3", "t4"), rows.map { it.first })
-        }
-    }
-
-    @Test
-    fun `the native path fetches only in-window rows while emulation overfetches`() {
-        val real = resetAndDriver()
-        val nativeObserver = RowObservingDriver(real)
-        val emulatedObserver = RowObservingDriver(real, emulated = true)
-        val nativeClient = bypassClient(nativeObserver)
-        val emulatedClient = bypassClient(emulatedObserver)
-        seed(nativeClient, perAuthor = 10)
-        nativeObserver.nativeRowCounts.clear()
-        emulatedObserver.emulatedRowCounts.clear()
-
-        val block: entkt.integrationtest.ent.UserQueryScope.() -> Unit = {
-            loadArticles { limit(2) }
-        }
-        nativeClient.users.query(block).all(testViewerContext).getOrThrow()
-        emulatedClient.users.query(block).all(testViewerContext).getOrThrow()
-
-        // 3 populated parents × limit 2: the native statement returns
-        // 6 rows; the emulated fetch transfers all 30 and discards 24
-        // in memory. That asymmetry IS the phase-2A overfetch fix.
-        assertEquals(listOf(6), nativeObserver.nativeRowCounts)
-        assertEquals(listOf(30), emulatedObserver.emulatedRowCounts)
-    }
-
-    @Test
-    fun `interceptors see the complete relationship constraint while the driver receives it separately`() {
-        val real = resetAndDriver()
-        val observer = RowObservingDriver(real)
-        val structuralValues = mutableListOf<List<Any?>>()
-        val client = EntClient(observer) {
-
-            interceptors {
-                articles(
-                    QueryInterceptor { scope, ctx ->
-                        if (ctx.operation == ReadOperation.EAGER_LOAD) {
-                            val leaf = scope.shape.predicates
-                                .filterIsInstance<Predicate.Leaf<*>>()
-                                .single { it.field == "author_id" && it.op == Op.IN }
-                            structuralValues.add((leaf.value as List<*>).toList())
-                            // Contribute a predicate so the driver-side
-                            // remainder is observably non-structural.
-                            scope.addPredicate(Article.title.hasPrefix("t"))
-                        }
-                    },
-                    name = "structural-shape-observer",
-                )
-            }
-        }
-        val users = seed(client, perAuthor = 3)
-        observer.nativeQueries.clear()
-
-        client.users.query { loadArticles { limit(1) } }.all(testViewerContext).getOrThrow()
-
-        // One EAGER_LOAD pass saw the full logical constraint —
-        // author_id IN (every current parent id).
-        assertEquals(1, structuralValues.size)
-        assertEquals(users.map { it.id }, structuralValues.single())
-
-        // The driver received the SAME parent keys through the
-        // relationship plan, and the remaining target predicates no
-        // longer contain the structural IN — the driver lowers the
-        // relationship constraint itself through the typed array.
-        val plan = observer.nativeQueries.single()
-        assertEquals(users.map { it.id }, plan.sourceKeys)
-        assertEquals("author_id", plan.targetForeignKey)
-        assertTrue(
-            plan.targetPredicates.filterIsInstance<Predicate.Leaf<*>>()
-                .none { it.field == "author_id" && it.op == Op.IN },
-            "the structural relationship IN must not ride targetPredicates",
+          },
+          name = "structural-shape-observer",
         )
-        // The interceptor's contribution DOES ride the remainder.
-        assertTrue(
-            plan.targetPredicates.filterIsInstance<Predicate.Leaf<*>>()
-                .any { it.field == "title" },
-            "interceptor predicates travel as ordinary target predicates",
-        )
-        assertEquals(1, plan.window.limit)
-        assertEquals(0, plan.window.offset)
+      }
     }
+    val users = seed(client, perAuthor = 3)
+    observer.nativeQueries.clear()
 
-    @Test
-    fun `nested eager loads work identically on top of a native window`() {
-        val real = resetAndDriver()
-        val nativeClient = bypassClient(real)
-        val emulatedClient = bypassClient(EmulatedWindowsDriver(real))
-        seed(nativeClient, perAuthor = 4)
+    client.users.query { loadArticles { limit(1) } }.all(testViewerContext).getOrThrow()
 
-        val block: entkt.integrationtest.ent.UserQueryScope.() -> Unit = {
-            loadArticles {
-                limit(2)
-                loadAuthor()
-            }
-        }
-        val native = nativeClient.users.query(block).all(testViewerContext).getOrThrow()
-        val emulated = emulatedClient.users.query(block).all(testViewerContext).getOrThrow()
+    // One EAGER_LOAD pass saw the full logical constraint —
+    // author_id IN (every current parent id).
+    assertEquals(1, structuralValues.size)
+    assertEquals(users.map { it.id }, structuralValues.single())
 
-        for ((nativeUser, emulatedUser) in native.zip(emulated)) {
-            val nativeArticles = nativeUser.edges.articles.requireLoaded()
-            val emulatedArticles = emulatedUser.edges.articles.requireLoaded()
-            assertEquals(emulatedArticles.map { it.id }, nativeArticles.map { it.id })
-            for (article in nativeArticles) {
-                assertEquals(nativeUser.id, article.edges.author.requireLoaded()?.id)
-            }
-        }
+    // The driver received the SAME parent keys through the
+    // relationship plan, and the remaining target predicates no
+    // longer contain the structural IN — the driver lowers the
+    // relationship constraint itself through the typed array.
+    val plan = observer.nativeQueries.single()
+    assertEquals(users.map { it.id }, plan.sourceKeys)
+    assertEquals("author_id", plan.targetForeignKey)
+    assertTrue(
+      plan.targetPredicates.filterIsInstance<Predicate.Leaf<*>>()
+        .none { it.field == "author_id" && it.op == Op.IN },
+      "the structural relationship IN must not ride targetPredicates",
+    )
+    // The interceptor's contribution DOES ride the remainder.
+    assertTrue(
+      plan.targetPredicates.filterIsInstance<Predicate.Leaf<*>>()
+        .any { it.field == "title" },
+      "interceptor predicates travel as ordinary target predicates",
+    )
+    assertEquals(1, plan.window.limit)
+    assertEquals(0, plan.window.offset)
+  }
+
+  @Test
+  fun `nested eager loads work identically on top of a native window`() {
+    val real = resetAndDriver()
+    val nativeClient = bypassClient(real)
+    val emulatedClient = bypassClient(EmulatedWindowsDriver(real))
+    seed(nativeClient, perAuthor = 4)
+
+    val block: entkt.integrationtest.ent.UserQueryScope.() -> Unit = {
+      loadArticles {
+        limit(2)
+        loadAuthor()
+      }
     }
+    val native = nativeClient.users.query(block).all(testViewerContext).getOrThrow()
+    val emulated = emulatedClient.users.query(block).all(testViewerContext).getOrThrow()
 
-    @Test
-    fun `a limit-zero window and an empty parent set stay data-gated on the native path`() {
-        val real = resetAndDriver()
-        val observer = RowObservingDriver(real)
-        val client = bypassClient(observer)
-        seed(client, perAuthor = 2)
-        observer.nativeQueries.clear()
-
-        val users = client.users.query { loadArticles { limit(0) } }.all(testViewerContext).getOrThrow()
-        assertTrue(observer.nativeQueries.isEmpty(), "limit(0) must not reach the driver")
-        assertTrue(users.all { it.edges.articles.requireLoaded().isEmpty() })
-
-        val none = client.users.query { where(User.name.eq("nobody")); loadArticles() }
-            .all(testViewerContext).getOrThrow()
-        assertTrue(none.isEmpty())
-        assertTrue(observer.nativeQueries.isEmpty(), "an empty parent set must not reach the driver")
+    for ((nativeUser, emulatedUser) in native.zip(emulated)) {
+      val nativeArticles = nativeUser.edges.articles.requireLoaded()
+      val emulatedArticles = emulatedUser.edges.articles.requireLoaded()
+      assertEquals(emulatedArticles.map { it.id }, nativeArticles.map { it.id })
+      for (article in nativeArticles) {
+        assertEquals(nativeUser.id, article.edges.author.requireLoaded()?.id)
+      }
     }
+  }
+
+  @Test
+  fun `a limit-zero window and an empty parent set stay data-gated on the native path`() {
+    val real = resetAndDriver()
+    val observer = RowObservingDriver(real)
+    val client = bypassClient(observer)
+    seed(client, perAuthor = 2)
+    observer.nativeQueries.clear()
+
+    val users = client.users.query { loadArticles { limit(0) } }.all(testViewerContext).getOrThrow()
+    assertTrue(observer.nativeQueries.isEmpty(), "limit(0) must not reach the driver")
+    assertTrue(users.all { it.edges.articles.requireLoaded().isEmpty() })
+
+    val none = client.users.query { where(User.name.eq("nobody")); loadArticles() }
+      .all(testViewerContext).getOrThrow()
+    assertTrue(none.isEmpty())
+    assertTrue(observer.nativeQueries.isEmpty(), "an empty parent set must not reach the driver")
+  }
 }

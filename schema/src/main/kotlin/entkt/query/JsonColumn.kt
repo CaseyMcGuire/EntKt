@@ -22,6 +22,6 @@ open class JsonColumn<E : Any, T>(override val name: String) : ColumnReference<E
  * exposes no predicates at all.
  */
 class NullableJsonColumn<E : Any, T>(name: String) : JsonColumn<E, T>(name) {
-    fun isNull(): Predicate<E> = Predicate.Leaf(name, Op.IS_NULL, null)
-    fun isNotNull(): Predicate<E> = Predicate.Leaf(name, Op.IS_NOT_NULL, null)
+  fun isNull(): Predicate<E> = Predicate.Leaf(name, Op.IS_NULL, null)
+  fun isNotNull(): Predicate<E> = Predicate.Leaf(name, Op.IS_NOT_NULL, null)
 }

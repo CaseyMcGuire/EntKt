@@ -10,7 +10,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 private class HygieneTarget : EntSchema("hygiene_targets", clientName = "hygieneTargets") {
-    override val id = EntId.long()
+  override val id = EntId.long()
 }
 
 /**
@@ -21,20 +21,20 @@ private class HygieneTarget : EntSchema("hygiene_targets", clientName = "hygiene
  * source must not shadow or redeclare its own locals because of them.
  */
 private class Hygiene : EntSchema("hygiene", clientName = "hygienes") {
-    override val id = EntId.long()
+  override val id = EntId.long()
 
-    val values by string("values_col")
-    val candidate by string("candidate_col")
-    val row by string("row_col")
-    val prepared by string("prepared_col")
-    val privacy by string("privacy_col")
-    val violations by string("violations_col")
-    val indexes by string("indexes_col")
-    val snapshot by string("snapshot_col")
-    val rules by string("rules_col")
-    val payload by bytes("payload_col")
+  val values by string("values_col")
+  val candidate by string("candidate_col")
+  val row by string("row_col")
+  val prepared by string("prepared_col")
+  val privacy by string("privacy_col")
+  val violations by string("violations_col")
+  val indexes by string("indexes_col")
+  val snapshot by string("snapshot_col")
+  val rules by string("rules_col")
+  val payload by bytes("payload_col")
 
-    val owner by belongsTo<HygieneTarget>("owner_id")
+  val owner by belongsTo<HygieneTarget>("owner_id")
 }
 
 /**
@@ -49,23 +49,23 @@ private class Hygiene : EntSchema("hygiene", clientName = "hygienes") {
  */
 class GeneratedLocalHygieneCompileTest {
 
-    private fun compile(): JvmCompilationResult {
-        val target = HygieneTarget()
-        val schema = Hygiene()
-        EntSchema.resolveEdges(listOf(target, schema))
-        val sources = EntGenerator("com.example.ent", TEST_VIEWER_TYPE)
-            .generateFileSpecs(listOf(target, schema))
-            .toCompileTestSources()
-        return compileSources(sources)
-    }
+  private fun compile(): JvmCompilationResult {
+    val target = HygieneTarget()
+    val schema = Hygiene()
+    EntSchema.resolveEdges(listOf(target, schema))
+    val sources = EntGenerator("com.example.ent", TEST_VIEWER_TYPE)
+      .generateFileSpecs(listOf(target, schema))
+      .toCompileTestSources()
+    return compileSources(sources)
+  }
 
-    @Test
-    fun `fields named after generated locals still produce compilable source`() {
-        val result = compile()
-        assertEquals(
-            KotlinCompilation.ExitCode.OK,
-            result.exitCode,
-            "Generated source must not redeclare its own locals:\n${result.messages}",
-        )
-    }
+  @Test
+  fun `fields named after generated locals still produce compilable source`() {
+    val result = compile()
+    assertEquals(
+      KotlinCompilation.ExitCode.OK,
+      result.exitCode,
+      "Generated source must not redeclare its own locals:\n${result.messages}",
+    )
+  }
 }

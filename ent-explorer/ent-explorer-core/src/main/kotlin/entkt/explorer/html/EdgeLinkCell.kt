@@ -14,33 +14,33 @@ import kotlinx.html.span
  * unviewable target -> plain text.
  */
 internal fun FlowContent.edgeLinkCell(
-    edge: EntExplorerEdge,
-    row: EntExplorerRow,
-    visibleRoutes: Set<String>,
-    urls: ExplorerUrls,
+  edge: EntExplorerEdge,
+  row: EntExplorerRow,
+  visibleRoutes: Set<String>,
+  urls: ExplorerUrls,
 ) {
-    val target = edge.targetRouteName
-    if (target == null || target !in visibleRoutes) {
-        span("muted") { +"${edge.cardinality} (not viewable)" }
-        return
-    }
-    when {
-        edge.localFkColumn != null -> {
-            val fk = row.values.firstOrNull { it.column == edge.localFkColumn }
-            when {
-                fk == null || fk.redacted -> span("muted") { +"${edge.cardinality} (redacted)" }
-                fk.isNull -> span("null") { +"null" }
-                else -> a(href = urls.entityDetail(target, fk.display.orEmpty())) {
-                    +"$target #${fk.display}"
-                }
-            }
+  val target = edge.targetRouteName
+  if (target == null || target !in visibleRoutes) {
+    span("muted") { +"${edge.cardinality} (not viewable)" }
+    return
+  }
+  when {
+    edge.localFkColumn != null -> {
+      val fk = row.values.firstOrNull { it.column == edge.localFkColumn }
+      when {
+        fk == null || fk.redacted -> span("muted") { +"${edge.cardinality} (redacted)" }
+        fk.isNull -> span("null") { +"null" }
+        else -> a(href = urls.entityDetail(target, fk.display.orEmpty())) {
+          +"$target #${fk.display}"
         }
-        edge.targetFilterColumn != null -> {
-            val filter = EntExplorerFilter(edge.targetFilterColumn, EntExplorerFilterOp.EQ, row.id)
-            a(href = urls.entityList(target, listOf(filter))) {
-                +"${edge.cardinality} -> $target"
-            }
-        }
-        else -> span("muted") { +"${edge.cardinality} (no generated traversal link in V1)" }
+      }
     }
+    edge.targetFilterColumn != null -> {
+      val filter = EntExplorerFilter(edge.targetFilterColumn, EntExplorerFilterOp.EQ, row.id)
+      a(href = urls.entityList(target, listOf(filter))) {
+        +"${edge.cardinality} -> $target"
+      }
+    }
+    else -> span("muted") { +"${edge.cardinality} (no generated traversal link in V1)" }
+  }
 }

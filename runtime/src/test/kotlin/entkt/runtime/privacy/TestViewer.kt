@@ -6,7 +6,7 @@ package entkt.runtime.privacy
  * write.
  */
 internal sealed interface TestViewer {
-    data object Anonymous : TestViewer
+  data object Anonymous : TestViewer
 
-    data class User(val id: Any) : TestViewer
+  data class User(val id: Any) : TestViewer
 }

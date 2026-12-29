@@ -26,5 +26,5 @@ package entkt.runtime.query
  * cannot change an already-built query.
  */
 interface EdgeLoad<out ParentScope> {
-    fun filterVisible(): ParentScope
+  fun filterVisible(): ParentScope
 }

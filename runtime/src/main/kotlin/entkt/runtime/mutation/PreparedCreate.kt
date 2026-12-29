@@ -17,6 +17,6 @@ import entkt.query.EntktInternal
  */
 @EntktInternal
 class PreparedCreate<out Candidate : WriteCandidate<*>>(
-    val values: Map<String, Any?>,
-    val candidate: Candidate,
+  val values: Map<String, Any?>,
+  val candidate: Candidate,
 )

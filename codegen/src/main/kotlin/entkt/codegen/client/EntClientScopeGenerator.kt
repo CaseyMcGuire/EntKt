@@ -13,35 +13,35 @@ import entkt.codegen.metadata.EntityGenerationSpec
 
 /** Generates `EntClientScope`, the repository capability the root client and the transaction client share. */
 internal class EntClientScopeGenerator(
-    private val packageName: String,
+  private val packageName: String,
 ) {
-    private val classNames = GeneratedClassNames(packageName)
+  private val classNames = GeneratedClassNames(packageName)
 
-    fun generateFileSpec(entitySpecsInDependencyOrder: List<EntityGenerationSpec>): FileSpec {
-        val clientScopeType = buildClientScope(classNames.entClientScope, entitySpecsInDependencyOrder)
+  fun generateFileSpec(entitySpecsInDependencyOrder: List<EntityGenerationSpec>): FileSpec {
+    val clientScopeType = buildClientScope(classNames.entClientScope, entitySpecsInDependencyOrder)
 
-        return kotlinFile(packageName, requireNotNull(clientScopeType.name)) {
-            addAnnotation(entktInternalFileOptIn())
-            addType(clientScopeType)
-        }
+    return kotlinFile(packageName, requireNotNull(clientScopeType.name)) {
+      addAnnotation(entktInternalFileOptIn())
+      addType(clientScopeType)
     }
+  }
 
-    /**
-     * Repository capability shared by root and transaction-scoped clients.
-     * It deliberately omits transaction entry and configuration APIs, so
-     * helpers can operate on either client without
-     * regaining capabilities that are invalid from nested contexts.
-     */
-    private fun buildClientScope(
-        clientScopeClass: ClassName,
-        entitySpecs: List<EntityGenerationSpec>,
-    ): TypeSpec {
-        return interfaceType(clientScopeClass) {
-            for (entitySpec in entitySpecs) {
-                property(entitySpec.clientName, classNames.repo(entitySpec.entityName)) {
-                    addModifiers(KModifier.ABSTRACT)
-                }
-            }
+  /**
+   * Repository capability shared by root and transaction-scoped clients.
+   * It deliberately omits transaction entry and configuration APIs, so
+   * helpers can operate on either client without
+   * regaining capabilities that are invalid from nested contexts.
+   */
+  private fun buildClientScope(
+    clientScopeClass: ClassName,
+    entitySpecs: List<EntityGenerationSpec>,
+  ): TypeSpec {
+    return interfaceType(clientScopeClass) {
+      for (entitySpec in entitySpecs) {
+        property(entitySpec.clientName, classNames.repo(entitySpec.entityName)) {
+          addModifiers(KModifier.ABSTRACT)
         }
+      }
     }
+  }
 }

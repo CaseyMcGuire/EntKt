@@ -23,19 +23,19 @@ import kotlin.test.assertEquals
  */
 class EntktInternalTest {
 
-    @Test
-    fun `EntktInternal has Retention BINARY`() {
-        val retention: Annotation = EntktInternal::class.annotations
-            .single { it.annotationClass.qualifiedName == "kotlin.annotation.Retention" }
-        val retentionValue = retention.javaClass.getMethod("value").invoke(retention)
+  @Test
+  fun `EntktInternal has Retention BINARY`() {
+    val retention: Annotation = EntktInternal::class.annotations
+      .single { it.annotationClass.qualifiedName == "kotlin.annotation.Retention" }
+    val retentionValue = retention.javaClass.getMethod("value").invoke(retention)
 
-        assertEquals(
-            AnnotationRetention.BINARY,
-            retentionValue,
-            "Retention.BINARY is required so the opt-in requirement " +
-                "propagates across module boundaries (generated codegen " +
-                "output lives in a different module than :schema). " +
-                "SOURCE or RUNTIME retention would break this.",
-        )
-    }
+    assertEquals(
+      AnnotationRetention.BINARY,
+      retentionValue,
+      "Retention.BINARY is required so the opt-in requirement " +
+        "propagates across module boundaries (generated codegen " +
+        "output lives in a different module than :schema). " +
+        "SOURCE or RUNTIME retention would break this.",
+    )
+  }
 }

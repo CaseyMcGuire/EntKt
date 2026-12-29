@@ -15,29 +15,29 @@ import kotlinx.html.tr
  * when viewable.
  */
 internal fun FlowContent.schemaEdgesTable(
-    edges: List<EntExplorerEdge>,
-    visibleRoutes: Set<String>,
-    urls: ExplorerUrls,
+  edges: List<EntExplorerEdge>,
+  visibleRoutes: Set<String>,
+  urls: ExplorerUrls,
 ) {
-    card {
-        table {
-            thead { tr { th { +"Edge" }; th { +"Cardinality" }; th { +"Target" } } }
-            tbody {
-                for (edge in edges) {
-                    tr {
-                        td { +edge.name }
-                        td { +edge.cardinality }
-                        td {
-                            val target = edge.targetRouteName
-                            if (target != null && target in visibleRoutes) {
-                                a(href = urls.schemaDetail(target)) { +target }
-                            } else {
-                                +(target ?: "-")
-                            }
-                        }
-                    }
-                }
+  card {
+    table {
+      thead { tr { th { +"Edge" }; th { +"Cardinality" }; th { +"Target" } } }
+      tbody {
+        for (edge in edges) {
+          tr {
+            td { +edge.name }
+            td { +edge.cardinality }
+            td {
+              val target = edge.targetRouteName
+              if (target != null && target in visibleRoutes) {
+                a(href = urls.schemaDetail(target)) { +target }
+              } else {
+                +(target ?: "-")
+              }
             }
+          }
         }
+      }
     }
+  }
 }

@@ -22,71 +22,71 @@ import entkt.codegen.metadata.entityPrivacyConfigType
  * `UpdateRuleInputGenerator` and `DeleteRuleInputGenerator` with validation rules.
  */
 internal class PrivacyScopeGenerator(
-    private val packageName: String,
-    private val viewer: ClassName,
+  private val packageName: String,
+  private val viewer: ClassName,
 ) {
-    companion object {
-        private val ENTITY_PRIVACY_SCOPE = ClassName("entkt.runtime.privacy", "EntityPrivacyScope")
+  companion object {
+    private val ENTITY_PRIVACY_SCOPE = ClassName("entkt.runtime.privacy", "EntityPrivacyScope")
+  }
+
+  private val classNames = GeneratedClassNames(packageName)
+
+  fun generateFileSpec(entitySpec: EntityGenerationSpec): FileSpec {
+    val entityName = entitySpec.entityName
+    val entityClass = classNames.entity(entityName)
+    // Privacy rule contexts get the stable read-only client plus the caller's explicit
+    // viewerContext — rule writes are compile errors, and nested rule reads
+    // pass that context to their terminals. The concrete type makes the
+    // viewer-scoped read posture visible in helper signatures.
+    val readClientClass = classNames.readOnlyEntClient
+    val configType = entityPrivacyConfigType(classNames, entityName, viewer)
+    val privacyScopeClass = classNames.privacyScope(entityName)
+    val candidateClass = classNames.writeCandidate(entityName)
+
+    // Operation input class names. The runtime PrivacyRuleContext holds
+    // privacy/client state once for the whole evaluation phase.
+    val updateInput = classNames.updateRuleInput(entityName)
+    val deleteInput = classNames.deleteRuleInput(entityName)
+    val privacyScopeType = buildPrivacyScope(
+      privacyScopeClass,
+      configType,
+      readClientClass,
+      entityClass,
+      candidateClass,
+      updateInput,
+      deleteInput,
+    )
+
+    return kotlinFile(packageName, requireNotNull(privacyScopeType.name)) {
+      addType(privacyScopeType)
     }
+  }
 
-    private val classNames = GeneratedClassNames(packageName)
-
-    fun generateFileSpec(entitySpec: EntityGenerationSpec): FileSpec {
-        val entityName = entitySpec.entityName
-        val entityClass = classNames.entity(entityName)
-        // Privacy rule contexts get the stable read-only client plus the caller's explicit
-        // viewerContext — rule writes are compile errors, and nested rule reads
-        // pass that context to their terminals. The concrete type makes the
-        // viewer-scoped read posture visible in helper signatures.
-        val readClientClass = classNames.readOnlyEntClient
-        val configType = entityPrivacyConfigType(classNames, entityName, viewer)
-        val privacyScopeClass = classNames.privacyScope(entityName)
-        val candidateClass = classNames.writeCandidate(entityName)
-
-        // Operation input class names. The runtime PrivacyRuleContext holds
-        // privacy/client state once for the whole evaluation phase.
-        val updateInput = classNames.updateRuleInput(entityName)
-        val deleteInput = classNames.deleteRuleInput(entityName)
-        val privacyScopeType = buildPrivacyScope(
-            privacyScopeClass,
-            configType,
-            readClientClass,
-            entityClass,
-            candidateClass,
-            updateInput,
-            deleteInput,
-        )
-
-        return kotlinFile(packageName, requireNotNull(privacyScopeType.name)) {
-            addType(privacyScopeType)
-        }
+  private fun buildPrivacyScope(
+    scopeClass: ClassName,
+    configType: TypeName,
+    readClientClass: ClassName,
+    entityClass: ClassName,
+    candidateClass: ClassName,
+    updateInput: ClassName,
+    deleteInput: ClassName,
+  ): TypeSpec {
+    return classType(scopeClass) {
+      superclass(
+        ENTITY_PRIVACY_SCOPE.parameterizedBy(
+          viewer,
+          readClientClass,
+          entityClass,
+          candidateClass,
+          updateInput,
+          deleteInput,
+        ),
+      )
+      addSuperclassConstructorParameter("config")
+      primaryConstructor {
+        addModifiers(KModifier.INTERNAL)
+        parameter("config", configType)
+      }
     }
-
-    private fun buildPrivacyScope(
-        scopeClass: ClassName,
-        configType: TypeName,
-        readClientClass: ClassName,
-        entityClass: ClassName,
-        candidateClass: ClassName,
-        updateInput: ClassName,
-        deleteInput: ClassName,
-    ): TypeSpec {
-        return classType(scopeClass) {
-            superclass(
-                ENTITY_PRIVACY_SCOPE.parameterizedBy(
-                    viewer,
-                    readClientClass,
-                    entityClass,
-                    candidateClass,
-                    updateInput,
-                    deleteInput,
-                ),
-            )
-            addSuperclassConstructorParameter("config")
-            primaryConstructor {
-                addModifiers(KModifier.INTERNAL)
-                parameter("config", configType)
-            }
-        }
-    }
+  }
 }

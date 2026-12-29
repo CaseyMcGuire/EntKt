@@ -10,8 +10,8 @@ import entkt.query.EntktInternal
  * connection and could commit independently of the surrounding transaction.
  */
 class RootOperationInsideTransactionException : IllegalStateException(
-    "An operation through a transaction's root client or driver cannot run inside its " +
-        "withTransaction block; use the transaction-scoped client or driver supplied to the block",
+  "An operation through a transaction's root client or driver cannot run inside its " +
+    "withTransaction block; use the transaction-scoped client or driver supplied to the block",
 )
 
 /** Opaque capability carried only by the client bound to an open transaction. */
@@ -28,22 +28,22 @@ class TransactionExecutionToken internal constructor()
  */
 @EntktInternal
 class TransactionExecutionGuard {
-    private val active = ThreadLocal<TransactionExecutionToken?>()
+  private val active = ThreadLocal<TransactionExecutionToken?>()
 
-    fun enterTransaction(): TransactionExecutionToken {
-        if (active.get() != null) throw NestedTransactionUnsupportedException()
-        return TransactionExecutionToken().also(active::set)
-    }
+  fun enterTransaction(): TransactionExecutionToken {
+    if (active.get() != null) throw NestedTransactionUnsupportedException()
+    return TransactionExecutionToken().also(active::set)
+  }
 
-    fun exitTransaction(token: TransactionExecutionToken) {
-        check(active.get() === token) {
-            "EntKt transaction execution guard exited by a different transaction"
-        }
-        active.remove()
+  fun exitTransaction(token: TransactionExecutionToken) {
+    check(active.get() === token) {
+      "EntKt transaction execution guard exited by a different transaction"
     }
+    active.remove()
+  }
 
-    fun checkClientOperation(token: TransactionExecutionToken?) {
-        val current = active.get() ?: return
-        if (token !== current) throw RootOperationInsideTransactionException()
-    }
+  fun checkClientOperation(token: TransactionExecutionToken?) {
+    val current = active.get() ?: return
+    if (token !== current) throw RootOperationInsideTransactionException()
+  }
 }

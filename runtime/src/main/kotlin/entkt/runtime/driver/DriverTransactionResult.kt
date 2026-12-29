@@ -32,20 +32,20 @@ import entkt.runtime.result.TransactionFailureState
  *   only [Exception] values.
  */
 sealed interface DriverTransactionResult<out T> {
-    /** Commit confirmed; [value] is the block's return value. */
-    data class Success<T>(
-        val value: T,
-    ) : DriverTransactionResult<T>
+  /** Commit confirmed; [value] is the block's return value. */
+  data class Success<T>(
+    val value: T,
+  ) : DriverTransactionResult<T>
 
-    /**
-     * The transaction did not commit ([TransactionFailureState.NotCommitted],
-     * rollback or commit rejection confirmed) or its outcome could not be
-     * established ([TransactionFailureState.OutcomeUnknown]). [exception]
-     * is the ordinary or classified exception that stopped the block or
-     * boundary, with any rollback/cleanup failures attached as suppressed.
-     */
-    data class Failed(
-        val exception: Exception,
-        val transactionState: TransactionFailureState,
-    ) : DriverTransactionResult<Nothing>
+  /**
+   * The transaction did not commit ([TransactionFailureState.NotCommitted],
+   * rollback or commit rejection confirmed) or its outcome could not be
+   * established ([TransactionFailureState.OutcomeUnknown]). [exception]
+   * is the ordinary or classified exception that stopped the block or
+   * boundary, with any rollback/cleanup failures attached as suppressed.
+   */
+  data class Failed(
+    val exception: Exception,
+    val transactionState: TransactionFailureState,
+  ) : DriverTransactionResult<Nothing>
 }

@@ -19,51 +19,51 @@ import entkt.codegen.kotlinpoet.statement
  * it with.
  */
 internal class HookClientScopeGenerator(
-    private val packageName: String,
+  private val packageName: String,
 ) {
-    private val classNames = GeneratedClassNames(packageName)
+  private val classNames = GeneratedClassNames(packageName)
 
-    fun generateFileSpec(): FileSpec {
-        val clientClass = classNames.entClient
-        val clientScopeClass = classNames.entClientScope
-        val facadeClass = classNames.hookClientScope
-        val facadeType = buildHookClientScopeFacade(clientClass, clientScopeClass, facadeClass)
+  fun generateFileSpec(): FileSpec {
+    val clientClass = classNames.entClient
+    val clientScopeClass = classNames.entClientScope
+    val facadeClass = classNames.hookClientScope
+    val facadeType = buildHookClientScopeFacade(clientClass, clientScopeClass, facadeClass)
 
-        return kotlinFile(packageName, requireNotNull(facadeType.name)) {
-            addAnnotation(entktInternalFileOptIn())
-            addFunction(buildHookClientScopeFactory(clientClass, clientScopeClass, facadeClass))
-            addType(facadeType)
-        }
+    return kotlinFile(packageName, requireNotNull(facadeType.name)) {
+      addAnnotation(entktInternalFileOptIn())
+      addFunction(buildHookClientScopeFactory(clientClass, clientScopeClass, facadeClass))
+      addType(facadeType)
     }
+  }
 
-    /**
-     * Actual object handed to hook states. Although both public clients
-     * implement [clientScopeClass], passing either concrete client would let
-     * application code cast back to it and recover broader capabilities. This
-     * private facade exposes only the common interface while delegating to the
-     * repositories already bound to the correct driver and transaction.
-     */
-    private fun buildHookClientScopeFacade(
-        clientClass: ClassName,
-        clientScopeClass: ClassName,
-        facadeClass: ClassName,
-    ): TypeSpec {
-        return classType(facadeClass) {
-            addModifiers(KModifier.PRIVATE)
-            primaryConstructor { parameter("client", clientClass) }
-            addSuperinterface(clientScopeClass, "client")
-        }
+  /**
+   * Actual object handed to hook states. Although both public clients
+   * implement [clientScopeClass], passing either concrete client would let
+   * application code cast back to it and recover broader capabilities. This
+   * private facade exposes only the common interface while delegating to the
+   * repositories already bound to the correct driver and transaction.
+   */
+  private fun buildHookClientScopeFacade(
+    clientClass: ClassName,
+    clientScopeClass: ClassName,
+    facadeClass: ClassName,
+  ): TypeSpec {
+    return classType(facadeClass) {
+      addModifiers(KModifier.PRIVATE)
+      primaryConstructor { parameter("client", clientClass) }
+      addSuperinterface(clientScopeClass, "client")
     }
+  }
 
-    /** Keep the concrete hook facade file-private while allowing EntClient to construct it. */
-    private fun buildHookClientScopeFactory(
-        clientClass: ClassName,
-        clientScopeClass: ClassName,
-        facadeClass: ClassName,
-    ): FunSpec = function("newEntHookClientScopeForInternalUse", clientScopeClass) {
-        addAnnotation(ClassName("entkt.query", "EntktInternal"))
-        addModifiers(KModifier.INTERNAL)
-        parameter("client", clientClass)
-        statement("return %T(client)", facadeClass)
-    }
+  /** Keep the concrete hook facade file-private while allowing EntClient to construct it. */
+  private fun buildHookClientScopeFactory(
+    clientClass: ClassName,
+    clientScopeClass: ClassName,
+    facadeClass: ClassName,
+  ): FunSpec = function("newEntHookClientScopeForInternalUse", clientScopeClass) {
+    addAnnotation(ClassName("entkt.query", "EntktInternal"))
+    addModifiers(KModifier.INTERNAL)
+    parameter("client", clientClass)
+    statement("return %T(client)", facadeClass)
+  }
 }

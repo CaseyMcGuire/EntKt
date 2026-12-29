@@ -10,8 +10,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 private class PathUser : EntSchema("path_users", clientName = "pathUsers") {
-    override val id = EntId.long()
-    val directories by hasMany<PathDirectory>()
+  override val id = EntId.long()
+  val directories by hasMany<PathDirectory>()
 }
 
 /**
@@ -19,8 +19,8 @@ private class PathUser : EntSchema("path_users", clientName = "pathUsers") {
  * differ, so confusing physical storage with relationship identity is visible.
  */
 private class PathDirectory : EntSchema("path_dirs", clientName = "pathDirs") {
-    override val id = EntId.long()
-    val curator by belongsTo<PathUser>("legacy_owner_id").nullable().inverse(PathUser::directories)
+  override val id = EntId.long()
+  val curator by belongsTo<PathUser>("legacy_owner_id").nullable().inverse(PathUser::directories)
 }
 
 /**
@@ -31,84 +31,84 @@ private class PathDirectory : EntSchema("path_dirs", clientName = "pathDirs") {
  */
 class DeclarationNamePathsTest {
 
-    private fun fixture(): Pair<PathUser, PathDirectory> {
-        val user = PathUser()
-        val dir = PathDirectory()
-        EntSchema.resolveEdges(listOf(user, dir))
-        return user to dir
+  private fun fixture(): Pair<PathUser, PathDirectory> {
+    val user = PathUser()
+    val dir = PathDirectory()
+    EntSchema.resolveEdges(listOf(user, dir))
+    return user to dir
+  }
+
+  private fun names(user: PathUser, dir: PathDirectory) =
+    mapOf<EntSchema, String>(user to "PathUser", dir to "PathDirectory")
+
+  private fun generatedQueryAndDescriptors(
+    user: PathUser,
+    dir: PathDirectory,
+  ): String {
+    return buildString {
+      append(
+        QueryGenerator("com.example.ent", TEST_VIEWER)
+          .generateFileSpec(EntityGenerationSpec.from(dir)),
+      )
+      generateDescriptorFileSpecs(EntityGenerationSpec.from(dir))
+        .forEach(::append)
     }
+  }
 
-    private fun names(user: PathUser, dir: PathDirectory) =
-        mapOf<EntSchema, String>(user to "PathUser", dir to "PathDirectory")
+  @Test
+  fun `caller-facing traversal paths carry the edge declaration name`() {
+    val (user, dir) = fixture()
+    val query = generatedQueryAndDescriptors(user, dir).replace("\\s+".toRegex(), " ")
 
-    private fun generatedQueryAndDescriptors(
-        user: PathUser,
-        dir: PathDirectory,
-    ): String {
-        return buildString {
-            append(
-                QueryGenerator("com.example.ent", TEST_VIEWER)
-                    .generateFileSpec(EntityGenerationSpec.from(dir)),
-            )
-            generateDescriptorFileSpecs(EntityGenerationSpec.from(dir))
-                .forEach(::append)
-        }
-    }
+    // Runtime paths derive their caller-facing EdgeStep from the
+    // typed mapping's declaration name.
+    assertTrue(
+      """override val name: String = "curator""" in query,
+      "the captured edge mapping must use the declaration name\n$query",
+    )
+    assertTrue(
+      "traversalQuery(PathDirectoryCuratorEdgeDescriptor, \"queryCurator()\")" in query,
+      "traversal must retain the declaration-derived typed mapping\n$query",
+    )
+    assertFalse(
+      """override val name: String = "legacy_owner_id""" in query,
+      "storage edge name must not become the caller-facing mapping name\n$query",
+    )
+  }
 
-    @Test
-    fun `caller-facing traversal paths carry the edge declaration name`() {
-        val (user, dir) = fixture()
-        val query = generatedQueryAndDescriptors(user, dir).replace("\\s+".toRegex(), " ")
+  @Test
+  fun `predicate dispatch and edge refs use the relationship name`() {
+    val (_, dir) = fixture()
+    val entity = EntityGenerator("com.example.ent")
+      .generateFileSpec(EntityGenerationSpec.from(dir))
+      .toString().replace("\\s+".toRegex(), " ")
 
-        // Runtime paths derive their caller-facing EdgeStep from the
-        // typed mapping's declaration name.
-        assertTrue(
-            """override val name: String = "curator""" in query,
-            "the captured edge mapping must use the declaration name\n$query",
-        )
-        assertTrue(
-            "traversalQuery(PathDirectoryCuratorEdgeDescriptor, \"queryCurator()\")" in query,
-            "traversal must retain the declaration-derived typed mapping\n$query",
-        )
-        assertFalse(
-            """override val name: String = "legacy_owner_id""" in query,
-            "storage edge name must not become the caller-facing mapping name\n$query",
-        )
-    }
+    assertTrue(
+      """EdgeRef<PathDirectory, PathUser, PathUserQueryScope> = EdgeRef("curator")""" in entity,
+      "companion EdgeRef must use the relationship name\n$entity",
+    )
+    assertTrue(
+      "public val curator:" in entity,
+      "the companion property itself is the declaration name\n$entity",
+    )
+  }
 
-    @Test
-    fun `predicate dispatch and edge refs use the relationship name`() {
-        val (_, dir) = fixture()
-        val entity = EntityGenerator("com.example.ent")
-            .generateFileSpec(EntityGenerationSpec.from(dir))
-            .toString().replace("\\s+".toRegex(), " ")
+  @Test
+  fun `edge-predicate interception uses relationship names while joins use columns`() {
+    val (user, dir) = fixture()
+    val query = generatedQueryAndDescriptors(user, dir).replace("\\s+".toRegex(), " ")
 
-        assertTrue(
-            """EdgeRef<PathDirectory, PathUser, PathUserQueryScope> = EdgeRef("curator")""" in entity,
-            "companion EdgeRef must use the relationship name\n$entity",
-        )
-        assertTrue(
-            "public val curator:" in entity,
-            "the companion property itself is the declaration name\n$entity",
-        )
-    }
-
-    @Test
-    fun `edge-predicate interception uses relationship names while joins use columns`() {
-        val (user, dir) = fixture()
-        val query = generatedQueryAndDescriptors(user, dir).replace("\\s+".toRegex(), " ")
-
-        assertTrue(
-            """"curator" to PathDirectoryCuratorEdgeDescriptor""" in query,
-            "edge-predicate dispatch must key on the relationship name\n$query",
-        )
-        assertTrue(
-            """sourceColumn = "legacy_owner_id"""" in query,
-            "joins must retain the literal FK column\n$query",
-        )
-        assertTrue(
-            """override val name: String = "curator""" in query,
-            "runtime paths should read the declaration name from the mapping\n$query",
-        )
-    }
+    assertTrue(
+      """"curator" to PathDirectoryCuratorEdgeDescriptor""" in query,
+      "edge-predicate dispatch must key on the relationship name\n$query",
+    )
+    assertTrue(
+      """sourceColumn = "legacy_owner_id"""" in query,
+      "joins must retain the literal FK column\n$query",
+    )
+    assertTrue(
+      """override val name: String = "curator""" in query,
+      "runtime paths should read the declaration name from the mapping\n$query",
+    )
+  }
 }

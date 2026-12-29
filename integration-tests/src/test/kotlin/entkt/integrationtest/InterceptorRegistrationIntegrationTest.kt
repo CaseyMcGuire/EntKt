@@ -26,97 +26,97 @@ import kotlin.test.assertTrue
  */
 class InterceptorRegistrationIntegrationTest : PostgresTestBase() {
 
-    private fun freshDriver(): PostgresDriver = resetAndDriver()
+  private fun freshDriver(): PostgresDriver = resetAndDriver()
 
-    @Test
-    fun `interceptors block accepts per-entity and global registrations`() {
-        val driver = freshDriver()
-        EntClient(driver) {
+  @Test
+  fun `interceptors block accepts per-entity and global registrations`() {
+    val driver = freshDriver()
+    EntClient(driver) {
 
-            interceptors {
-                posts(
-                    interceptor = QueryInterceptor { _, _ -> },
-                    name = "tenant-scope",
-                )
-                global(
-                    interceptor = GlobalQueryInterceptor { _, _ -> },
-                    name = "audit",
-                )
-            }
+      interceptors {
+        posts(
+          interceptor = QueryInterceptor { _, _ -> },
+          name = "tenant-scope",
+        )
+        global(
+          interceptor = GlobalQueryInterceptor { _, _ -> },
+          name = "audit",
+        )
+      }
+    }
+    // Construction completes without throwing — DSL surface OK.
+  }
+
+  @Test
+  fun `duplicate per-entity name fails at client construction`() {
+    val driver = freshDriver()
+    val ex = assertFailsWith<IllegalArgumentException> {
+      EntClient(driver) {
+
+        interceptors {
+          posts(QueryInterceptor { _, _ -> }, name = "dup")
+          posts(QueryInterceptor { _, _ -> }, name = "dup")
         }
-        // Construction completes without throwing — DSL surface OK.
+      }
+    }
+    assertTrue(ex.message!!.contains("dup"))
+    assertTrue(ex.message!!.contains("posts"))
+  }
+
+  @Test
+  fun `duplicate global name fails at client construction`() {
+    val driver = freshDriver()
+    val ex = assertFailsWith<IllegalArgumentException> {
+      EntClient(driver) {
+
+        interceptors {
+          global(GlobalQueryInterceptor { _, _ -> }, name = "audit")
+          global(GlobalQueryInterceptor { _, _ -> }, name = "audit")
+        }
+      }
+    }
+    assertTrue(ex.message!!.contains("audit"))
+  }
+
+  @Test
+  fun `framework prefix on application interceptor fails at client construction`() {
+    val driver = freshDriver()
+    val ex = assertFailsWith<IllegalArgumentException> {
+      EntClient(driver) {
+
+        interceptors {
+          posts(QueryInterceptor { _, _ -> }, name = "framework:tenant-scope")
+        }
+      }
+    }
+    assertTrue(ex.message!!.contains("reserved"))
+    assertTrue(ex.message!!.contains("framework:"))
+  }
+
+  @Test
+  fun `registered interceptors allow repository access inside and outside a transaction`() {
+    val driver = freshDriver()
+    val client = EntClient(driver) {
+
+      interceptors {
+        posts(QueryInterceptor { _, _ -> }, name = "p1")
+        global(GlobalQueryInterceptor { _, _ -> }, name = "g1")
+      }
     }
 
-    @Test
-    fun `duplicate per-entity name fails at client construction`() {
-        val driver = freshDriver()
-        val ex = assertFailsWith<IllegalArgumentException> {
-            EntClient(driver) {
-
-                interceptors {
-                    posts(QueryInterceptor { _, _ -> }, name = "dup")
-                    posts(QueryInterceptor { _, _ -> }, name = "dup")
-                }
-            }
-        }
-        assertTrue(ex.message!!.contains("dup"))
-        assertTrue(ex.message!!.contains("posts"))
+    client.posts
+    client.withTransaction { tx ->
+      tx.posts
     }
+  }
 
-    @Test
-    fun `duplicate global name fails at client construction`() {
-        val driver = freshDriver()
-        val ex = assertFailsWith<IllegalArgumentException> {
-            EntClient(driver) {
-
-                interceptors {
-                    global(GlobalQueryInterceptor { _, _ -> }, name = "audit")
-                    global(GlobalQueryInterceptor { _, _ -> }, name = "audit")
-                }
-            }
-        }
-        assertTrue(ex.message!!.contains("audit"))
-    }
-
-    @Test
-    fun `framework prefix on application interceptor fails at client construction`() {
-        val driver = freshDriver()
-        val ex = assertFailsWith<IllegalArgumentException> {
-            EntClient(driver) {
-
-                interceptors {
-                    posts(QueryInterceptor { _, _ -> }, name = "framework:tenant-scope")
-                }
-            }
-        }
-        assertTrue(ex.message!!.contains("reserved"))
-        assertTrue(ex.message!!.contains("framework:"))
-    }
-
-    @Test
-    fun `registered interceptors allow repository access inside and outside a transaction`() {
-        val driver = freshDriver()
-        val client = EntClient(driver) {
-
-            interceptors {
-                posts(QueryInterceptor { _, _ -> }, name = "p1")
-                global(GlobalQueryInterceptor { _, _ -> }, name = "g1")
-            }
-        }
-
-        client.posts
-        client.withTransaction { tx ->
-            tx.posts
-        }
-    }
-
-    @Test
-    fun `Post type is available so the per-entity DSL stub type-checks`() {
-        // Compile-only assertion: if the generated DSL ever loses
-        // its `posts(...)` per-entity registration method, this
-        // expression won't compile.
-        val interceptor: QueryInterceptor<TestViewer, Post> = QueryInterceptor { _, _ -> }
-        // suppress unused — just need the reference to keep the import live.
-        assertTrue(interceptor === interceptor)
-    }
+  @Test
+  fun `Post type is available so the per-entity DSL stub type-checks`() {
+    // Compile-only assertion: if the generated DSL ever loses
+    // its `posts(...)` per-entity registration method, this
+    // expression won't compile.
+    val interceptor: QueryInterceptor<TestViewer, Post> = QueryInterceptor { _, _ -> }
+    // suppress unused — just need the reference to keep the import live.
+    assertTrue(interceptor === interceptor)
+  }
 }

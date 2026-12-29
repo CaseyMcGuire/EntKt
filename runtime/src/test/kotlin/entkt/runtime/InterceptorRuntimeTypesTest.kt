@@ -29,215 +29,215 @@ import kotlin.test.assertTrue
  */
 class InterceptorRuntimeTypesTest {
 
-    private class A
+  private class A
 
-    // ---- QueryShape ----
+  // ---- QueryShape ----
 
-    @Test
-    fun `QueryShape attribution identity holds at construction`() {
-        val p1 = Predicate.Leaf<A>("x", Op.EQ, 1)
-        val p2 = Predicate.Leaf<A>("y", Op.EQ, 2)
-        val shape = QueryShape<A>(
-            table = "as",
-            predicates = listOf(p1, p2),
-            orderBy = emptyList(),
-            callerOrderBy = emptyList(),
-            limit = null,
-            callerLimit = null,
-            offset = null,
-            flags = emptySet(),
-            annotations = emptyMap(),
-            callerPredicateCount = 1,
-            structuralPredicateCount = 0,
-            interceptorPredicateCount = 1,
-        )
-        assertEquals(2, shape.predicates.size)
-        assertTrue(shape.hasCallerPredicates)
-        assertTrue(shape.hasInterceptorPredicates)
+  @Test
+  fun `QueryShape attribution identity holds at construction`() {
+    val p1 = Predicate.Leaf<A>("x", Op.EQ, 1)
+    val p2 = Predicate.Leaf<A>("y", Op.EQ, 2)
+    val shape = QueryShape<A>(
+      table = "as",
+      predicates = listOf(p1, p2),
+      orderBy = emptyList(),
+      callerOrderBy = emptyList(),
+      limit = null,
+      callerLimit = null,
+      offset = null,
+      flags = emptySet(),
+      annotations = emptyMap(),
+      callerPredicateCount = 1,
+      structuralPredicateCount = 0,
+      interceptorPredicateCount = 1,
+    )
+    assertEquals(2, shape.predicates.size)
+    assertTrue(shape.hasCallerPredicates)
+    assertTrue(shape.hasInterceptorPredicates)
+  }
+
+  @Test
+  fun `QueryShape rejects construction when attribution sums don't match predicates size`() {
+    val ex = assertFailsWith<IllegalStateException> {
+      QueryShape<A>(
+        table = "as",
+        predicates = listOf(Predicate.Leaf<A>("x", Op.EQ, 1), Predicate.Leaf<A>("y", Op.EQ, 2)),
+        orderBy = emptyList(),
+        callerOrderBy = emptyList(),
+        limit = null,
+        callerLimit = null,
+        offset = null,
+        flags = emptySet(),
+        annotations = emptyMap(),
+        callerPredicateCount = 1,
+        structuralPredicateCount = 0,
+        interceptorPredicateCount = 0,  // total = 1 but predicates.size = 2
+      )
     }
+    assertTrue(ex.message!!.contains("attribution identity"))
+  }
 
-    @Test
-    fun `QueryShape rejects construction when attribution sums don't match predicates size`() {
-        val ex = assertFailsWith<IllegalStateException> {
-            QueryShape<A>(
-                table = "as",
-                predicates = listOf(Predicate.Leaf<A>("x", Op.EQ, 1), Predicate.Leaf<A>("y", Op.EQ, 2)),
-                orderBy = emptyList(),
-                callerOrderBy = emptyList(),
-                limit = null,
-                callerLimit = null,
-                offset = null,
-                flags = emptySet(),
-                annotations = emptyMap(),
-                callerPredicateCount = 1,
-                structuralPredicateCount = 0,
-                interceptorPredicateCount = 0,  // total = 1 but predicates.size = 2
-            )
-        }
-        assertTrue(ex.message!!.contains("attribution identity"))
+  @Test
+  fun `QueryShape derived flags reflect the counts`() {
+    val empty = QueryShape<A>(
+      table = "as",
+      predicates = emptyList(),
+      orderBy = emptyList(),
+      callerOrderBy = emptyList(),
+      limit = null,
+      callerLimit = null,
+      offset = null,
+      flags = emptySet(),
+      annotations = emptyMap(),
+      callerPredicateCount = 0,
+      structuralPredicateCount = 0,
+      interceptorPredicateCount = 0,
+    )
+    assertFalse(empty.hasCallerPredicates)
+    assertFalse(empty.hasInterceptorPredicates)
+  }
+
+  // ---- UntypedQueryShape ----
+
+  @Test
+  fun `UntypedQueryShape attribution identity holds at construction`() {
+    val shape = UntypedQueryShape(
+      table = "as",
+      entity = A::class,
+      predicateCount = 3,
+      callerPredicateCount = 1,
+      structuralPredicateCount = 1,
+      interceptorPredicateCount = 1,
+      limit = null,
+      callerLimit = null,
+      offset = null,
+      hasOrderBy = false,
+      hasCallerOrderBy = false,
+      annotations = emptyMap(),
+    )
+    assertTrue(shape.hasCallerPredicates)
+    assertTrue(shape.hasInterceptorPredicates)
+  }
+
+  @Test
+  fun `UntypedQueryShape rejects construction when attribution sums don't match predicate count`() {
+    val ex = assertFailsWith<IllegalStateException> {
+      UntypedQueryShape(
+        table = "as",
+        entity = A::class,
+        predicateCount = 5,
+        callerPredicateCount = 1,
+        structuralPredicateCount = 1,
+        interceptorPredicateCount = 1,  // total = 3 but predicateCount = 5
+        limit = null,
+        callerLimit = null,
+        offset = null,
+        hasOrderBy = false,
+        hasCallerOrderBy = false,
+        annotations = emptyMap(),
+      )
     }
+    assertTrue(ex.message!!.contains("attribution identity"))
+  }
 
-    @Test
-    fun `QueryShape derived flags reflect the counts`() {
-        val empty = QueryShape<A>(
-            table = "as",
-            predicates = emptyList(),
-            orderBy = emptyList(),
-            callerOrderBy = emptyList(),
-            limit = null,
-            callerLimit = null,
-            offset = null,
-            flags = emptySet(),
-            annotations = emptyMap(),
-            callerPredicateCount = 0,
-            structuralPredicateCount = 0,
-            interceptorPredicateCount = 0,
-        )
-        assertFalse(empty.hasCallerPredicates)
-        assertFalse(empty.hasInterceptorPredicates)
-    }
+  // ---- QueryContext ----
 
-    // ---- UntypedQueryShape ----
+  @Test
+  fun `QueryContext isEagerSubquery is true only for EAGER_LOAD operation`() {
+    val rootCtx = QueryContext(
+      viewerContext = ViewerContext.privacyBypass_DANGEROUS("test"),
+      operation = ReadOperation.ALL,
+      rootEntity = A::class,
+      currentEntity = A::class,
+      sourceEntity = null,
+      edgeName = null,
+      path = emptyList(),
+      flags = emptySet(),
+    )
+    assertFalse(rootCtx.isEagerSubquery)
 
-    @Test
-    fun `UntypedQueryShape attribution identity holds at construction`() {
-        val shape = UntypedQueryShape(
-            table = "as",
-            entity = A::class,
-            predicateCount = 3,
-            callerPredicateCount = 1,
-            structuralPredicateCount = 1,
-            interceptorPredicateCount = 1,
-            limit = null,
-            callerLimit = null,
-            offset = null,
-            hasOrderBy = false,
-            hasCallerOrderBy = false,
-            annotations = emptyMap(),
-        )
-        assertTrue(shape.hasCallerPredicates)
-        assertTrue(shape.hasInterceptorPredicates)
-    }
+    val eagerCtx = rootCtx.copy(operation = ReadOperation.EAGER_LOAD)
+    assertTrue(eagerCtx.isEagerSubquery)
+  }
 
-    @Test
-    fun `UntypedQueryShape rejects construction when attribution sums don't match predicate count`() {
-        val ex = assertFailsWith<IllegalStateException> {
-            UntypedQueryShape(
-                table = "as",
-                entity = A::class,
-                predicateCount = 5,
-                callerPredicateCount = 1,
-                structuralPredicateCount = 1,
-                interceptorPredicateCount = 1,  // total = 3 but predicateCount = 5
-                limit = null,
-                callerLimit = null,
-                offset = null,
-                hasOrderBy = false,
-                hasCallerOrderBy = false,
-                annotations = emptyMap(),
-            )
-        }
-        assertTrue(ex.message!!.contains("attribution identity"))
-    }
+  // ---- EntQueryRejectedException direct-property shape ----
 
-    // ---- QueryContext ----
+  @Test
+  fun `EntQueryRejectedException exposes direct structured properties and uses reason as message`() {
+    val rejected = EntQueryRejectedException(
+      entityType = "Post",
+      reason = "missing tenant scope",
+      code = "missing_tenant_scope",
+      interceptor = "tenant-scope",
+    )
+    assertEquals("Post", rejected.entityType)
+    assertEquals("missing_tenant_scope", rejected.code)
+    assertEquals("tenant-scope", rejected.interceptor)
+    assertEquals("missing tenant scope", rejected.message)
+  }
 
-    @Test
-    fun `QueryContext isEagerSubquery is true only for EAGER_LOAD operation`() {
-        val rootCtx = QueryContext(
-            viewerContext = ViewerContext.privacyBypass_DANGEROUS("test"),
-            operation = ReadOperation.ALL,
-            rootEntity = A::class,
-            currentEntity = A::class,
-            sourceEntity = null,
-            edgeName = null,
-            path = emptyList(),
-            flags = emptySet(),
-        )
-        assertFalse(rootCtx.isEagerSubquery)
+  @Test
+  fun `ReadResult getOrThrow on Failed(EntQueryRejectedException) throws the stored exception directly`() {
+    val rejected = EntQueryRejectedException(
+      entityType = "Post",
+      reason = "max limit",
+      code = "max_limit_exceeded",
+      interceptor = "global-max-limit",
+    )
+    @OptIn(entkt.query.EntktInternal::class)
+    val result: ReadResult<List<String>> = ReadResult.failedForInternalUse(rejected)
+    val ex = assertFailsWith<EntQueryRejectedException> { result.getOrThrow() }
+    assertSame(rejected, ex)
+    assertEquals("max_limit_exceeded", ex.code)
+    assertEquals("global-max-limit", ex.interceptor)
+  }
 
-        val eagerCtx = rootCtx.copy(operation = ReadOperation.EAGER_LOAD)
-        assertTrue(eagerCtx.isEagerSubquery)
-    }
+  // ---- AbortQueryRejected marker ----
 
-    // ---- EntQueryRejectedException direct-property shape ----
+  @Test
+  fun `AbortQueryRejected wraps the typed rejection and uses a descriptive message`() {
+    val rejected = EntQueryRejectedException(
+      entityType = "Post",
+      reason = "nope",
+      code = null,
+      interceptor = "test",
+    )
+    val abort = AbortQueryRejected(rejected)
+    assertSame(rejected, abort.rejected)
+    assertTrue(abort.message!!.contains("test"))
+    assertTrue(abort.message!!.contains("nope"))
+  }
 
-    @Test
-    fun `EntQueryRejectedException exposes direct structured properties and uses reason as message`() {
-        val rejected = EntQueryRejectedException(
-            entityType = "Post",
-            reason = "missing tenant scope",
-            code = "missing_tenant_scope",
-            interceptor = "tenant-scope",
-        )
-        assertEquals("Post", rejected.entityType)
-        assertEquals("missing_tenant_scope", rejected.code)
-        assertEquals("tenant-scope", rejected.interceptor)
-        assertEquals("missing tenant scope", rejected.message)
-    }
+  // Pin the full limit-operation table: interceptor limit mutators
+  // apply to ALL and — since the shaped traversal lowering — to
+  // EDGE_TRAVERSAL, and silent-no-op everywhere else. A shape
+  // silently joining or leaving this set changes what safety-limit
+  // interceptors do, so the whole table is pinned, not just one
+  // member.
+  @Test
+  fun `limit operations apply to ALL and EDGE_TRAVERSAL only`() {
+    val applies = ReadOperation.entries.filter { limitOpsApply(it) }.toSet()
+    assertEquals(setOf(ReadOperation.ALL, ReadOperation.EDGE_TRAVERSAL), applies)
+  }
 
-    @Test
-    fun `ReadResult getOrThrow on Failed(EntQueryRejectedException) throws the stored exception directly`() {
-        val rejected = EntQueryRejectedException(
-            entityType = "Post",
-            reason = "max limit",
-            code = "max_limit_exceeded",
-            interceptor = "global-max-limit",
-        )
-        @OptIn(entkt.query.EntktInternal::class)
-        val result: ReadResult<List<String>> = ReadResult.failedForInternalUse(rejected)
-        val ex = assertFailsWith<EntQueryRejectedException> { result.getOrThrow() }
-        assertSame(rejected, ex)
-        assertEquals("max_limit_exceeded", ex.code)
-        assertEquals("global-max-limit", ex.interceptor)
-    }
-
-    // ---- AbortQueryRejected marker ----
-
-    @Test
-    fun `AbortQueryRejected wraps the typed rejection and uses a descriptive message`() {
-        val rejected = EntQueryRejectedException(
-            entityType = "Post",
-            reason = "nope",
-            code = null,
-            interceptor = "test",
-        )
-        val abort = AbortQueryRejected(rejected)
-        assertSame(rejected, abort.rejected)
-        assertTrue(abort.message!!.contains("test"))
-        assertTrue(abort.message!!.contains("nope"))
-    }
-
-    // Pin the full limit-operation table: interceptor limit mutators
-    // apply to ALL and — since the shaped traversal lowering — to
-    // EDGE_TRAVERSAL, and silent-no-op everywhere else. A shape
-    // silently joining or leaving this set changes what safety-limit
-    // interceptors do, so the whole table is pinned, not just one
-    // member.
-    @Test
-    fun `limit operations apply to ALL and EDGE_TRAVERSAL only`() {
-        val applies = ReadOperation.entries.filter { limitOpsApply(it) }.toSet()
-        assertEquals(setOf(ReadOperation.ALL, ReadOperation.EDGE_TRAVERSAL), applies)
-    }
-
-    // Sanity that OrderField is the schema-side type the interceptor scope expects.
-    @Test
-    fun `QueryShape orderBy threads through OrderField from the schema module`() {
-        val shape = QueryShape<A>(
-            table = "as",
-            predicates = emptyList(),
-            orderBy = listOf(OrderField("name", entkt.query.OrderDirection.ASC)),
-            callerOrderBy = listOf(OrderField("name", entkt.query.OrderDirection.ASC)),
-            limit = null,
-            callerLimit = null,
-            offset = null,
-            flags = emptySet(),
-            annotations = emptyMap(),
-            callerPredicateCount = 0,
-            structuralPredicateCount = 0,
-            interceptorPredicateCount = 0,
-        )
-        assertEquals(1, shape.orderBy.size)
-        assertEquals("name", shape.orderBy[0].field)
-    }
+  // Sanity that OrderField is the schema-side type the interceptor scope expects.
+  @Test
+  fun `QueryShape orderBy threads through OrderField from the schema module`() {
+    val shape = QueryShape<A>(
+      table = "as",
+      predicates = emptyList(),
+      orderBy = listOf(OrderField("name", entkt.query.OrderDirection.ASC)),
+      callerOrderBy = listOf(OrderField("name", entkt.query.OrderDirection.ASC)),
+      limit = null,
+      callerLimit = null,
+      offset = null,
+      flags = emptySet(),
+      annotations = emptyMap(),
+      callerPredicateCount = 0,
+      structuralPredicateCount = 0,
+      interceptorPredicateCount = 0,
+    )
+    assertEquals(1, shape.orderBy.size)
+    assertEquals("name", shape.orderBy[0].field)
+  }
 }

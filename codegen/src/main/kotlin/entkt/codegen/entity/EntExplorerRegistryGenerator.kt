@@ -10,26 +10,26 @@ import entkt.codegen.metadata.EntityGenerationSpec
 
 /** Generates `GeneratedEntExplorerRegistry`, the list of every entity's Ent Explorer adapter. */
 internal class EntExplorerRegistryGenerator(
-    private val packageName: String,
-    private val viewer: ClassName,
+  private val packageName: String,
+  private val viewer: ClassName,
 ) {
-    companion object {
-        private val EXPLORER_ENTITY = ClassName("entkt.explorer", "EntExplorerEntity")
-    }
+  companion object {
+    private val EXPLORER_ENTITY = ClassName("entkt.explorer", "EntExplorerEntity")
+  }
 
-    private val classNames = GeneratedClassNames(packageName)
+  private val classNames = GeneratedClassNames(packageName)
 
-    fun generateFileSpec(entitySpecs: List<EntityGenerationSpec>): FileSpec {
-        val clientClass = classNames.entClient
-        val entityList = entitySpecs.joinToString(", ") { classNames.explorerEntity(it.entityName).simpleName }
-        return kotlinFile(packageName, classNames.entExplorerRegistry.simpleName) {
-            property(
-                    classNames.entExplorerRegistry.simpleName,
-                    ClassName("kotlin.collections", "List")
-                        .parameterizedBy(EXPLORER_ENTITY.parameterizedBy(viewer, clientClass)),
-                ) {
-                initializer("listOf(%L)", entityList)
-            }
-        }
+  fun generateFileSpec(entitySpecs: List<EntityGenerationSpec>): FileSpec {
+    val clientClass = classNames.entClient
+    val entityList = entitySpecs.joinToString(", ") { classNames.explorerEntity(it.entityName).simpleName }
+    return kotlinFile(packageName, classNames.entExplorerRegistry.simpleName) {
+      property(
+          classNames.entExplorerRegistry.simpleName,
+          ClassName("kotlin.collections", "List")
+            .parameterizedBy(EXPLORER_ENTITY.parameterizedBy(viewer, clientClass)),
+        ) {
+        initializer("listOf(%L)", entityList)
+      }
     }
+  }
 }

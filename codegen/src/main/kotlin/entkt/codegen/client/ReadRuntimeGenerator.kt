@@ -42,90 +42,90 @@ import entkt.codegen.metadata.viewerContextType
  * propagate to application call sites.
  */
 internal class ReadRuntimeGenerator(
-    private val packageName: String,
-    private val viewer: ClassName,
+  private val packageName: String,
+  private val viewer: ClassName,
 ) {
-    companion object {
-        private val PRIVACY_EVALUATION = ClassName("entkt.runtime.privacy", "PrivacyEvaluation")
-        private val LIST = ClassName("kotlin.collections", "List")
-        private val ENTKT_INTERNAL = ClassName("entkt.query", "EntktInternal")
-        private val ENT_ENTITY = ClassName("entkt.runtime.entity", "EntEntity")
-        private val ENTITY_MAPPING = ClassName("entkt.runtime.entity", "EntityMapping")
-        private val READ_QUERY_EXECUTION_HOST =
-            ClassName("entkt.runtime.query.execution", "ReadQueryExecutionHost")
+  companion object {
+    private val PRIVACY_EVALUATION = ClassName("entkt.runtime.privacy", "PrivacyEvaluation")
+    private val LIST = ClassName("kotlin.collections", "List")
+    private val ENTKT_INTERNAL = ClassName("entkt.query", "EntktInternal")
+    private val ENT_ENTITY = ClassName("entkt.runtime.entity", "EntEntity")
+    private val ENTITY_MAPPING = ClassName("entkt.runtime.entity", "EntityMapping")
+    private val READ_QUERY_EXECUTION_HOST =
+      ClassName("entkt.runtime.query.execution", "ReadQueryExecutionHost")
+  }
+
+  private val classNames = GeneratedClassNames(packageName)
+  private val viewerContext = viewerContextType(viewer)
+
+  fun generateFileSpec(entitySpecsInDependencyOrder: List<EntityGenerationSpec>): FileSpec {
+    return kotlinFile(packageName, classNames.entReadRuntime.simpleName) {
+      // EntReadRuntime names `@EntktInternal`-marked types, such as the read surfaces.
+      addAnnotation(entktInternalFileOptIn())
+      addType(buildReadRuntime(entitySpecsInDependencyOrder))
     }
+  }
 
-    private val classNames = GeneratedClassNames(packageName)
-    private val viewerContext = viewerContextType(viewer)
+  private fun buildReadRuntime(sorted: List<EntityGenerationSpec>): TypeSpec {
+    return interfaceType(classNames.entReadRuntime) {
+      addAnnotation(ENTKT_INTERNAL)
+      addSuperinterface(READ_QUERY_EXECUTION_HOST.parameterizedBy(viewer))
+      addFunction(buildEvaluateLoadPrivacy(sorted))
 
-    fun generateFileSpec(entitySpecsInDependencyOrder: List<EntityGenerationSpec>): FileSpec {
-        return kotlinFile(packageName, classNames.entReadRuntime.simpleName) {
-            // EntReadRuntime names `@EntktInternal`-marked types, such as the read surfaces.
-            addAnnotation(entktInternalFileOptIn())
-            addType(buildReadRuntime(entitySpecsInDependencyOrder))
+      for (entitySpec in sorted) {
+        property(entitySpec.clientName, classNames.readSurface(entitySpec.entityName)) {
+          addModifiers(KModifier.ABSTRACT)
         }
+      }
     }
+  }
 
-    private fun buildReadRuntime(sorted: List<EntityGenerationSpec>): TypeSpec {
-        return interfaceType(classNames.entReadRuntime) {
-            addAnnotation(ENTKT_INTERNAL)
-            addSuperinterface(READ_QUERY_EXECUTION_HOST.parameterizedBy(viewer))
-            addFunction(buildEvaluateLoadPrivacy(sorted))
-
-            for (entitySpec in sorted) {
-                property(entitySpec.clientName, classNames.readSurface(entitySpec.entityName)) {
-                    addModifiers(KModifier.ABSTRACT)
-                }
-            }
-        }
+  private fun buildEvaluateLoadPrivacy(sorted: List<EntityGenerationSpec>): FunSpec {
+    // A type parameter shadows an imported class of the same name, so it must not
+    // take the simple name of the viewer type or of an entity this function names.
+    val names = NameAllocator()
+    names.newName(viewer.simpleName)
+    for (entitySpec in sorted) {
+      names.newName(entitySpec.entityName)
     }
-
-    private fun buildEvaluateLoadPrivacy(sorted: List<EntityGenerationSpec>): FunSpec {
-        // A type parameter shadows an imported class of the same name, so it must not
-        // take the simple name of the viewer type or of an entity this function names.
-        val names = NameAllocator()
-        names.newName(viewer.simpleName)
-        for (entitySpec in sorted) {
-            names.newName(entitySpec.entityName)
-        }
-        val entityType = TypeVariableName(names.newName("Entity"), ENT_ENTITY.parameterizedBy(STAR))
-        val body = codeBlock {
-            add("return when (entity) {\n")
-            for (entitySpec in sorted) {
-                add(
-                    "  %T -> this.%N.evaluateLoadPrivacy(\n" +
-                        "    viewerContext,\n" +
-                        "    entities as %T<%T>,\n" +
-                        "  ) as %T<%L>\n",
-                    classNames.descriptor(entitySpec.entityName),
-                    entitySpec.clientName,
-                    LIST,
-                    classNames.entity(entitySpec.entityName),
-                    PRIVACY_EVALUATION,
-                    entityType,
-                )
-            }
-            add(
-                "  else -> error(%P)\n",
-                "No LOAD-privacy evaluator is registered for entity '${'$'}{entity.entityName}'",
-            )
-            add("}\n")
-        }
-        return function(
-            "evaluate",
-            returnType = PRIVACY_EVALUATION.parameterizedBy(entityType),
-        ) {
-            addAnnotation(
-                annotation(ClassName("kotlin", "Suppress")) {
-                    addMember("%S", "UNCHECKED_CAST")
-                },
-            )
-            addModifiers(KModifier.OVERRIDE)
-            addTypeVariable(entityType)
-            parameter("entity", ENTITY_MAPPING.parameterizedBy(entityType))
-            parameter("viewerContext", viewerContext)
-            parameter("entities", LIST.parameterizedBy(entityType))
-            addCode(body)
-        }
+    val entityType = TypeVariableName(names.newName("Entity"), ENT_ENTITY.parameterizedBy(STAR))
+    val body = codeBlock {
+      add("return when (entity) {\n")
+      for (entitySpec in sorted) {
+        add(
+          "  %T -> this.%N.evaluateLoadPrivacy(\n" +
+            "    viewerContext,\n" +
+            "    entities as %T<%T>,\n" +
+            "  ) as %T<%L>\n",
+          classNames.descriptor(entitySpec.entityName),
+          entitySpec.clientName,
+          LIST,
+          classNames.entity(entitySpec.entityName),
+          PRIVACY_EVALUATION,
+          entityType,
+        )
+      }
+      add(
+        "  else -> error(%P)\n",
+        "No LOAD-privacy evaluator is registered for entity '${'$'}{entity.entityName}'",
+      )
+      add("}\n")
     }
+    return function(
+      "evaluate",
+      returnType = PRIVACY_EVALUATION.parameterizedBy(entityType),
+    ) {
+      addAnnotation(
+        annotation(ClassName("kotlin", "Suppress")) {
+          addMember("%S", "UNCHECKED_CAST")
+        },
+      )
+      addModifiers(KModifier.OVERRIDE)
+      addTypeVariable(entityType)
+      parameter("entity", ENTITY_MAPPING.parameterizedBy(entityType))
+      parameter("viewerContext", viewerContext)
+      parameter("entities", LIST.parameterizedBy(entityType))
+      addCode(body)
+    }
+  }
 }

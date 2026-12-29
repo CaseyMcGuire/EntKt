@@ -4,138 +4,138 @@ import kotlin.reflect.KProperty
 
 @Suppress("UNCHECKED_CAST")
 abstract class FieldBuilder<Self : FieldBuilder<Self, V>, V> internal constructor(
-    override val fieldName: String,
-    private val type: FieldType,
+  override val fieldName: String,
+  private val type: FieldType,
 ) : FieldHandle<V> {
-    override val fieldType: FieldType get() = type
+  override val fieldType: FieldType get() = type
 
-    @PublishedApi internal var declarationOwner: EntSchema? = null
+  @PublishedApi internal var declarationOwner: EntSchema? = null
 
-    /**
-     * Kotlin `val` name of the schema property this builder is
-     * delegated to — the name every generated field API uses.
-     *
-     * Set by [provideDelegate] while the property is constructed, so a
-     * builder declared with `by` carries its declaration name from that
-     * moment on. Null for a builder that was registered but never bound
-     * to a qualifying property (`val x = string(...)`), which
-     * [EntSchema.findDeclarationProblems] reports.
-     *
-     * Propagated into [Field.declarationName] by [build].
-     *
-     * See `docs/02-schema.md#names`.
-     */
-    internal var declarationName: String? = null
+  /**
+   * Kotlin `val` name of the schema property this builder is
+   * delegated to — the name every generated field API uses.
+   *
+   * Set by [provideDelegate] while the property is constructed, so a
+   * builder declared with `by` carries its declaration name from that
+   * moment on. Null for a builder that was registered but never bound
+   * to a qualifying property (`val x = string(...)`), which
+   * [EntSchema.findDeclarationProblems] reports.
+   *
+   * Propagated into [Field.declarationName] by [build].
+   *
+   * See `docs/02-schema.md#names`.
+   */
+  internal var declarationName: String? = null
 
-    /**
-     * The concrete [EntMixin] class this builder was bound inside, or
-     * null when it bound directly on the schema class.
-     *
-     * Mixin fields register on the host schema but have no property of
-     * that name on the host, so the declaration checks exempt them from the
-     * "declared directly on the concrete schema class" check. Recording
-     * the class rather than a flag lets `include(...)` verify each
-     * mixin's own declarations without seeing a nested mixin's.
-     */
-    internal var declarationMixinClass: kotlin.reflect.KClass<*>? = null
+  /**
+   * The concrete [EntMixin] class this builder was bound inside, or
+   * null when it bound directly on the schema class.
+   *
+   * Mixin fields register on the host schema but have no property of
+   * that name on the host, so the declaration checks exempt them from the
+   * "declared directly on the concrete schema class" check. Recording
+   * the class rather than a flag lets `include(...)` verify each
+   * mixin's own declarations without seeing a nested mixin's.
+   */
+  internal var declarationMixinClass: kotlin.reflect.KClass<*>? = null
 
-    /** True when this builder was bound inside an [EntMixin]. */
-    internal val declarationFromMixin: Boolean get() = declarationMixinClass != null
+  /** True when this builder was bound inside an [EntMixin]. */
+  internal val declarationFromMixin: Boolean get() = declarationMixinClass != null
 
-    /**
-     * Bind this builder to the Kotlin property declaring it, and hand
-     * the property the builder itself as its delegate.
-     *
-     * Declared on the self-typed base so **one** operator pair covers
-     * every field builder subclass while preserving each one's concrete
-     * static type: `val title by string("t")` has type
-     * [StringFieldBuilder], so `.default("Untitled")` still resolves, and a
-     * handle passed to `index(...)`, `.field(...)`, or an inverse
-     * reference keeps its exact type.
-     */
-    operator fun provideDelegate(thisRef: Any?, property: KProperty<*>): Self {
-        declarationName = bindDeclarationName(
-            property = property,
-            kind = "Field",
-            storageName = fieldName,
-            owner = declarationOwner,
-            existing = declarationName,
-            thisRef = thisRef,
-            mixinAllowed = true,
-            onMixinBinding = { declarationMixinClass = it },
-        )
-        return self()
-    }
+  /**
+   * Bind this builder to the Kotlin property declaring it, and hand
+   * the property the builder itself as its delegate.
+   *
+   * Declared on the self-typed base so **one** operator pair covers
+   * every field builder subclass while preserving each one's concrete
+   * static type: `val title by string("t")` has type
+   * [StringFieldBuilder], so `.default("Untitled")` still resolves, and a
+   * handle passed to `index(...)`, `.field(...)`, or an inverse
+   * reference keeps its exact type.
+   */
+  operator fun provideDelegate(thisRef: Any?, property: KProperty<*>): Self {
+    declarationName = bindDeclarationName(
+      property = property,
+      kind = "Field",
+      storageName = fieldName,
+      owner = declarationOwner,
+      existing = declarationName,
+      thisRef = thisRef,
+      mixinAllowed = true,
+      onMixinBinding = { declarationMixinClass = it },
+    )
+    return self()
+  }
 
-    /** Reading the delegated property yields the builder itself. */
-    operator fun getValue(thisRef: Any?, property: KProperty<*>): Self = self()
+  /** Reading the delegated property yields the builder itself. */
+  operator fun getValue(thisRef: Any?, property: KProperty<*>): Self = self()
 
-    private var nullable: Boolean = false
-    private var hasUniqueIndex: Boolean = false
-    private var immutable: Boolean = false
-    private var sensitive: Boolean = false
-    private var default: Any? = null
-    private var updateDefault: UpdateDefault? = null
-    private var enumClass: kotlin.reflect.KClass<out Enum<*>>? = null
-    private var storage: ColumnStorage? = null
-    private var jsonType: kotlin.reflect.KType? = null
+  private var nullable: Boolean = false
+  private var hasUniqueIndex: Boolean = false
+  private var immutable: Boolean = false
+  private var sensitive: Boolean = false
+  private var default: Any? = null
+  private var updateDefault: UpdateDefault? = null
+  private var enumClass: kotlin.reflect.KClass<out Enum<*>>? = null
+  private var storage: ColumnStorage? = null
+  private var jsonType: kotlin.reflect.KType? = null
 
-    protected fun setUpdateDefault(value: UpdateDefault) {
-        this.updateDefault = value
-    }
-    private var comment: String? = null
+  protected fun setUpdateDefault(value: UpdateDefault) {
+    this.updateDefault = value
+  }
+  private var comment: String? = null
 
-    private fun self(): Self = this as Self
+  private fun self(): Self = this as Self
 
-    fun nullable(): Self = apply { nullable = true }.let { self() }
-    fun immutable(): Self = apply { immutable = true }.let { self() }
-    fun sensitive(): Self = apply { sensitive = true }.let { self() }
-    protected fun setDefault(value: Any) { default = value }
-    protected fun setUniqueIndex() { hasUniqueIndex = true }
-    fun comment(text: String): Self = apply { comment = text }.let { self() }
+  fun nullable(): Self = apply { nullable = true }.let { self() }
+  fun immutable(): Self = apply { immutable = true }.let { self() }
+  fun sensitive(): Self = apply { sensitive = true }.let { self() }
+  protected fun setDefault(value: Any) { default = value }
+  protected fun setUniqueIndex() { hasUniqueIndex = true }
+  fun comment(text: String): Self = apply { comment = text }.let { self() }
 
-    @PublishedApi
-    internal fun setEnumClass(klass: kotlin.reflect.KClass<out Enum<*>>) {
-        this.enumClass = klass
-    }
+  @PublishedApi
+  internal fun setEnumClass(klass: kotlin.reflect.KClass<out Enum<*>>) {
+    this.enumClass = klass
+  }
 
-    /**
-     * Attach native storage metadata (e.g. Postgres `pgvector`). Set once at
-     * registration (mirrors [setEnumClass]); folded into [Field] by [build].
-     */
-    @PublishedApi
-    internal fun setNativeStorage(s: ColumnStorage) {
-        this.storage = s
-    }
+  /**
+   * Attach native storage metadata (e.g. Postgres `pgvector`). Set once at
+   * registration (mirrors [setEnumClass]); folded into [Field] by [build].
+   */
+  @PublishedApi
+  internal fun setNativeStorage(s: ColumnStorage) {
+    this.storage = s
+  }
 
-    /** Native storage attached to this field (e.g. pgvector), or null. */
-    internal val nativeStorage: ColumnStorage? get() = storage
+  /** Native storage attached to this field (e.g. pgvector), or null. */
+  internal val nativeStorage: ColumnStorage? get() = storage
 
-    /**
-     * Attach the full Kotlin type (including type arguments) for a typed JSON
-     * field. Set once at registration (mirrors [setEnumClass]); folded into
-     * [Field] by [build].
-     */
-    @PublishedApi
-    internal fun setJsonType(type: kotlin.reflect.KType) {
-        this.jsonType = type
-    }
+  /**
+   * Attach the full Kotlin type (including type arguments) for a typed JSON
+   * field. Set once at registration (mirrors [setEnumClass]); folded into
+   * [Field] by [build].
+   */
+  @PublishedApi
+  internal fun setJsonType(type: kotlin.reflect.KType) {
+    this.jsonType = type
+  }
 
-    fun build(): Field {
-        return Field(
-            name = fieldName,
-            type = type,
-            nullable = nullable,
-            unique = hasUniqueIndex,
-            immutable = immutable,
-            sensitive = sensitive,
-            default = default,
-            updateDefault = updateDefault,
-            enumClass = enumClass,
-            comment = comment,
-            declarationName = declarationName,
-            storage = storage,
-            jsonType = jsonType,
-        )
-    }
+  fun build(): Field {
+    return Field(
+      name = fieldName,
+      type = type,
+      nullable = nullable,
+      unique = hasUniqueIndex,
+      immutable = immutable,
+      sensitive = sensitive,
+      default = default,
+      updateDefault = updateDefault,
+      enumClass = enumClass,
+      comment = comment,
+      declarationName = declarationName,
+      storage = storage,
+      jsonType = jsonType,
+    )
+  }
 }

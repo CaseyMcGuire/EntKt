@@ -12,9 +12,9 @@ import entkt.runtime.result.PrivacyDenial
  */
 @EntktInternal
 sealed interface MutationCompletion<out Result> {
-    data class Ready<Result>(val value: Result) : MutationCompletion<Result>
+  data class Ready<Result>(val value: Result) : MutationCompletion<Result>
 
-    data class ReturnDenied(val denial: PrivacyDenial) : MutationCompletion<Nothing>
+  data class ReturnDenied(val denial: PrivacyDenial) : MutationCompletion<Nothing>
 
-    data class ReturnFailed(val cause: Exception) : MutationCompletion<Nothing>
+  data class ReturnFailed(val cause: Exception) : MutationCompletion<Nothing>
 }

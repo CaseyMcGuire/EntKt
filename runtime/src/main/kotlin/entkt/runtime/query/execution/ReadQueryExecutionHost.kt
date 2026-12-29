@@ -11,9 +11,9 @@ import entkt.runtime.query.EntInterceptorsConfig
  */
 @EntktInternal
 interface ReadQueryExecutionHost<Viewer : Any> : LoadPrivacyDispatcher<Viewer> {
-    /** Reject reads through an escaped or otherwise stale transaction-scoped client. */
-    fun checkReadExecution()
+  /** Reject reads through an escaped or otherwise stale transaction-scoped client. */
+  fun checkReadExecution()
 
-    /** Stable interceptor registry shared by queries hosted by this runtime. */
-    val entityInterceptors: EntInterceptorsConfig<Viewer>
+  /** Stable interceptor registry shared by queries hosted by this runtime. */
+  val entityInterceptors: EntInterceptorsConfig<Viewer>
 }

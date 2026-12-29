@@ -23,8 +23,8 @@ package entkt.runtime.query
  * programming error.
  */
 sealed interface EdgeState<out T> {
-    data object Unloaded : EdgeState<Nothing>
-    data class Loaded<out T>(val value: T) : EdgeState<T>
+  data object Unloaded : EdgeState<Nothing>
+  data class Loaded<out T>(val value: T) : EdgeState<T>
 }
 
 /**
@@ -32,7 +32,7 @@ sealed interface EdgeState<out T> {
  * whatever its value (including a loaded `null` or an empty list).
  */
 val EdgeState<*>.isLoaded: Boolean
-    get() = this is EdgeState.Loaded
+  get() = this is EdgeState.Loaded
 
 /**
  * The [EdgeState.Loaded] wrapper, or `null` when the edge was not
@@ -42,8 +42,8 @@ val EdgeState<*>.isLoaded: Boolean
  * intentional.
  */
 fun <T> EdgeState<T>.loadedOrNull(): EdgeState.Loaded<T>? = when (this) {
-    is EdgeState.Loaded -> this
-    EdgeState.Unloaded -> null
+  is EdgeState.Loaded -> this
+  EdgeState.Unloaded -> null
 }
 
 /**
@@ -53,8 +53,8 @@ fun <T> EdgeState<T>.loadedOrNull(): EdgeState.Loaded<T>? = when (this) {
  * that need that distinction use [loadedOrNull] instead.
  */
 fun <T> EdgeState<T>.valueOrNull(): T? = when (this) {
-    is EdgeState.Loaded -> value
-    EdgeState.Unloaded -> null
+  is EdgeState.Loaded -> value
+  EdgeState.Unloaded -> null
 }
 
 /**
@@ -64,8 +64,8 @@ fun <T> EdgeState<T>.valueOrNull(): T? = when (this) {
  * programming error, not an operational query failure.
  */
 fun <T> EdgeState<T>.requireLoaded(): T = when (this) {
-    is EdgeState.Loaded -> value
-    EdgeState.Unloaded -> throw EdgeNotLoadedException()
+  is EdgeState.Loaded -> value
+  EdgeState.Unloaded -> throw EdgeNotLoadedException()
 }
 
 /**
@@ -77,5 +77,5 @@ fun <T> EdgeState<T>.requireLoaded(): T = when (this) {
  * reserves for the structured error family.
  */
 class EdgeNotLoadedException : IllegalStateException(
-    "Edge was not loaded; select it with the query's load{Edge} method before calling requireLoaded()",
+  "Edge was not loaded; select it with the query's load{Edge} method before calling requireLoaded()",
 )

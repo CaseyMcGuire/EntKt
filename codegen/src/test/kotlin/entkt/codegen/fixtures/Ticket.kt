@@ -5,8 +5,8 @@ import entkt.schema.EntSchema
 
 /** Shared enum-field schema fixture. */
 class Ticket : EntSchema("tickets", clientName = "tickets") {
-    override val id = EntId.int()
-    val title by string("title")
-    val priority by enum<Priority>("priority")
-    val category by enum<Category>("category")
+  override val id = EntId.int()
+  val title by string("title")
+  val priority by enum<Priority>("priority")
+  val category by enum<Category>("category")
 }

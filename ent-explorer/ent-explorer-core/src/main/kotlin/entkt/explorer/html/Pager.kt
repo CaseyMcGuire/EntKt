@@ -11,9 +11,9 @@ import kotlinx.html.span
  * denied rows.
  */
 internal fun FlowContent.pager(ctx: ListContext, hasNext: Boolean?, urls: ExplorerUrls) {
-    div("pager") {
-        if (ctx.page > 1) a(href = urls.entityList(ctx.route, ctx.filters, ctx.order, ctx.page - 1, ctx.size)) { +"< Prev" }
-        span("muted") { +"Page ${ctx.page}" }
-        if (hasNext != false) a(href = urls.entityList(ctx.route, ctx.filters, ctx.order, ctx.page + 1, ctx.size)) { +"Next >" }
-    }
+  div("pager") {
+    if (ctx.page > 1) a(href = urls.entityList(ctx.route, ctx.filters, ctx.order, ctx.page - 1, ctx.size)) { +"< Prev" }
+    span("muted") { +"Page ${ctx.page}" }
+    if (hasNext != false) a(href = urls.entityList(ctx.route, ctx.filters, ctx.order, ctx.page + 1, ctx.size)) { +"Next >" }
+  }
 }

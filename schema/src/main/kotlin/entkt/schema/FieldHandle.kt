@@ -13,7 +13,7 @@ package entkt.schema
  * Sealed, so an index can only name a field, a foreign key column or an id.
  */
 sealed interface IndexableColumn {
-    val fieldName: String
+  val fieldName: String
 }
 
 /**
@@ -27,5 +27,5 @@ sealed interface IndexableColumn {
  * Sealed, so every handle is a field that a schema declared.
  */
 sealed interface FieldHandle<out T> : IndexableColumn {
-    val fieldType: FieldType
+  val fieldType: FieldType
 }

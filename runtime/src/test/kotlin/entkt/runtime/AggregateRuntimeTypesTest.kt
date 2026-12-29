@@ -10,11 +10,11 @@ import kotlin.test.assertFalse
 
 class AggregateRuntimeTypesTest {
 
-    @Test
-    fun `a driver without aggregate support reports false and throws`() {
-        assertFalse(NoopDriver.supportsAggregates())
-        assertFailsWith<UnsupportedDriverCapabilityException> {
-            NoopDriver.aggregate("t", AggregateFunction.COUNT, null, emptyList())
-        }
+  @Test
+  fun `a driver without aggregate support reports false and throws`() {
+    assertFalse(NoopDriver.supportsAggregates())
+    assertFailsWith<UnsupportedDriverCapabilityException> {
+      NoopDriver.aggregate("t", AggregateFunction.COUNT, null, emptyList())
     }
+  }
 }

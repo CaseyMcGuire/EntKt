@@ -22,72 +22,72 @@ import entkt.codegen.metadata.EntityGenerationSpec
 
 /** Generates only the schema-specific configuration surface, never query execution. */
 internal class QueryScopeGenerator(private val packageName: String) {
-    private val classNames = GeneratedClassNames(packageName)
+  private val classNames = GeneratedClassNames(packageName)
 
-    fun generateFileSpec(entitySpec: EntityGenerationSpec): FileSpec {
-        val entityName = entitySpec.entityName
-        val entityClass = classNames.entity(entityName)
-        val entityDescriptorClass = classNames.descriptor(entityName)
-        val scopeClass = classNames.queryScope(entityName)
-        val driverClass = ClassName("entkt.runtime.driver", "DatabaseDriver")
-        val clientClass = classNames.entReadRuntime.copy(nullable = true)
-        val descriptionClass = ClassName("entkt.runtime.query", "EntityQuery")
-        val type = classType(scopeClass) {
-            addAnnotation(ClassName("entkt.schema", "EntktDsl"))
-            superclass(
-                ClassName("entkt.runtime.query", "EntityQueryScope")
-                    .parameterizedBy(entityClass, scopeClass),
-            )
-            primaryConstructor {
-                addModifiers(KModifier.INTERNAL)
-                parameter("driver", driverClass)
-                parameter("client", clientClass) { defaultValue("null") }
-                parameter("query", descriptionClass.parameterizedBy(entityClass)) {
-                    defaultValue("%T(%T)", descriptionClass, entityDescriptorClass)
-                }
-            }
-            addSuperclassConstructorParameter("driver = driver")
-            addSuperclassConstructorParameter("initialQuery = query")
-            addSuperclassConstructorParameter("edgeOrder = %T.edgesByStorageName.values", entityDescriptorClass)
-            property("client", clientClass) {
-                addModifiers(KModifier.PRIVATE)
-                initializer("client")
-            }
-            property("self", scopeClass) {
-                addModifiers(KModifier.PROTECTED, KModifier.OVERRIDE)
-                getter { statement("return this") }
-            }
-            for (edge in entitySpec.edges) {
-                if (edge.join != null) addFunction(buildEdgeLoadMethod(edge, scopeClass))
-            }
+  fun generateFileSpec(entitySpec: EntityGenerationSpec): FileSpec {
+    val entityName = entitySpec.entityName
+    val entityClass = classNames.entity(entityName)
+    val entityDescriptorClass = classNames.descriptor(entityName)
+    val scopeClass = classNames.queryScope(entityName)
+    val driverClass = ClassName("entkt.runtime.driver", "DatabaseDriver")
+    val clientClass = classNames.entReadRuntime.copy(nullable = true)
+    val descriptionClass = ClassName("entkt.runtime.query", "EntityQuery")
+    val type = classType(scopeClass) {
+      addAnnotation(ClassName("entkt.schema", "EntktDsl"))
+      superclass(
+        ClassName("entkt.runtime.query", "EntityQueryScope")
+          .parameterizedBy(entityClass, scopeClass),
+      )
+      primaryConstructor {
+        addModifiers(KModifier.INTERNAL)
+        parameter("driver", driverClass)
+        parameter("client", clientClass) { defaultValue("null") }
+        parameter("query", descriptionClass.parameterizedBy(entityClass)) {
+          defaultValue("%T(%T)", descriptionClass, entityDescriptorClass)
         }
-        return kotlinFile(packageName, scopeClass.simpleName) {
-            addAnnotation(entktInternalFileOptIn())
-            addType(type)
-        }
+      }
+      addSuperclassConstructorParameter("driver = driver")
+      addSuperclassConstructorParameter("initialQuery = query")
+      addSuperclassConstructorParameter("edgeOrder = %T.edgesByStorageName.values", entityDescriptorClass)
+      property("client", clientClass) {
+        addModifiers(KModifier.PRIVATE)
+        initializer("client")
+      }
+      property("self", scopeClass) {
+        addModifiers(KModifier.PROTECTED, KModifier.OVERRIDE)
+        getter { statement("return this") }
+      }
+      for (edge in entitySpec.edges) {
+        if (edge.join != null) addFunction(buildEdgeLoadMethod(edge, scopeClass))
+      }
     }
-
-    /** Supply schema-specific types to the runtime's edge-selection implementation. */
-    private fun buildEdgeLoadMethod(
-        edge: EdgeGenerationSpec,
-        scopeClass: ClassName,
-    ): FunSpec {
-        val targetScope = classNames.queryScope(edge.targetName)
-        val edgeDescriptorClass = classNames.edgeDescriptor(edge)
-
-        return function(
-            edge.loadMethodName,
-            returnType = ClassName("entkt.runtime.query", "EdgeLoad").parameterizedBy(scopeClass),
-        ) {
-            addAnnotation(JvmOverloads::class)
-            parameter("block", LambdaTypeName.get(receiver = targetScope, returnType = UNIT)) {
-                defaultValue("{}")
-            }
-            statement(
-                "return loadEdge(%T, %T(driver, client), block)",
-                edgeDescriptorClass,
-                targetScope,
-            )
-        }
+    return kotlinFile(packageName, scopeClass.simpleName) {
+      addAnnotation(entktInternalFileOptIn())
+      addType(type)
     }
+  }
+
+  /** Supply schema-specific types to the runtime's edge-selection implementation. */
+  private fun buildEdgeLoadMethod(
+    edge: EdgeGenerationSpec,
+    scopeClass: ClassName,
+  ): FunSpec {
+    val targetScope = classNames.queryScope(edge.targetName)
+    val edgeDescriptorClass = classNames.edgeDescriptor(edge)
+
+    return function(
+      edge.loadMethodName,
+      returnType = ClassName("entkt.runtime.query", "EdgeLoad").parameterizedBy(scopeClass),
+    ) {
+      addAnnotation(JvmOverloads::class)
+      parameter("block", LambdaTypeName.get(receiver = targetScope, returnType = UNIT)) {
+        defaultValue("{}")
+      }
+      statement(
+        "return loadEdge(%T, %T(driver, client), block)",
+        edgeDescriptorClass,
+        targetScope,
+      )
+    }
+  }
 }

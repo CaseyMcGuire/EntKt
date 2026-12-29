@@ -19,15 +19,15 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 private class RtArticle : EntSchema("rt_articles", clientName = "rtArticles") {
-    override val id = EntId.long()
-    val embedding by postgresVector("embedding", 3).nullable()
-    val hnsw = postgresVectorIndex("idx_rt_articles_hnsw", embedding).hnsw(VectorMetric.Cosine)
+  override val id = EntId.long()
+  val embedding by postgresVector("embedding", 3).nullable()
+  val hnsw = postgresVectorIndex("idx_rt_articles_hnsw", embedding).hnsw(VectorMetric.Cosine)
 }
 
 private class RtIvf : EntSchema("rt_ivf", clientName = "rtIvfs") {
-    override val id = EntId.long()
-    val embedding by postgresVector("embedding", 3).nullable()
-    val ivf = postgresVectorIndex("idx_rt_ivf", embedding).ivfflat(VectorMetric.L2, lists = 100)
+  override val id = EntId.long()
+  val embedding by postgresVector("embedding", 3).nullable()
+  val ivf = postgresVectorIndex("idx_rt_ivf", embedding).ivfflat(VectorMetric.L2, lists = 100)
 }
 
 /**
@@ -40,63 +40,63 @@ private class RtIvf : EntSchema("rt_ivf", clientName = "rtIvfs") {
 @Testcontainers
 class PgVectorIntrospectRoundTripTest {
 
-    companion object {
-        @Container
-        @JvmStatic
-        val postgres: PostgreSQLContainer =
-            PostgreSQLContainer(
-                DockerImageName.parse("pgvector/pgvector:pg16").asCompatibleSubstituteFor("postgres"),
-            )
+  companion object {
+    @Container
+    @JvmStatic
+    val postgres: PostgreSQLContainer =
+      PostgreSQLContainer(
+        DockerImageName.parse("pgvector/pgvector:pg16").asCompatibleSubstituteFor("postgres"),
+      )
+  }
+
+  private val dataSource: DataSource by lazy {
+    PGSimpleDataSource().apply {
+      setURL(postgres.jdbcUrl); user = postgres.username; password = postgres.password
     }
+  }
 
-    private val dataSource: DataSource by lazy {
-        PGSimpleDataSource().apply {
-            setURL(postgres.jdbcUrl); user = postgres.username; password = postgres.password
-        }
+  private val typeMapper = PostgresTypeMapper()
+
+  private fun desiredSchema(vararg schemas: EntSchema): NormalizedSchema =
+    NormalizedSchema.fromEntitySchemas(
+      EntitySchemaBuilder.buildEntitySchemas(schemas.toList()),
+      typeMapper,
+    )
+
+  @Test
+  fun `a pgvector schema round-trips through introspection with no drift`() {
+    val tables = setOf("rt_articles", "rt_ivf")
+    // Clean slate, then apply the schema via autoDdl (extension + tables +
+    // vector columns + hnsw/ivfflat indexes).
+    dataSource.connection.use { conn ->
+      conn.createStatement().use { st ->
+        st.execute("DROP TABLE IF EXISTS \"rt_articles\"")
+        st.execute("DROP TABLE IF EXISTS \"rt_ivf\"")
+      }
     }
+    val runtimeSchemas = EntitySchemaBuilder.buildEntitySchemas(
+      listOf(RtArticle(), RtIvf()),
+    )
+    val driver = PostgresDriver(dataSource, autoDdl = true)
+    runtimeSchemas.forEach { driver.register(it) }
 
-    private val typeMapper = PostgresTypeMapper()
+    val current = PostgresIntrospector(dataSource).introspect(tables)
 
-    private fun desiredSchema(vararg schemas: EntSchema): NormalizedSchema =
-        NormalizedSchema.fromEntitySchemas(
-            EntitySchemaBuilder.buildEntitySchemas(schemas.toList()),
-            typeMapper,
-        )
+    // Sanity: introspection reconstructed the native column + index metadata.
+    val art = current.tables.getValue("rt_articles")
+    assertEquals("vector(3)", art.columns.first { it.name == "embedding" }.sqlType)
+    val hnsw = art.indexes.single { it.columns == listOf("embedding") }
+    assertEquals("hnsw", hnsw.using)
+    assertEquals(listOf("vector_cosine_ops"), hnsw.opclasses)
+    val ivf = current.tables.getValue("rt_ivf").indexes.single { it.columns == listOf("embedding") }
+    assertEquals("ivfflat", ivf.using)
+    assertEquals(listOf("vector_l2_ops"), ivf.opclasses)
+    assertEquals(mapOf("lists" to "100"), ivf.with)
 
-    @Test
-    fun `a pgvector schema round-trips through introspection with no drift`() {
-        val tables = setOf("rt_articles", "rt_ivf")
-        // Clean slate, then apply the schema via autoDdl (extension + tables +
-        // vector columns + hnsw/ivfflat indexes).
-        dataSource.connection.use { conn ->
-            conn.createStatement().use { st ->
-                st.execute("DROP TABLE IF EXISTS \"rt_articles\"")
-                st.execute("DROP TABLE IF EXISTS \"rt_ivf\"")
-            }
-        }
-        val runtimeSchemas = EntitySchemaBuilder.buildEntitySchemas(
-            listOf(RtArticle(), RtIvf()),
-        )
-        val driver = PostgresDriver(dataSource, autoDdl = true)
-        runtimeSchemas.forEach { driver.register(it) }
-
-        val current = PostgresIntrospector(dataSource).introspect(tables)
-
-        // Sanity: introspection reconstructed the native column + index metadata.
-        val art = current.tables.getValue("rt_articles")
-        assertEquals("vector(3)", art.columns.first { it.name == "embedding" }.sqlType)
-        val hnsw = art.indexes.single { it.columns == listOf("embedding") }
-        assertEquals("hnsw", hnsw.using)
-        assertEquals(listOf("vector_cosine_ops"), hnsw.opclasses)
-        val ivf = current.tables.getValue("rt_ivf").indexes.single { it.columns == listOf("embedding") }
-        assertEquals("ivfflat", ivf.using)
-        assertEquals(listOf("vector_l2_ops"), ivf.opclasses)
-        assertEquals(mapOf("lists" to "100"), ivf.with)
-
-        // The actual round-trip assertion: desired vs introspected → no drift.
-        val desired = desiredSchema(RtArticle(), RtIvf())
-        val diff = SchemaDiffer().diff(desired, current)
-        assertTrue(diff.ops.isEmpty(), "expected no auto ops, got: ${diff.ops}")
-        assertTrue(diff.manual.isEmpty(), "expected no manual ops, got: ${diff.manual}")
-    }
+    // The actual round-trip assertion: desired vs introspected → no drift.
+    val desired = desiredSchema(RtArticle(), RtIvf())
+    val diff = SchemaDiffer().diff(desired, current)
+    assertTrue(diff.ops.isEmpty(), "expected no auto ops, got: ${diff.ops}")
+    assertTrue(diff.manual.isEmpty(), "expected no manual ops, got: ${diff.manual}")
+  }
 }

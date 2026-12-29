@@ -17,52 +17,52 @@ import entkt.query.EntktInternal
  * result — they never perform I/O or another driver call.
  */
 sealed interface ReadResult<out T> {
-    /** The read completed reliably; [value] is the declared payload. */
-    data class Success<T>(val value: T) : ReadResult<T>
+  /** The read completed reliably; [value] is the declared payload. */
+  data class Success<T>(val value: T) : ReadResult<T>
 
+  /**
+   * The read did not return a value or an authoritative absence.
+   * [exception] is the ordinary exception EntKt observed or a
+   * framework-created typed exception (e.g.
+   * [EntPrivacyDeniedException], [EntQueryRejectedException]).
+   *
+   * Only EntKt constructs failures — the constructor and `copy()`
+   * are internal so application code cannot fabricate one or alter
+   * a real failure's exception. Generated code uses the
+   * [failedForInternalUse] escape hatch.
+   */
+  @ConsistentCopyVisibility
+  data class Failed internal constructor(
+    val exception: Exception,
+  ) : ReadResult<Nothing>
+
+  companion object {
     /**
-     * The read did not return a value or an authoritative absence.
-     * [exception] is the ordinary exception EntKt observed or a
-     * framework-created typed exception (e.g.
-     * [EntPrivacyDeniedException], [EntQueryRejectedException]).
-     *
-     * Only EntKt constructs failures — the constructor and `copy()`
-     * are internal so application code cannot fabricate one or alter
-     * a real failure's exception. Generated code uses the
-     * [failedForInternalUse] escape hatch.
+     * Constructs [Failed] for generated code, which compiles in
+     * the application module and cannot reach the internal
+     * constructor. Guarded by the error-level [EntktInternal]
+     * opt-in: an API guardrail, not a security boundary. This is
+     * also the initial test-fixture path for application tests
+     * that exercise exhaustive `Failed` branches; such tests
+     * accept responsibility for constructing a state EntKt could
+     * actually produce.
      */
-    @ConsistentCopyVisibility
-    data class Failed internal constructor(
-        val exception: Exception,
-    ) : ReadResult<Nothing>
+    @EntktInternal
+    fun failedForInternalUse(
+      exception: Exception,
+    ): ReadResult<Nothing> = Failed(exception)
+  }
 
-    companion object {
-        /**
-         * Constructs [Failed] for generated code, which compiles in
-         * the application module and cannot reach the internal
-         * constructor. Guarded by the error-level [EntktInternal]
-         * opt-in: an API guardrail, not a security boundary. This is
-         * also the initial test-fixture path for application tests
-         * that exercise exhaustive `Failed` branches; such tests
-         * accept responsibility for constructing a state EntKt could
-         * actually produce.
-         */
-        @EntktInternal
-        fun failedForInternalUse(
-            exception: Exception,
-        ): ReadResult<Nothing> = Failed(exception)
-    }
-
-    /**
-     * Return the successful value — preserving its declared nullability,
-     * so authoritative absence remains `null` — or throw the stored
-     * exception directly. Framework-created exceptions retain their
-     * structured diagnostics as payloads; there is no wrapper.
-     */
-    fun getOrThrow(): T = when (this) {
-        is Success<T> -> value
-        is Failed -> throw exception
-    }
+  /**
+   * Return the successful value — preserving its declared nullability,
+   * so authoritative absence remains `null` — or throw the stored
+   * exception directly. Framework-created exceptions retain their
+   * structured diagnostics as payloads; there is no wrapper.
+   */
+  fun getOrThrow(): T = when (this) {
+    is Success<T> -> value
+    is Failed -> throw exception
+  }
 }
 
 /**
@@ -88,13 +88,13 @@ sealed interface ReadResult<out T> {
  * [deniedAsNull] to preserve denied roots as null entries without dropping rows.
  */
 fun <T : Any> ReadResult<T?>.visibleOrNull(): ReadResult<T?> = when (this) {
-    is ReadResult.Success -> this
-    is ReadResult.Failed -> {
-        val e = exception
-        if (e is EntPrivacyDeniedException && e.origin is LoadDenialOrigin.Root) {
-            ReadResult.Success(null)
-        } else {
-            this
-        }
+  is ReadResult.Success -> this
+  is ReadResult.Failed -> {
+    val e = exception
+    if (e is EntPrivacyDeniedException && e.origin is LoadDenialOrigin.Root) {
+      ReadResult.Success(null)
+    } else {
+      this
     }
+  }
 }

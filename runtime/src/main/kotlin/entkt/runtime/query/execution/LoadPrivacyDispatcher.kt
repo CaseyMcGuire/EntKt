@@ -12,10 +12,10 @@ import entkt.runtime.privacy.ViewerContext
  */
 @EntktInternal
 interface LoadPrivacyDispatcher<Viewer : Any> {
-    /** Evaluate LOAD privacy while preserving each entity's correlation with its outcome. */
-    fun <Entity : EntEntity<*>> evaluate(
-        entity: EntityMapping<Entity>,
-        viewerContext: ViewerContext<Viewer>,
-        entities: List<Entity>,
-    ): PrivacyEvaluation<Entity>
+  /** Evaluate LOAD privacy while preserving each entity's correlation with its outcome. */
+  fun <Entity : EntEntity<*>> evaluate(
+    entity: EntityMapping<Entity>,
+    viewerContext: ViewerContext<Viewer>,
+    entities: List<Entity>,
+  ): PrivacyEvaluation<Entity>
 }

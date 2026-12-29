@@ -7,9 +7,9 @@ package entkt.runtime.hook
  * [BatchActionHook]s: the default adapter visits values serially in encounter order.
  */
 fun interface ActionHook<in T> : BatchActionHook<T> {
-    fun run(element: T)
+  fun run(element: T)
 
-    override fun runBatch(elements: List<T>) {
-        elements.forEach { run(it) }
-    }
+  override fun runBatch(elements: List<T>) {
+    elements.forEach { run(it) }
+  }
 }

@@ -13,10 +13,10 @@ import entkt.schema.EntSchema
  * inverse-direction coverage.
  */
 class Group : EntSchema("groups", clientName = "groups") {
-    override val id = EntId.long()
+  override val id = EntId.long()
 
-    val name by string("name")
+  val name by string("name")
 
-    val users by manyToMany<User>()
-        .throughEntity<Membership>(Membership::group, Membership::user)
+  val users by manyToMany<User>()
+    .throughEntity<Membership>(Membership::group, Membership::user)
 }

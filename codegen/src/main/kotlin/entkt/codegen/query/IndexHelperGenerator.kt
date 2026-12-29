@@ -51,224 +51,224 @@ import entkt.codegen.stageClassSimpleName
  * Returns `null` when the schema has no eligible index helpers.
  */
 internal class IndexHelperGenerator(
-    private val packageName: String,
-    viewer: ClassName,
-    private val surface: QuerySurface = QuerySurface.Full,
+  private val packageName: String,
+  viewer: ClassName,
+  private val surface: QuerySurface = QuerySurface.Full,
 ) {
-    companion object {
-        private val DRIVER = ClassName("entkt.runtime.driver", "DatabaseDriver")
-        private val PREDICATE = ClassName("entkt.query", "Predicate")
-        private val READ_RESULT = ClassName("entkt.runtime.result", "ReadResult")
-        private val INDEX_RANGE_BUILDER = ClassName("entkt.query", "IndexRangeBuilder")
-        private val LIST = ClassName("kotlin.collections", "List")
+  companion object {
+    private val DRIVER = ClassName("entkt.runtime.driver", "DatabaseDriver")
+    private val PREDICATE = ClassName("entkt.query", "Predicate")
+    private val READ_RESULT = ClassName("entkt.runtime.result", "ReadResult")
+    private val INDEX_RANGE_BUILDER = ClassName("entkt.query", "IndexRangeBuilder")
+    private val LIST = ClassName("kotlin.collections", "List")
+  }
+
+  private val classNames = GeneratedClassNames(packageName)
+  private val viewerContext = viewerContextType(viewer)
+
+  fun generateFileSpec(entitySpec: EntityGenerationSpec): FileSpec? {
+    val entityName = entitySpec.entityName
+    val root = entitySpec.indexHelperTree ?: return null
+    val namedIndexes = entitySpec.indexesWithHelpers.filter { it.declarationName != null }
+
+    val entityClass = classNames.entity(entityName)
+    val queryClass = classNames.query(entityName, surface)
+    val indexesClass = classNames.indexes(entityName, surface)
+    // Index stages carry the read-runtime contract, not the full EntClient —
+    // otherwise the validation read repos could not expose `indexes` without
+    // smuggling a full client into validator-reachable objects.
+    val clientClass = classNames.entReadRuntime
+    val emitter = Emitter(entityClass, queryClass, indexesClass, clientClass)
+
+    val indexesType = classType(indexesClass) {
+      addAnnotation(MUST_USE_RETURN_VALUES)
+      primaryConstructor {
+        addModifiers(KModifier.INTERNAL)
+        parameter("driver", DRIVER)
+        parameter("client", clientClass.copy(nullable = true))
+      }
+      property("driver", DRIVER) {
+        addModifiers(KModifier.PRIVATE)
+        initializer("driver")
+      }
+      property("client", clientClass.copy(nullable = true)) {
+        addModifiers(KModifier.PRIVATE)
+        initializer("client")
+      }
+
+      addFunctions(emitter.stageMethods(root))
+      for (index in namedIndexes) addFunction(emitter.namedAccessor(index))
+
+      for (child in root.children) addTypes(emitter.buildStageTypes(child.node))
+      for (rangeCol in root.rangeColumns) {
+        addType(emitter.buildRangeTerminalType(root.prefix, rangeCol))
+      }
     }
 
-    private val classNames = GeneratedClassNames(packageName)
-    private val viewerContext = viewerContextType(viewer)
+    // The stage constructors reference the `@EntktInternal`-guarded
+    // EntReadRuntime; the file-level OptIn consumes the requirement at
+    // the declaration sites (query files already carry the same header
+    // for their own marked-type usages).
+    return kotlinFile(packageName, indexesClass.simpleName) {
+      addAnnotation(entktInternalFileOptIn())
+      addType(indexesType)
+    }
+  }
 
-    fun generateFileSpec(entitySpec: EntityGenerationSpec): FileSpec? {
-        val entityName = entitySpec.entityName
-        val root = entitySpec.indexHelperTree ?: return null
-        val namedIndexes = entitySpec.indexesWithHelpers.filter { it.declarationName != null }
+  /** Holds the class names the stage classes share. */
+  private inner class Emitter(
+    val entityClass: ClassName,
+    val queryClass: ClassName,
+    val indexesClass: ClassName,
+    val clientClass: ClassName,
+  ) {
+    private val predicatesType = LIST.parameterizedBy(PREDICATE.parameterizedBy(entityClass))
+    private val nullableEntity = entityClass.copy(nullable = true)
 
-        val entityClass = classNames.entity(entityName)
-        val queryClass = classNames.query(entityName, surface)
-        val indexesClass = classNames.indexes(entityName, surface)
-        // Index stages carry the read-runtime contract, not the full EntClient —
-        // otherwise the validation read repos could not expose `indexes` without
-        // smuggling a full client into validator-reachable objects.
-        val clientClass = classNames.entReadRuntime
-        val emitter = Emitter(entityClass, queryClass, indexesClass, clientClass)
+    private fun stageClass(prefix: List<IndexColumnGenerationSpec>): ClassName =
+      indexesClass.nestedClass(prefix.stageClassSimpleName())
 
-        val indexesType = classType(indexesClass) {
-            addAnnotation(MUST_USE_RETURN_VALUES)
-            primaryConstructor {
-                addModifiers(KModifier.INTERNAL)
-                parameter("driver", DRIVER)
-                parameter("client", clientClass.copy(nullable = true))
-            }
-            property("driver", DRIVER) {
-                addModifiers(KModifier.PRIVATE)
-                initializer("driver")
-            }
-            property("client", clientClass.copy(nullable = true)) {
-                addModifiers(KModifier.PRIVATE)
-                initializer("client")
-            }
+    private fun rangeStageClass(
+      prefix: List<IndexColumnGenerationSpec>,
+      col: IndexColumnGenerationSpec,
+    ): ClassName =
+      indexesClass.nestedClass(prefix.rangeStageClassSimpleName(col))
 
-            addFunctions(emitter.stageMethods(root))
-            for (index in namedIndexes) addFunction(emitter.namedAccessor(index))
-
-            for (child in root.children) addTypes(emitter.buildStageTypes(child.node))
-            for (rangeCol in root.rangeColumns) {
-                addType(emitter.buildRangeTerminalType(root.prefix, rangeCol))
-            }
-        }
-
-        // The stage constructors reference the `@EntktInternal`-guarded
-        // EntReadRuntime; the file-level OptIn consumes the requirement at
-        // the declaration sites (query files already carry the same header
-        // for their own marked-type usages).
-        return kotlinFile(packageName, indexesClass.simpleName) {
-            addAnnotation(entktInternalFileOptIn())
-            addType(indexesType)
-        }
+    private fun buildSeedStatement(): CodeBlock {
+      return codeBlock {
+        statement("val q = %T(driver, client).whereAllForInternalUse(predicates)", queryClass)
+      }
     }
 
-    /** Holds the class names the stage classes share. */
-    private inner class Emitter(
-        val entityClass: ClassName,
-        val queryClass: ClassName,
-        val indexesClass: ClassName,
-        val clientClass: ClassName,
-    ) {
-        private val predicatesType = LIST.parameterizedBy(PREDICATE.parameterizedBy(entityClass))
-        private val nullableEntity = entityClass.copy(nullable = true)
+    fun stageMethods(node: IndexPrefixNode): List<FunSpec> {
+      val funs = mutableListOf<FunSpec>()
+      for (child in node.children) {
+        funs.add(equalityMethod(node, child))
+      }
+      for (rangeCol in node.rangeColumns) {
+        funs.add(rangeMethod(node, rangeCol))
+      }
+      return funs
+    }
 
-        private fun stageClass(prefix: List<IndexColumnGenerationSpec>): ClassName =
-            indexesClass.nestedClass(prefix.stageClassSimpleName())
-
-        private fun rangeStageClass(
-            prefix: List<IndexColumnGenerationSpec>,
-            col: IndexColumnGenerationSpec,
-        ): ClassName =
-            indexesClass.nestedClass(prefix.rangeStageClassSimpleName(col))
-
-        private fun buildSeedStatement(): CodeBlock {
-            return codeBlock {
-                statement("val q = %T(driver, client).whereAllForInternalUse(predicates)", queryClass)
-            }
+    /** Full-key shortcuts reuse the existing equality chain and its terminal surface. */
+    fun namedAccessor(index: IndexGenerationSpec): FunSpec =
+      function(requireNotNull(index.declarationName), returnType = stageClass(index.columns)) {
+        val chain = CodeBlock.builder().add("this")
+        for (col in index.columns) {
+          // The qualified receiver avoids shadowing, so parameter names can match
+          // the entity properties verbatim even for names like `driver` or `value`.
+          parameter(col.propertyName, col.paramType)
+          chain.add(".%N(%N)", col.propertyName, col.propertyName)
         }
+        statement("return %L", chain.build())
+      }
 
-        fun stageMethods(node: IndexPrefixNode): List<FunSpec> {
-            val funs = mutableListOf<FunSpec>()
-            for (child in node.children) {
-                funs.add(equalityMethod(node, child))
-            }
-            for (rangeCol in node.rangeColumns) {
-                funs.add(rangeMethod(node, rangeCol))
-            }
-            return funs
-        }
+    private fun equalityMethod(node: IndexPrefixNode, child: IndexChild): FunSpec {
+      val col = child.column
+      val paramName = col.valueParameterName
+      val newPred = CodeBlock.of("%T.%N.eq(%N)", entityClass, col.propertyName, paramName)
+      val listExpr =
+        if (node.prefix.isEmpty()) CodeBlock.of("listOf(%L)", newPred)
+        else CodeBlock.of("predicates + %L", newPred)
+      val target = stageClass(child.node.prefix)
+      return function(col.propertyName, returnType = target) {
+        parameter(paramName, col.paramType)
+        statement("return %T(driver, client, %L)", target, listExpr)
+      }
+    }
 
-        /** Full-key shortcuts reuse the existing equality chain and its terminal surface. */
-        fun namedAccessor(index: IndexGenerationSpec): FunSpec =
-            function(requireNotNull(index.declarationName), returnType = stageClass(index.columns)) {
-                val chain = CodeBlock.builder().add("this")
-                for (col in index.columns) {
-                    // The qualified receiver avoids shadowing, so parameter names can match
-                    // the entity properties verbatim even for names like `driver` or `value`.
-                    parameter(col.propertyName, col.paramType)
-                    chain.add(".%N(%N)", col.propertyName, col.propertyName)
-                }
-                statement("return %L", chain.build())
-            }
-
-        private fun equalityMethod(node: IndexPrefixNode, child: IndexChild): FunSpec {
-            val col = child.column
-            val paramName = col.valueParameterName
-            val newPred = CodeBlock.of("%T.%N.eq(%N)", entityClass, col.propertyName, paramName)
-            val listExpr =
-                if (node.prefix.isEmpty()) CodeBlock.of("listOf(%L)", newPred)
-                else CodeBlock.of("predicates + %L", newPred)
-            val target = stageClass(child.node.prefix)
-            return function(col.propertyName, returnType = target) {
-                parameter(paramName, col.paramType)
-                statement("return %T(driver, client, %L)", target, listExpr)
-            }
-        }
-
-        private fun rangeMethod(node: IndexPrefixNode, col: IndexColumnGenerationSpec): FunSpec {
-            val rangeBuilderType = INDEX_RANGE_BUILDER.parameterizedBy(entityClass, col.paramType)
-            val blockLambda = LambdaTypeName.get(receiver = rangeBuilderType, returnType = UNIT)
-            val target = rangeStageClass(node.prefix, col)
-            val listExpr =
-                if (node.prefix.isEmpty()) CodeBlock.of("range")
-                else CodeBlock.of("predicates + range")
-            return function(col.propertyName, returnType = target) {
-                parameter("block", blockLambda)
-                statement(
-                    "val range = %T(%T.%N).apply(block).build()",
-                    INDEX_RANGE_BUILDER,
-                    entityClass,
-                    col.propertyName,
-                )
-                statement("return %T(driver, client, %L)", target, listExpr)
-            }
-        }
-
-        private fun queryMethod(): FunSpec {
-            val scopeClass = classNames.queryScope(entityClass.simpleName)
-            val queryLambda = LambdaTypeName.get(receiver = scopeClass, returnType = UNIT)
-            return function("query", returnType = queryClass) {
-                parameter("block", queryLambda) { defaultValue("{}") }
-                addCode(buildSeedStatement())
-                statement("return q.configure(block)")
-            }
-        }
-
-        private fun terminal(name: String, returns: TypeName, call: String): FunSpec =
-            function(name, returnType = returns) {
-                parameter(
-                    "viewerContext",
-                    viewerContext,
-                )
-                addCode(buildSeedStatement())
-                statement("return q.%L(viewerContext)", call)
-            }
-
-        private fun uniqueTerminals(): List<FunSpec> = listOf(
-            terminal("find", READ_RESULT.parameterizedBy(nullableEntity), "firstOrNull"),
+    private fun rangeMethod(node: IndexPrefixNode, col: IndexColumnGenerationSpec): FunSpec {
+      val rangeBuilderType = INDEX_RANGE_BUILDER.parameterizedBy(entityClass, col.paramType)
+      val blockLambda = LambdaTypeName.get(receiver = rangeBuilderType, returnType = UNIT)
+      val target = rangeStageClass(node.prefix, col)
+      val listExpr =
+        if (node.prefix.isEmpty()) CodeBlock.of("range")
+        else CodeBlock.of("predicates + range")
+      return function(col.propertyName, returnType = target) {
+        parameter("block", blockLambda)
+        statement(
+          "val range = %T(%T.%N).apply(block).build()",
+          INDEX_RANGE_BUILDER,
+          entityClass,
+          col.propertyName,
         )
-
-        private fun stageConstructor(): FunSpec =
-            constructor {
-                addModifiers(KModifier.INTERNAL)
-                parameter("driver", DRIVER)
-                parameter("client", clientClass.copy(nullable = true))
-                parameter("predicates", predicatesType)
-            }
-
-        private fun stageProperties(): List<PropertySpec> = listOf(
-            property("driver", DRIVER) {
-                addModifiers(KModifier.PRIVATE)
-                initializer("driver")
-            },
-            property("client", clientClass.copy(nullable = true)) {
-                addModifiers(KModifier.PRIVATE)
-                initializer("client")
-            },
-            property("predicates", predicatesType) {
-                addModifiers(KModifier.PRIVATE)
-                initializer("predicates")
-            },
-        )
-
-        private fun stageType(name: String, configure: TypeSpec.Builder.() -> Unit = {}): TypeSpec =
-            classType(name) {
-                primaryConstructor(stageConstructor())
-                addProperties(stageProperties())
-                addFunction(queryMethod())
-                configure()
-            }
-
-        /** The nested stage class for [node] (depth ≥ 1), then those of its children, then its range terminals. */
-        fun buildStageTypes(node: IndexPrefixNode): List<TypeSpec> {
-            val name = node.prefix.stageClassSimpleName()
-            val stage = stageType(name) {
-                addFunctions(stageMethods(node))
-                if (node.isUniqueTerminal) addFunctions(uniqueTerminals())
-            }
-            val childStages = node.children.flatMap { child -> buildStageTypes(child.node) }
-            val rangeTerminals = node.rangeColumns.map { rangeCol -> buildRangeTerminalType(node.prefix, rangeCol) }
-
-            return listOf(stage) + childStages + rangeTerminals
-        }
-
-        /** The nested range-terminal class for a `{ }` block: it only exposes `query()`/`query { }`. */
-        fun buildRangeTerminalType(prefix: List<IndexColumnGenerationSpec>, col: IndexColumnGenerationSpec): TypeSpec {
-            val name = prefix.rangeStageClassSimpleName(col)
-            return stageType(name)
-        }
+        statement("return %T(driver, client, %L)", target, listExpr)
+      }
     }
+
+    private fun queryMethod(): FunSpec {
+      val scopeClass = classNames.queryScope(entityClass.simpleName)
+      val queryLambda = LambdaTypeName.get(receiver = scopeClass, returnType = UNIT)
+      return function("query", returnType = queryClass) {
+        parameter("block", queryLambda) { defaultValue("{}") }
+        addCode(buildSeedStatement())
+        statement("return q.configure(block)")
+      }
+    }
+
+    private fun terminal(name: String, returns: TypeName, call: String): FunSpec =
+      function(name, returnType = returns) {
+        parameter(
+          "viewerContext",
+          viewerContext,
+        )
+        addCode(buildSeedStatement())
+        statement("return q.%L(viewerContext)", call)
+      }
+
+    private fun uniqueTerminals(): List<FunSpec> = listOf(
+      terminal("find", READ_RESULT.parameterizedBy(nullableEntity), "firstOrNull"),
+    )
+
+    private fun stageConstructor(): FunSpec =
+      constructor {
+        addModifiers(KModifier.INTERNAL)
+        parameter("driver", DRIVER)
+        parameter("client", clientClass.copy(nullable = true))
+        parameter("predicates", predicatesType)
+      }
+
+    private fun stageProperties(): List<PropertySpec> = listOf(
+      property("driver", DRIVER) {
+        addModifiers(KModifier.PRIVATE)
+        initializer("driver")
+      },
+      property("client", clientClass.copy(nullable = true)) {
+        addModifiers(KModifier.PRIVATE)
+        initializer("client")
+      },
+      property("predicates", predicatesType) {
+        addModifiers(KModifier.PRIVATE)
+        initializer("predicates")
+      },
+    )
+
+    private fun stageType(name: String, configure: TypeSpec.Builder.() -> Unit = {}): TypeSpec =
+      classType(name) {
+        primaryConstructor(stageConstructor())
+        addProperties(stageProperties())
+        addFunction(queryMethod())
+        configure()
+      }
+
+    /** The nested stage class for [node] (depth ≥ 1), then those of its children, then its range terminals. */
+    fun buildStageTypes(node: IndexPrefixNode): List<TypeSpec> {
+      val name = node.prefix.stageClassSimpleName()
+      val stage = stageType(name) {
+        addFunctions(stageMethods(node))
+        if (node.isUniqueTerminal) addFunctions(uniqueTerminals())
+      }
+      val childStages = node.children.flatMap { child -> buildStageTypes(child.node) }
+      val rangeTerminals = node.rangeColumns.map { rangeCol -> buildRangeTerminalType(node.prefix, rangeCol) }
+
+      return listOf(stage) + childStages + rangeTerminals
+    }
+
+    /** The nested range-terminal class for a `{ }` block: it only exposes `query()`/`query { }`. */
+    fun buildRangeTerminalType(prefix: List<IndexColumnGenerationSpec>, col: IndexColumnGenerationSpec): TypeSpec {
+      val name = prefix.rangeStageClassSimpleName(col)
+      return stageType(name)
+    }
+  }
 }

@@ -6,7 +6,7 @@ import entkt.runtime.privacy.ViewerContext
 /** A single, already-constructed draft and its return-privacy policy. */
 @EntktInternal
 class CreateMutationInput<Viewer : Any, Draft>(
-    val viewerContext: ViewerContext<Viewer>,
-    val draft: Draft,
-    val checkReturnedEntityPrivacy: Boolean,
+  val viewerContext: ViewerContext<Viewer>,
+  val draft: Draft,
+  val checkReturnedEntityPrivacy: Boolean,
 )

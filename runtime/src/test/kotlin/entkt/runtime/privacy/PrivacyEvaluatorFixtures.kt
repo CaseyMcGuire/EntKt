@@ -9,15 +9,15 @@ import entkt.runtime.rule.EntRuleClient
  * The evaluator builds its own rule context from [context]'s viewer context and client.
  */
 internal fun <Client : EntRuleClient, Item> evaluateLoadDecisions(
-    entityName: String,
-    items: List<Item>,
-    rules: List<BatchPrivacyRule<TestViewer, Client, Item>>,
-    context: PrivacyRuleContext<TestViewer, Client>,
+  entityName: String,
+  items: List<Item>,
+  rules: List<BatchPrivacyRule<TestViewer, Client, Item>>,
+  context: PrivacyRuleContext<TestViewer, Client>,
 ): List<PrivacyDecision> = PrivacyEvaluator(entityName, PrivacyOperation.LOAD, rules)
-    .evaluate(context.viewerContext, context.client, items)
-    .map { outcome ->
-        when (outcome) {
-            is PrivacyOutcome.Allowed -> PrivacyDecision.Allow
-            is PrivacyOutcome.Denied -> PrivacyDecision.Deny(outcome.reason)
-        }
+  .evaluate(context.viewerContext, context.client, items)
+  .map { outcome ->
+    when (outcome) {
+      is PrivacyOutcome.Allowed -> PrivacyDecision.Allow
+      is PrivacyOutcome.Denied -> PrivacyDecision.Deny(outcome.reason)
     }
+  }

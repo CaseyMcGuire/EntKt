@@ -33,97 +33,97 @@ import entkt.codegen.metadata.EntityGenerationSpec
  * boundary — see the marker's KDoc.
  */
 internal class ReadClientImplGenerator(
-    private val packageName: String,
-    private val viewer: ClassName,
+  private val packageName: String,
+  private val viewer: ClassName,
 ) {
-    companion object {
-        private val DRIVER = ClassName("entkt.runtime.driver", "DatabaseDriver")
-        private val ENT_INTERCEPTORS_CONFIG = ClassName("entkt.runtime.query", "EntInterceptorsConfig")
-        private val CLIENT_TRANSACTION_BINDING = ClassName("entkt.runtime.result", "ClientTransactionBinding")
+  companion object {
+    private val DRIVER = ClassName("entkt.runtime.driver", "DatabaseDriver")
+    private val ENT_INTERCEPTORS_CONFIG = ClassName("entkt.runtime.query", "EntInterceptorsConfig")
+    private val CLIENT_TRANSACTION_BINDING = ClassName("entkt.runtime.result", "ClientTransactionBinding")
+  }
+
+  private val classNames = GeneratedClassNames(packageName)
+
+  /**
+   * The constructor takes one host per entity in the order of [entitySpecsInDependencyOrder], the order
+   * in which `EntClient` passes its repositories.
+   */
+  fun generateFileSpec(entitySpecsInDependencyOrder: List<EntityGenerationSpec>): FileSpec {
+    val clientImplType = buildClientImpl(entitySpecsInDependencyOrder)
+
+    return kotlinFile(packageName, requireNotNull(clientImplType.name)) {
+      addType(clientImplType)
     }
+  }
 
-    private val classNames = GeneratedClassNames(packageName)
+  private fun buildClientImpl(sorted: List<EntityGenerationSpec>): TypeSpec {
+    return classType(classNames.readOnlyEntClientImpl) {
+      addAnnotation(ENTKT_INTERNAL)
+      addModifiers(KModifier.INTERNAL)
+      addSuperinterface(classNames.readOnlyEntClient)
+      addSuperinterface(classNames.entReadRuntime)
 
-    /**
-     * The constructor takes one host per entity in the order of [entitySpecsInDependencyOrder], the order
-     * in which `EntClient` passes its repositories.
-     */
-    fun generateFileSpec(entitySpecsInDependencyOrder: List<EntityGenerationSpec>): FileSpec {
-        val clientImplType = buildClientImpl(entitySpecsInDependencyOrder)
-
-        return kotlinFile(packageName, requireNotNull(clientImplType.name)) {
-            addType(clientImplType)
+      primaryConstructor {
+        parameter("driver", DRIVER)
+        parameter("entityInterceptors", ENT_INTERCEPTORS_CONFIG.parameterizedBy(viewer))
+        parameter("transactionBinding", CLIENT_TRANSACTION_BINDING)
+        for (entitySpec in sorted) {
+          parameter(
+            "${entitySpec.clientName}Host",
+            classNames.readSurface(entitySpec.entityName),
+          )
         }
-    }
+      }
 
-    private fun buildClientImpl(sorted: List<EntityGenerationSpec>): TypeSpec {
-        return classType(classNames.readOnlyEntClientImpl) {
-            addAnnotation(ENTKT_INTERNAL)
-            addModifiers(KModifier.INTERNAL)
-            addSuperinterface(classNames.readOnlyEntClient)
-            addSuperinterface(classNames.entReadRuntime)
-
-            primaryConstructor {
-                parameter("driver", DRIVER)
-                parameter("entityInterceptors", ENT_INTERCEPTORS_CONFIG.parameterizedBy(viewer))
-                parameter("transactionBinding", CLIENT_TRANSACTION_BINDING)
-                for (entitySpec in sorted) {
-                    parameter(
-                        "${entitySpec.clientName}Host",
-                        classNames.readSurface(entitySpec.entityName),
-                    )
-                }
-            }
-
-            property("transactionBinding", CLIENT_TRANSACTION_BINDING) {
-                addModifiers(KModifier.PRIVATE)
-                initializer("transactionBinding")
-            }
-            property(
-                // Same instance as the host client's registry, same
-                // `@EntktInternal` guard on the override. KotlinPoet merges
-                // this same-name-initialized property into the constructor, so
-                // the marker needs the `property:` use-site target — opt-in
-                // markers can't annotate a parameter.
-                "entityInterceptors",
-                ENT_INTERCEPTORS_CONFIG.parameterizedBy(viewer),
-            ) {
-                addAnnotation(
-                    annotation(ENTKT_INTERNAL) {
-                        useSiteTarget(AnnotationSpec.UseSiteTarget.PROPERTY)
-                    },
-                )
-                addModifiers(KModifier.OVERRIDE)
-                initializer("entityInterceptors")
-            }
-            for (entitySpec in sorted) {
-                val propName = entitySpec.clientName
-                val repoClass = classNames.readRepo(entitySpec.entityName)
-                property(
-                    // One override satisfies both supertypes: ReadOnlyEntClient's
-                    // `${prop}: ${Entity}ReadRepo` accessor exactly, and
-                    // EntReadRuntime's `${prop}: ${Entity}ReadSurface`
-                    // accessor covariantly.
-                    propName,
-                    repoClass,
-                ) {
-                    addModifiers(KModifier.OVERRIDE)
-                    initializer("%T(driver, %LHost)", repoClass, propName)
-                }
-            }
-
-            addInitializerBlock(
-                codeBlock {
-                    for (entitySpec in sorted) {
-                        statement("%L.runtime = this", entitySpec.clientName)
-                    }
-                },
-            )
-
-            function("checkReadExecution") {
-                addModifiers(KModifier.OVERRIDE)
-                statement("transactionBinding.checkClientOperation()")
-            }
+      property("transactionBinding", CLIENT_TRANSACTION_BINDING) {
+        addModifiers(KModifier.PRIVATE)
+        initializer("transactionBinding")
+      }
+      property(
+        // Same instance as the host client's registry, same
+        // `@EntktInternal` guard on the override. KotlinPoet merges
+        // this same-name-initialized property into the constructor, so
+        // the marker needs the `property:` use-site target — opt-in
+        // markers can't annotate a parameter.
+        "entityInterceptors",
+        ENT_INTERCEPTORS_CONFIG.parameterizedBy(viewer),
+      ) {
+        addAnnotation(
+          annotation(ENTKT_INTERNAL) {
+            useSiteTarget(AnnotationSpec.UseSiteTarget.PROPERTY)
+          },
+        )
+        addModifiers(KModifier.OVERRIDE)
+        initializer("entityInterceptors")
+      }
+      for (entitySpec in sorted) {
+        val propName = entitySpec.clientName
+        val repoClass = classNames.readRepo(entitySpec.entityName)
+        property(
+          // One override satisfies both supertypes: ReadOnlyEntClient's
+          // `${prop}: ${Entity}ReadRepo` accessor exactly, and
+          // EntReadRuntime's `${prop}: ${Entity}ReadSurface`
+          // accessor covariantly.
+          propName,
+          repoClass,
+        ) {
+          addModifiers(KModifier.OVERRIDE)
+          initializer("%T(driver, %LHost)", repoClass, propName)
         }
+      }
+
+      addInitializerBlock(
+        codeBlock {
+          for (entitySpec in sorted) {
+            statement("%L.runtime = this", entitySpec.clientName)
+          }
+        },
+      )
+
+      function("checkReadExecution") {
+        addModifiers(KModifier.OVERRIDE)
+        statement("transactionBinding.checkClientOperation()")
+      }
     }
+  }
 }

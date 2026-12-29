@@ -8,14 +8,14 @@ import entkt.query.Predicate
 import entkt.runtime.query.EagerWindowStrategy
 
 public enum class DirectToManyWindowCapability {
-    /** [DatabaseDriver.queryDirectToMany] applies per-parent windows in storage. */
-    NATIVE,
+  /** [DatabaseDriver.queryDirectToMany] applies per-parent windows in storage. */
+  NATIVE,
 
-    /**
-     * The runtime groups all matching rows from [DatabaseDriver.query] by parent
-     * and applies each parent's window in memory.
-     */
-    EMULATED,
+  /**
+   * The runtime groups all matching rows from [DatabaseDriver.query] by parent
+   * and applies each parent's window in memory.
+   */
+  EMULATED,
 }
 
 /**
@@ -24,18 +24,18 @@ public enum class DirectToManyWindowCapability {
  */
 @EntktInternal
 public data class DirectToManyQuery(
-    val targetTable: String,
-    /** Parent keys in encounter order. Repeated keys match the same target rows only once. */
-    val sourceKeys: List<Any>,
-    val targetForeignKey: String,
-    /** The frozen predicates contributed by the caller and the target read interceptors. */
-    val targetPredicates: List<Predicate<*>>,
-    /**
-     * Order used for both per-parent ranking and the full result. When the caller's
-     * order omits the primary key, the runtime appends it in ascending order to break ties.
-     */
-    val effectiveOrder: List<OrderField<*>>,
-    val window: PerParentWindow,
+  val targetTable: String,
+  /** Parent keys in encounter order. Repeated keys match the same target rows only once. */
+  val sourceKeys: List<Any>,
+  val targetForeignKey: String,
+  /** The frozen predicates contributed by the caller and the target read interceptors. */
+  val targetPredicates: List<Predicate<*>>,
+  /**
+   * Order used for both per-parent ranking and the full result. When the caller's
+   * order omits the primary key, the runtime appends it in ascending order to break ties.
+   */
+  val effectiveOrder: List<OrderField<*>>,
+  val window: PerParentWindow,
 )
 
 /**
@@ -45,13 +45,13 @@ public data class DirectToManyQuery(
  */
 @EntktInternal
 public data class PerParentWindow(
-    val offset: Int,
-    val limit: Int?,
+  val offset: Int,
+  val limit: Int?,
 ) {
-    init {
-        require(offset >= 0) { "per-parent offset must be non-negative; was $offset" }
-        require(limit == null || limit >= 0) { "per-parent limit must be non-negative; was $limit" }
-    }
+  init {
+    require(offset >= 0) { "per-parent offset must be non-negative; was $offset" }
+    require(limit == null || limit >= 0) { "per-parent limit must be non-negative; was $limit" }
+  }
 }
 
 /**
@@ -60,14 +60,14 @@ public data class PerParentWindow(
  */
 @EntktInternal
 public data class RelatedRow(
-    val sourceKey: Any?,
-    val targetRow: Map<String, Any?>,
+  val sourceKey: Any?,
+  val targetRow: Map<String, Any?>,
 )
 
 @EntktInternal
 public data class RelatedRows(
-    val rows: List<RelatedRow>,
-    val strategy: EagerWindowStrategy,
+  val rows: List<RelatedRow>,
+  val strategy: EagerWindowStrategy,
 )
 
 /**
@@ -80,34 +80,34 @@ public data class RelatedRows(
  */
 @EntktInternal
 public fun executeDirectToMany(
-    driver: DatabaseDriver,
-    query: DirectToManyQuery,
-    emulationPredicates: List<Predicate<*>>,
-    capability: DirectToManyWindowCapability,
+  driver: DatabaseDriver,
+  query: DirectToManyQuery,
+  emulationPredicates: List<Predicate<*>>,
+  capability: DirectToManyWindowCapability,
 ): RelatedRows {
-    if (query.sourceKeys.isEmpty() || query.window.limit == 0) {
-        val strategy = when (capability) {
-            DirectToManyWindowCapability.NATIVE -> EagerWindowStrategy.STORAGE_NATIVE
-            DirectToManyWindowCapability.EMULATED -> EagerWindowStrategy.IN_MEMORY_EMULATED
-        }
-        return RelatedRows(emptyList(), strategy)
+  if (query.sourceKeys.isEmpty() || query.window.limit == 0) {
+    val strategy = when (capability) {
+      DirectToManyWindowCapability.NATIVE -> EagerWindowStrategy.STORAGE_NATIVE
+      DirectToManyWindowCapability.EMULATED -> EagerWindowStrategy.IN_MEMORY_EMULATED
     }
-    return when (capability) {
-        DirectToManyWindowCapability.NATIVE -> driver.executeRead { driver.queryDirectToMany(query) }
-        DirectToManyWindowCapability.EMULATED -> {
-            val rows = driver.executeRead {
-                driver.query(
-                    query.targetTable,
-                    emulationPredicates,
-                    query.effectiveOrder,
-                    null,
-                    null,
-                )
-            }
-            RelatedRows(
-                rows.map { RelatedRow(it[query.targetForeignKey], it) },
-                EagerWindowStrategy.IN_MEMORY_EMULATED,
-            )
-        }
+    return RelatedRows(emptyList(), strategy)
+  }
+  return when (capability) {
+    DirectToManyWindowCapability.NATIVE -> driver.executeRead { driver.queryDirectToMany(query) }
+    DirectToManyWindowCapability.EMULATED -> {
+      val rows = driver.executeRead {
+        driver.query(
+          query.targetTable,
+          emulationPredicates,
+          query.effectiveOrder,
+          null,
+          null,
+        )
+      }
+      RelatedRows(
+        rows.map { RelatedRow(it[query.targetForeignKey], it) },
+        EagerWindowStrategy.IN_MEMORY_EMULATED,
+      )
     }
+  }
 }

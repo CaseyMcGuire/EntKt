@@ -7,28 +7,28 @@ import entkt.schema.EntSchema
 
 /** Only one `belongsTo` on the target may name a `hasMany` or `hasOne` edge as its inverse. */
 internal object SingleInverseEdgeRule : SchemaValidationRule.PerSchema {
-    override fun validate(schema: EntSchema): SchemaValidationResult {
-        val reasons = mutableListOf<String>()
+  override fun validate(schema: EntSchema): SchemaValidationResult {
+    val reasons = mutableListOf<String>()
 
-        for (edge in schema.edges()) {
-            val kind = edge.kind
-            if (kind !is EdgeKind.HasMany && kind !is EdgeKind.HasOne) {
-                continue
-            }
+    for (edge in schema.edges()) {
+      val kind = edge.kind
+      if (kind !is EdgeKind.HasMany && kind !is EdgeKind.HasOne) {
+        continue
+      }
 
-            val inverseEdges = schema.findInverseBelongsToEdges(edge)
-            if (inverseEdges.size > 1) {
-                val inverseEdgeNames = inverseEdges.joinToString(", ") { inverseEdge ->
-                    "'${inverseEdge.apiName}' (storage '${inverseEdge.name}')"
-                }
-                reasons.add(
-                    "Schema '${schema.entityName}': edge '${edge.apiName}' (storage '${edge.name}') has " +
-                        "${inverseEdges.size} inverse edges ($inverseEdgeNames) that declare an inverse to " +
-                        "'${edge.apiName}' — this is ambiguous. Use distinct .inverse() values or remove duplicates",
-                )
-            }
+      val inverseEdges = schema.findInverseBelongsToEdges(edge)
+      if (inverseEdges.size > 1) {
+        val inverseEdgeNames = inverseEdges.joinToString(", ") { inverseEdge ->
+          "'${inverseEdge.apiName}' (storage '${inverseEdge.name}')"
         }
-
-        return SchemaValidationResult.fromReasons(reasons)
+        reasons.add(
+          "Schema '${schema.entityName}': edge '${edge.apiName}' (storage '${edge.name}') has " +
+            "${inverseEdges.size} inverse edges ($inverseEdgeNames) that declare an inverse to " +
+            "'${edge.apiName}' — this is ambiguous. Use distinct .inverse() values or remove duplicates",
+        )
+      }
     }
+
+    return SchemaValidationResult.fromReasons(reasons)
+  }
 }

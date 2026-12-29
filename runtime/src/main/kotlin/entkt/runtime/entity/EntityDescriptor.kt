@@ -12,23 +12,23 @@ import entkt.runtime.query.EdgeMapping
  */
 @EntktInternal
 interface EntityDescriptor<
-    Entity : EntEntity<ID>,
-    ID : Any,
+  Entity : EntEntity<ID>,
+  ID : Any,
 > : EntityMapping<Entity> {
-    /** Driver-facing schema registered for this entity. */
-    val schema: EntitySchema
+  /** Driver-facing schema registered for this entity. */
+  val schema: EntitySchema
 
-    /** Primary-key storage column declared by [schema]. */
-    val idColumn: String
-        get() = schema.idColumnName
+  /** Primary-key storage column declared by [schema]. */
+  val idColumn: String
+    get() = schema.idColumnName
 
-    /** Outgoing typed relationship mappings keyed by their storage names. */
-    val edgesByStorageName: Map<String, EdgeMapping<Entity, *>>
+  /** Outgoing typed relationship mappings keyed by their storage names. */
+  val edgesByStorageName: Map<String, EdgeMapping<Entity, *>>
 
-    override val table: String
-        get() = schema.tableName
+  override val table: String
+    get() = schema.tableName
 
-    override fun edgeByStorageName(
-        storageName: String,
-    ): EdgeMapping<Entity, *>? = edgesByStorageName[storageName]
+  override fun edgeByStorageName(
+    storageName: String,
+  ): EdgeMapping<Entity, *>? = edgesByStorageName[storageName]
 }

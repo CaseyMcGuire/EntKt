@@ -25,20 +25,20 @@ import java.sql.Connection
  * second without losing the first.
  */
 internal fun rollbackAttributingFailure(conn: Connection, cause: Throwable): Boolean =
-    try {
-        conn.rollback()
-        true
-    } catch (rollbackFailure: Throwable) {
-        if (rollbackFailure !is Exception) {
-            // JVM errors cannot be represented by the transaction
-            // result algebra, so they still escape with the original
-            // failure retained as context.
-            if (rollbackFailure !== cause) rollbackFailure.addSuppressed(cause)
-            throw rollbackFailure
-        }
-        if (rollbackFailure !== cause) cause.addSuppressed(rollbackFailure)
-        false
+  try {
+    conn.rollback()
+    true
+  } catch (rollbackFailure: Throwable) {
+    if (rollbackFailure !is Exception) {
+      // JVM errors cannot be represented by the transaction
+      // result algebra, so they still escape with the original
+      // failure retained as context.
+      if (rollbackFailure !== cause) rollbackFailure.addSuppressed(cause)
+      throw rollbackFailure
     }
+    if (rollbackFailure !== cause) cause.addSuppressed(rollbackFailure)
+    false
+  }
 
 /**
  * Restore autocommit on [conn], but **only if the transaction actually
@@ -64,14 +64,14 @@ internal fun rollbackAttributingFailure(conn: Connection, cause: Throwable): Boo
  * wrapper to apply it twice.
  */
 internal fun restoreAutoCommit(conn: Connection, propagating: Throwable?, transactionResolved: Boolean) {
-    if (!transactionResolved) return
-    try {
-        conn.autoCommit = true
-    } catch (restoreFailure: Throwable) {
-        if (propagating != null && propagating !== restoreFailure) {
-            propagating.addSuppressed(restoreFailure)
-        }
+  if (!transactionResolved) return
+  try {
+    conn.autoCommit = true
+  } catch (restoreFailure: Throwable) {
+    if (propagating != null && propagating !== restoreFailure) {
+      propagating.addSuppressed(restoreFailure)
     }
+  }
 }
 
 /**
@@ -91,13 +91,13 @@ internal fun restoreAutoCommit(conn: Connection, propagating: Throwable?, transa
  * once the rows are in hand.
  */
 internal fun closeAttributingFailure(conn: Connection, propagating: Throwable?) {
-    try {
-        conn.close()
-    } catch (closeFailure: Throwable) {
-        if (propagating != null && propagating !== closeFailure) {
-            propagating.addSuppressed(closeFailure)
-        }
+  try {
+    conn.close()
+  } catch (closeFailure: Throwable) {
+    if (propagating != null && propagating !== closeFailure) {
+      propagating.addSuppressed(closeFailure)
     }
+  }
 }
 
 /**
@@ -114,19 +114,19 @@ internal fun closeAttributingFailure(conn: Connection, propagating: Throwable?) 
  * `addSuppressed`, matching what `use` does there.
  */
 internal inline fun <T : AutoCloseable?, R> T.useQuietClose(block: (T) -> R): R {
-    var propagating: Throwable? = null
+  var propagating: Throwable? = null
+  try {
+    return block(this)
+  } catch (e: Throwable) {
+    propagating = e
+    throw e
+  } finally {
     try {
-        return block(this)
-    } catch (e: Throwable) {
-        propagating = e
-        throw e
-    } finally {
-        try {
-            this?.close()
-        } catch (closeFailure: Throwable) {
-            if (propagating != null && propagating !== closeFailure) {
-                propagating.addSuppressed(closeFailure)
-            }
-        }
+      this?.close()
+    } catch (closeFailure: Throwable) {
+      if (propagating != null && propagating !== closeFailure) {
+        propagating.addSuppressed(closeFailure)
+      }
     }
+  }
 }

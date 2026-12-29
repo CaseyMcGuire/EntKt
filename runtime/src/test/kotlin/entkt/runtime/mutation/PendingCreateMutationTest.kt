@@ -14,81 +14,81 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertSame
 
 class PendingCreateMutationTest {
-    private val viewerContext = ViewerContext.privacyBypass_DANGEROUS("test")
+  private val viewerContext = ViewerContext.privacyBypass_DANGEROUS("test")
 
-    private data class Article(
-        override val id: Long,
-        val title: String,
-    ) : EntEntity.LongId
+  private data class Article(
+    override val id: Long,
+    val title: String,
+  ) : EntEntity.LongId
 
-    private class Draft(var title: String? = null) : CreateMutationDraft<Article>
+  private class Draft(var title: String? = null) : CreateMutationDraft<Article>
 
-    private class RecordingRepository : CreateMutationRepository<TestViewer, Draft, Article> {
-        var savedDraft: Draft? = null
-        var loadedDraft: Draft? = null
+  private class RecordingRepository : CreateMutationRepository<TestViewer, Draft, Article> {
+    var savedDraft: Draft? = null
+    var loadedDraft: Draft? = null
 
-        override fun saveCreation(
-            viewerContext: ViewerContext<TestViewer>,
-            draft: Draft,
-        ): MutationResult<Unit> {
-            savedDraft = draft
-            return MutationResult.Success(Unit)
-        }
-
-        override fun saveAndLoadCreation(
-            viewerContext: ViewerContext<TestViewer>,
-            draft: Draft,
-        ): MutationResult<Article> {
-            loadedDraft = draft
-            return MutationResult.Success(Article(1, checkNotNull(draft.title)))
-        }
+    override fun saveCreation(
+      viewerContext: ViewerContext<TestViewer>,
+      draft: Draft,
+    ): MutationResult<Unit> {
+      savedDraft = draft
+      return MutationResult.Success(Unit)
     }
 
-    @Test
-    fun `configuration remains mutable until the first terminal`() {
-        val draft = Draft("first")
-        val repository = RecordingRepository()
-        val mutation: PendingMutation<TestViewer, Draft, Article> = PendingCreateMutation(draft, repository)
+    override fun saveAndLoadCreation(
+      viewerContext: ViewerContext<TestViewer>,
+      draft: Draft,
+    ): MutationResult<Article> {
+      loadedDraft = draft
+      return MutationResult.Success(Article(1, checkNotNull(draft.title)))
+    }
+  }
 
-        val returned = mutation.configure { title = title.orEmpty() + " second" }
-        val result = mutation.saveAndLoad(viewerContext)
+  @Test
+  fun `configuration remains mutable until the first terminal`() {
+    val draft = Draft("first")
+    val repository = RecordingRepository()
+    val mutation: PendingMutation<TestViewer, Draft, Article> = PendingCreateMutation(draft, repository)
 
-        assertSame(mutation, returned)
-        assertEquals(MutationResult.Success(Article(1, "first second")), result)
-        assertSame(draft, repository.loadedDraft)
+    val returned = mutation.configure { title = title.orEmpty() + " second" }
+    val result = mutation.saveAndLoad(viewerContext)
+
+    assertSame(mutation, returned)
+    assertEquals(MutationResult.Success(Article(1, "first second")), result)
+    assertSame(draft, repository.loadedDraft)
+  }
+
+  @Test
+  fun `a failed configuration block retains its earlier assignments`() {
+    val draft = Draft()
+    val mutation = PendingCreateMutation(draft, RecordingRepository())
+
+    assertFailsWith<IllegalArgumentException> {
+      mutation.configure {
+        title = "retained"
+        throw IllegalArgumentException("stop")
+      }
     }
 
-    @Test
-    fun `a failed configuration block retains its earlier assignments`() {
-        val draft = Draft()
-        val mutation = PendingCreateMutation(draft, RecordingRepository())
+    assertEquals("retained", draft.title)
+    mutation.configure { title = title.orEmpty() + " value" }
+    assertEquals(MutationResult.Success(Unit), mutation.save(viewerContext))
+  }
 
-        assertFailsWith<IllegalArgumentException> {
-            mutation.configure {
-                title = "retained"
-                throw IllegalArgumentException("stop")
-            }
-        }
+  @Test
+  fun `configuration and terminals fail after the mutation is consumed`() {
+    val mutation = PendingCreateMutation(Draft("saved"), RecordingRepository())
+    val _ = mutation.save(viewerContext)
 
-        assertEquals("retained", draft.title)
-        mutation.configure { title = title.orEmpty() + " value" }
-        assertEquals(MutationResult.Success(Unit), mutation.save(viewerContext))
+    val configureFailure = assertFailsWith<EntMutationAlreadyConsumedException> {
+      mutation.configure { title = "too late" }
     }
+    assertEquals(EntOperation.CREATE, configureFailure.operation)
+    assertEquals("configure", configureFailure.attemptedAction)
 
-    @Test
-    fun `configuration and terminals fail after the mutation is consumed`() {
-        val mutation = PendingCreateMutation(Draft("saved"), RecordingRepository())
-        val _ = mutation.save(viewerContext)
-
-        val configureFailure = assertFailsWith<EntMutationAlreadyConsumedException> {
-            mutation.configure { title = "too late" }
-        }
-        assertEquals(EntOperation.CREATE, configureFailure.operation)
-        assertEquals("configure", configureFailure.attemptedAction)
-
-        val terminalFailure = assertFailsWith<EntMutationAlreadyConsumedException> {
-            mutation.saveAndLoad(viewerContext)
-        }
-        assertEquals("saveAndLoad", terminalFailure.attemptedAction)
+    val terminalFailure = assertFailsWith<EntMutationAlreadyConsumedException> {
+      mutation.saveAndLoad(viewerContext)
     }
+    assertEquals("saveAndLoad", terminalFailure.attemptedAction)
+  }
 }

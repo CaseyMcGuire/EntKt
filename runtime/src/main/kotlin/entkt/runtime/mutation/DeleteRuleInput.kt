@@ -13,6 +13,6 @@ import entkt.runtime.entity.EntEntity
  * Treat all properties and nested values as read-only.
  */
 data class DeleteRuleInput<Entity : EntEntity<*>, Candidate : WriteCandidate<Entity>>(
-    val entity: Entity,
-    val candidate: Candidate,
+  val entity: Entity,
+  val candidate: Candidate,
 )

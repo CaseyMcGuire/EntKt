@@ -46,446 +46,446 @@ import kotlin.reflect.KClass
  */
 @EntktInternal
 class ReadQueryResolver<Viewer : Any>(
-    private val driver: DatabaseDriver,
-    private val registeredInterceptors: EntInterceptorsConfig<Viewer>,
+  private val driver: DatabaseDriver,
+  private val registeredInterceptors: EntInterceptorsConfig<Viewer>,
 ) {
-    companion object {
-        /** Maximum nested edge-predicate depth before a likely interceptor cycle is rejected. */
-        private const val EDGE_PREDICATE_MAX_DEPTH: Int = 32
-    }
+  companion object {
+    /** Maximum nested edge-predicate depth before a likely interceptor cycle is rejected. */
+    private const val EDGE_PREDICATE_MAX_DEPTH: Int = 32
+  }
 
-    /** Apply traversal and interceptor stages at every node in [query]. */
-    fun <Entity : EntEntity<*>> resolve(
-        query: EntityQuery<Entity>,
-        operation: ReadOperation,
-        viewerContext: ViewerContext<Viewer>,
-        lockMode: QueryLockMode = QueryLockMode.None,
-    ): StorageQuerySpec<Entity> {
-        val resolvedNode = resolveQueryNode(query, operation, viewerContext, lockMode)
-        return resolvedNode.query
-    }
+  /** Apply traversal and interceptor stages at every node in [query]. */
+  fun <Entity : EntEntity<*>> resolve(
+    query: EntityQuery<Entity>,
+    operation: ReadOperation,
+    viewerContext: ViewerContext<Viewer>,
+    lockMode: QueryLockMode = QueryLockMode.None,
+  ): StorageQuerySpec<Entity> {
+    val resolvedNode = resolveQueryNode(query, operation, viewerContext, lockMode)
+    return resolvedNode.query
+  }
 
-    /** Resolve one selected edge target with its relationship and traversal context. */
-    internal fun <Entity : EntEntity<*>> resolveSelectedEdge(
-        query: EntityQuery<Entity>,
-        context: RelationshipReadContext<Viewer>,
-        structuralPredicates: List<Predicate<Entity>>,
-        structuralSingleBindTransport: Boolean = false,
-    ): StorageQuerySpec<Entity> = resolveRelatedNode(
-        entity = query.entity,
-        callerPredicates = query.predicates,
-        orderBy = query.orderBy,
-        limit = query.limit,
-        offset = query.offset,
-        operation = ReadOperation.EAGER_LOAD,
-        context = context,
-        structuralPredicates = structuralPredicates,
-        appendPrimaryKeyOrder = true,
-        structuralSingleBindTransport = structuralSingleBindTransport,
+  /** Resolve one selected edge target with its relationship and traversal context. */
+  internal fun <Entity : EntEntity<*>> resolveSelectedEdge(
+    query: EntityQuery<Entity>,
+    context: RelationshipReadContext<Viewer>,
+    structuralPredicates: List<Predicate<Entity>>,
+    structuralSingleBindTransport: Boolean = false,
+  ): StorageQuerySpec<Entity> = resolveRelatedNode(
+    entity = query.entity,
+    callerPredicates = query.predicates,
+    orderBy = query.orderBy,
+    limit = query.limit,
+    offset = query.offset,
+    operation = ReadOperation.EAGER_LOAD,
+    context = context,
+    structuralPredicates = structuralPredicates,
+    appendPrimaryKeyOrder = true,
+    structuralSingleBindTransport = structuralSingleBindTransport,
+  )
+
+  /** Resolve a selected relationship target constrained to the discovered target keys. */
+  internal fun <Entity : EntEntity<*>> resolveRelationshipTargetQuery(
+    query: EntityQuery<Entity>,
+    targetColumn: String,
+    targetKeys: Collection<*>,
+    context: RelationshipReadContext<Viewer>,
+    structuralSingleBindTransport: Boolean = false,
+  ): StorageQuerySpec<Entity> = resolveSelectedEdge(
+    query = query,
+    context = context,
+    structuralPredicates = listOf(
+      Predicate.Leaf(targetColumn, Op.IN, targetKeys),
+    ),
+    structuralSingleBindTransport = structuralSingleBindTransport,
+  )
+
+  /** Resolve the junction-discovery read for a selected many-to-many edge. */
+  internal fun <Entity : EntEntity<*>> resolveJunctionQuery(
+    entity: EntityMapping<Entity>,
+    context: RelationshipReadContext<Viewer>,
+    structuralPredicates: List<Predicate<Entity>>,
+  ): StorageQuerySpec<Entity> = resolveRelatedNode(
+    entity = entity,
+    callerPredicates = emptyList(),
+    orderBy = emptyList(),
+    limit = null,
+    offset = null,
+    operation = ReadOperation.EAGER_JUNCTION,
+    context = context,
+    structuralPredicates = structuralPredicates,
+    appendPrimaryKeyOrder = false,
+    structuralSingleBindTransport = false,
+  )
+
+  private fun <Entity : EntEntity<*>> resolveRelatedNode(
+    entity: EntityMapping<Entity>,
+    callerPredicates: List<Predicate<Entity>>,
+    orderBy: List<OrderField<Entity>>,
+    limit: Int?,
+    offset: Int?,
+    operation: ReadOperation,
+    context: RelationshipReadContext<Viewer>,
+    structuralPredicates: List<Predicate<Entity>>,
+    appendPrimaryKeyOrder: Boolean,
+    structuralSingleBindTransport: Boolean,
+  ): StorageQuerySpec<Entity> {
+    val step = context.interceptorPath.lastOrNull()
+    val effectiveOrder = if (appendPrimaryKeyOrder && orderBy.none { it.field == "id" }) {
+      orderBy + OrderField("id", OrderDirection.ASC)
+    } else {
+      orderBy
+    }
+    val queryContext = QueryContext(
+      viewerContext = context.viewerContext,
+      operation = operation,
+      rootEntity = context.rootEntity,
+      currentEntity = entity.entityClass,
+      sourceEntity = step?.source,
+      edgeName = step?.edgeName,
+      path = immutablePath(context.interceptorPath),
+      flags = emptySet(),
+    )
+    return resolveStorageQuery(
+      entity = entity,
+      callerPredicates = callerPredicates,
+      orderBy = effectiveOrder,
+      callerOrderBy = orderBy,
+      limit = limit,
+      offset = offset,
+      structuralPredicates = structuralPredicates,
+      initialAnnotations = emptyMap(),
+      context = queryContext,
+      structuralSingleBindTransport = structuralSingleBindTransport,
+    )
+  }
+
+  /** Resolve this node and its traversal context. [lockMode] applies only to this node. */
+  private fun <Entity : EntEntity<*>> resolveQueryNode(
+    query: EntityQuery<Entity>,
+    operation: ReadOperation,
+    viewerContext: ViewerContext<Viewer>,
+    lockMode: QueryLockMode = QueryLockMode.None,
+  ): ResolvedQueryNode<Viewer, Entity> {
+    val traversal = resolveTraversal(query, viewerContext)
+    val context = QueryContext(
+      viewerContext = viewerContext,
+      operation = operation,
+      rootEntity = traversal?.rootEntity ?: query.entity.entityClass,
+      currentEntity = query.entity.entityClass,
+      sourceEntity = traversal?.sourceEntity,
+      edgeName = traversal?.edgeName,
+      path = traversal?.path ?: emptyList(),
+      flags = emptySet(),
+      lockMode = lockMode,
+    )
+    val queryForStorage = resolveStorageQuery(
+      entity = query.entity,
+      callerPredicates = query.predicates,
+      orderBy = query.orderBy,
+      callerOrderBy = query.orderBy,
+      limit = query.limit,
+      offset = query.offset,
+      structuralPredicates = query.structuralPredicates + listOfNotNull(traversal?.bridge),
+      initialAnnotations = traversal?.annotations ?: emptyMap(),
+      context = context,
+    )
+    return ResolvedQueryNode(queryForStorage, context)
+  }
+
+  /** Resolve a chained query source into its storage bridge and interceptor context. */
+  private fun <Entity : EntEntity<*>> resolveTraversal(
+    query: EntityQuery<Entity>,
+    viewerContext: ViewerContext<Viewer>,
+  ): ResolvedTraversal<Entity>? = when (val source = query.source) {
+    is QuerySource.Root -> null
+    is QuerySource.Traversal<*, *> -> resolveTraversalSource(source, viewerContext)
+  }
+
+  @Suppress("UNCHECKED_CAST")
+  private fun <Target : EntEntity<*>> resolveTraversalSource(
+    source: QuerySource.Traversal<*, *>,
+    viewerContext: ViewerContext<Viewer>,
+  ): ResolvedTraversal<Target> {
+    val typedSource = source as QuerySource.Traversal<EntEntity<*>, Target>
+    val sourceNode = resolveQueryNode(
+      typedSource.source,
+      ReadOperation.EDGE_TRAVERSAL,
+      viewerContext,
+    )
+    val traversal = checkNotNull(typedSource.edge.traversal) {
+      "Edge '${typedSource.edge.name}' does not support chained query traversal"
+    }
+    val sourceShape = TraversalSourceShape(
+      table = sourceNode.query.table,
+      selectedColumn = traversal.selectedColumn,
+      predicates = sourceNode.query.predicates,
+      orderBy = sourceNode.query.orderBy,
+      limit = sourceNode.query.limit,
+      offset = sourceNode.query.offset,
+      flags = sourceNode.query.flags,
+    )
+    val bridge: Predicate<Target> = when (traversal) {
+      is EdgeTraversal.Direct -> Predicate.HasEdgeFromShape(
+        traversal.inverseStorageName,
+        sourceShape,
+      )
+
+      is EdgeTraversal.ManyToMany -> Predicate.HasM2MEdgeFromShape(
+        traversal.sourceStorageName,
+        sourceShape,
+      )
+    }
+    val step = EdgeStep(
+      source = typedSource.edge.source.entityClass,
+      edgeName = typedSource.edge.name,
+      target = typedSource.edge.target.entityClass,
     )
 
-    /** Resolve a selected relationship target constrained to the discovered target keys. */
-    internal fun <Entity : EntEntity<*>> resolveRelationshipTargetQuery(
-        query: EntityQuery<Entity>,
-        targetColumn: String,
-        targetKeys: Collection<*>,
-        context: RelationshipReadContext<Viewer>,
-        structuralSingleBindTransport: Boolean = false,
-    ): StorageQuerySpec<Entity> = resolveSelectedEdge(
-        query = query,
-        context = context,
-        structuralPredicates = listOf(
-            Predicate.Leaf(targetColumn, Op.IN, targetKeys),
-        ),
-        structuralSingleBindTransport = structuralSingleBindTransport,
+    return ResolvedTraversal(
+      bridge = bridge,
+      annotations = sourceNode.query.annotations,
+      rootEntity = sourceNode.context.rootEntity,
+      sourceEntity = typedSource.edge.source.entityClass,
+      edgeName = typedSource.edge.name,
+      path = immutablePath(sourceNode.context.path + step),
+    )
+  }
+
+  /** Build one storage query, run its interceptors, and resolve nested edge predicates. */
+  private fun <Entity : EntEntity<*>> resolveStorageQuery(
+    entity: EntityMapping<Entity>,
+    callerPredicates: List<Predicate<Entity>>,
+    orderBy: List<OrderField<Entity>>,
+    callerOrderBy: List<OrderField<Entity>> = orderBy,
+    limit: Int?,
+    offset: Int?,
+    structuralPredicates: List<Predicate<Entity>>,
+    initialAnnotations: Map<String, String>,
+    context: QueryContext<Viewer>,
+    structuralSingleBindTransport: Boolean = false,
+  ): StorageQuerySpec<Entity> {
+    val queryBuilder = QuerySpecBuilder(
+      table = entity.table,
+      entity = entity.entityClass,
+      callerPredicates = callerPredicates,
+      structuralPredicates = structuralPredicates,
+      orderBy = orderBy,
+      callerLimit = limit,
+      offset = offset,
+      flags = context.flags,
+      initialAnnotations = initialAnnotations,
+      callerOrderBy = callerOrderBy,
+      requireBindCapacity = { driver.requireBindCapacity(it, entity.table) },
+      structuralSingleBindTransport = structuralSingleBindTransport,
+      lockMode = context.lockMode,
     )
 
-    /** Resolve the junction-discovery read for a selected many-to-many edge. */
-    internal fun <Entity : EntEntity<*>> resolveJunctionQuery(
-        entity: EntityMapping<Entity>,
-        context: RelationshipReadContext<Viewer>,
-        structuralPredicates: List<Predicate<Entity>>,
-    ): StorageQuerySpec<Entity> = resolveRelatedNode(
-        entity = entity,
-        callerPredicates = emptyList(),
-        orderBy = emptyList(),
-        limit = null,
-        offset = null,
-        operation = ReadOperation.EAGER_JUNCTION,
-        context = context,
-        structuralPredicates = structuralPredicates,
-        appendPrimaryKeyOrder = false,
-        structuralSingleBindTransport = false,
+    runInterceptors(
+      builder = queryBuilder,
+      context = context,
+      entityName = entity.entityName,
+      entityInterceptors = registeredInterceptors.entityInterceptorsFor(entity.clientName),
+      globalInterceptors = registeredInterceptors.globals(),
     )
 
-    private fun <Entity : EntEntity<*>> resolveRelatedNode(
-        entity: EntityMapping<Entity>,
-        callerPredicates: List<Predicate<Entity>>,
-        orderBy: List<OrderField<Entity>>,
-        limit: Int?,
-        offset: Int?,
-        operation: ReadOperation,
-        context: RelationshipReadContext<Viewer>,
-        structuralPredicates: List<Predicate<Entity>>,
-        appendPrimaryKeyOrder: Boolean,
-        structuralSingleBindTransport: Boolean,
-    ): StorageQuerySpec<Entity> {
-        val step = context.interceptorPath.lastOrNull()
-        val effectiveOrder = if (appendPrimaryKeyOrder && orderBy.none { it.field == "id" }) {
-            orderBy + OrderField("id", OrderDirection.ASC)
-        } else {
-            orderBy
-        }
-        val queryContext = QueryContext(
-            viewerContext = context.viewerContext,
-            operation = operation,
-            rootEntity = context.rootEntity,
-            currentEntity = entity.entityClass,
-            sourceEntity = step?.source,
-            edgeName = step?.edgeName,
-            path = immutablePath(context.interceptorPath),
-            flags = emptySet(),
+    val queryAfterInterceptors = queryBuilder.build()
+    return applyEdgePredicateInterceptors(
+      entity,
+      queryAfterInterceptors,
+      context,
+    )
+  }
+
+  /** Run entity interceptors first, followed by global interceptors. */
+  internal fun <Entity : Any> runInterceptors(
+    builder: QuerySpecBuilder<Entity>,
+    context: QueryContext<Viewer>,
+    entityName: String,
+    entityInterceptors: List<RegisteredInterceptor<Viewer, Entity>>,
+    globalInterceptors: List<RegisteredGlobalInterceptor<Viewer>>,
+  ) {
+    try {
+      for (registered in entityInterceptors) {
+        val scope = InterceptScopeImpl(
+          builder,
+          registered.name,
+          entityName,
+          context.operation,
         )
-        return resolveStorageQuery(
-            entity = entity,
-            callerPredicates = callerPredicates,
-            orderBy = effectiveOrder,
-            callerOrderBy = orderBy,
-            limit = limit,
-            offset = offset,
-            structuralPredicates = structuralPredicates,
-            initialAnnotations = emptyMap(),
-            context = queryContext,
-            structuralSingleBindTransport = structuralSingleBindTransport,
+        registered.interceptor.intercept(scope, context)
+      }
+      for (registered in globalInterceptors) {
+        val scope = GlobalInterceptScopeImpl(
+          builder,
+          registered.name,
+          entityName,
+          context.operation,
         )
+        registered.interceptor.intercept(scope, context)
+      }
+    } catch (rejection: AbortQueryRejected) {
+      throw rejection.rejected
     }
+  }
 
-    /** Resolve this node and its traversal context. [lockMode] applies only to this node. */
-    private fun <Entity : EntEntity<*>> resolveQueryNode(
-        query: EntityQuery<Entity>,
-        operation: ReadOperation,
-        viewerContext: ViewerContext<Viewer>,
-        lockMode: QueryLockMode = QueryLockMode.None,
-    ): ResolvedQueryNode<Viewer, Entity> {
-        val traversal = resolveTraversal(query, viewerContext)
-        val context = QueryContext(
-            viewerContext = viewerContext,
-            operation = operation,
-            rootEntity = traversal?.rootEntity ?: query.entity.entityClass,
-            currentEntity = query.entity.entityClass,
-            sourceEntity = traversal?.sourceEntity,
-            edgeName = traversal?.edgeName,
-            path = traversal?.path ?: emptyList(),
-            flags = emptySet(),
-            lockMode = lockMode,
+  private fun <Entity : EntEntity<*>> applyEdgePredicateInterceptors(
+    entity: EntityMapping<Entity>,
+    query: StorageQuerySpec<Entity>,
+    context: QueryContext<Viewer>,
+  ): StorageQuerySpec<Entity> {
+    val edgeAnnotations = linkedMapOf<String, String>()
+    val structuralRange = query.callerPredicateCount until
+      (query.callerPredicateCount + query.structuralPredicateCount)
+    val predicates = query.predicates.mapIndexed { index, predicate ->
+      if (index in structuralRange) {
+        predicate
+      } else {
+        applyEdgePredicateInterceptors(
+          entity,
+          predicate,
+          context,
+          edgeAnnotations,
         )
-        val queryForStorage = resolveStorageQuery(
-            entity = query.entity,
-            callerPredicates = query.predicates,
-            orderBy = query.orderBy,
-            callerOrderBy = query.orderBy,
-            limit = query.limit,
-            offset = query.offset,
-            structuralPredicates = query.structuralPredicates + listOfNotNull(traversal?.bridge),
-            initialAnnotations = traversal?.annotations ?: emptyMap(),
-            context = context,
-        )
-        return ResolvedQueryNode(queryForStorage, context)
+      }
     }
+    return query.copy(
+      predicates = predicates,
+      annotations = edgeAnnotations + query.annotations,
+    )
+  }
 
-    /** Resolve a chained query source into its storage bridge and interceptor context. */
-    private fun <Entity : EntEntity<*>> resolveTraversal(
-        query: EntityQuery<Entity>,
-        viewerContext: ViewerContext<Viewer>,
-    ): ResolvedTraversal<Entity>? = when (val source = query.source) {
-        is QuerySource.Root -> null
-        is QuerySource.Traversal<*, *> -> resolveTraversalSource(source, viewerContext)
-    }
-
-    @Suppress("UNCHECKED_CAST")
-    private fun <Target : EntEntity<*>> resolveTraversalSource(
-        source: QuerySource.Traversal<*, *>,
-        viewerContext: ViewerContext<Viewer>,
-    ): ResolvedTraversal<Target> {
-        val typedSource = source as QuerySource.Traversal<EntEntity<*>, Target>
-        val sourceNode = resolveQueryNode(
-            typedSource.source,
-            ReadOperation.EDGE_TRAVERSAL,
-            viewerContext,
-        )
-        val traversal = checkNotNull(typedSource.edge.traversal) {
-            "Edge '${typedSource.edge.name}' does not support chained query traversal"
-        }
-        val sourceShape = TraversalSourceShape(
-            table = sourceNode.query.table,
-            selectedColumn = traversal.selectedColumn,
-            predicates = sourceNode.query.predicates,
-            orderBy = sourceNode.query.orderBy,
-            limit = sourceNode.query.limit,
-            offset = sourceNode.query.offset,
-            flags = sourceNode.query.flags,
-        )
-        val bridge: Predicate<Target> = when (traversal) {
-            is EdgeTraversal.Direct -> Predicate.HasEdgeFromShape(
-                traversal.inverseStorageName,
-                sourceShape,
-            )
-
-            is EdgeTraversal.ManyToMany -> Predicate.HasM2MEdgeFromShape(
-                traversal.sourceStorageName,
-                sourceShape,
-            )
-        }
-        val step = EdgeStep(
-            source = typedSource.edge.source.entityClass,
-            edgeName = typedSource.edge.name,
-            target = typedSource.edge.target.entityClass,
-        )
-
-        return ResolvedTraversal(
-            bridge = bridge,
-            annotations = sourceNode.query.annotations,
-            rootEntity = sourceNode.context.rootEntity,
-            sourceEntity = typedSource.edge.source.entityClass,
-            edgeName = typedSource.edge.name,
-            path = immutablePath(sourceNode.context.path + step),
-        )
-    }
-
-    /** Build one storage query, run its interceptors, and resolve nested edge predicates. */
-    private fun <Entity : EntEntity<*>> resolveStorageQuery(
-        entity: EntityMapping<Entity>,
-        callerPredicates: List<Predicate<Entity>>,
-        orderBy: List<OrderField<Entity>>,
-        callerOrderBy: List<OrderField<Entity>> = orderBy,
-        limit: Int?,
-        offset: Int?,
-        structuralPredicates: List<Predicate<Entity>>,
-        initialAnnotations: Map<String, String>,
-        context: QueryContext<Viewer>,
-        structuralSingleBindTransport: Boolean = false,
-    ): StorageQuerySpec<Entity> {
-        val queryBuilder = QuerySpecBuilder(
-            table = entity.table,
-            entity = entity.entityClass,
-            callerPredicates = callerPredicates,
-            structuralPredicates = structuralPredicates,
-            orderBy = orderBy,
-            callerLimit = limit,
-            offset = offset,
-            flags = context.flags,
-            initialAnnotations = initialAnnotations,
-            callerOrderBy = callerOrderBy,
-            requireBindCapacity = { driver.requireBindCapacity(it, entity.table) },
-            structuralSingleBindTransport = structuralSingleBindTransport,
-            lockMode = context.lockMode,
-        )
-
-        runInterceptors(
-            builder = queryBuilder,
-            context = context,
-            entityName = entity.entityName,
-            entityInterceptors = registeredInterceptors.entityInterceptorsFor(entity.clientName),
-            globalInterceptors = registeredInterceptors.globals(),
-        )
-
-        val queryAfterInterceptors = queryBuilder.build()
-        return applyEdgePredicateInterceptors(
-            entity,
-            queryAfterInterceptors,
-            context,
-        )
-    }
-
-    /** Run entity interceptors first, followed by global interceptors. */
-    internal fun <Entity : Any> runInterceptors(
-        builder: QuerySpecBuilder<Entity>,
-        context: QueryContext<Viewer>,
-        entityName: String,
-        entityInterceptors: List<RegisteredInterceptor<Viewer, Entity>>,
-        globalInterceptors: List<RegisteredGlobalInterceptor<Viewer>>,
-    ) {
-        try {
-            for (registered in entityInterceptors) {
-                val scope = InterceptScopeImpl(
-                    builder,
-                    registered.name,
-                    entityName,
-                    context.operation,
-                )
-                registered.interceptor.intercept(scope, context)
-            }
-            for (registered in globalInterceptors) {
-                val scope = GlobalInterceptScopeImpl(
-                    builder,
-                    registered.name,
-                    entityName,
-                    context.operation,
-                )
-                registered.interceptor.intercept(scope, context)
-            }
-        } catch (rejection: AbortQueryRejected) {
-            throw rejection.rejected
-        }
-    }
-
-    private fun <Entity : EntEntity<*>> applyEdgePredicateInterceptors(
-        entity: EntityMapping<Entity>,
-        query: StorageQuerySpec<Entity>,
-        context: QueryContext<Viewer>,
-    ): StorageQuerySpec<Entity> {
-        val edgeAnnotations = linkedMapOf<String, String>()
-        val structuralRange = query.callerPredicateCount until
-            (query.callerPredicateCount + query.structuralPredicateCount)
-        val predicates = query.predicates.mapIndexed { index, predicate ->
-            if (index in structuralRange) {
-                predicate
-            } else {
-                applyEdgePredicateInterceptors(
-                    entity,
-                    predicate,
-                    context,
-                    edgeAnnotations,
-                )
-            }
-        }
-        return query.copy(
-            predicates = predicates,
-            annotations = edgeAnnotations + query.annotations,
-        )
-    }
-
-    private fun <Source : EntEntity<*>> applyEdgePredicateInterceptors(
-        entity: EntityMapping<Source>,
-        predicate: Predicate<Source>,
-        context: QueryContext<Viewer>,
-        edgeAnnotations: MutableMap<String, String>,
-    ): Predicate<Source> = when (predicate) {
-        is Predicate.And -> Predicate.And(
-            applyEdgePredicateInterceptors(entity, predicate.left, context, edgeAnnotations),
-            applyEdgePredicateInterceptors(entity, predicate.right, context, edgeAnnotations),
-        )
-
-        is Predicate.Or -> Predicate.Or(
-            applyEdgePredicateInterceptors(entity, predicate.left, context, edgeAnnotations),
-            applyEdgePredicateInterceptors(entity, predicate.right, context, edgeAnnotations),
-        )
-
-        is Predicate.HasEdgeWith<Source, *> -> evaluateEdgePredicate(
-            entity,
-            predicate,
-            context,
-            edgeAnnotations,
-        )
-
-        is Predicate.HasEdge -> evaluateEdgePredicate(
-            entity,
-            predicate,
-            context,
-            edgeAnnotations,
-        )
-
-        else -> predicate
-    }
-
-    @Suppress("UNCHECKED_CAST")
-    private fun <Source : EntEntity<*>> evaluateEdgePredicate(
-        entity: EntityMapping<Source>,
-        predicate: Predicate.HasEdgeWith<Source, *>,
-        context: QueryContext<Viewer>,
-        edgeAnnotations: MutableMap<String, String>,
-    ): Predicate<Source> {
-        val edge = entity.edgeByStorageName(predicate.edge)
-            as? EdgeMapping<Source, EntEntity<*>>
-            ?: return predicate
-        val inner = predicate.inner as Predicate<EntEntity<*>>
-        val targetQuery = resolveEdgePredicateTarget(
-            edge,
-            listOf(inner),
-            context,
-        )
-        edgeAnnotations.putAll(targetQuery.annotations)
-        val combined = targetQuery.predicates.reduceOrNull(Predicate<EntEntity<*>>::and)
-            ?: inner
-        return Predicate.HasEdgeWith(predicate.edge, combined)
-    }
-
-    @Suppress("UNCHECKED_CAST")
-    private fun <Source : EntEntity<*>> evaluateEdgePredicate(
-        entity: EntityMapping<Source>,
-        predicate: Predicate.HasEdge<Source>,
-        context: QueryContext<Viewer>,
-        edgeAnnotations: MutableMap<String, String>,
-    ): Predicate<Source> {
-        val edge = entity.edgeByStorageName(predicate.edge)
-            as? EdgeMapping<Source, EntEntity<*>>
-            ?: return predicate
-        val targetQuery = resolveEdgePredicateTarget(edge, emptyList(), context)
-        edgeAnnotations.putAll(targetQuery.annotations)
-        val combined = targetQuery.predicates.reduceOrNull(Predicate<EntEntity<*>>::and)
-        return if (combined == null) {
-            predicate
-        } else {
-            Predicate.HasEdgeWith(predicate.edge, combined)
-        }
-    }
-
-    private fun <Source : EntEntity<*>, Target : EntEntity<*>> resolveEdgePredicateTarget(
-        edge: EdgeMapping<Source, Target>,
-        predicates: List<Predicate<Target>>,
-        parentContext: QueryContext<Viewer>,
-    ): StorageQuerySpec<Target> {
-        check(parentContext.path.size < EDGE_PREDICATE_MAX_DEPTH) {
-            edgePredicateDepthMessage(parentContext.path)
-        }
-        val step = EdgeStep(
-            source = edge.source.entityClass,
-            edgeName = edge.name,
-            target = edge.target.entityClass,
-        )
-        val context = QueryContext(
-            viewerContext = parentContext.viewerContext,
-            operation = ReadOperation.EDGE_PREDICATE,
-            rootEntity = parentContext.rootEntity,
-            currentEntity = edge.target.entityClass,
-            sourceEntity = edge.source.entityClass,
-            edgeName = edge.name,
-            path = immutablePath(parentContext.path + step),
-            flags = emptySet(),
-        )
-        return resolveStorageQuery(
-            entity = edge.target,
-            callerPredicates = predicates,
-            orderBy = emptyList(),
-            limit = null,
-            offset = null,
-            structuralPredicates = emptyList(),
-            initialAnnotations = emptyMap(),
-            context = context,
-        )
-    }
-
-    private fun edgePredicateDepthMessage(path: List<EdgeStep>): String =
-        "edge-predicate interceptor recursion exceeded depth " +
-            "$EDGE_PREDICATE_MAX_DEPTH on path " +
-            path.joinToString(" → ") { "${it.source.simpleName}.${it.edgeName}" } +
-            ". Likely cause: interceptors on two entities add edge predicates that " +
-            "reference each other. Fix the interceptor cycle."
-
-    private fun immutablePath(path: List<EdgeStep>): List<EdgeStep> =
-        Collections.unmodifiableList(path.toList())
-
-    private data class ResolvedTraversal<Entity : EntEntity<*>>(
-        val bridge: Predicate<Entity>,
-        val annotations: Map<String, String>,
-        val rootEntity: KClass<*>,
-        val sourceEntity: KClass<*>,
-        val edgeName: String,
-        val path: List<EdgeStep>,
+  private fun <Source : EntEntity<*>> applyEdgePredicateInterceptors(
+    entity: EntityMapping<Source>,
+    predicate: Predicate<Source>,
+    context: QueryContext<Viewer>,
+    edgeAnnotations: MutableMap<String, String>,
+  ): Predicate<Source> = when (predicate) {
+    is Predicate.And -> Predicate.And(
+      applyEdgePredicateInterceptors(entity, predicate.left, context, edgeAnnotations),
+      applyEdgePredicateInterceptors(entity, predicate.right, context, edgeAnnotations),
     )
 
-    private data class ResolvedQueryNode<Viewer : Any, Entity : EntEntity<*>>(
-        val query: StorageQuerySpec<Entity>,
-        val context: QueryContext<Viewer>,
+    is Predicate.Or -> Predicate.Or(
+      applyEdgePredicateInterceptors(entity, predicate.left, context, edgeAnnotations),
+      applyEdgePredicateInterceptors(entity, predicate.right, context, edgeAnnotations),
     )
+
+    is Predicate.HasEdgeWith<Source, *> -> evaluateEdgePredicate(
+      entity,
+      predicate,
+      context,
+      edgeAnnotations,
+    )
+
+    is Predicate.HasEdge -> evaluateEdgePredicate(
+      entity,
+      predicate,
+      context,
+      edgeAnnotations,
+    )
+
+    else -> predicate
+  }
+
+  @Suppress("UNCHECKED_CAST")
+  private fun <Source : EntEntity<*>> evaluateEdgePredicate(
+    entity: EntityMapping<Source>,
+    predicate: Predicate.HasEdgeWith<Source, *>,
+    context: QueryContext<Viewer>,
+    edgeAnnotations: MutableMap<String, String>,
+  ): Predicate<Source> {
+    val edge = entity.edgeByStorageName(predicate.edge)
+      as? EdgeMapping<Source, EntEntity<*>>
+      ?: return predicate
+    val inner = predicate.inner as Predicate<EntEntity<*>>
+    val targetQuery = resolveEdgePredicateTarget(
+      edge,
+      listOf(inner),
+      context,
+    )
+    edgeAnnotations.putAll(targetQuery.annotations)
+    val combined = targetQuery.predicates.reduceOrNull(Predicate<EntEntity<*>>::and)
+      ?: inner
+    return Predicate.HasEdgeWith(predicate.edge, combined)
+  }
+
+  @Suppress("UNCHECKED_CAST")
+  private fun <Source : EntEntity<*>> evaluateEdgePredicate(
+    entity: EntityMapping<Source>,
+    predicate: Predicate.HasEdge<Source>,
+    context: QueryContext<Viewer>,
+    edgeAnnotations: MutableMap<String, String>,
+  ): Predicate<Source> {
+    val edge = entity.edgeByStorageName(predicate.edge)
+      as? EdgeMapping<Source, EntEntity<*>>
+      ?: return predicate
+    val targetQuery = resolveEdgePredicateTarget(edge, emptyList(), context)
+    edgeAnnotations.putAll(targetQuery.annotations)
+    val combined = targetQuery.predicates.reduceOrNull(Predicate<EntEntity<*>>::and)
+    return if (combined == null) {
+      predicate
+    } else {
+      Predicate.HasEdgeWith(predicate.edge, combined)
+    }
+  }
+
+  private fun <Source : EntEntity<*>, Target : EntEntity<*>> resolveEdgePredicateTarget(
+    edge: EdgeMapping<Source, Target>,
+    predicates: List<Predicate<Target>>,
+    parentContext: QueryContext<Viewer>,
+  ): StorageQuerySpec<Target> {
+    check(parentContext.path.size < EDGE_PREDICATE_MAX_DEPTH) {
+      edgePredicateDepthMessage(parentContext.path)
+    }
+    val step = EdgeStep(
+      source = edge.source.entityClass,
+      edgeName = edge.name,
+      target = edge.target.entityClass,
+    )
+    val context = QueryContext(
+      viewerContext = parentContext.viewerContext,
+      operation = ReadOperation.EDGE_PREDICATE,
+      rootEntity = parentContext.rootEntity,
+      currentEntity = edge.target.entityClass,
+      sourceEntity = edge.source.entityClass,
+      edgeName = edge.name,
+      path = immutablePath(parentContext.path + step),
+      flags = emptySet(),
+    )
+    return resolveStorageQuery(
+      entity = edge.target,
+      callerPredicates = predicates,
+      orderBy = emptyList(),
+      limit = null,
+      offset = null,
+      structuralPredicates = emptyList(),
+      initialAnnotations = emptyMap(),
+      context = context,
+    )
+  }
+
+  private fun edgePredicateDepthMessage(path: List<EdgeStep>): String =
+    "edge-predicate interceptor recursion exceeded depth " +
+      "$EDGE_PREDICATE_MAX_DEPTH on path " +
+      path.joinToString(" → ") { "${it.source.simpleName}.${it.edgeName}" } +
+      ". Likely cause: interceptors on two entities add edge predicates that " +
+      "reference each other. Fix the interceptor cycle."
+
+  private fun immutablePath(path: List<EdgeStep>): List<EdgeStep> =
+    Collections.unmodifiableList(path.toList())
+
+  private data class ResolvedTraversal<Entity : EntEntity<*>>(
+    val bridge: Predicate<Entity>,
+    val annotations: Map<String, String>,
+    val rootEntity: KClass<*>,
+    val sourceEntity: KClass<*>,
+    val edgeName: String,
+    val path: List<EdgeStep>,
+  )
+
+  private data class ResolvedQueryNode<Viewer : Any, Entity : EntEntity<*>>(
+    val query: StorageQuerySpec<Entity>,
+    val context: QueryContext<Viewer>,
+  )
 }

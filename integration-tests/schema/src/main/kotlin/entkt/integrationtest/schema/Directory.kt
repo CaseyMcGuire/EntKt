@@ -26,22 +26,22 @@ import entkt.schema.EntSchema
  * See `docs/02-schema.md#names`.
  */
 class Directory : EntSchema("legacy_people_tbl", clientName = "people") {
-    override val id = EntId.long()
+  override val id = EntId.long()
 
-    /** Kotlin API `publicLabel`; storage column `legacy_label_txt`. */
-    val publicLabel by string("legacy_label_txt")
+  /** Kotlin API `publicLabel`; storage column `legacy_label_txt`. */
+  val publicLabel by string("legacy_label_txt")
 
-    /** Kotlin API `curator` (+ implicit FK `curatorId`); FK column `legacy_owner_id`. */
-    val curator by belongsTo<User>("legacy_owner_id").nullable().inverse(User::directories)
+  /** Kotlin API `curator` (+ implicit FK `curatorId`); FK column `legacy_owner_id`. */
+  val curator by belongsTo<User>("legacy_owner_id").nullable().inverse(User::directories)
 
-    /**
-     * Kotlin API `topics`; storage edge name `legacy_topic_links`.
-     *
-     * The M2M traversal bridge resolves its edge against storage-keyed
-     * driver metadata, while the generated method name and the paths
-     * callers see come from this declaration — so a divergent M2M is
-     * the case that separates the two.
-     */
-    val topics by manyToMany<Topic>()
-        .throughLink<DirectoryTopic>(DirectoryTopic::directory, DirectoryTopic::topic)
+  /**
+   * Kotlin API `topics`; storage edge name `legacy_topic_links`.
+   *
+   * The M2M traversal bridge resolves its edge against storage-keyed
+   * driver metadata, while the generated method name and the paths
+   * callers see come from this declaration — so a divergent M2M is
+   * the case that separates the two.
+   */
+  val topics by manyToMany<Topic>()
+    .throughLink<DirectoryTopic>(DirectoryTopic::directory, DirectoryTopic::topic)
 }

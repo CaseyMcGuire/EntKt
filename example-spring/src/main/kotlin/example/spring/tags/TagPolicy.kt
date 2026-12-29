@@ -11,11 +11,11 @@ import example.ent.TagPolicyScope
  * "allow everything" rule needed.
  */
 object TagPolicy : EntityPolicy<Tag, TagPolicyScope> {
-    override fun configure(scope: TagPolicyScope) = scope.run {
-        privacy {
-            load(allowAll)
-            create(allowAll)
-            delete(allowAll)
-        }
+  override fun configure(scope: TagPolicyScope) = scope.run {
+    privacy {
+      load(allowAll)
+      create(allowAll)
+      delete(allowAll)
     }
+  }
 }

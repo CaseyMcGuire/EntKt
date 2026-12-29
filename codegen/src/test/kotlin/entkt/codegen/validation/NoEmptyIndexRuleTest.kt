@@ -11,33 +11,33 @@ import kotlin.test.assertIs
 
 class NoEmptyIndexRuleTest {
 
-    /** A schema whose indexes each test declares. */
-    private class Account(declareIndexes: Account.() -> Unit) : EntSchema("accounts", clientName = "accounts") {
-        override val id = EntId.long()
-        val name by string("name")
+  /** A schema whose indexes each test declares. */
+  private class Account(declareIndexes: Account.() -> Unit) : EntSchema("accounts", clientName = "accounts") {
+    override val id = EntId.long()
+    val name by string("name")
 
-        init {
-            declareIndexes()
-        }
-
-        fun declareIndex(name: String, vararg columns: IndexableColumn): IndexBuilder = index(name, *columns)
+    init {
+      declareIndexes()
     }
 
-    @Test
-    fun `an index with a column is valid`() {
-        val result = NoEmptyIndexRule.validate(Account { declareIndex("idx_accounts_name", name) })
+    fun declareIndex(name: String, vararg columns: IndexableColumn): IndexBuilder = index(name, *columns)
+  }
 
-        assertEquals(SchemaValidationResult.Valid, result)
-    }
+  @Test
+  fun `an index with a column is valid`() {
+    val result = NoEmptyIndexRule.validate(Account { declareIndex("idx_accounts_name", name) })
 
-    @Test
-    fun `an index with no columns is reported`() {
-        val result = NoEmptyIndexRule.validate(Account { declareIndex("idx_accounts_empty") })
+    assertEquals(SchemaValidationResult.Valid, result)
+  }
 
-        assertIs<SchemaValidationResult.Invalid>(result)
-        assertContains(
-            result.reasons.single(),
-            "Schema 'Account': index 'idx_accounts_empty' must have at least one field",
-        )
-    }
+  @Test
+  fun `an index with no columns is reported`() {
+    val result = NoEmptyIndexRule.validate(Account { declareIndex("idx_accounts_empty") })
+
+    assertIs<SchemaValidationResult.Invalid>(result)
+    assertContains(
+      result.reasons.single(),
+      "Schema 'Account': index 'idx_accounts_empty' must have at least one field",
+    )
+  }
 }

@@ -11,21 +11,21 @@ import kotlinx.html.tr
 
 /** Detail-page edge listing: one [edgeLinkCell] per edge. */
 internal fun FlowContent.edgesTable(
-    edges: List<EntExplorerEdge>,
-    row: EntExplorerRow,
-    visibleRoutes: Set<String>,
-    urls: ExplorerUrls,
+  edges: List<EntExplorerEdge>,
+  row: EntExplorerRow,
+  visibleRoutes: Set<String>,
+  urls: ExplorerUrls,
 ) {
-    card {
-        table {
-            tbody {
-                for (edge in edges) {
-                    tr {
-                        th { +edge.name }
-                        td { edgeLinkCell(edge, row, visibleRoutes, urls) }
-                    }
-                }
-            }
+  card {
+    table {
+      tbody {
+        for (edge in edges) {
+          tr {
+            th { +edge.name }
+            td { edgeLinkCell(edge, row, visibleRoutes, urls) }
+          }
         }
+      }
     }
+  }
 }

@@ -28,7 +28,7 @@ import org.springframework.web.servlet.function.ServerResponse
  * ```
  */
 fun interface EntExplorerPrincipalResolver {
-    fun resolve(request: HttpServletRequest): Any?
+  fun resolve(request: HttpServletRequest): Any?
 }
 
 /**
@@ -58,37 +58,37 @@ fun interface EntExplorerPrincipalResolver {
 @ConditionalOnBean(EntExplorer::class)
 class EntExplorerAutoConfiguration {
 
-    @Bean
-    @ConditionalOnMissingBean
-    fun entExplorerPrincipalResolver(): EntExplorerPrincipalResolver =
-        EntExplorerPrincipalResolver { request -> request.userPrincipal }
+  @Bean
+  @ConditionalOnMissingBean
+  fun entExplorerPrincipalResolver(): EntExplorerPrincipalResolver =
+    EntExplorerPrincipalResolver { request -> request.userPrincipal }
 
-    @Bean
-    fun entExplorerRoutes(
-        explorer: EntExplorer<*, *>,
-        principalResolver: EntExplorerPrincipalResolver,
-    ): RouterFunction<ServerResponse> {
-        val path = explorer.path.trimEnd('/')
-        val predicate = RequestPredicates.path(path).or(RequestPredicates.path("$path/**"))
-        return RouterFunctions.route(predicate) { serverRequest ->
-            val http = serverRequest.servletRequest()
-            val response = explorer.handle(
-                EntExplorerRequest(
-                    path = http.requestURI,
-                    method = http.method,
-                    query = http.parameterMap.mapValues { it.value.toList() },
-                    principal = principalResolver.resolve(http),
-                ),
-            )
-            if (response.unmapped) {
-                // Unauthorized cloak: surface Boot's own error handling so
-                // the response is bit-identical to any unmapped route —
-                // probing /_ent reveals nothing.
-                throw ResponseStatusException(HttpStatus.NOT_FOUND)
-            }
-            ServerResponse.status(response.status)
-                .header("Content-Type", response.contentType)
-                .body(response.body)
-        }
+  @Bean
+  fun entExplorerRoutes(
+    explorer: EntExplorer<*, *>,
+    principalResolver: EntExplorerPrincipalResolver,
+  ): RouterFunction<ServerResponse> {
+    val path = explorer.path.trimEnd('/')
+    val predicate = RequestPredicates.path(path).or(RequestPredicates.path("$path/**"))
+    return RouterFunctions.route(predicate) { serverRequest ->
+      val http = serverRequest.servletRequest()
+      val response = explorer.handle(
+        EntExplorerRequest(
+          path = http.requestURI,
+          method = http.method,
+          query = http.parameterMap.mapValues { it.value.toList() },
+          principal = principalResolver.resolve(http),
+        ),
+      )
+      if (response.unmapped) {
+        // Unauthorized cloak: surface Boot's own error handling so
+        // the response is bit-identical to any unmapped route —
+        // probing /_ent reveals nothing.
+        throw ResponseStatusException(HttpStatus.NOT_FOUND)
+      }
+      ServerResponse.status(response.status)
+        .header("Content-Type", response.contentType)
+        .body(response.body)
     }
+  }
 }

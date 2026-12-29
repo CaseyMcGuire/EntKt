@@ -31,213 +31,213 @@ import entkt.runtime.validation.ValidationEvaluator
 /** Assemble scalar and bulk CREATE from one set of callbacks. */
 @EntktInternal
 fun <
-    Viewer : Any,
-    RuleClient : EntRuleClient,
-    Draft : CreateMutationDraft<Entity>,
-    Candidate : WriteCandidate<Entity>,
-    Entity : EntEntity<*>,
-    BeforeSaveState : BeforeSaveHookState<Entity>,
-    BeforeCreateState : BeforeCreateHookState<Entity>,
+  Viewer : Any,
+  RuleClient : EntRuleClient,
+  Draft : CreateMutationDraft<Entity>,
+  Candidate : WriteCandidate<Entity>,
+  Entity : EntEntity<*>,
+  BeforeSaveState : BeforeSaveHookState<Entity>,
+  BeforeCreateState : BeforeCreateHookState<Entity>,
 > buildCreateOperations(
-    entity: EntityMapping<Entity>,
-    callbacks: CreateMutationCallbacks<Viewer, Draft, Candidate, Entity, BeforeSaveState, BeforeCreateState>,
-    privacy: EntityPrivacyConfig<Viewer, RuleClient, Entity, Candidate, *, *>,
-    validation: EntityValidationConfig<RuleClient, Candidate, *, *>,
-    beforeSave: List<BatchTransformingHook<BeforeSaveState>>,
-    beforeCreate: List<BatchTransformingHook<BeforeCreateState>>,
-    afterCreate: List<BatchActionHook<Entity>>,
+  entity: EntityMapping<Entity>,
+  callbacks: CreateMutationCallbacks<Viewer, Draft, Candidate, Entity, BeforeSaveState, BeforeCreateState>,
+  privacy: EntityPrivacyConfig<Viewer, RuleClient, Entity, Candidate, *, *>,
+  validation: EntityValidationConfig<RuleClient, Candidate, *, *>,
+  beforeSave: List<BatchTransformingHook<BeforeSaveState>>,
+  beforeCreate: List<BatchTransformingHook<BeforeCreateState>>,
+  afterCreate: List<BatchActionHook<Entity>>,
 ): CreateMutationOperations<Viewer, RuleClient, Draft, Entity> {
-    val many = buildCreateManyMutationOperation(
-        entity = entity,
-        callbacks = callbacks,
-        privacy = privacy,
-        validation = validation,
-        beforeSave = beforeSave,
-        beforeCreate = beforeCreate,
-        afterCreate = afterCreate,
-    )
-    return CreateMutationOperations(
-        single = CreateMutationOperation(many),
-        many = many,
-    )
+  val many = buildCreateManyMutationOperation(
+    entity = entity,
+    callbacks = callbacks,
+    privacy = privacy,
+    validation = validation,
+    beforeSave = beforeSave,
+    beforeCreate = beforeCreate,
+    afterCreate = afterCreate,
+  )
+  return CreateMutationOperations(
+    single = CreateMutationOperation(many),
+    many = many,
+  )
 }
 
 /** Bind CREATE policy and schema-specific dependencies to the shared scalar/batch implementation. */
 @EntktInternal
 fun <
-    Viewer : Any,
-    RuleClient : EntRuleClient,
-    Draft : CreateMutationDraft<Entity>,
-    Candidate : WriteCandidate<Entity>,
-    Entity : EntEntity<*>,
-    BeforeSaveState : BeforeSaveHookState<Entity>,
-    BeforeCreateState : BeforeCreateHookState<Entity>,
+  Viewer : Any,
+  RuleClient : EntRuleClient,
+  Draft : CreateMutationDraft<Entity>,
+  Candidate : WriteCandidate<Entity>,
+  Entity : EntEntity<*>,
+  BeforeSaveState : BeforeSaveHookState<Entity>,
+  BeforeCreateState : BeforeCreateHookState<Entity>,
 > buildCreateManyMutationOperation(
-    entity: EntityMapping<Entity>,
-    callbacks: CreateMutationCallbacks<Viewer, Draft, Candidate, Entity, BeforeSaveState, BeforeCreateState>,
-    privacy: EntityPrivacyConfig<Viewer, RuleClient, Entity, Candidate, *, *>,
-    validation: EntityValidationConfig<RuleClient, Candidate, *, *>,
-    beforeSave: List<BatchTransformingHook<BeforeSaveState>>,
-    beforeCreate: List<BatchTransformingHook<BeforeCreateState>>,
-    afterCreate: List<BatchActionHook<Entity>>,
+  entity: EntityMapping<Entity>,
+  callbacks: CreateMutationCallbacks<Viewer, Draft, Candidate, Entity, BeforeSaveState, BeforeCreateState>,
+  privacy: EntityPrivacyConfig<Viewer, RuleClient, Entity, Candidate, *, *>,
+  validation: EntityValidationConfig<RuleClient, Candidate, *, *>,
+  beforeSave: List<BatchTransformingHook<BeforeSaveState>>,
+  beforeCreate: List<BatchTransformingHook<BeforeCreateState>>,
+  afterCreate: List<BatchActionHook<Entity>>,
 ): CreateManyMutationOperation<Viewer, RuleClient, Draft, Candidate, Entity, BeforeSaveState, BeforeCreateState> {
-    val createPrivacyEvaluator = PrivacyEvaluator(
-        entityName = entity.entityName,
-        operation = PrivacyOperation.CREATE,
-        rules = privacy.createRules,
-    )
+  val createPrivacyEvaluator = PrivacyEvaluator(
+    entityName = entity.entityName,
+    operation = PrivacyOperation.CREATE,
+    rules = privacy.createRules,
+  )
 
-    val validationEvaluator = ValidationEvaluator(
-        entityName = entity.entityName,
-        operation = EntOperation.CREATE,
-        rules = validation.createRules,
-    )
+  val validationEvaluator = ValidationEvaluator(
+    entityName = entity.entityName,
+    operation = EntOperation.CREATE,
+    rules = validation.createRules,
+  )
 
-    val loadPrivacyEvaluator = PrivacyEvaluator(
-        entityName = entity.entityName,
-        operation = PrivacyOperation.LOAD,
-        rules = privacy.loadRules,
-    )
+  val loadPrivacyEvaluator = PrivacyEvaluator(
+    entityName = entity.entityName,
+    operation = PrivacyOperation.LOAD,
+    rules = privacy.loadRules,
+  )
 
-    return CreateManyMutationOperation(
-        entity = entity,
-        callbacks = callbacks,
-        createPrivacyEvaluator = createPrivacyEvaluator,
-        validationEvaluator = validationEvaluator,
-        loadPrivacyEvaluator = loadPrivacyEvaluator,
-        beforeSave = beforeSave,
-        beforeCreate = beforeCreate,
-        afterCreate = afterCreate,
-    )
+  return CreateManyMutationOperation(
+    entity = entity,
+    callbacks = callbacks,
+    createPrivacyEvaluator = createPrivacyEvaluator,
+    validationEvaluator = validationEvaluator,
+    loadPrivacyEvaluator = loadPrivacyEvaluator,
+    beforeSave = beforeSave,
+    beforeCreate = beforeCreate,
+    afterCreate = afterCreate,
+  )
 }
 
 /** Bind UPDATE policy and hooks with one set of callbacks. */
 @EntktInternal
 fun <
-    Viewer : Any,
-    RuleClient : EntRuleClient,
-    Draft : UpdateMutationDraft<Entity>,
-    Entity : EntEntity<*>,
-    PendingEdges : UpdatePendingEdges<Entity>,
-    BeforeSaveState : BeforeSaveHookState<Entity>,
-    BeforeUpdateState : BeforeUpdateHookState<Entity>,
-    RuleInput : UpdateRuleInput<Entity>,
+  Viewer : Any,
+  RuleClient : EntRuleClient,
+  Draft : UpdateMutationDraft<Entity>,
+  Entity : EntEntity<*>,
+  PendingEdges : UpdatePendingEdges<Entity>,
+  BeforeSaveState : BeforeSaveHookState<Entity>,
+  BeforeUpdateState : BeforeUpdateHookState<Entity>,
+  RuleInput : UpdateRuleInput<Entity>,
 > buildUpdateOperation(
-    entity: EntityMapping<Entity>,
-    privacy: EntityPrivacyConfig<Viewer, RuleClient, Entity, *, RuleInput, *>,
-    validation: EntityValidationConfig<RuleClient, *, RuleInput, *>,
-    callbacks:
-        UpdateMutationCallbacks<Viewer, Draft, Entity, PendingEdges, BeforeSaveState, BeforeUpdateState, RuleInput>,
-    beforeSave: List<BatchTransformingHook<BeforeSaveState>>,
-    beforeUpdate: List<BatchTransformingHook<BeforeUpdateState>>,
-    afterUpdate: List<BatchActionHook<Entity>>,
+  entity: EntityMapping<Entity>,
+  privacy: EntityPrivacyConfig<Viewer, RuleClient, Entity, *, RuleInput, *>,
+  validation: EntityValidationConfig<RuleClient, *, RuleInput, *>,
+  callbacks:
+    UpdateMutationCallbacks<Viewer, Draft, Entity, PendingEdges, BeforeSaveState, BeforeUpdateState, RuleInput>,
+  beforeSave: List<BatchTransformingHook<BeforeSaveState>>,
+  beforeUpdate: List<BatchTransformingHook<BeforeUpdateState>>,
+  afterUpdate: List<BatchActionHook<Entity>>,
 ): MutationOperation<RuleClient, UpdateMutationInput<Viewer, Draft>, Entity> {
-    val updatePrivacyEvaluator = PrivacyEvaluator(
-        entityName = entity.entityName,
-        operation = PrivacyOperation.UPDATE,
-        rules = privacy.updateRules,
-    )
+  val updatePrivacyEvaluator = PrivacyEvaluator(
+    entityName = entity.entityName,
+    operation = PrivacyOperation.UPDATE,
+    rules = privacy.updateRules,
+  )
 
-    val validationEvaluator = ValidationEvaluator(
-        entityName = entity.entityName,
-        operation = EntOperation.UPDATE,
-        rules = validation.updateRules,
-    )
+  val validationEvaluator = ValidationEvaluator(
+    entityName = entity.entityName,
+    operation = EntOperation.UPDATE,
+    rules = validation.updateRules,
+  )
 
-    val loadPrivacyEvaluator = PrivacyEvaluator(
-        entityName = entity.entityName,
-        operation = PrivacyOperation.LOAD,
-        rules = privacy.loadRules,
-    )
+  val loadPrivacyEvaluator = PrivacyEvaluator(
+    entityName = entity.entityName,
+    operation = PrivacyOperation.LOAD,
+    rules = privacy.loadRules,
+  )
 
-    val hooks = UpdateMutationHooks(
-        callbacks = callbacks,
-        beforeSave = beforeSave,
-        beforeUpdate = beforeUpdate,
-        afterUpdate = afterUpdate,
-    )
+  val hooks = UpdateMutationHooks(
+    callbacks = callbacks,
+    beforeSave = beforeSave,
+    beforeUpdate = beforeUpdate,
+    afterUpdate = afterUpdate,
+  )
 
-    return UpdateMutationOperation(
-        entity = entity,
-        updatePrivacyEvaluator = updatePrivacyEvaluator,
-        validationEvaluator = validationEvaluator,
-        loadPrivacyEvaluator = loadPrivacyEvaluator,
-        callbacks = callbacks,
-        hooks = hooks,
-    )
+  return UpdateMutationOperation(
+    entity = entity,
+    updatePrivacyEvaluator = updatePrivacyEvaluator,
+    validationEvaluator = validationEvaluator,
+    loadPrivacyEvaluator = loadPrivacyEvaluator,
+    callbacks = callbacks,
+    hooks = hooks,
+  )
 }
 
 /** Construct one scalar DELETE operation with its own bound evaluators. */
 @EntktInternal
 fun <
-    Viewer : Any,
-    RuleClient : EntRuleClient,
-    Entity : EntEntity<*>,
-    Candidate : WriteCandidate<Entity>,
+  Viewer : Any,
+  RuleClient : EntRuleClient,
+  Entity : EntEntity<*>,
+  Candidate : WriteCandidate<Entity>,
 > buildDeleteMutationOperation(
-    entity: EntityDescriptor<Entity, *>,
-    callbacks: DeleteMutationCallbacks<Entity, Candidate>,
-    privacy: EntityPrivacyConfig<Viewer, RuleClient, *, *, *, DeleteRuleInput<Entity, Candidate>>,
-    validation: EntityValidationConfig<RuleClient, *, *, DeleteRuleInput<Entity, Candidate>>,
-    beforeDelete: List<BatchActionHook<Entity>>,
-    afterDelete: List<BatchActionHook<Entity>>,
+  entity: EntityDescriptor<Entity, *>,
+  callbacks: DeleteMutationCallbacks<Entity, Candidate>,
+  privacy: EntityPrivacyConfig<Viewer, RuleClient, *, *, *, DeleteRuleInput<Entity, Candidate>>,
+  validation: EntityValidationConfig<RuleClient, *, *, DeleteRuleInput<Entity, Candidate>>,
+  beforeDelete: List<BatchActionHook<Entity>>,
+  afterDelete: List<BatchActionHook<Entity>>,
 ): DeleteMutationOperation<Viewer, RuleClient, Entity, Candidate> {
-    val privacyEvaluator = PrivacyEvaluator(
-        entityName = entity.entityName,
-        operation = PrivacyOperation.DELETE,
-        rules = privacy.deleteRules,
-    )
-    val validationEvaluator = ValidationEvaluator(
-        entityName = entity.entityName,
-        operation = EntOperation.DELETE,
-        rules = validation.deleteRules,
-    )
+  val privacyEvaluator = PrivacyEvaluator(
+    entityName = entity.entityName,
+    operation = PrivacyOperation.DELETE,
+    rules = privacy.deleteRules,
+  )
+  val validationEvaluator = ValidationEvaluator(
+    entityName = entity.entityName,
+    operation = EntOperation.DELETE,
+    rules = validation.deleteRules,
+  )
 
-    return DeleteMutationOperation(
-        entity = entity,
-        callbacks = callbacks,
-        privacyEvaluator = privacyEvaluator,
-        validationEvaluator = validationEvaluator,
-        beforeDelete = beforeDelete,
-        afterDelete = afterDelete,
-    )
+  return DeleteMutationOperation(
+    entity = entity,
+    callbacks = callbacks,
+    privacyEvaluator = privacyEvaluator,
+    validationEvaluator = validationEvaluator,
+    beforeDelete = beforeDelete,
+    afterDelete = afterDelete,
+  )
 }
 
 /** Construct one bulk DELETE operation with its own bound evaluators and candidate query executor. */
 @EntktInternal
 fun <
-    Viewer : Any,
-    RuleClient : EntRuleClient,
-    Entity : EntEntity<*>,
-    Candidate : WriteCandidate<Entity>,
+  Viewer : Any,
+  RuleClient : EntRuleClient,
+  Entity : EntEntity<*>,
+  Candidate : WriteCandidate<Entity>,
 > buildDeleteManyMutationOperation(
-    entity: EntityDescriptor<Entity, *>,
-    callbacks: DeleteMutationCallbacks<Entity, Candidate>,
-    privacy: EntityPrivacyConfig<Viewer, RuleClient, *, *, *, DeleteRuleInput<Entity, Candidate>>,
-    validation: EntityValidationConfig<RuleClient, *, *, DeleteRuleInput<Entity, Candidate>>,
-    driver: DatabaseDriver,
-    readExecutionHost: ReadQueryExecutionHost<Viewer>,
-    beforeDelete: List<BatchActionHook<Entity>>,
-    afterDelete: List<BatchActionHook<Entity>>,
+  entity: EntityDescriptor<Entity, *>,
+  callbacks: DeleteMutationCallbacks<Entity, Candidate>,
+  privacy: EntityPrivacyConfig<Viewer, RuleClient, *, *, *, DeleteRuleInput<Entity, Candidate>>,
+  validation: EntityValidationConfig<RuleClient, *, *, DeleteRuleInput<Entity, Candidate>>,
+  driver: DatabaseDriver,
+  readExecutionHost: ReadQueryExecutionHost<Viewer>,
+  beforeDelete: List<BatchActionHook<Entity>>,
+  afterDelete: List<BatchActionHook<Entity>>,
 ): DeleteManyMutationOperation<Viewer, RuleClient, Entity, Candidate> {
-    val privacyEvaluator = PrivacyEvaluator(
-        entityName = entity.entityName,
-        operation = PrivacyOperation.DELETE,
-        rules = privacy.deleteRules,
-    )
-    val validationEvaluator = ValidationEvaluator(
-        entityName = entity.entityName,
-        operation = EntOperation.DELETE,
-        rules = validation.deleteRules,
-    )
+  val privacyEvaluator = PrivacyEvaluator(
+    entityName = entity.entityName,
+    operation = PrivacyOperation.DELETE,
+    rules = privacy.deleteRules,
+  )
+  val validationEvaluator = ValidationEvaluator(
+    entityName = entity.entityName,
+    operation = EntOperation.DELETE,
+    rules = validation.deleteRules,
+  )
 
-    return DeleteManyMutationOperation(
-        entity = entity,
-        callbacks = callbacks,
-        privacyEvaluator = privacyEvaluator,
-        validationEvaluator = validationEvaluator,
-        readQueryExecutor = ReadQueryExecutor(driver, readExecutionHost),
-        beforeDelete = beforeDelete,
-        afterDelete = afterDelete,
-    )
+  return DeleteManyMutationOperation(
+    entity = entity,
+    callbacks = callbacks,
+    privacyEvaluator = privacyEvaluator,
+    validationEvaluator = validationEvaluator,
+    readQueryExecutor = ReadQueryExecutor(driver, readExecutionHost),
+    beforeDelete = beforeDelete,
+    afterDelete = afterDelete,
+  )
 }

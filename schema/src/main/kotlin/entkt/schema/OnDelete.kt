@@ -12,12 +12,12 @@ package entkt.schema
  * it is nullable.
  */
 enum class OnDelete {
-    /** Delete the child row when the parent is deleted. */
-    CASCADE,
-    /** Set the FK column to NULL when the parent is deleted. Only valid on nullable edges. */
-    SET_NULL,
-    /** Like [NO_ACTION], but one statement cannot delete the parent and insert the same key again. */
-    RESTRICT,
-    /** Prevent deletion of the parent while children exist. This is what a bare `REFERENCES` means. */
-    NO_ACTION,
+  /** Delete the child row when the parent is deleted. */
+  CASCADE,
+  /** Set the FK column to NULL when the parent is deleted. Only valid on nullable edges. */
+  SET_NULL,
+  /** Like [NO_ACTION], but one statement cannot delete the parent and insert the same key again. */
+  RESTRICT,
+  /** Prevent deletion of the parent while children exist. This is what a bare `REFERENCES` means. */
+  NO_ACTION,
 }

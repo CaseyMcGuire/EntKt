@@ -12,11 +12,11 @@ import example.ent.PostTagPolicyScope
  * endpoints Post/Tag hold the real rules), so it uses the stock `allowAll`.
  */
 object PostTagPolicy : EntityPolicy<PostTag, PostTagPolicyScope> {
-    override fun configure(scope: PostTagPolicyScope) = scope.run {
-        privacy {
-            load(allowAll)
-            create(allowAll)
-            delete(allowAll)
-        }
+  override fun configure(scope: PostTagPolicyScope) = scope.run {
+    privacy {
+      load(allowAll)
+      create(allowAll)
+      delete(allowAll)
     }
+  }
 }

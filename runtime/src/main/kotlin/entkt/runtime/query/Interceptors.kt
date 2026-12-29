@@ -27,7 +27,7 @@ import kotlin.reflect.KClass
  * registers on a client generated for any viewer type.
  */
 fun interface QueryInterceptor<in Viewer : Any, E : Any> {
-    fun intercept(scope: InterceptScope<E>, context: QueryContext<Viewer>)
+  fun intercept(scope: InterceptScope<E>, context: QueryContext<Viewer>)
 }
 
 /**
@@ -44,7 +44,7 @@ fun interface QueryInterceptor<in Viewer : Any, E : Any> {
  * `Viewer` is the application's viewer type, as for [QueryInterceptor].
  */
 fun interface GlobalQueryInterceptor<in Viewer : Any> {
-    fun intercept(scope: GlobalInterceptScope, context: QueryContext<Viewer>)
+  fun intercept(scope: GlobalInterceptScope, context: QueryContext<Viewer>)
 }
 
 /**
@@ -62,48 +62,48 @@ fun interface GlobalQueryInterceptor<in Viewer : Any> {
  * re-read through the `scope.shape` accessor.
  */
 interface InterceptScope<E : Any> {
-    /** Read-only view of the typed effective query state. */
-    val shape: QueryShape<E>
+  /** Read-only view of the typed effective query state. */
+  val shape: QueryShape<E>
 
-    /** Adds a predicate AND-ed with caller / prior-interceptor / structural predicates. */
-    fun addPredicate(predicate: Predicate<E>)
+  /** Adds a predicate AND-ed with caller / prior-interceptor / structural predicates. */
+  fun addPredicate(predicate: Predicate<E>)
 
-    /**
-     * Clamps the effective limit to at most [max] on read shapes
-     * where limit operations apply. If no limit is present, sets
-     * [max]. If a smaller limit is already in place (caller or
-     * prior interceptor), keeps it. Silent no-op on shapes where
-     * row limits have no meaning (BY_ID / FIRST / aggregates /
-     * eager / edge-predicate). [max] must be `>= 0`; zero is
-     * allowed (caller asks for zero rows).
-     */
-    fun requireLimitAtMost(max: Int)
+  /**
+   * Clamps the effective limit to at most [max] on read shapes
+   * where limit operations apply. If no limit is present, sets
+   * [max]. If a smaller limit is already in place (caller or
+   * prior interceptor), keeps it. Silent no-op on shapes where
+   * row limits have no meaning (BY_ID / FIRST / aggregates /
+   * eager / edge-predicate). [max] must be `>= 0`; zero is
+   * allowed (caller asks for zero rows).
+   */
+  fun requireLimitAtMost(max: Int)
 
-    /**
-     * Sets a default limit when none is in place. No-op if a limit
-     * is already in place, AND a silent no-op on shapes where row
-     * limits have no meaning. [default] must be `>= 0`.
-     */
-    fun setDefaultLimitIfAbsent(default: Int)
+  /**
+   * Sets a default limit when none is in place. No-op if a limit
+   * is already in place, AND a silent no-op on shapes where row
+   * limits have no meaning. [default] must be `>= 0`.
+   */
+  fun setDefaultLimitIfAbsent(default: Int)
 
-    /**
-     * Rejects the query (on shapes where limit operations apply)
-     * if the effective limit is null (unbounded) or exceeds [max].
-     * Silent no-op on shapes where row limits have no meaning.
-     * Framework sets `EntQueryRejectedException.code = "max_limit_exceeded"`
-     * on rejections triggered here.
-     */
-    fun rejectIfLimitGreaterThan(max: Int, reason: () -> String)
+  /**
+   * Rejects the query (on shapes where limit operations apply)
+   * if the effective limit is null (unbounded) or exceeds [max].
+   * Silent no-op on shapes where row limits have no meaning.
+   * Framework sets `EntQueryRejectedException.code = "max_limit_exceeded"`
+   * on rejections triggered here.
+   */
+  fun rejectIfLimitGreaterThan(max: Int, reason: () -> String)
 
-    /** Attaches diagnostic metadata visible to later interceptors. */
-    fun addAnnotation(key: String, value: String)
+  /** Attaches diagnostic metadata visible to later interceptors. */
+  fun addAnnotation(key: String, value: String)
 
-    /**
-     * Rejects the query with the given reason. The framework
-     * converts this into the per-API outcome described in the
-     * rejection semantics.
-     */
-    fun reject(reason: String, code: String? = null): Nothing
+  /**
+   * Rejects the query with the given reason. The framework
+   * converts this into the per-API outcome described in the
+   * rejection semantics.
+   */
+  fun reject(reason: String, code: String? = null): Nothing
 }
 
 /**
@@ -116,14 +116,14 @@ interface InterceptScope<E : Any> {
  * an immutable snapshot of the state observed at that time.
  */
 interface GlobalInterceptScope {
-    /** Read-only erased view of the current query state. */
-    val shape: UntypedQueryShape
+  /** Read-only erased view of the current query state. */
+  val shape: UntypedQueryShape
 
-    fun requireLimitAtMost(max: Int)
-    fun setDefaultLimitIfAbsent(default: Int)
-    fun rejectIfLimitGreaterThan(max: Int, reason: () -> String)
-    fun addAnnotation(key: String, value: String)
-    fun reject(reason: String, code: String? = null): Nothing
+  fun requireLimitAtMost(max: Int)
+  fun setDefaultLimitIfAbsent(default: Int)
+  fun rejectIfLimitGreaterThan(max: Int, reason: () -> String)
+  fun addAnnotation(key: String, value: String)
+  fun reject(reason: String, code: String? = null): Nothing
 }
 
 /**
@@ -157,31 +157,31 @@ interface GlobalInterceptScope {
  * ordering use it (or [hasCallerOrderBy]) rather than `orderBy`.
  */
 data class QueryShape<E : Any>(
-    val table: String,
-    val predicates: List<Predicate<E>>,
-    val orderBy: List<OrderField<E>>,
-    val callerOrderBy: List<OrderField<E>>,
-    val limit: Int?,
-    val callerLimit: Int?,
-    val offset: Int?,
-    val flags: Set<QueryFlag>,
-    val annotations: Map<String, String>,
-    val callerPredicateCount: Int,
-    val structuralPredicateCount: Int,
-    val interceptorPredicateCount: Int,
+  val table: String,
+  val predicates: List<Predicate<E>>,
+  val orderBy: List<OrderField<E>>,
+  val callerOrderBy: List<OrderField<E>>,
+  val limit: Int?,
+  val callerLimit: Int?,
+  val offset: Int?,
+  val flags: Set<QueryFlag>,
+  val annotations: Map<String, String>,
+  val callerPredicateCount: Int,
+  val structuralPredicateCount: Int,
+  val interceptorPredicateCount: Int,
 ) {
-    val hasCallerPredicates: Boolean get() = callerPredicateCount > 0
-    val hasInterceptorPredicates: Boolean get() = interceptorPredicateCount > 0
-    val hasCallerOrderBy: Boolean get() = callerOrderBy.isNotEmpty()
+  val hasCallerPredicates: Boolean get() = callerPredicateCount > 0
+  val hasInterceptorPredicates: Boolean get() = interceptorPredicateCount > 0
+  val hasCallerOrderBy: Boolean get() = callerOrderBy.isNotEmpty()
 
-    init {
-        val total = callerPredicateCount + structuralPredicateCount + interceptorPredicateCount
-        check(total == predicates.size) {
-            "QueryShape attribution identity violated: caller=$callerPredicateCount + " +
-                "structural=$structuralPredicateCount + interceptor=$interceptorPredicateCount = " +
-                "$total but predicates.size=${predicates.size}"
-        }
+  init {
+    val total = callerPredicateCount + structuralPredicateCount + interceptorPredicateCount
+    check(total == predicates.size) {
+      "QueryShape attribution identity violated: caller=$callerPredicateCount + " +
+        "structural=$structuralPredicateCount + interceptor=$interceptorPredicateCount = " +
+        "$total but predicates.size=${predicates.size}"
     }
+  }
 }
 
 /**
@@ -195,30 +195,30 @@ data class QueryShape<E : Any>(
  * authored at least one ordering term.
  */
 data class UntypedQueryShape(
-    val table: String,
-    val entity: KClass<*>,
-    val predicateCount: Int,
-    val callerPredicateCount: Int,
-    val structuralPredicateCount: Int,
-    val interceptorPredicateCount: Int,
-    val limit: Int?,
-    val callerLimit: Int?,
-    val offset: Int?,
-    val hasOrderBy: Boolean,
-    val hasCallerOrderBy: Boolean,
-    val annotations: Map<String, String>,
+  val table: String,
+  val entity: KClass<*>,
+  val predicateCount: Int,
+  val callerPredicateCount: Int,
+  val structuralPredicateCount: Int,
+  val interceptorPredicateCount: Int,
+  val limit: Int?,
+  val callerLimit: Int?,
+  val offset: Int?,
+  val hasOrderBy: Boolean,
+  val hasCallerOrderBy: Boolean,
+  val annotations: Map<String, String>,
 ) {
-    val hasCallerPredicates: Boolean get() = callerPredicateCount > 0
-    val hasInterceptorPredicates: Boolean get() = interceptorPredicateCount > 0
+  val hasCallerPredicates: Boolean get() = callerPredicateCount > 0
+  val hasInterceptorPredicates: Boolean get() = interceptorPredicateCount > 0
 
-    init {
-        val total = callerPredicateCount + structuralPredicateCount + interceptorPredicateCount
-        check(total == predicateCount) {
-            "UntypedQueryShape attribution identity violated: caller=$callerPredicateCount + " +
-                "structural=$structuralPredicateCount + interceptor=$interceptorPredicateCount = " +
-                "$total but predicateCount=$predicateCount"
-        }
+  init {
+    val total = callerPredicateCount + structuralPredicateCount + interceptorPredicateCount
+    check(total == predicateCount) {
+      "UntypedQueryShape attribution identity violated: caller=$callerPredicateCount + " +
+        "structural=$structuralPredicateCount + interceptor=$interceptorPredicateCount = " +
+        "$total but predicateCount=$predicateCount"
     }
+  }
 }
 
 /**
@@ -239,69 +239,69 @@ data class UntypedQueryShape(
  * interceptor that reads the viewer must branch on the two cases.
  */
 data class QueryContext<out Viewer : Any>(
-    val viewerContext: ViewerContext<Viewer>,
-    val operation: ReadOperation,
-    val rootEntity: KClass<*>,
-    val currentEntity: KClass<*>,
-    val sourceEntity: KClass<*>?,
-    val edgeName: String?,
-    val path: List<EdgeStep>,
-    val flags: Set<QueryFlag>,
-    /** Lock intent for [currentEntity] at this step. Read-only; source and eager steps report [QueryLockMode.None]. */
-    val lockMode: QueryLockMode = QueryLockMode.None,
+  val viewerContext: ViewerContext<Viewer>,
+  val operation: ReadOperation,
+  val rootEntity: KClass<*>,
+  val currentEntity: KClass<*>,
+  val sourceEntity: KClass<*>?,
+  val edgeName: String?,
+  val path: List<EdgeStep>,
+  val flags: Set<QueryFlag>,
+  /** Lock intent for [currentEntity] at this step. Read-only; source and eager steps report [QueryLockMode.None]. */
+  val lockMode: QueryLockMode = QueryLockMode.None,
 ) {
-    val isEagerSubquery: Boolean
-        get() = operation == ReadOperation.EAGER_LOAD || operation == ReadOperation.EAGER_JUNCTION
+  val isEagerSubquery: Boolean
+    get() = operation == ReadOperation.EAGER_LOAD || operation == ReadOperation.EAGER_JUNCTION
 }
 
 data class EdgeStep(
-    val source: KClass<*>,
-    val edgeName: String,
-    val target: KClass<*>,
+  val source: KClass<*>,
+  val edgeName: String,
+  val target: KClass<*>,
 )
 
 /**
  * Which generated read terminal is firing the interceptor.
  */
 enum class ReadOperation {
-    BY_ID, FIRST, ALL,
-    EDGE_TRAVERSAL, EDGE_PREDICATE, EAGER_LOAD,
+  BY_ID, FIRST, ALL,
+  EDGE_TRAVERSAL, EDGE_PREDICATE, EAGER_LOAD,
 
-    /**
-     * The junction-discovery read of an eager many-to-many step: the
-     * framework queries the junction entity's table to discover which
-     * targets each source is related to, and runs the JUNCTION
-     * entity's read interceptors with this operation so predicates
-     * registered on the junction (tenant scoping, `ExcludeDeleted`)
-     * narrow relationship discovery exactly as they narrow direct
-     * junction reads.
-     *
-     * Context convention: `currentEntity` is the JUNCTION entity;
-     * `sourceEntity`, `edgeName`, and `path` describe the eager M2M
-     * step being discovered (`path.last()` names the edge's declared
-     * source and target — not the junction, which no schema edge
-     * names). Limit operations are silent no-ops: discovery must see
-     * every membership or associations would silently vanish.
-     * `addPredicate`, `addAnnotation`, and `reject` apply normally.
-     * Junction LOAD privacy deliberately does NOT run on discovery —
-     * junction rows are never materialized to the caller here, and a
-     * fail-closed privacy pass would fail every M2M read for schemas
-     * without junction Allow rules.
-     */
-    EAGER_JUNCTION,
+  /**
+   * The junction-discovery read of an eager many-to-many step: the
+   * framework queries the junction entity's table to discover which
+   * targets each source is related to, and runs the JUNCTION
+   * entity's read interceptors with this operation so predicates
+   * registered on the junction (tenant scoping, `ExcludeDeleted`)
+   * narrow relationship discovery exactly as they narrow direct
+   * junction reads.
+   *
+   * Context convention: `currentEntity` is the JUNCTION entity;
+   * `sourceEntity`, `edgeName`, and `path` describe the eager M2M
+   * step being discovered (`path.last()` names the edge's declared
+   * source and target — not the junction, which no schema edge
+   * names). Limit operations are silent no-ops: discovery must see
+   * every membership or associations would silently vanish.
+   * `addPredicate`, `addAnnotation`, and `reject` apply normally.
+   * Junction LOAD privacy deliberately does NOT run on discovery —
+   * junction rows are never materialized to the caller here, and a
+   * fail-closed privacy pass would fail every M2M read for schemas
+   * without junction Allow rules.
+   */
+  EAGER_JUNCTION,
 
-    /**
-     * `deleteMany(...)` candidate fetch — the bulk-delete API runs
-     * its row-selection query through the interceptor chain with
-     * this operation so predicate-shaping interceptors (tenant
-     * scoping, framework `soft-delete` filtering, etc.) apply
-     * uniformly to bulk deletes. Limit operations are silent no-ops
-     * on this shape by contract — a `MaxLimitInterceptor(maxLimit = 500)`
-     * should not turn `deleteMany(...)` into "delete the first 500
-     * matching rows" without the caller knowing. `addPredicate`,
-     * `addAnnotation`, and `reject` apply normally.
-     */
-    DELETE_CANDIDATES,
+  /**
+   * `deleteMany(...)` candidate fetch — the bulk-delete API runs
+   * its row-selection query through the interceptor chain with
+   * this operation so predicate-shaping interceptors (tenant
+   * scoping, framework `soft-delete` filtering, etc.) apply
+   * uniformly to bulk deletes. Limit operations are silent no-ops
+   * on this shape by contract — a `MaxLimitInterceptor(maxLimit = 500)`
+   * should not turn `deleteMany(...)` into "delete the first 500
+   * matching rows" without the caller knowing. `addPredicate`,
+   * `addAnnotation`, and `reject` apply normally.
+   */
+  DELETE_CANDIDATES,
 }
 
 /**
@@ -323,7 +323,7 @@ public class InterceptorConfig internal constructor()
  * (use `scope.reject(...)` to produce one).
  */
 public class AbortQueryRejected public constructor(
-    public val rejected: EntQueryRejectedException,
+  public val rejected: EntQueryRejectedException,
 ) : RuntimeException("query rejected by interceptor '${rejected.interceptor}': ${rejected.reason}")
 
 /**
@@ -351,92 +351,92 @@ public const val FRAMEWORK_INTERCEPTOR_PREFIX: String = "framework:"
  *    when the entry is added.
  */
 public class EntInterceptorsConfig<Viewer : Any> public constructor() {
-    private val perEntity: MutableMap<String, MutableList<RegisteredInterceptor<Viewer, *>>> = linkedMapOf()
-    private val globalsList: MutableList<RegisteredGlobalInterceptor<Viewer>> = mutableListOf()
+  private val perEntity: MutableMap<String, MutableList<RegisteredInterceptor<Viewer, *>>> = linkedMapOf()
+  private val globalsList: MutableList<RegisteredGlobalInterceptor<Viewer>> = mutableListOf()
 
-    /**
-     * Add a per-entity interceptor scoped to [scopeKey] (the
-     * generated DSL passes the entity's repo property name like
-     * `"posts"`). Generated DSL calls this from per-entity helper
-     * methods.
-     *
-     * `@EntktInternal` because the pairing between [scopeKey] (a
-     * raw string) and the interceptor's `E` type parameter is the
-     * typed-scope soundness boundary: register
-     * `QueryInterceptor<Viewer, User>` under `"posts"` and the cast in
-     * [entityInterceptorsFor] silently produces a wrong-entity
-     * interceptor at lookup time. The generated typed DSL
-     * (`interceptors { posts(...) }`) pairs them correctly and
-     * opts in once at file scope. Application code calling this
-     * directly must accept the soundness invariant.
-     */
-    @entkt.query.EntktInternal
-    public fun <E : Any> addEntity(
-        scopeKey: String,
-        name: String,
-        interceptor: QueryInterceptor<Viewer, E>,
-    ) {
-        validateApplicationName(name, scopeKey)
-        val list = perEntity.getOrPut(scopeKey) { mutableListOf() }
-        require(list.none { it.name == name }) {
-            "Duplicate interceptor name '$name' for entity scope '$scopeKey'"
-        }
-        list.add(RegisteredInterceptor(name, interceptor))
+  /**
+   * Add a per-entity interceptor scoped to [scopeKey] (the
+   * generated DSL passes the entity's repo property name like
+   * `"posts"`). Generated DSL calls this from per-entity helper
+   * methods.
+   *
+   * `@EntktInternal` because the pairing between [scopeKey] (a
+   * raw string) and the interceptor's `E` type parameter is the
+   * typed-scope soundness boundary: register
+   * `QueryInterceptor<Viewer, User>` under `"posts"` and the cast in
+   * [entityInterceptorsFor] silently produces a wrong-entity
+   * interceptor at lookup time. The generated typed DSL
+   * (`interceptors { posts(...) }`) pairs them correctly and
+   * opts in once at file scope. Application code calling this
+   * directly must accept the soundness invariant.
+   */
+  @entkt.query.EntktInternal
+  public fun <E : Any> addEntity(
+    scopeKey: String,
+    name: String,
+    interceptor: QueryInterceptor<Viewer, E>,
+  ) {
+    validateApplicationName(name, scopeKey)
+    val list = perEntity.getOrPut(scopeKey) { mutableListOf() }
+    require(list.none { it.name == name }) {
+      "Duplicate interceptor name '$name' for entity scope '$scopeKey'"
     }
+    list.add(RegisteredInterceptor(name, interceptor))
+  }
 
-    /**
-     * Add a global interceptor.
-     *
-     * `@EntktInternal` for symmetry with [addEntity]. Application
-     * code goes through the typed DSL
-     * (`interceptors { global(...) }`); direct calls take the
-     * raw-registration opt-in.
-     */
-    @entkt.query.EntktInternal
-    public fun addGlobal(name: String, interceptor: GlobalQueryInterceptor<Viewer>) {
-        validateApplicationName(name, "global")
-        require(globalsList.none { it.name == name }) {
-            "Duplicate global interceptor name '$name'"
-        }
-        globalsList.add(RegisteredGlobalInterceptor(name, interceptor))
+  /**
+   * Add a global interceptor.
+   *
+   * `@EntktInternal` for symmetry with [addEntity]. Application
+   * code goes through the typed DSL
+   * (`interceptors { global(...) }`); direct calls take the
+   * raw-registration opt-in.
+   */
+  @entkt.query.EntktInternal
+  public fun addGlobal(name: String, interceptor: GlobalQueryInterceptor<Viewer>) {
+    validateApplicationName(name, "global")
+    require(globalsList.none { it.name == name }) {
+      "Duplicate global interceptor name '$name'"
     }
+    globalsList.add(RegisteredGlobalInterceptor(name, interceptor))
+  }
 
-    /**
-     * Supplies the read query resolver with the configured entity
-     * interceptors. The unchecked cast here is the other half
-     * of the soundness boundary established at [addEntity];
-     * `@EntktInternal` keeps it off the application-callable
-     * surface.
-     */
-    @entkt.query.EntktInternal
-    @Suppress("UNCHECKED_CAST")
-    public fun <E : Any> entityInterceptorsFor(scopeKey: String): List<RegisteredInterceptor<Viewer, E>> =
-        (perEntity[scopeKey] ?: emptyList()) as List<RegisteredInterceptor<Viewer, E>>
+  /**
+   * Supplies the read query resolver with the configured entity
+   * interceptors. The unchecked cast here is the other half
+   * of the soundness boundary established at [addEntity];
+   * `@EntktInternal` keeps it off the application-callable
+   * surface.
+   */
+  @entkt.query.EntktInternal
+  @Suppress("UNCHECKED_CAST")
+  public fun <E : Any> entityInterceptorsFor(scopeKey: String): List<RegisteredInterceptor<Viewer, E>> =
+    (perEntity[scopeKey] ?: emptyList()) as List<RegisteredInterceptor<Viewer, E>>
 
-    /** The configured global interceptor chain, in registration order. */
-    @entkt.query.EntktInternal
-    public fun globals(): List<RegisteredGlobalInterceptor<Viewer>> = globalsList
+  /** The configured global interceptor chain, in registration order. */
+  @entkt.query.EntktInternal
+  public fun globals(): List<RegisteredGlobalInterceptor<Viewer>> = globalsList
 
-    /**
-     * Copy every registration into a new configuration. Later registrations on
-     * this one do not reach the copy. The interceptors themselves are shared.
-     */
-    @entkt.query.EntktInternal
-    public fun deepCopy(): EntInterceptorsConfig<Viewer> {
-        val copy = EntInterceptorsConfig<Viewer>()
-        for ((scopeKey, registrations) in perEntity) {
-            copy.perEntity[scopeKey] = registrations.toMutableList()
-        }
-        copy.globalsList.addAll(globalsList)
-        return copy
+  /**
+   * Copy every registration into a new configuration. Later registrations on
+   * this one do not reach the copy. The interceptors themselves are shared.
+   */
+  @entkt.query.EntktInternal
+  public fun deepCopy(): EntInterceptorsConfig<Viewer> {
+    val copy = EntInterceptorsConfig<Viewer>()
+    for ((scopeKey, registrations) in perEntity) {
+      copy.perEntity[scopeKey] = registrations.toMutableList()
     }
+    copy.globalsList.addAll(globalsList)
+    return copy
+  }
 
-    private fun validateApplicationName(name: String, scope: String) {
-        require(name.isNotBlank()) { "Interceptor name must not be blank (scope='$scope')" }
-        require(!name.startsWith(FRAMEWORK_INTERCEPTOR_PREFIX)) {
-            "Interceptor name '$name' uses the reserved 'framework:' prefix " +
-                "(scope='$scope') — that prefix is reserved for framework-owned " +
-                "interceptors installed via schema mixins. Pick a different name."
-        }
+  private fun validateApplicationName(name: String, scope: String) {
+    require(name.isNotBlank()) { "Interceptor name must not be blank (scope='$scope')" }
+    require(!name.startsWith(FRAMEWORK_INTERCEPTOR_PREFIX)) {
+      "Interceptor name '$name' uses the reserved 'framework:' prefix " +
+        "(scope='$scope') — that prefix is reserved for framework-owned " +
+        "interceptors installed via schema mixins. Pick a different name."
     }
+  }
 }

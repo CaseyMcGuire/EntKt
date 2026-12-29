@@ -17,16 +17,16 @@ import entkt.schema.PgVectorFieldBuilder
  * registration internals.
  */
 inline fun EntSchema.postgresVector(name: String, dimensions: Int): PgVectorFieldBuilder =
-    registerPostgresVector(name, dimensions)
+  registerPostgresVector(name, dimensions)
 
 /**
  * Distance metric for a `pgvector` index / nearest-neighbor ordering. Each
  * maps to a pgvector operator class (and, in Phase 6, the matching operator).
  */
 enum class VectorMetric(val opclass: String) {
-    Cosine("vector_cosine_ops"),
-    L2("vector_l2_ops"),
-    InnerProduct("vector_ip_ops"),
+  Cosine("vector_cosine_ops"),
+  L2("vector_l2_ops"),
+  InnerProduct("vector_ip_ops"),
 }
 
 /**
@@ -36,15 +36,15 @@ enum class VectorMetric(val opclass: String) {
  * as `postgresVector`.
  */
 inline fun EntSchema.postgresVectorIndex(name: String, field: IndexableColumn): IndexBuilder =
-    registerPostgresVectorIndex(name, field)
+  registerPostgresVectorIndex(name, field)
 
 /** Configure this index as HNSW with the given [metric]. */
 inline fun IndexBuilder.hnsw(metric: VectorMetric): IndexBuilder =
-    apply { setVectorIndex("hnsw", listOf(metric.opclass), null) }
+  apply { setVectorIndex("hnsw", listOf(metric.opclass), null) }
 
 /** Configure this index as IVFFlat with the given [metric] and `lists` partition count (> 0). */
 inline fun IndexBuilder.ivfflat(metric: VectorMetric, lists: Int): IndexBuilder =
-    apply {
-        require(lists > 0) { "ivfflat() lists must be > 0, got $lists" }
-        setVectorIndex("ivfflat", listOf(metric.opclass), mapOf("lists" to lists.toString()))
-    }
+  apply {
+    require(lists > 0) { "ivfflat() lists must be > 0, got $lists" }
+    setVectorIndex("ivfflat", listOf(metric.opclass), mapOf("lists" to lists.toString()))
+  }

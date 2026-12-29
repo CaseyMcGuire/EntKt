@@ -35,51 +35,51 @@ import entkt.schema.ManyToManyThrough
  * reaches the generated Kotlin API.
  */
 internal data class LinkTableEdge(
-    val edge: Edge,
-    val edgeName: String,
-    val mutatorPropertyName: String,
-    val mutatorClassSimpleName: String,
-    val junctionTable: String,
-    val junctionSourceColumn: String,
-    val junctionTargetColumn: String,
-    val targetIdType: FieldType,
-    val targetIdTypeName: TypeName,
-    /**
-     * Id-minting strategy for the junction table — one of `AUTO_INT`,
-     * `AUTO_LONG`, or `CLIENT_UUID`.
-     * `ThroughLinkJunctionGeneratedIdRule` rejects `EXPLICIT`, so the
-     * junction inserts never have to deal with caller-supplied junction ids.
-     * junction-insert codegen branches on this: AUTO_* lets
-     * the driver mint the id, CLIENT_UUID mints client-side via
-     * `UUID.randomUUID()`.
-     */
-    val junctionIdStrategy: IdStrategy,
+  val edge: Edge,
+  val edgeName: String,
+  val mutatorPropertyName: String,
+  val mutatorClassSimpleName: String,
+  val junctionTable: String,
+  val junctionSourceColumn: String,
+  val junctionTargetColumn: String,
+  val targetIdType: FieldType,
+  val targetIdTypeName: TypeName,
+  /**
+   * Id-minting strategy for the junction table — one of `AUTO_INT`,
+   * `AUTO_LONG`, or `CLIENT_UUID`.
+   * `ThroughLinkJunctionGeneratedIdRule` rejects `EXPLICIT`, so the
+   * junction inserts never have to deal with caller-supplied junction ids.
+   * junction-insert codegen branches on this: AUTO_* lets
+   * the driver mint the id, CLIENT_UUID mints client-side via
+   * `UUID.randomUUID()`.
+   */
+  val junctionIdStrategy: IdStrategy,
 ) {
-    companion object {
-        /**
-         * Builds one [LinkTableEdge] for each many-to-many edge of [schema] that is declared with
-         * `throughLink(...)`. The list is empty when the schema has none.
-         */
-        fun allOf(schema: EntSchema): List<LinkTableEdge> {
-            return schema.edges().mapNotNull { edge ->
-                val m2m = edge.kind as? EdgeKind.ManyToMany ?: return@mapNotNull null
-                val through = m2m.through as? ManyToManyThrough.LinkTable ?: return@mapNotNull null
-                val join = EdgeJoin.Junction.from(edge) ?: return@mapNotNull null
-                val targetId = edge.target.id
-                val junction = through.junction
-                LinkTableEdge(
-                    edge = edge,
-                    edgeName = edge.name,
-                    mutatorPropertyName = edge.apiName,
-                    mutatorClassSimpleName = edge.apiName.generatedStem() + "EdgeMutator",
-                    junctionTable = join.junctionTable,
-                    junctionSourceColumn = join.junctionSourceColumn,
-                    junctionTargetColumn = join.junctionTargetColumn,
-                    targetIdType = targetId.type,
-                    targetIdTypeName = targetId.type.toTypeName(),
-                    junctionIdStrategy = junction.id.toIdStrategy(),
-                )
-            }
-        }
+  companion object {
+    /**
+     * Builds one [LinkTableEdge] for each many-to-many edge of [schema] that is declared with
+     * `throughLink(...)`. The list is empty when the schema has none.
+     */
+    fun allOf(schema: EntSchema): List<LinkTableEdge> {
+      return schema.edges().mapNotNull { edge ->
+        val m2m = edge.kind as? EdgeKind.ManyToMany ?: return@mapNotNull null
+        val through = m2m.through as? ManyToManyThrough.LinkTable ?: return@mapNotNull null
+        val join = EdgeJoin.Junction.from(edge) ?: return@mapNotNull null
+        val targetId = edge.target.id
+        val junction = through.junction
+        LinkTableEdge(
+          edge = edge,
+          edgeName = edge.name,
+          mutatorPropertyName = edge.apiName,
+          mutatorClassSimpleName = edge.apiName.generatedStem() + "EdgeMutator",
+          junctionTable = join.junctionTable,
+          junctionSourceColumn = join.junctionSourceColumn,
+          junctionTargetColumn = join.junctionTargetColumn,
+          targetIdType = targetId.type,
+          targetIdTypeName = targetId.type.toTypeName(),
+          junctionIdStrategy = junction.id.toIdStrategy(),
+        )
+      }
     }
+  }
 }

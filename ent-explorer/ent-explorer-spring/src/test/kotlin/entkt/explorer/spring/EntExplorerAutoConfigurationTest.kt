@@ -21,62 +21,62 @@ import kotlin.test.assertTrue
  */
 class EntExplorerAutoConfigurationTest {
 
-    private class FakeViewer
+  private class FakeViewer
 
-    private class FakeClient
+  private class FakeClient
 
-    @Configuration(proxyBeanMethods = false)
-    private class ExplorerDeclaringApp {
-        @Bean
-        fun entExplorer(): EntExplorer<FakeViewer, FakeClient> =
-            EntExplorer(FakeClient(), NO_ENTITIES) {
-                authorize { true }
-                viewerContext { ViewerContext.privacyBypass_DANGEROUS("auto-configuration test") }
-            }
+  @Configuration(proxyBeanMethods = false)
+  private class ExplorerDeclaringApp {
+    @Bean
+    fun entExplorer(): EntExplorer<FakeViewer, FakeClient> =
+      EntExplorer(FakeClient(), NO_ENTITIES) {
+        authorize { true }
+        viewerContext { ViewerContext.privacyBypass_DANGEROUS("auto-configuration test") }
+      }
+  }
+
+  private val runner = WebApplicationContextRunner()
+    .withConfiguration(AutoConfigurations.of(EntExplorerAutoConfiguration::class.java))
+
+  @Test
+  fun `no explorer bean means no routes and no resolver — the classpath alone changes nothing`() {
+    runner.run { context ->
+      assertFalse(context.containsBean("entExplorerRoutes"))
+      assertFalse(context.containsBean("entExplorerPrincipalResolver"))
     }
+  }
 
-    private val runner = WebApplicationContextRunner()
-        .withConfiguration(AutoConfigurations.of(EntExplorerAutoConfiguration::class.java))
-
-    @Test
-    fun `no explorer bean means no routes and no resolver — the classpath alone changes nothing`() {
-        runner.run { context ->
-            assertFalse(context.containsBean("entExplorerRoutes"))
-            assertFalse(context.containsBean("entExplorerPrincipalResolver"))
-        }
+  @Test
+  fun `a declared explorer bean gets routes and a default principal resolver`() {
+    runner.withUserConfiguration(ExplorerDeclaringApp::class.java).run { context ->
+      assertTrue(context.containsBean("entExplorerRoutes"))
+      assertTrue(context.getBean(RouterFunction::class.java) != null)
+      assertTrue(context.containsBean("entExplorerPrincipalResolver"))
     }
+  }
 
-    @Test
-    fun `a declared explorer bean gets routes and a default principal resolver`() {
-        runner.withUserConfiguration(ExplorerDeclaringApp::class.java).run { context ->
-            assertTrue(context.containsBean("entExplorerRoutes"))
-            assertTrue(context.getBean(RouterFunction::class.java) != null)
-            assertTrue(context.containsBean("entExplorerPrincipalResolver"))
-        }
+  @Configuration(proxyBeanMethods = false)
+  private class WithResolverApp {
+    @Bean
+    fun entExplorer(): EntExplorer<FakeViewer, FakeClient> =
+      EntExplorer(FakeClient(), NO_ENTITIES) {
+        authorize { true }
+        viewerContext { ViewerContext.privacyBypass_DANGEROUS("auto-configuration test") }
+      }
+
+    @Bean
+    fun myResolver(): EntExplorerPrincipalResolver = CUSTOM_RESOLVER
+  }
+
+  @Test
+  fun `an application-supplied principal resolver wins over the default`() {
+    runner.withUserConfiguration(WithResolverApp::class.java).run { context ->
+      assertTrue(context.getBean(EntExplorerPrincipalResolver::class.java) === CUSTOM_RESOLVER)
     }
+  }
 
-    @Configuration(proxyBeanMethods = false)
-    private class WithResolverApp {
-        @Bean
-        fun entExplorer(): EntExplorer<FakeViewer, FakeClient> =
-            EntExplorer(FakeClient(), NO_ENTITIES) {
-                authorize { true }
-                viewerContext { ViewerContext.privacyBypass_DANGEROUS("auto-configuration test") }
-            }
-
-        @Bean
-        fun myResolver(): EntExplorerPrincipalResolver = CUSTOM_RESOLVER
-    }
-
-    @Test
-    fun `an application-supplied principal resolver wins over the default`() {
-        runner.withUserConfiguration(WithResolverApp::class.java).run { context ->
-            assertTrue(context.getBean(EntExplorerPrincipalResolver::class.java) === CUSTOM_RESOLVER)
-        }
-    }
-
-    companion object {
-        private val NO_ENTITIES: List<EntExplorerEntity<FakeViewer, FakeClient>> = emptyList()
-        private val CUSTOM_RESOLVER = EntExplorerPrincipalResolver { "custom" }
-    }
+  companion object {
+    private val NO_ENTITIES: List<EntExplorerEntity<FakeViewer, FakeClient>> = emptyList()
+    private val CUSTOM_RESOLVER = EntExplorerPrincipalResolver { "custom" }
+  }
 }

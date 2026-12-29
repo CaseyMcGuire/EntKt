@@ -21,8 +21,8 @@ package entkt.runtime.mutation
  * true row-lock support throws [UnsupportedDriverCapabilityException].
  */
 enum class UpdateConsistency {
-    ReadCurrent,
-    Pessimistic,
+  ReadCurrent,
+  Pessimistic,
 }
 
 /**
@@ -56,8 +56,8 @@ class UnsupportedDriverCapabilityException(message: String) : RuntimeException(m
  * relationship to lock).
  */
 enum class RelationshipLocking {
-    OwnerOnly,
-    Canonical,
+  OwnerOnly,
+  Canonical,
 }
 
 /**
@@ -68,24 +68,24 @@ enum class RelationshipLocking {
  * unsorted pair; build via [canonical] to sort automatically.
  */
 data class RelationshipLockKey(
-    val junctionTable: String,
-    val fkColumns: List<String>,
+  val junctionTable: String,
+  val fkColumns: List<String>,
 ) {
-    init {
-        // The whole point of the type is that both orientations of a
-        // link table produce an equal key; the driver hashes fkColumns
-        // as given, so an unsorted key would silently acquire a
-        // different advisory lock (fail-open). Rejecting here also
-        // covers data-class copy(), which bypasses the companion.
-        require(fkColumns == fkColumns.sorted()) {
-            "RelationshipLockKey.fkColumns must be in canonical (sorted) order, " +
-                "got $fkColumns — build via RelationshipLockKey.canonical(...)"
-        }
+  init {
+    // The whole point of the type is that both orientations of a
+    // link table produce an equal key; the driver hashes fkColumns
+    // as given, so an unsorted key would silently acquire a
+    // different advisory lock (fail-open). Rejecting here also
+    // covers data-class copy(), which bypasses the companion.
+    require(fkColumns == fkColumns.sorted()) {
+      "RelationshipLockKey.fkColumns must be in canonical (sorted) order, " +
+        "got $fkColumns — build via RelationshipLockKey.canonical(...)"
     }
+  }
 
-    companion object {
-        /** Build a key with [fkColumns] sorted into canonical order. */
-        fun canonical(junctionTable: String, fkColumns: List<String>): RelationshipLockKey =
-            RelationshipLockKey(junctionTable, fkColumns.sorted())
-    }
+  companion object {
+    /** Build a key with [fkColumns] sorted into canonical order. */
+    fun canonical(junctionTable: String, fkColumns: List<String>): RelationshipLockKey =
+      RelationshipLockKey(junctionTable, fkColumns.sorted())
+  }
 }

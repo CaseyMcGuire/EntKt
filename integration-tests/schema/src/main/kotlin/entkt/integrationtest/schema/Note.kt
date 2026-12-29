@@ -19,12 +19,12 @@ import entkt.schema.EntSchema
  * `constraintName` test.
  */
 class Note : EntSchema("notes", clientName = "notes") {
-    override val id = EntId.long()
+  override val id = EntId.long()
 
-    val body by string("body")
+  val body by string("body")
 
-    /** Backing column for the field-backed FK below. */
-    val writer by long("author_id")
+  /** Backing column for the field-backed FK below. */
+  val writer by long("author_id")
 
-    val author by belongsTo<User>("author_id", constraintName = "fk_note_writer").field(writer)
+  val author by belongsTo<User>("author_id", constraintName = "fk_note_writer").field(writer)
 }

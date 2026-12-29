@@ -13,10 +13,10 @@ package entkt.runtime.result
  * denied after the mutation itself was allowed.
  */
 enum class EntOperation {
-    LOAD,
-    QUERY,
-    CREATE,
-    UPDATE,
-    DELETE,
-    EDGE_MUTATION,
+  LOAD,
+  QUERY,
+  CREATE,
+  UPDATE,
+  DELETE,
+  EDGE_MUTATION,
 }

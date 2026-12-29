@@ -10,12 +10,12 @@ import example.ent.FriendshipPolicyScope
  * Every operation registers the stock `allowAll` rule.
  */
 object FriendshipPolicy : EntityPolicy<Friendship, FriendshipPolicyScope> {
-    override fun configure(scope: FriendshipPolicyScope) = scope.run {
-        privacy {
-            load(allowAll)
-            create(allowAll)
-            update(allowAll)
-            delete(allowAll)
-        }
+  override fun configure(scope: FriendshipPolicyScope) = scope.run {
+    privacy {
+      load(allowAll)
+      create(allowAll)
+      update(allowAll)
+      delete(allowAll)
     }
+  }
 }

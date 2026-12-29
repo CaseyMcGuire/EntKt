@@ -18,16 +18,16 @@ import entkt.schema.OnDelete
  *      `Tag.posts`).
  */
 class PostTag : EntSchema("post_tags", clientName = "postTags") {
-    override val id = EntId.long()
+  override val id = EntId.long()
 
-    val post by belongsTo<Post>("post_id").onDelete(OnDelete.CASCADE)
-    val tag by belongsTo<Tag>("tag_id").onDelete(OnDelete.CASCADE)
+  val post by belongsTo<Post>("post_id").onDelete(OnDelete.CASCADE)
+  val tag by belongsTo<Tag>("tag_id").onDelete(OnDelete.CASCADE)
 
-    // Unique pair index — the conflict target for idempotent insertIgnore and
-    // the leading-column index for the `Post.tags` orientation (leads post_id).
-    val pair = index("idx_post_tags_post_tag", post.fk, tag.fk).unique()
+  // Unique pair index — the conflict target for idempotent insertIgnore and
+  // the leading-column index for the `Post.tags` orientation (leads post_id).
+  val pair = index("idx_post_tags_post_tag", post.fk, tag.fk).unique()
 
-    // symmetric link-table writes: the `Tag.posts` orientation needs its own non-partial index
-    // leading with its source FK (tag_id) to validate.
-    val byTag = index("idx_post_tags_tag_post", tag.fk, post.fk)
+  // symmetric link-table writes: the `Tag.posts` orientation needs its own non-partial index
+  // leading with its source FK (tag_id) to validate.
+  val byTag = index("idx_post_tags_tag_post", tag.fk, post.fk)
 }

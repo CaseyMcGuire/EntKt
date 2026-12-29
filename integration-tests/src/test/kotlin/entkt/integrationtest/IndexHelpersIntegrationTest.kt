@@ -37,202 +37,202 @@ import kotlin.test.assertTrue
  * synthesized unique index from `User.email.uniqueIndex()`.
  */
 class IndexHelpersIntegrationTest : PostgresTestBase() {
-    private var viewerContext = testViewerContext
+  private var viewerContext = testViewerContext
 
-    private object AllowAllArticles : EntityPolicy<Article, ArticlePolicyScope> {
-        override fun configure(scope: ArticlePolicyScope) = scope.run {
-            privacy { load(allowAll) }
-        }
+  private object AllowAllArticles : EntityPolicy<Article, ArticlePolicyScope> {
+    override fun configure(scope: ArticlePolicyScope) = scope.run {
+      privacy { load(allowAll) }
+    }
+  }
+
+  private object OpenUser : EntityPolicy<User, UserPolicyScope> {
+    override fun configure(scope: UserPolicyScope) = scope.run {
+      privacy { load(allowAll) }
+    }
+  }
+
+  private val denyAllArticles = object : EntityPolicy<Article, ArticlePolicyScope> {
+    override fun configure(scope: ArticlePolicyScope) = scope.run {
+      privacy { load(PrivacyRule { _, _ -> PrivacyDecision.Deny("hidden") }) }
+    }
+  }
+
+  private val denyAllUsers = object : EntityPolicy<User, UserPolicyScope> {
+    override fun configure(scope: UserPolicyScope) = scope.run {
+      privacy { load(PrivacyRule { _, _ -> PrivacyDecision.Deny("hidden") }) }
+    }
+  }
+
+  private fun freshClient(
+    viewerContext: ViewerContext<TestViewer> = ViewerContext.privacyBypass_DANGEROUS("test"),
+    articlePolicy: EntityPolicy<Article, ArticlePolicyScope> = AllowAllArticles,
+    userPolicy: EntityPolicy<User, UserPolicyScope> = OpenUser,
+  ): EntClient {
+    this.viewerContext = viewerContext
+    val driver = resetAndDriver()
+    return EntClient(driver) {
+
+      policies {
+        articles(articlePolicy)
+        users(userPolicy)
+      }
+    }
+  }
+
+  private data class Seed(val authorA: Long, val authorB: Long)
+
+  /** Author A: Alpha (pub), Mango (unpub), Zebra (pub). Author B: Other (pub). */
+  private fun seed(client: EntClient): Seed =
+    run {
+      val sys = client
+      val viewerContext = testBypassContext("seed")
+      val a = sys.users.create { name = "A"; email = "a@example.com" }.saveAndLoad(viewerContext).getOrThrow()
+      val b = sys.users.create { name = "B"; email = "b@example.com" }.saveAndLoad(viewerContext).getOrThrow()
+      sys.articles.create { title = "Alpha"; published = true; authorId = a.id }.save(viewerContext).getOrThrow()
+      sys.articles.create { title = "Mango"; published = false; authorId = a.id }.save(viewerContext).getOrThrow()
+      sys.articles.create { title = "Zebra"; published = true; authorId = a.id }.save(viewerContext).getOrThrow()
+      sys.articles.create { title = "Other"; published = true; authorId = b.id }.save(viewerContext).getOrThrow()
+      Seed(a.id, b.id)
     }
 
-    private object OpenUser : EntityPolicy<User, UserPolicyScope> {
-        override fun configure(scope: UserPolicyScope) = scope.run {
-            privacy { load(allowAll) }
-        }
+  @Test
+  fun `query() seeds the indexed prefix predicate`() {
+    val client = freshClient()
+    val s = seed(client)
+
+    val rows = client.articles.indexes.authorId(s.authorA).query().all(viewerContext).getOrThrow()
+    assertEquals(3, rows.size)
+    assertTrue(rows.all { it.authorId == s.authorA })
+  }
+
+  @Test
+  fun `extra where() in query block is ANDed with the indexed prefix`() {
+    val client = freshClient()
+    val s = seed(client)
+
+    val rows = client.articles.indexes
+      .authorId(s.authorA)
+      .query { where(Article.published eq true) }
+      .all(viewerContext)
+      .getOrThrow()
+    assertEquals(setOf("Alpha", "Zebra"), rows.map { it.title }.toSet())
+  }
+
+  @Test
+  fun `orderBy and limit work after an equality-prefix helper`() {
+    val client = freshClient()
+    val s = seed(client)
+
+    val rows = client.articles.indexes
+      .authorId(s.authorA)
+      .query { orderBy(Article.title.asc()); limit(2) }
+      .all(viewerContext)
+      .getOrThrow()
+    assertEquals(listOf("Alpha", "Mango"), rows.map { it.title })
+  }
+
+  @Test
+  fun `range block lowers to comparable bounds and stays scoped to the prefix`() {
+    val client = freshClient()
+    val s = seed(client)
+
+    val rows = client.articles.indexes
+      .authorId(s.authorA)
+      .title { gte("M") }
+      .query()
+      .all(viewerContext)
+      .getOrThrow()
+    // Author A's titles >= "M": Mango, Zebra (Alpha < "M"); Author B's
+    // "Other" excluded by the seeded author_id prefix.
+    assertEquals(setOf("Mango", "Zebra"), rows.map { it.title }.toSet())
+  }
+
+  @Test
+  fun `orderBy works after a range-block helper`() {
+    val client = freshClient()
+    val s = seed(client)
+
+    val rows = client.articles.indexes
+      .authorId(s.authorA)
+      .title { gte("A") }
+      .query { orderBy(Article.title.desc()) }
+      .all(viewerContext)
+      .getOrThrow()
+    // All of Author A's titles are >= "A"; ordered descending by title.
+    assertEquals(listOf("Zebra", "Mango", "Alpha"), rows.map { it.title })
+  }
+
+  @Test
+  fun `unique find returns the row or null via getOrThrow`() {
+    val client = freshClient()
+    seed(client)
+
+    val found = client.users.indexes.email("a@example.com").find(viewerContext).getOrThrow()
+    assertNotNull(found)
+    assertEquals("A", found.name)
+
+    assertNull(client.users.indexes.email("missing@example.com").find(viewerContext).getOrThrow())
+  }
+
+  @Test
+  fun `unique find reports absence as authoritative Success(null)`() {
+    val client = freshClient()
+    seed(client)
+
+    val hit = client.users.indexes.email("b@example.com").find(viewerContext)
+    val ok = assertIs<ReadResult.Success<User?>>(hit)
+    assertEquals("B", assertNotNull(ok.value).name)
+
+    // No not-found failure exists on this surface: a missing row is
+    // an authoritative Success(null), not a Failed.
+    val miss = client.users.indexes.email("nobody@example.com").find(viewerContext)
+    val absent = assertIs<ReadResult.Success<User?>>(miss)
+    assertNull(absent.value)
+  }
+
+  @Test
+  fun `LOAD privacy still runs through an index query terminal`() {
+    val client = freshClient(viewerContext = ViewerContext.AsViewer(TestViewer.User(1L)), articlePolicy = denyAllArticles)
+    val s = seed(client)
+
+    val result = client.articles.indexes.authorId(s.authorA).query().all(viewerContext)
+    val denied = assertFailsWith<EntPrivacyDeniedException> { result.getOrThrow() }
+    assertIs<LoadDenialOrigin.Root>(denied.origin)
+  }
+
+  @Test
+  fun `LOAD privacy denial surfaces as Failed through the unique find terminal`() {
+    val client = freshClient(viewerContext = ViewerContext.AsViewer(TestViewer.User(1L)), userPolicy = denyAllUsers)
+    seed(client)
+
+    val result = client.users.indexes.email("a@example.com").find(viewerContext)
+    val failed = assertIs<ReadResult.Failed>(result)
+    val denied = assertIs<EntPrivacyDeniedException>(failed.exception)
+    assertIs<LoadDenialOrigin.Root>(denied.origin)
+    assertEquals(1, denied.denials.size)
+  }
+
+  @Test
+  fun `read interceptors still fire through an index query terminal`() {
+    val driver = resetAndDriver()
+    val client = EntClient(driver) {
+
+      policies {
+        articles(AllowAllArticles)
+        users(OpenUser)
+      }
+      interceptors {
+        articles(
+          QueryInterceptor { scope, _ -> scope.addPredicate(Article.published eq true) },
+          name = "published-only",
+        )
+      }
     }
+    val s = seed(client)
 
-    private val denyAllArticles = object : EntityPolicy<Article, ArticlePolicyScope> {
-        override fun configure(scope: ArticlePolicyScope) = scope.run {
-            privacy { load(PrivacyRule { _, _ -> PrivacyDecision.Deny("hidden") }) }
-        }
-    }
-
-    private val denyAllUsers = object : EntityPolicy<User, UserPolicyScope> {
-        override fun configure(scope: UserPolicyScope) = scope.run {
-            privacy { load(PrivacyRule { _, _ -> PrivacyDecision.Deny("hidden") }) }
-        }
-    }
-
-    private fun freshClient(
-        viewerContext: ViewerContext<TestViewer> = ViewerContext.privacyBypass_DANGEROUS("test"),
-        articlePolicy: EntityPolicy<Article, ArticlePolicyScope> = AllowAllArticles,
-        userPolicy: EntityPolicy<User, UserPolicyScope> = OpenUser,
-    ): EntClient {
-        this.viewerContext = viewerContext
-        val driver = resetAndDriver()
-        return EntClient(driver) {
-
-            policies {
-                articles(articlePolicy)
-                users(userPolicy)
-            }
-        }
-    }
-
-    private data class Seed(val authorA: Long, val authorB: Long)
-
-    /** Author A: Alpha (pub), Mango (unpub), Zebra (pub). Author B: Other (pub). */
-    private fun seed(client: EntClient): Seed =
-        run {
-            val sys = client
-            val viewerContext = testBypassContext("seed")
-            val a = sys.users.create { name = "A"; email = "a@example.com" }.saveAndLoad(viewerContext).getOrThrow()
-            val b = sys.users.create { name = "B"; email = "b@example.com" }.saveAndLoad(viewerContext).getOrThrow()
-            sys.articles.create { title = "Alpha"; published = true; authorId = a.id }.save(viewerContext).getOrThrow()
-            sys.articles.create { title = "Mango"; published = false; authorId = a.id }.save(viewerContext).getOrThrow()
-            sys.articles.create { title = "Zebra"; published = true; authorId = a.id }.save(viewerContext).getOrThrow()
-            sys.articles.create { title = "Other"; published = true; authorId = b.id }.save(viewerContext).getOrThrow()
-            Seed(a.id, b.id)
-        }
-
-    @Test
-    fun `query() seeds the indexed prefix predicate`() {
-        val client = freshClient()
-        val s = seed(client)
-
-        val rows = client.articles.indexes.authorId(s.authorA).query().all(viewerContext).getOrThrow()
-        assertEquals(3, rows.size)
-        assertTrue(rows.all { it.authorId == s.authorA })
-    }
-
-    @Test
-    fun `extra where() in query block is ANDed with the indexed prefix`() {
-        val client = freshClient()
-        val s = seed(client)
-
-        val rows = client.articles.indexes
-            .authorId(s.authorA)
-            .query { where(Article.published eq true) }
-            .all(viewerContext)
-            .getOrThrow()
-        assertEquals(setOf("Alpha", "Zebra"), rows.map { it.title }.toSet())
-    }
-
-    @Test
-    fun `orderBy and limit work after an equality-prefix helper`() {
-        val client = freshClient()
-        val s = seed(client)
-
-        val rows = client.articles.indexes
-            .authorId(s.authorA)
-            .query { orderBy(Article.title.asc()); limit(2) }
-            .all(viewerContext)
-            .getOrThrow()
-        assertEquals(listOf("Alpha", "Mango"), rows.map { it.title })
-    }
-
-    @Test
-    fun `range block lowers to comparable bounds and stays scoped to the prefix`() {
-        val client = freshClient()
-        val s = seed(client)
-
-        val rows = client.articles.indexes
-            .authorId(s.authorA)
-            .title { gte("M") }
-            .query()
-            .all(viewerContext)
-            .getOrThrow()
-        // Author A's titles >= "M": Mango, Zebra (Alpha < "M"); Author B's
-        // "Other" excluded by the seeded author_id prefix.
-        assertEquals(setOf("Mango", "Zebra"), rows.map { it.title }.toSet())
-    }
-
-    @Test
-    fun `orderBy works after a range-block helper`() {
-        val client = freshClient()
-        val s = seed(client)
-
-        val rows = client.articles.indexes
-            .authorId(s.authorA)
-            .title { gte("A") }
-            .query { orderBy(Article.title.desc()) }
-            .all(viewerContext)
-            .getOrThrow()
-        // All of Author A's titles are >= "A"; ordered descending by title.
-        assertEquals(listOf("Zebra", "Mango", "Alpha"), rows.map { it.title })
-    }
-
-    @Test
-    fun `unique find returns the row or null via getOrThrow`() {
-        val client = freshClient()
-        seed(client)
-
-        val found = client.users.indexes.email("a@example.com").find(viewerContext).getOrThrow()
-        assertNotNull(found)
-        assertEquals("A", found.name)
-
-        assertNull(client.users.indexes.email("missing@example.com").find(viewerContext).getOrThrow())
-    }
-
-    @Test
-    fun `unique find reports absence as authoritative Success(null)`() {
-        val client = freshClient()
-        seed(client)
-
-        val hit = client.users.indexes.email("b@example.com").find(viewerContext)
-        val ok = assertIs<ReadResult.Success<User?>>(hit)
-        assertEquals("B", assertNotNull(ok.value).name)
-
-        // No not-found failure exists on this surface: a missing row is
-        // an authoritative Success(null), not a Failed.
-        val miss = client.users.indexes.email("nobody@example.com").find(viewerContext)
-        val absent = assertIs<ReadResult.Success<User?>>(miss)
-        assertNull(absent.value)
-    }
-
-    @Test
-    fun `LOAD privacy still runs through an index query terminal`() {
-        val client = freshClient(viewerContext = ViewerContext.AsViewer(TestViewer.User(1L)), articlePolicy = denyAllArticles)
-        val s = seed(client)
-
-        val result = client.articles.indexes.authorId(s.authorA).query().all(viewerContext)
-        val denied = assertFailsWith<EntPrivacyDeniedException> { result.getOrThrow() }
-        assertIs<LoadDenialOrigin.Root>(denied.origin)
-    }
-
-    @Test
-    fun `LOAD privacy denial surfaces as Failed through the unique find terminal`() {
-        val client = freshClient(viewerContext = ViewerContext.AsViewer(TestViewer.User(1L)), userPolicy = denyAllUsers)
-        seed(client)
-
-        val result = client.users.indexes.email("a@example.com").find(viewerContext)
-        val failed = assertIs<ReadResult.Failed>(result)
-        val denied = assertIs<EntPrivacyDeniedException>(failed.exception)
-        assertIs<LoadDenialOrigin.Root>(denied.origin)
-        assertEquals(1, denied.denials.size)
-    }
-
-    @Test
-    fun `read interceptors still fire through an index query terminal`() {
-        val driver = resetAndDriver()
-        val client = EntClient(driver) {
-
-            policies {
-                articles(AllowAllArticles)
-                users(OpenUser)
-            }
-            interceptors {
-                articles(
-                    QueryInterceptor { scope, _ -> scope.addPredicate(Article.published eq true) },
-                    name = "published-only",
-                )
-            }
-        }
-        val s = seed(client)
-
-        // The interceptor's published = true predicate composes with the
-        // seeded author_id prefix: Author A's published rows are Alpha, Zebra.
-        val rows = client.articles.indexes.authorId(s.authorA).query().all(viewerContext).getOrThrow()
-        assertEquals(setOf("Alpha", "Zebra"), rows.map { it.title }.toSet())
-    }
+    // The interceptor's published = true predicate composes with the
+    // seeded author_id prefix: Author A's published rows are Alpha, Zebra.
+    val rows = client.articles.indexes.authorId(s.authorA).query().all(viewerContext).getOrThrow()
+    assertEquals(setOf("Alpha", "Zebra"), rows.map { it.title }.toSet())
+  }
 }

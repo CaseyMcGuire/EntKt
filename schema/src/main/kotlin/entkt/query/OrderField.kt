@@ -7,14 +7,14 @@ package entkt.query
  * `OrderField<User>` is expected.
  */
 data class OrderField<E : Any>(
-    val field: String,
-    val direction: OrderDirection,
-    /**
-     * Native distance ordering (pgvector): when non-null, the driver renders
-     * `field <operator> ?` and binds [DistanceOrder.operand] as a parameter
-     * instead of plain `field direction`. Null for ordinary column ordering.
-     */
-    val distance: DistanceOrder? = null,
+  val field: String,
+  val direction: OrderDirection,
+  /**
+   * Native distance ordering (pgvector): when non-null, the driver renders
+   * `field <operator> ?` and binds [DistanceOrder.operand] as a parameter
+   * instead of plain `field direction`. Null for ordinary column ordering.
+   */
+  val distance: DistanceOrder? = null,
 )
 
 /**
@@ -26,8 +26,8 @@ data class DistanceOrder(val operator: VectorDistanceOperator, val operand: Any)
 
 /** pgvector distance operators. [sql] is the operator token spliced into ORDER BY. */
 enum class VectorDistanceOperator(val sql: String) {
-    L2("<->"),
-    Cosine("<=>"),
-    /** pgvector's `<#>` is **negative** inner product (so `.asc()` is most-similar-first). */
-    NegInnerProduct("<#>"),
+  L2("<->"),
+  Cosine("<=>"),
+  /** pgvector's `<#>` is **negative** inner product (so `.asc()` is most-similar-first). */
+  NegInnerProduct("<#>"),
 }

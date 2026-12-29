@@ -14,4 +14,4 @@ package entkt.schema
  * the generated property type and serialization metadata.
  */
 class JsonFieldBuilder<T : Any> internal constructor(name: String) :
-    FieldBuilder<JsonFieldBuilder<T>, T>(name, FieldType.JSON)
+  FieldBuilder<JsonFieldBuilder<T>, T>(name, FieldType.JSON)

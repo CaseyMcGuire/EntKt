@@ -20,50 +20,50 @@ import entkt.codegen.metadata.EntityGenerationSpec
  * the write candidate directly.
  */
 internal class UpdateRuleInputGenerator(
-    private val packageName: String,
+  private val packageName: String,
 ) {
-    companion object {
-        private val UPDATE_RULE_INPUT = ClassName("entkt.runtime.mutation", "UpdateRuleInput")
-    }
+  companion object {
+    private val UPDATE_RULE_INPUT = ClassName("entkt.runtime.mutation", "UpdateRuleInput")
+  }
 
-    private val classNames = GeneratedClassNames(packageName)
+  private val classNames = GeneratedClassNames(packageName)
 
-    fun generateFileSpec(entitySpec: EntityGenerationSpec): FileSpec {
-        val entityName = entitySpec.entityName
-        val entity = classNames.entity(entityName)
-        val candidate = classNames.writeCandidate(entityName)
-        val patch = classNames.updatePatch(entityName)
-        val edgeChanges = classNames.edgeChangesView(entityName)
+  fun generateFileSpec(entitySpec: EntityGenerationSpec): FileSpec {
+    val entityName = entitySpec.entityName
+    val entity = classNames.entity(entityName)
+    val candidate = classNames.writeCandidate(entityName)
+    val patch = classNames.updatePatch(entityName)
+    val edgeChanges = classNames.edgeChangesView(entityName)
 
-        return ruleInputFile(
-            classNames.updateRuleInput(entityName),
-            UPDATE_RULE_INPUT.parameterizedBy(entity),
-            "before" to entity,
-            "requestedPatch" to patch,
-            "effectivePatch" to patch,
-            "candidate" to candidate,
-            "edgeChanges" to edgeChanges,
-        )
-    }
+    return ruleInputFile(
+      classNames.updateRuleInput(entityName),
+      UPDATE_RULE_INPUT.parameterizedBy(entity),
+      "before" to entity,
+      "requestedPatch" to patch,
+      "effectivePatch" to patch,
+      "candidate" to candidate,
+      "edgeChanges" to edgeChanges,
+    )
+  }
 
-    private fun ruleInputFile(
-        inputClass: ClassName,
-        marker: TypeName,
-        vararg members: Pair<String, TypeName>,
-    ): FileSpec = kotlinFile(packageName, inputClass.simpleName) {
-        // The rule input class implements a marker that requires the opt-in.
-        addAnnotation(entktInternalFileOptIn())
-        addType(
-            classType(inputClass) {
-                addModifiers(KModifier.DATA)
-                addSuperinterface(marker)
-                primaryConstructor {
-                    members.forEach { (name, type) -> parameter(name, type) }
-                }
-                members.forEach { (name, type) ->
-                    property(name, type) { initializer(name) }
-                }
-            },
-        )
-    }
+  private fun ruleInputFile(
+    inputClass: ClassName,
+    marker: TypeName,
+    vararg members: Pair<String, TypeName>,
+  ): FileSpec = kotlinFile(packageName, inputClass.simpleName) {
+    // The rule input class implements a marker that requires the opt-in.
+    addAnnotation(entktInternalFileOptIn())
+    addType(
+      classType(inputClass) {
+        addModifiers(KModifier.DATA)
+        addSuperinterface(marker)
+        primaryConstructor {
+          members.forEach { (name, type) -> parameter(name, type) }
+        }
+        members.forEach { (name, type) ->
+          property(name, type) { initializer(name) }
+        }
+      },
+    )
+  }
 }

@@ -52,33 +52,33 @@ package entkt.query
  * `@file:OptIn(EntktInternal::class)`) instantiates `EdgeRef`.
  */
 class EdgeRef<Source : Any, Target : Any, Q> @EntktInternal constructor(
-    val name: String,
-    private val newQuery: () -> Q,
+  val name: String,
+  private val newQuery: () -> Q,
 ) where Q : EdgeQuery<Target>, Q : EdgePredicateScope<Target> {
-    /** Predicate: this row has *some* row across [name]. */
-    fun exists(): Predicate<Source> = Predicate.HasEdge(name)
+  /** Predicate: this row has *some* row across [name]. */
+  fun exists(): Predicate<Source> = Predicate.HasEdge(name)
 
-    /**
-     * Predicate: this row has at least one row across [name] matching
-     * the wheres added in [block]. An empty block degenerates to
-     * [exists].
-     *
-     * The block receiver is the narrow [EdgePredicateScope] rather
-     * than the concrete configuration scope, so only `where(Predicate<Target>)`
-     * is in scope. The target's wider DSL (`orderBy`, `limit`,
-     * `offset`, traversal `queryX()`, eager loaders, terminal
-     * operations) is unreachable inside the block — those don't
-     * lower into the runtime's `HasEdgeWith` EXISTS subquery and
-     * previously would have either silently been dropped or thrown
-     * via `NoopDriver` at terminal-call time. Nested edge predicates
-     * still work because they go through `Edge.has { ... }` /
-     * `Edge.exists()`, which return `Predicate<E>` and pass the
-     * receiver check.
-     */
-    fun has(block: EdgePredicateScope<Target>.() -> Unit): Predicate<Source> {
-        val q = newQuery()
-        q.block()
-        val inner = q.combinedPredicate() ?: return Predicate.HasEdge(name)
-        return Predicate.HasEdgeWith<Source, Target>(name, inner)
-    }
+  /**
+   * Predicate: this row has at least one row across [name] matching
+   * the wheres added in [block]. An empty block degenerates to
+   * [exists].
+   *
+   * The block receiver is the narrow [EdgePredicateScope] rather
+   * than the concrete configuration scope, so only `where(Predicate<Target>)`
+   * is in scope. The target's wider DSL (`orderBy`, `limit`,
+   * `offset`, traversal `queryX()`, eager loaders, terminal
+   * operations) is unreachable inside the block — those don't
+   * lower into the runtime's `HasEdgeWith` EXISTS subquery and
+   * previously would have either silently been dropped or thrown
+   * via `NoopDriver` at terminal-call time. Nested edge predicates
+   * still work because they go through `Edge.has { ... }` /
+   * `Edge.exists()`, which return `Predicate<E>` and pass the
+   * receiver check.
+   */
+  fun has(block: EdgePredicateScope<Target>.() -> Unit): Predicate<Source> {
+    val q = newQuery()
+    q.block()
+    val inner = q.combinedPredicate() ?: return Predicate.HasEdge(name)
+    return Predicate.HasEdgeWith<Source, Target>(name, inner)
+  }
 }

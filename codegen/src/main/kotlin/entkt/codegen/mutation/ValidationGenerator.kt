@@ -25,67 +25,67 @@ import entkt.codegen.metadata.entityValidationConfigType
  * types as privacy rules.
  */
 internal class ValidationGenerator(
-    private val packageName: String,
+  private val packageName: String,
 ) {
-    companion object {
-        private val ENTITY_VALIDATION_SCOPE = ClassName("entkt.runtime.validation", "EntityValidationScope")
+  companion object {
+    private val ENTITY_VALIDATION_SCOPE = ClassName("entkt.runtime.validation", "EntityValidationScope")
+  }
+
+  private val classNames = GeneratedClassNames(packageName)
+
+  fun generateFileSpec(entitySpec: EntityGenerationSpec): FileSpec {
+    val entityName = entitySpec.entityName
+    // The shared ValidationRuleContext exposes the stable read-only client,
+    // not the full EntClient — validator writes are compile errors,
+    // not a documentation convention. Generated evaluators reuse the
+    // client's stable validation reader; ValidationRuleContext supplies
+    // the explicit PrivacyBypass("validation read") context. The concrete
+    // type makes the privacy-bypass read posture visible in helper
+    // signatures.
+    val clientClass = classNames.readOnlyEntClient
+    val configType = entityValidationConfigType(classNames, entityName)
+    val scopeClass = classNames.validationScope(entityName)
+
+    val candidateClass = classNames.writeCandidate(entityName)
+    val updateInput = classNames.updateRuleInput(entityName)
+    val deleteInput = classNames.deleteRuleInput(entityName)
+
+    return kotlinFile(packageName, "${entityName}Validation") {
+      addType(
+        buildValidationScope(
+          scopeClass,
+          configType,
+          clientClass,
+          candidateClass,
+          updateInput,
+          deleteInput,
+        ),
+      )
     }
+  }
 
-    private val classNames = GeneratedClassNames(packageName)
-
-    fun generateFileSpec(entitySpec: EntityGenerationSpec): FileSpec {
-        val entityName = entitySpec.entityName
-        // The shared ValidationRuleContext exposes the stable read-only client,
-        // not the full EntClient — validator writes are compile errors,
-        // not a documentation convention. Generated evaluators reuse the
-        // client's stable validation reader; ValidationRuleContext supplies
-        // the explicit PrivacyBypass("validation read") context. The concrete
-        // type makes the privacy-bypass read posture visible in helper
-        // signatures.
-        val clientClass = classNames.readOnlyEntClient
-        val configType = entityValidationConfigType(classNames, entityName)
-        val scopeClass = classNames.validationScope(entityName)
-
-        val candidateClass = classNames.writeCandidate(entityName)
-        val updateInput = classNames.updateRuleInput(entityName)
-        val deleteInput = classNames.deleteRuleInput(entityName)
-
-        return kotlinFile(packageName, "${entityName}Validation") {
-            addType(
-                buildValidationScope(
-                    scopeClass,
-                    configType,
-                    clientClass,
-                    candidateClass,
-                    updateInput,
-                    deleteInput,
-                ),
-            )
-        }
+  private fun buildValidationScope(
+    scopeClass: ClassName,
+    configType: TypeName,
+    clientClass: ClassName,
+    candidateClass: ClassName,
+    updateInput: ClassName,
+    deleteInput: ClassName,
+  ): TypeSpec {
+    return classType(scopeClass) {
+      superclass(
+        ENTITY_VALIDATION_SCOPE.parameterizedBy(
+          clientClass,
+          candidateClass,
+          updateInput,
+          deleteInput,
+        ),
+      )
+      addSuperclassConstructorParameter("config")
+      primaryConstructor {
+        addModifiers(KModifier.INTERNAL)
+        parameter("config", configType)
+      }
     }
-
-    private fun buildValidationScope(
-        scopeClass: ClassName,
-        configType: TypeName,
-        clientClass: ClassName,
-        candidateClass: ClassName,
-        updateInput: ClassName,
-        deleteInput: ClassName,
-    ): TypeSpec {
-        return classType(scopeClass) {
-            superclass(
-                ENTITY_VALIDATION_SCOPE.parameterizedBy(
-                    clientClass,
-                    candidateClass,
-                    updateInput,
-                    deleteInput,
-                ),
-            )
-            addSuperclassConstructorParameter("config")
-            primaryConstructor {
-                addModifiers(KModifier.INTERNAL)
-                parameter("config", configType)
-            }
-        }
-    }
+  }
 }

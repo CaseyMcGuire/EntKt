@@ -10,7 +10,7 @@ import java.util.Collections
  */
 @EntktInternal
 public fun <T> immutableSetSnapshotForInternalUse(values: Iterable<T>): Set<T> =
-    Collections.unmodifiableSet(LinkedHashSet<T>().apply { addAll(values) })
+  Collections.unmodifiableSet(LinkedHashSet<T>().apply { addAll(values) })
 
 /**
  * Read-only snapshot of pending link-table M2M edge operations for one
@@ -52,20 +52,20 @@ public fun <T> immutableSetSnapshotForInternalUse(values: Iterable<T>): Set<T> =
  * assert the invariants explicitly.
  */
 public data class PendingEdgeOps<ID>(
-    val requestedSet: Set<ID>? = null,
-    val requestedAdds: Set<ID> = emptySet(),
-    val requestedRemoves: Set<ID> = emptySet(),
+  val requestedSet: Set<ID>? = null,
+  val requestedAdds: Set<ID> = emptySet(),
+  val requestedRemoves: Set<ID> = emptySet(),
 ) {
-    /** `true` when the caller invoked `set(...)` (replacement mode). */
-    val hasReplacement: Boolean get() = requestedSet != null
+  /** `true` when the caller invoked `set(...)` (replacement mode). */
+  val hasReplacement: Boolean get() = requestedSet != null
 
-    /**
-     * `true` when any intent field is non-empty — shorthand for "the
-     * caller staged at least one operation on this edge in this
-     * mutation."
-     */
-    val hasChanges: Boolean get() =
-        requestedSet != null || requestedAdds.isNotEmpty() || requestedRemoves.isNotEmpty()
+  /**
+   * `true` when any intent field is non-empty — shorthand for "the
+   * caller staged at least one operation on this edge in this
+   * mutation."
+   */
+  val hasChanges: Boolean get() =
+    requestedSet != null || requestedAdds.isNotEmpty() || requestedRemoves.isNotEmpty()
 }
 
 /**
@@ -102,31 +102,31 @@ public data class PendingEdgeOps<ID>(
  * ([computeEdgeChanges]) assert the invariants explicitly.
  */
 public data class EdgeChanges<ID>(
-    val requestedSet: Set<ID>? = null,
-    val requestedAdds: Set<ID> = emptySet(),
-    val requestedRemoves: Set<ID> = emptySet(),
-    val added: Set<ID> = emptySet(),
-    val removed: Set<ID> = emptySet(),
+  val requestedSet: Set<ID>? = null,
+  val requestedAdds: Set<ID> = emptySet(),
+  val requestedRemoves: Set<ID> = emptySet(),
+  val added: Set<ID> = emptySet(),
+  val removed: Set<ID> = emptySet(),
 ) {
-    val hasReplacement: Boolean get() = requestedSet != null
+  val hasReplacement: Boolean get() = requestedSet != null
 
-    val hasChanges: Boolean get() =
-        requestedSet != null || requestedAdds.isNotEmpty() || requestedRemoves.isNotEmpty()
+  val hasChanges: Boolean get() =
+    requestedSet != null || requestedAdds.isNotEmpty() || requestedRemoves.isNotEmpty()
 
-    /** `true` when the save will issue at least one junction-row write. */
-    val hasDatabaseEffect: Boolean get() = added.isNotEmpty() || removed.isNotEmpty()
+  /** `true` when the save will issue at least one junction-row write. */
+  val hasDatabaseEffect: Boolean get() = added.isNotEmpty() || removed.isNotEmpty()
 }
 
 /** Detach every set exposed by one lifecycle-rule edge-change snapshot. */
 @EntktInternal
 public fun <ID> snapshotEdgeChangesForInternalUse(changes: EdgeChanges<ID>): EdgeChanges<ID> =
-    EdgeChanges(
-        requestedSet = changes.requestedSet?.let(::immutableSetSnapshotForInternalUse),
-        requestedAdds = immutableSetSnapshotForInternalUse(changes.requestedAdds),
-        requestedRemoves = immutableSetSnapshotForInternalUse(changes.requestedRemoves),
-        added = immutableSetSnapshotForInternalUse(changes.added),
-        removed = immutableSetSnapshotForInternalUse(changes.removed),
-    )
+  EdgeChanges(
+    requestedSet = changes.requestedSet?.let(::immutableSetSnapshotForInternalUse),
+    requestedAdds = immutableSetSnapshotForInternalUse(changes.requestedAdds),
+    requestedRemoves = immutableSetSnapshotForInternalUse(changes.requestedRemoves),
+    added = immutableSetSnapshotForInternalUse(changes.added),
+    removed = immutableSetSnapshotForInternalUse(changes.removed),
+  )
 
 /**
  * Compute the database-delta [EdgeChanges] for one link-table M2M edge
@@ -175,32 +175,32 @@ public fun <ID> snapshotEdgeChangesForInternalUse(changes: EdgeChanges<ID>): Edg
  * direct callers that construct `PendingEdgeOps` manually.
  */
 public fun <ID> computeEdgeChanges(
-    pending: PendingEdgeOps<ID>,
-    current: Set<ID>,
+  pending: PendingEdgeOps<ID>,
+  current: Set<ID>,
 ): EdgeChanges<ID> {
-    require(
-        pending.requestedSet == null ||
-            (pending.requestedAdds.isEmpty() && pending.requestedRemoves.isEmpty()),
-    ) {
-        "PendingEdgeOps: requestedSet is mutually exclusive with requestedAdds / requestedRemoves"
-    }
-    require((pending.requestedAdds intersect pending.requestedRemoves).isEmpty()) {
-        "PendingEdgeOps: requestedAdds and requestedRemoves must be disjoint " +
-            "(overlap = ${pending.requestedAdds intersect pending.requestedRemoves})"
-    }
-    return if (pending.requestedSet != null) {
-        val rs = pending.requestedSet
-        EdgeChanges(
-            requestedSet = rs,
-            added = rs - current,
-            removed = current - rs,
-        )
-    } else {
-        EdgeChanges(
-            requestedAdds = pending.requestedAdds,
-            requestedRemoves = pending.requestedRemoves,
-            added = pending.requestedAdds - current,
-            removed = pending.requestedRemoves intersect current,
-        )
-    }
+  require(
+    pending.requestedSet == null ||
+      (pending.requestedAdds.isEmpty() && pending.requestedRemoves.isEmpty()),
+  ) {
+    "PendingEdgeOps: requestedSet is mutually exclusive with requestedAdds / requestedRemoves"
+  }
+  require((pending.requestedAdds intersect pending.requestedRemoves).isEmpty()) {
+    "PendingEdgeOps: requestedAdds and requestedRemoves must be disjoint " +
+      "(overlap = ${pending.requestedAdds intersect pending.requestedRemoves})"
+  }
+  return if (pending.requestedSet != null) {
+    val rs = pending.requestedSet
+    EdgeChanges(
+      requestedSet = rs,
+      added = rs - current,
+      removed = current - rs,
+    )
+  } else {
+    EdgeChanges(
+      requestedAdds = pending.requestedAdds,
+      requestedRemoves = pending.requestedRemoves,
+      added = pending.requestedAdds - current,
+      removed = pending.requestedRemoves intersect current,
+    )
+  }
 }

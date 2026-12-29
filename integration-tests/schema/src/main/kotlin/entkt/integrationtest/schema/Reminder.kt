@@ -20,8 +20,8 @@ import entkt.schema.OnUpdate
  * `.onUpdate(...)` test.
  */
 class Reminder : EntSchema("reminders", clientName = "reminders") {
-    override val id = EntId.long()
+  override val id = EntId.long()
 
-    val body by string("body")
-    val assignee by belongsTo<User>("assignee_id").nullable().onUpdate(OnUpdate.CASCADE)
+  val body by string("body")
+  val assignee by belongsTo<User>("assignee_id").nullable().onUpdate(OnUpdate.CASCADE)
 }

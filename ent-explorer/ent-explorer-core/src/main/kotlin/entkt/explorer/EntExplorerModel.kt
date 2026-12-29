@@ -16,72 +16,72 @@ import entkt.schema.FieldType
  * [C] is bound to.
  */
 interface EntExplorerEntity<Viewer : Any, C : Any> {
-    /** Runtime schema metadata (columns, edges, indexes) for schema pages. */
-    val schema: EntitySchema
+  /** Runtime schema metadata (columns, edges, indexes) for schema pages. */
+  val schema: EntitySchema
 
-    /** Human-facing name, e.g. `"User"`. */
-    val displayName: String
+  /** Human-facing name, e.g. `"User"`. */
+  val displayName: String
 
-    /**
-     * Stable route segment: the generated entity name in lower camel case
-     * (`User` -> `user`, `StudyAsset` -> `studyAsset`).
-     */
-    val routeName: String
+  /**
+   * Stable route segment: the generated entity name in lower camel case
+   * (`User` -> `user`, `StudyAsset` -> `studyAsset`).
+   */
+  val routeName: String
 
-    val columns: List<EntExplorerColumn>
+  val columns: List<EntExplorerColumn>
 
-    val edges: List<EntExplorerEdge>
+  val edges: List<EntExplorerEdge>
 
-    /**
-     * List rows for one bounded page window through the canonical strict read
-     * path. The adapter owns the privacy-coherent pagination semantics:
-     *
-     *  - every request fetches a `pageSize + 1` probe;
-     *  - when the strict read succeeds, at most
-     *    [EntExplorerListRequest.pageSize] rows are returned and
-     *    [EntExplorerListResult.hasNext] is exact;
-     *  - when LOAD privacy denies any root row in that probe, no partial page
-     *    is returned: the result is an explicitly privacy-filtered empty page
-     *    with `hasNext = null`, so the explorer can offer further navigation
-     *    without deriving it from denied-row counts.
-     *
-     * Throws [EntExplorerBadRequestException] for filters/orders the entity
-     * cannot translate — before any query executes.
-     */
-    fun list(
-        client: C,
-        viewerContext: ViewerContext<Viewer>,
-        request: EntExplorerListRequest,
-    ): EntExplorerListResult
+  /**
+   * List rows for one bounded page window through the canonical strict read
+   * path. The adapter owns the privacy-coherent pagination semantics:
+   *
+   *  - every request fetches a `pageSize + 1` probe;
+   *  - when the strict read succeeds, at most
+   *    [EntExplorerListRequest.pageSize] rows are returned and
+   *    [EntExplorerListResult.hasNext] is exact;
+   *  - when LOAD privacy denies any root row in that probe, no partial page
+   *    is returned: the result is an explicitly privacy-filtered empty page
+   *    with `hasNext = null`, so the explorer can offer further navigation
+   *    without deriving it from denied-row counts.
+   *
+   * Throws [EntExplorerBadRequestException] for filters/orders the entity
+   * cannot translate — before any query executes.
+   */
+  fun list(
+    client: C,
+    viewerContext: ViewerContext<Viewer>,
+    request: EntExplorerListRequest,
+  ): EntExplorerListResult
 
-    /**
-     * One row by its route id string, or null when the id does not parse,
-     * the row does not exist, or privacy denies it — identical not-found
-     * behavior in all three cases, so the explorer discloses nothing about
-     * existence.
-     */
-    fun get(client: C, viewerContext: ViewerContext<Viewer>, id: String): EntExplorerRow?
+  /**
+   * One row by its route id string, or null when the id does not parse,
+   * the row does not exist, or privacy denies it — identical not-found
+   * behavior in all three cases, so the explorer discloses nothing about
+   * existence.
+   */
+  fun get(client: C, viewerContext: ViewerContext<Viewer>, id: String): EntExplorerRow?
 }
 
 /** Display/filter metadata for one column, derived from the schema at codegen time. */
 data class EntExplorerColumn(
-    /** snake_case column name (stable filter/order key). */
-    val name: String,
-    val type: FieldType,
-    val nullable: Boolean,
-    val unique: Boolean,
-    /** Redacted-by-default display contract from `.sensitive()`. */
-    val sensitive: Boolean,
-    /** Whether the explorer accepts filters on this column. */
-    val filterable: Boolean,
-    /** Whether the explorer accepts ordering by this column. */
-    val orderable: Boolean,
-    /**
-     * Kotlin-facing type as codegen resolved it — `Instant`, `Priority`,
-     * `List<HighlightRect>` — for schema pages. Empty means "derive a
-     * display from [type]" (hand-built adapters).
-     */
-    val entType: String = "",
+  /** snake_case column name (stable filter/order key). */
+  val name: String,
+  val type: FieldType,
+  val nullable: Boolean,
+  val unique: Boolean,
+  /** Redacted-by-default display contract from `.sensitive()`. */
+  val sensitive: Boolean,
+  /** Whether the explorer accepts filters on this column. */
+  val filterable: Boolean,
+  /** Whether the explorer accepts ordering by this column. */
+  val orderable: Boolean,
+  /**
+   * Kotlin-facing type as codegen resolved it — `Instant`, `Priority`,
+   * `List<HighlightRect>` — for schema pages. Empty means "derive a
+   * display from [type]" (hand-built adapters).
+   */
+  val entType: String = "",
 )
 
 /**
@@ -98,49 +98,49 @@ data class EntExplorerColumn(
  * row will be readable.
  */
 data class EntExplorerEdge(
-    val name: String,
-    /** Route name of the target entity, or null when the target is not viewable. */
-    val targetRouteName: String?,
-    /** "to-one", "to-many", "many-to-many" — display only. */
-    val cardinality: String,
-    val localFkColumn: String? = null,
-    val targetFilterColumn: String? = null,
+  val name: String,
+  /** Route name of the target entity, or null when the target is not viewable. */
+  val targetRouteName: String?,
+  /** "to-one", "to-many", "many-to-many" — display only. */
+  val cardinality: String,
+  val localFkColumn: String? = null,
+  val targetFilterColumn: String? = null,
 )
 
 /** Parsed, validated list-page inputs handed to a generated adapter. */
 data class EntExplorerListRequest(
-    val filters: List<EntExplorerFilter>,
-    val order: EntExplorerOrder?,
-    /** Maximum rows to render on this page. */
-    val pageSize: Int,
-    /** Raw-window offset: `(page - 1) * pageSize`. */
-    val offset: Int,
+  val filters: List<EntExplorerFilter>,
+  val order: EntExplorerOrder?,
+  /** Maximum rows to render on this page. */
+  val pageSize: Int,
+  /** Raw-window offset: `(page - 1) * pageSize`. */
+  val offset: Int,
 )
 
 data class EntExplorerFilter(
-    val column: String,
-    val op: EntExplorerFilterOp,
-    val value: String?,
+  val column: String,
+  val op: EntExplorerFilterOp,
+  val value: String?,
 )
 
 enum class EntExplorerFilterOp(val token: String, val needsValue: Boolean) {
-    EQ("eq", true),
-    NEQ("neq", true),
-    GT("gt", true),
-    GTE("gte", true),
-    LT("lt", true),
-    LTE("lte", true),
-    CONTAINS("contains", true),
-    PREFIX("prefix", true),
-    SUFFIX("suffix", true),
-    IS_NULL("isnull", false),
-    NOT_NULL("notnull", false),
-    ;
+  EQ("eq", true),
+  NEQ("neq", true),
+  GT("gt", true),
+  GTE("gte", true),
+  LT("lt", true),
+  LTE("lte", true),
+  CONTAINS("contains", true),
+  PREFIX("prefix", true),
+  SUFFIX("suffix", true),
+  IS_NULL("isnull", false),
+  NOT_NULL("notnull", false),
+  ;
 
-    companion object {
-        fun fromToken(token: String): EntExplorerFilterOp? =
-            entries.firstOrNull { it.token == token }
-    }
+  companion object {
+    fun fromToken(token: String): EntExplorerFilterOp? =
+      entries.firstOrNull { it.token == token }
+  }
 }
 
 data class EntExplorerOrder(val column: String, val descending: Boolean)
@@ -153,10 +153,10 @@ data class EntExplorerOrder(val column: String, val descending: Boolean)
  * next-link presence into an oracle over denied rows.
  */
 data class EntExplorerListResult(
-    val rows: List<EntExplorerRow>,
-    val hasNext: Boolean? = null,
-    /** True when root LOAD denial replaced the strict page with an empty result. */
-    val privacyFiltered: Boolean = false,
+  val rows: List<EntExplorerRow>,
+  val hasNext: Boolean? = null,
+  /** True when root LOAD denial replaced the strict page with an empty result. */
+  val privacyFiltered: Boolean = false,
 )
 
 /**
@@ -164,8 +164,8 @@ data class EntExplorerListResult(
  * adapter's column order.
  */
 data class EntExplorerRow(
-    val id: String,
-    val values: List<EntExplorerValue>,
+  val id: String,
+  val values: List<EntExplorerValue>,
 )
 
 /**
@@ -175,18 +175,18 @@ data class EntExplorerRow(
  * false for redacted cells).
  */
 data class EntExplorerValue(
-    val column: String,
-    val display: String?,
-    val isNull: Boolean,
-    val redacted: Boolean,
+  val column: String,
+  val display: String?,
+  val isNull: Boolean,
+  val redacted: Boolean,
 ) {
-    companion object {
-        fun of(column: String, display: String?): EntExplorerValue =
-            EntExplorerValue(column, display, isNull = display == null, redacted = false)
+  companion object {
+    fun of(column: String, display: String?): EntExplorerValue =
+      EntExplorerValue(column, display, isNull = display == null, redacted = false)
 
-        fun redacted(column: String): EntExplorerValue =
-            EntExplorerValue(column, display = null, isNull = false, redacted = true)
-    }
+    fun redacted(column: String): EntExplorerValue =
+      EntExplorerValue(column, display = null, isNull = false, redacted = true)
+  }
 }
 
 /**

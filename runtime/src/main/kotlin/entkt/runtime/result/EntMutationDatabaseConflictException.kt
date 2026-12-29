@@ -12,13 +12,13 @@ package entkt.runtime.result
  * the mutation safe to retry.
  */
 class EntMutationDatabaseConflictException internal constructor(
-    writeState: MutationWriteState,
-    override val cause: EntDatabaseConflictException,
+  writeState: MutationWriteState,
+  override val cause: EntDatabaseConflictException,
 ) : EntMutationException(
-    writeState,
-    "Database conflict during mutation with write state $writeState",
-    cause,
+  writeState,
+  "Database conflict during mutation with write state $writeState",
+  cause,
 ), EntConflictFailure {
-    val code: String?
-        get() = cause.code
+  val code: String?
+    get() = cause.code
 }

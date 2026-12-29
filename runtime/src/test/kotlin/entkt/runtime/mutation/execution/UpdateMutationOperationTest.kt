@@ -50,656 +50,656 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class UpdateMutationOperationTest {
-    private data class Widget(
-        override val id: Long,
-        val name: String,
-    ) : EntEntity.LongId
+  private data class Widget(
+    override val id: Long,
+    val name: String,
+  ) : EntEntity.LongId
 
-    private data class Candidate(val name: String) : WriteCandidate<Widget>
+  private data class Candidate(val name: String) : WriteCandidate<Widget>
 
-    private data class State(val name: String) : UpdateRuleInput<Widget>
+  private data class State(val name: String) : UpdateRuleInput<Widget>
 
-    private data class PendingEdges(val description: String) : UpdatePendingEdges<Widget>
+  private data class PendingEdges(val description: String) : UpdatePendingEdges<Widget>
 
-    private data class BeforeSaveState(val description: String) : BeforeSaveHookState<Widget>
+  private data class BeforeSaveState(val description: String) : BeforeSaveHookState<Widget>
 
-    private data class BeforeUpdateState(val description: String) : BeforeUpdateHookState<Widget>
+  private data class BeforeUpdateState(val description: String) : BeforeUpdateHookState<Widget>
 
-    private class Draft : UpdateMutationDraft<Widget>
+  private class Draft : UpdateMutationDraft<Widget>
 
-    private class RecordingMapping(
-        private val events: MutableList<String>,
-    ) : EntityMapping<Widget> {
-        override val entityName = "Widget"
-        override val clientName = "widgets"
-        override val entityClass = Widget::class
-        override val table = "widgets"
+  private class RecordingMapping(
+    private val events: MutableList<String>,
+  ) : EntityMapping<Widget> {
+    override val entityName = "Widget"
+    override val clientName = "widgets"
+    override val entityClass = Widget::class
+    override val table = "widgets"
 
-        override fun decode(row: Map<String, Any?>): Widget {
-            events += "decode:${row.getValue("name")}"
-            return Widget(row.getValue("id") as Long, row.getValue("name") as String)
-        }
-
-        override fun edgeByStorageName(storageName: String): EdgeMapping<Widget, *>? = null
+    override fun decode(row: Map<String, Any?>): Widget {
+      events += "decode:${row.getValue("name")}"
+      return Widget(row.getValue("id") as Long, row.getValue("name") as String)
     }
 
-    private class RecordingDriver(
-        private val events: MutableList<String>,
-        private val transaction: Boolean,
-        override val supportsReadRowForUpdate: Boolean,
-        override val supportsOwnerEdgeSerialization: Boolean,
-        override val supportsInsertIgnore: Boolean,
-        override val supportsRelationshipSerialization: Boolean,
-    ) : DatabaseDriver by NoopDriver {
-        var loadedRow: Map<String, Any?>? = mapOf("id" to 1L, "name" to "before")
-        var updatedRow: Map<String, Any?>? = mapOf("id" to 1L, "name" to "after")
-        var updateFailure: Exception? = null
-        var classifiedFailure: EntMutationException? = null
+    override fun edgeByStorageName(storageName: String): EdgeMapping<Widget, *>? = null
+  }
 
-        override val inTransaction: Boolean
-            get() {
-                events += "transaction-state"
-                return transaction
-            }
+  private class RecordingDriver(
+    private val events: MutableList<String>,
+    private val transaction: Boolean,
+    override val supportsReadRowForUpdate: Boolean,
+    override val supportsOwnerEdgeSerialization: Boolean,
+    override val supportsInsertIgnore: Boolean,
+    override val supportsRelationshipSerialization: Boolean,
+  ) : DatabaseDriver by NoopDriver {
+    var loadedRow: Map<String, Any?>? = mapOf("id" to 1L, "name" to "before")
+    var updatedRow: Map<String, Any?>? = mapOf("id" to 1L, "name" to "after")
+    var updateFailure: Exception? = null
+    var classifiedFailure: EntMutationException? = null
 
-        override fun byId(table: String, id: Any): Map<String, Any?>? {
-            events += "load-row"
-            return loadedRow
-        }
+    override val inTransaction: Boolean
+      get() {
+        events += "transaction-state"
+        return transaction
+      }
 
-        override fun readRowForUpdate(table: String, id: Any): Map<String, Any?>? {
-            events += "load-row-for-update"
-            return loadedRow
-        }
-
-        override fun serializeOwnerEdgeAndRead(table: String, id: Any): Map<String, Any?>? {
-            events += "serialize-owner-edge-and-load"
-            return loadedRow
-        }
-
-        override fun serializeRelationship(key: RelationshipLockKey) {
-            events += "serialize-relationship:${key.junctionTable}"
-        }
-
-        override fun update(
-            table: String,
-            id: Any,
-            values: Map<String, Any?>,
-        ): Map<String, Any?>? {
-            events += "update:$id:${values.getValue("name")}"
-            updateFailure?.let { throw it }
-            return updatedRow
-        }
-
-        override fun classifyMutationException(
-            exception: Exception,
-            entity: String,
-            operation: EntOperation,
-        ): EntMutationException? {
-            events += "classify:$entity:$operation"
-            return classifiedFailure
-        }
+    override fun byId(table: String, id: Any): Map<String, Any?>? {
+      events += "load-row"
+      return loadedRow
     }
 
-    private class Fixture(
-        inTransaction: Boolean = false,
-        supportsReadRowForUpdate: Boolean = false,
-        supportsOwnerEdgeSerialization: Boolean = false,
-        supportsInsertIgnore: Boolean = false,
-        supportsRelationshipSerialization: Boolean = false,
-    ) {
-        val events = mutableListOf<String>()
-        val driver = RecordingDriver(
-            events,
-            inTransaction,
-            supportsReadRowForUpdate,
-            supportsOwnerEdgeSerialization,
-            supportsInsertIgnore,
-            supportsRelationshipSerialization,
-        )
-        val mapping = RecordingMapping(events)
-        val viewerContext = ViewerContext.AsViewer(TestViewer.User(7L))
-        val ruleClient = TestRuleClient()
-        val transaction = ClientTransactionFixture(inTransaction)
-        val receivedContexts = mutableListOf<ViewerContext<TestViewer>>()
-        val receivedClients = mutableListOf<TestRuleClient>()
-        var loadedRow: Map<String, Any?>?
-            get() = driver.loadedRow
-            set(value) {
-                driver.loadedRow = value
-            }
-        var preparation: UpdatePreparation<State> = UpdatePreparation.Ready(
-            PreparedUpdate(State("after"), mapOf("name" to "after"), isNoOp = false),
-        )
-        var privacyDecision: PrivacyDecision = PrivacyDecision.Allow
-        var invalids: List<ValidationDecision.Invalid> = emptyList()
-        val receivedRuleInputs = mutableListOf<State>()
-        val createRuleCalls = mutableListOf<String>()
-        var loadDecision: PrivacyDecision = PrivacyDecision.Allow
-        var relationshipAction: (State, UpdateWriteTracker) -> Unit = { _, _ -> }
-        var afterAction: (Widget) -> Unit = {}
-        var currentRelationshipRequirements: UpdateRelationshipRequirements =
-            UpdateRelationshipRequirements.None
-        val request = UpdateMutationRequest(
-            id = 1L,
-            draft = Draft(),
-            consistency = UpdateConsistency.ReadCurrent,
-            relationshipLocking = RelationshipLocking.OwnerOnly,
-        )
-
-        // The CREATE rules would allow and reject everything, so an update that ran them would change its result.
-        val privacy = privacyConfig<TestViewer, TestRuleClient, Widget, Candidate, State, Nothing>(
-            loadRules = listOf(
-                batchPrivacyRule<TestViewer, TestRuleClient, Widget> { context, widgets ->
-                    events += "load-privacy"
-                    receivedContexts += context.viewerContext
-                    receivedClients += context.client
-                    widgets.decideEach { loadDecision }
-                },
-            ),
-            createRules = listOf(
-                batchPrivacyRule<TestViewer, TestRuleClient, Candidate> { _, candidates ->
-                    createRuleCalls += "privacy"
-                    candidates.decideEach { PrivacyDecision.Allow }
-                },
-            ),
-            updateRules = listOf(
-                batchPrivacyRule<TestViewer, TestRuleClient, State> { context, states ->
-                    events += "privacy:${states.single().name}"
-                    receivedContexts += context.viewerContext
-                    receivedClients += context.client
-                    receivedRuleInputs += states.single()
-                    states.decideEach { privacyDecision }
-                },
-            ),
-            deleteRules = emptyList<Nothing>(),
-        )
-
-        val validation = validationConfig<TestRuleClient, Candidate, State, Nothing>(
-            createRules = listOf(
-                batchValidationRule<TestRuleClient, Candidate> { _, candidates ->
-                    createRuleCalls += "validation"
-                    candidates.decideEach { ValidationDecision.Invalid("create violation") }
-                },
-            ),
-            updateRules = listOf(
-                batchValidationRule<TestRuleClient, State> { context, states ->
-                    events += "validation:${states.single().name}"
-                    receivedClients += context.client
-                    receivedRuleInputs += states.single()
-                    states.decideEach { invalids.firstOrNull() ?: ValidationDecision.Valid }
-                },
-            ),
-            deleteRules = emptyList<Nothing>(),
-        )
-
-        private val callbacks = object :
-            UpdateMutationCallbacks<
-                TestViewer,
-                Draft,
-                Widget,
-                PendingEdges,
-                BeforeSaveState,
-                BeforeUpdateState,
-                State,
-            > {
-            override fun toBeforeSaveState(draft: Draft): BeforeSaveState =
-                BeforeSaveState("before-save:before")
-
-            override fun toBeforeUpdateState(
-                viewerContext: ViewerContext<TestViewer>,
-                before: Widget,
-                pendingEdges: PendingEdges,
-                beforeSaveState: BeforeSaveState,
-            ): BeforeUpdateState {
-                receivedContexts += viewerContext
-                return BeforeUpdateState(
-                    "before:${before.name}:${pendingEdges.description}",
-                )
-            }
-
-            override fun relationshipRequirements(draft: Draft): UpdateRelationshipRequirements =
-                currentRelationshipRequirements
-
-            override fun capturePendingEdges(draft: Draft): PendingEdges {
-                events += "capture-pending-edges"
-                return PendingEdges("pending-edges")
-            }
-
-            override fun buildRuleInput(
-                request: UpdateMutationRequest<Draft>,
-                before: Widget,
-                pendingEdges: PendingEdges,
-                hookState: BeforeUpdateState,
-                scope: UpdatePreparationScope,
-            ): UpdatePreparation<State> {
-                events += "prepare:${before.name}:${pendingEdges.description}"
-                return preparation
-            }
-
-            override fun persistRelationships(
-                request: UpdateMutationRequest<Draft>,
-                state: State,
-                writes: UpdateWriteTracker,
-            ) {
-                events += "relationships:${state.name}"
-                relationshipAction(state, writes)
-            }
-        }
-
-        val mutationExecutor = MutationExecutor(driver, TransactionRequirement.Optional, transaction.binding)
-        val operation = buildUpdateOperation(
-            entity = mapping,
-            privacy = privacy,
-            validation = validation,
-            callbacks = callbacks,
-            beforeSave = listOf(
-                TransformingHook { value: BeforeSaveState ->
-                    events += value.description
-                    value
-                },
-            ),
-            beforeUpdate = listOf(
-                TransformingHook { value: BeforeUpdateState ->
-                    events += value.description
-                    value
-                },
-            ),
-            afterUpdate = listOf(
-                ActionHook { entity ->
-                    events += "after:${entity.name}"
-                    afterAction(entity)
-                },
-            ),
-        )
-
-        fun execute(
-            applyLoadPrivacy: Boolean,
-            request: UpdateMutationRequest<Draft> = this.request,
-            relationshipRequirements: UpdateRelationshipRequirements = UpdateRelationshipRequirements.None,
-        ): MutationResult<Widget> {
-            currentRelationshipRequirements = relationshipRequirements
-            return mutationExecutor.execute(
-                operation = operation,
-                ruleClient = ruleClient,
-                input = UpdateMutationInput(
-                    viewerContext = viewerContext,
-                    request = request,
-                    applyLoadPrivacy = applyLoadPrivacy,
-                ),
-            )
-        }
+    override fun readRowForUpdate(table: String, id: Any): Map<String, Any?>? {
+      events += "load-row-for-update"
+      return loadedRow
     }
 
-    @Test
-    fun `assembling an update operation does not execute hooks or rules`() {
-        val fixture = Fixture()
-
-        assertTrue(fixture.events.isEmpty())
-        assertTrue(fixture.receivedContexts.isEmpty())
-        assertTrue(fixture.receivedClients.isEmpty())
-        assertTrue(fixture.createRuleCalls.isEmpty())
+    override fun serializeOwnerEdgeAndRead(table: String, id: Any): Map<String, Any?>? {
+      events += "serialize-owner-edge-and-load"
+      return loadedRow
     }
 
-    @Test
-    fun `update privacy is decided by the update rules alone`() {
-        val decisionToDenialReason = mapOf(
-            PrivacyDecision.Allow to null,
-            PrivacyDecision.Deny("denied") to "denied",
-            PrivacyDecision.Continue to "no update rule allowed access",
-        )
-
-        for ((decision, denialReason) in decisionToDenialReason) {
-            val fixture = Fixture()
-            fixture.privacyDecision = decision
-
-            val result = fixture.execute(applyLoadPrivacy = false)
-
-            if (denialReason == null) {
-                assertIs<MutationResult.Success<Widget>>(result)
-            } else {
-                val failure = assertIs<EntMutationPrivacyDeniedException>(
-                    assertIs<MutationResult.Failed>(result).exception,
-                )
-                assertEquals(EntOperation.UPDATE, failure.operation)
-                assertEquals(MutationWriteState.NotPersisted, failure.writeState)
-                assertEquals(EntityKey("id", 1L), failure.entityKey)
-                assertEquals(denialReason, failure.reason)
-            }
-            assertTrue(fixture.createRuleCalls.isEmpty(), "CREATE rules must not run for an update")
-        }
+    override fun serializeRelationship(key: RelationshipLockKey) {
+      events += "serialize-relationship:${key.junctionTable}"
     }
 
-    @Test
-    fun `update validation reports only the violations of the update rules`() {
-        val fixture = Fixture()
-        fixture.invalids = listOf(ValidationDecision.Invalid("update violation"))
-
-        val result = fixture.execute(applyLoadPrivacy = false)
-
-        val failure = assertIs<EntValidationException>(assertIs<MutationResult.Failed>(result).exception)
-        assertEquals(EntOperation.UPDATE, failure.operation)
-        assertEquals(listOf("update violation"), failure.violations.map { it.message })
-        assertTrue(fixture.createRuleCalls.isEmpty(), "CREATE rules must not run for an update")
+    override fun update(
+      table: String,
+      id: Any,
+      values: Map<String, Any?>,
+    ): Map<String, Any?>? {
+      events += "update:$id:${values.getValue("name")}"
+      updateFailure?.let { throw it }
+      return updatedRow
     }
 
-    @Test
-    fun `returned load denial reports the entity key, write state and reason`() {
-        val decisionToDenialReason = mapOf(
-            PrivacyDecision.Deny("hidden") to "hidden",
-            PrivacyDecision.Continue to "no load rule allowed access",
+    override fun classifyMutationException(
+      exception: Exception,
+      entity: String,
+      operation: EntOperation,
+    ): EntMutationException? {
+      events += "classify:$entity:$operation"
+      return classifiedFailure
+    }
+  }
+
+  private class Fixture(
+    inTransaction: Boolean = false,
+    supportsReadRowForUpdate: Boolean = false,
+    supportsOwnerEdgeSerialization: Boolean = false,
+    supportsInsertIgnore: Boolean = false,
+    supportsRelationshipSerialization: Boolean = false,
+  ) {
+    val events = mutableListOf<String>()
+    val driver = RecordingDriver(
+      events,
+      inTransaction,
+      supportsReadRowForUpdate,
+      supportsOwnerEdgeSerialization,
+      supportsInsertIgnore,
+      supportsRelationshipSerialization,
+    )
+    val mapping = RecordingMapping(events)
+    val viewerContext = ViewerContext.AsViewer(TestViewer.User(7L))
+    val ruleClient = TestRuleClient()
+    val transaction = ClientTransactionFixture(inTransaction)
+    val receivedContexts = mutableListOf<ViewerContext<TestViewer>>()
+    val receivedClients = mutableListOf<TestRuleClient>()
+    var loadedRow: Map<String, Any?>?
+      get() = driver.loadedRow
+      set(value) {
+        driver.loadedRow = value
+      }
+    var preparation: UpdatePreparation<State> = UpdatePreparation.Ready(
+      PreparedUpdate(State("after"), mapOf("name" to "after"), isNoOp = false),
+    )
+    var privacyDecision: PrivacyDecision = PrivacyDecision.Allow
+    var invalids: List<ValidationDecision.Invalid> = emptyList()
+    val receivedRuleInputs = mutableListOf<State>()
+    val createRuleCalls = mutableListOf<String>()
+    var loadDecision: PrivacyDecision = PrivacyDecision.Allow
+    var relationshipAction: (State, UpdateWriteTracker) -> Unit = { _, _ -> }
+    var afterAction: (Widget) -> Unit = {}
+    var currentRelationshipRequirements: UpdateRelationshipRequirements =
+      UpdateRelationshipRequirements.None
+    val request = UpdateMutationRequest(
+      id = 1L,
+      draft = Draft(),
+      consistency = UpdateConsistency.ReadCurrent,
+      relationshipLocking = RelationshipLocking.OwnerOnly,
+    )
+
+    // The CREATE rules would allow and reject everything, so an update that ran them would change its result.
+    val privacy = privacyConfig<TestViewer, TestRuleClient, Widget, Candidate, State, Nothing>(
+      loadRules = listOf(
+        batchPrivacyRule<TestViewer, TestRuleClient, Widget> { context, widgets ->
+          events += "load-privacy"
+          receivedContexts += context.viewerContext
+          receivedClients += context.client
+          widgets.decideEach { loadDecision }
+        },
+      ),
+      createRules = listOf(
+        batchPrivacyRule<TestViewer, TestRuleClient, Candidate> { _, candidates ->
+          createRuleCalls += "privacy"
+          candidates.decideEach { PrivacyDecision.Allow }
+        },
+      ),
+      updateRules = listOf(
+        batchPrivacyRule<TestViewer, TestRuleClient, State> { context, states ->
+          events += "privacy:${states.single().name}"
+          receivedContexts += context.viewerContext
+          receivedClients += context.client
+          receivedRuleInputs += states.single()
+          states.decideEach { privacyDecision }
+        },
+      ),
+      deleteRules = emptyList<Nothing>(),
+    )
+
+    val validation = validationConfig<TestRuleClient, Candidate, State, Nothing>(
+      createRules = listOf(
+        batchValidationRule<TestRuleClient, Candidate> { _, candidates ->
+          createRuleCalls += "validation"
+          candidates.decideEach { ValidationDecision.Invalid("create violation") }
+        },
+      ),
+      updateRules = listOf(
+        batchValidationRule<TestRuleClient, State> { context, states ->
+          events += "validation:${states.single().name}"
+          receivedClients += context.client
+          receivedRuleInputs += states.single()
+          states.decideEach { invalids.firstOrNull() ?: ValidationDecision.Valid }
+        },
+      ),
+      deleteRules = emptyList<Nothing>(),
+    )
+
+    private val callbacks = object :
+      UpdateMutationCallbacks<
+        TestViewer,
+        Draft,
+        Widget,
+        PendingEdges,
+        BeforeSaveState,
+        BeforeUpdateState,
+        State,
+      > {
+      override fun toBeforeSaveState(draft: Draft): BeforeSaveState =
+        BeforeSaveState("before-save:before")
+
+      override fun toBeforeUpdateState(
+        viewerContext: ViewerContext<TestViewer>,
+        before: Widget,
+        pendingEdges: PendingEdges,
+        beforeSaveState: BeforeSaveState,
+      ): BeforeUpdateState {
+        receivedContexts += viewerContext
+        return BeforeUpdateState(
+          "before:${before.name}:${pendingEdges.description}",
         )
+      }
 
-        for ((decision, denialReason) in decisionToDenialReason) {
-            val fixture = Fixture()
-            fixture.loadDecision = decision
+      override fun relationshipRequirements(draft: Draft): UpdateRelationshipRequirements =
+        currentRelationshipRequirements
 
-            val result = fixture.execute(applyLoadPrivacy = true)
+      override fun capturePendingEdges(draft: Draft): PendingEdges {
+        events += "capture-pending-edges"
+        return PendingEdges("pending-edges")
+      }
 
-            val failure = assertIs<EntMutationPrivacyDeniedException>(
-                assertIs<MutationResult.Failed>(result).exception,
-            )
-            assertEquals(MutationWriteState.Committed, failure.writeState)
-            assertEquals(EntOperation.LOAD, failure.operation)
-            assertEquals(EntityKey("id", 1L), failure.entityKey)
-            assertEquals(denialReason, failure.reason)
-        }
+      override fun buildRuleInput(
+        request: UpdateMutationRequest<Draft>,
+        before: Widget,
+        pendingEdges: PendingEdges,
+        hookState: BeforeUpdateState,
+        scope: UpdatePreparationScope,
+      ): UpdatePreparation<State> {
+        events += "prepare:${before.name}:${pendingEdges.description}"
+        return preparation
+      }
+
+      override fun persistRelationships(
+        request: UpdateMutationRequest<Draft>,
+        state: State,
+        writes: UpdateWriteTracker,
+      ) {
+        events += "relationships:${state.name}"
+        relationshipAction(state, writes)
+      }
     }
 
-    @Test
-    fun `update operation owns lifecycle order and preserves supplied identities`() {
-        val fixture = Fixture()
+    val mutationExecutor = MutationExecutor(driver, TransactionRequirement.Optional, transaction.binding)
+    val operation = buildUpdateOperation(
+      entity = mapping,
+      privacy = privacy,
+      validation = validation,
+      callbacks = callbacks,
+      beforeSave = listOf(
+        TransformingHook { value: BeforeSaveState ->
+          events += value.description
+          value
+        },
+      ),
+      beforeUpdate = listOf(
+        TransformingHook { value: BeforeUpdateState ->
+          events += value.description
+          value
+        },
+      ),
+      afterUpdate = listOf(
+        ActionHook { entity ->
+          events += "after:${entity.name}"
+          afterAction(entity)
+        },
+      ),
+    )
 
-        val result = fixture.execute(applyLoadPrivacy = true)
-
-        assertEquals(MutationResult.Success(Widget(1L, "after")), result)
-        assertEquals(
-            listOf(
-                "transaction-state",
-                "load-row",
-                "decode:before",
-                "capture-pending-edges",
-                "before-save:before",
-                "before:before:pending-edges",
-                "prepare:before:pending-edges",
-                "privacy:after",
-                "validation:after",
-                "update:1:after",
-                "decode:after",
-                "relationships:after",
-                "after:after",
-                "load-privacy",
-            ),
-            fixture.events,
-        )
-        val input = UpdateMutationInput<TestViewer, Draft>(
-            viewerContext = fixture.viewerContext,
-            request = fixture.request,
-            applyLoadPrivacy = true,
-        )
-        assertEquals(MutationRequirements("Widget update"), fixture.operation.requirements(input))
-        assertTrue(fixture.receivedContexts.all { it === fixture.viewerContext })
-        assertTrue(fixture.receivedClients.all { it === fixture.ruleClient })
-        val prepared = assertIs<UpdatePreparation.Ready<State>>(fixture.preparation)
-        assertEquals(2, fixture.receivedRuleInputs.size)
-        fixture.receivedRuleInputs.forEach { ruleInput -> assertSame(prepared.value.state, ruleInput) }
-        assertTrue(fixture.createRuleCalls.isEmpty(), "CREATE rules must not run for an update")
+    fun execute(
+      applyLoadPrivacy: Boolean,
+      request: UpdateMutationRequest<Draft> = this.request,
+      relationshipRequirements: UpdateRelationshipRequirements = UpdateRelationshipRequirements.None,
+    ): MutationResult<Widget> {
+      currentRelationshipRequirements = relationshipRequirements
+      return mutationExecutor.execute(
+        operation = operation,
+        ruleClient = ruleClient,
+        input = UpdateMutationInput(
+          viewerContext = viewerContext,
+          request = request,
+          applyLoadPrivacy = applyLoadPrivacy,
+        ),
+      )
     }
+  }
 
-    @Test
-    fun `pessimistic consistency is validated from the request before owner loading`() {
-        val missingTransaction = Fixture()
+  @Test
+  fun `assembling an update operation does not execute hooks or rules`() {
+    val fixture = Fixture()
 
-        val transactionResult = missingTransaction.execute(
-            applyLoadPrivacy = false,
-            request = missingTransaction.request.copy(consistency = UpdateConsistency.Pessimistic),
-        )
+    assertTrue(fixture.events.isEmpty())
+    assertTrue(fixture.receivedContexts.isEmpty())
+    assertTrue(fixture.receivedClients.isEmpty())
+    assertTrue(fixture.createRuleCalls.isEmpty())
+  }
 
-        val transactionFailure = assertIs<EntUnexpectedMutationException>(
-            assertIs<MutationResult.Failed>(transactionResult).exception,
-        )
-        assertIs<TransactionRequiredException>(transactionFailure.cause)
-        assertFalse("load-row" in missingTransaction.events)
+  @Test
+  fun `update privacy is decided by the update rules alone`() {
+    val decisionToDenialReason = mapOf(
+      PrivacyDecision.Allow to null,
+      PrivacyDecision.Deny("denied") to "denied",
+      PrivacyDecision.Continue to "no update rule allowed access",
+    )
 
-        val missingCapability = Fixture(inTransaction = true)
-        val capabilityResult = missingCapability.execute(
-            applyLoadPrivacy = false,
-            request = missingCapability.request.copy(consistency = UpdateConsistency.Pessimistic),
-        )
+    for ((decision, denialReason) in decisionToDenialReason) {
+      val fixture = Fixture()
+      fixture.privacyDecision = decision
 
-        val capabilityFailure = assertIs<EntUnexpectedMutationException>(
-            assertIs<MutationResult.Failed>(capabilityResult).exception,
-        )
-        assertIs<UnsupportedDriverCapabilityException>(capabilityFailure.cause)
-        assertFalse("load-row" in missingCapability.events)
-    }
+      val result = fixture.execute(applyLoadPrivacy = false)
 
-    @Test
-    fun `relationship requirements are enforced and canonical locks precede owner loading`() {
-        val fixture = Fixture(
-            inTransaction = true,
-            supportsOwnerEdgeSerialization = true,
-            supportsInsertIgnore = true,
-            supportsRelationshipSerialization = true,
-        )
-        val requirements = UpdateRelationshipRequirements(
-            hasPendingWrites = true,
-            requiresInsertIgnore = true,
-            canonicalLockKeys = listOf(
-                RelationshipLockKey.canonical("widget_tags", listOf("widget_id", "tag_id")),
-            ),
-        )
-
-        val result = fixture.execute(
-            applyLoadPrivacy = false,
-            request = fixture.request.copy(relationshipLocking = RelationshipLocking.Canonical),
-            relationshipRequirements = requirements,
-        )
-
+      if (denialReason == null) {
         assertIs<MutationResult.Success<Widget>>(result)
-        val relationshipLock = fixture.events.indexOf("serialize-relationship:widget_tags")
-        val ownerLoad = fixture.events.indexOf("serialize-owner-edge-and-load")
-        val beforeHook = fixture.events.indexOf("before:before:pending-edges")
-        assertTrue(relationshipLock in 0 until ownerLoad && ownerLoad < beforeHook)
+      } else {
+        val failure = assertIs<EntMutationPrivacyDeniedException>(
+          assertIs<MutationResult.Failed>(result).exception,
+        )
+        assertEquals(EntOperation.UPDATE, failure.operation)
+        assertEquals(MutationWriteState.NotPersisted, failure.writeState)
+        assertEquals(EntityKey("id", 1L), failure.entityKey)
+        assertEquals(denialReason, failure.reason)
+      }
+      assertTrue(fixture.createRuleCalls.isEmpty(), "CREATE rules must not run for an update")
+    }
+  }
+
+  @Test
+  fun `update validation reports only the violations of the update rules`() {
+    val fixture = Fixture()
+    fixture.invalids = listOf(ValidationDecision.Invalid("update violation"))
+
+    val result = fixture.execute(applyLoadPrivacy = false)
+
+    val failure = assertIs<EntValidationException>(assertIs<MutationResult.Failed>(result).exception)
+    assertEquals(EntOperation.UPDATE, failure.operation)
+    assertEquals(listOf("update violation"), failure.violations.map { it.message })
+    assertTrue(fixture.createRuleCalls.isEmpty(), "CREATE rules must not run for an update")
+  }
+
+  @Test
+  fun `returned load denial reports the entity key, write state and reason`() {
+    val decisionToDenialReason = mapOf(
+      PrivacyDecision.Deny("hidden") to "hidden",
+      PrivacyDecision.Continue to "no load rule allowed access",
+    )
+
+    for ((decision, denialReason) in decisionToDenialReason) {
+      val fixture = Fixture()
+      fixture.loadDecision = decision
+
+      val result = fixture.execute(applyLoadPrivacy = true)
+
+      val failure = assertIs<EntMutationPrivacyDeniedException>(
+        assertIs<MutationResult.Failed>(result).exception,
+      )
+      assertEquals(MutationWriteState.Committed, failure.writeState)
+      assertEquals(EntOperation.LOAD, failure.operation)
+      assertEquals(EntityKey("id", 1L), failure.entityKey)
+      assertEquals(denialReason, failure.reason)
+    }
+  }
+
+  @Test
+  fun `update operation owns lifecycle order and preserves supplied identities`() {
+    val fixture = Fixture()
+
+    val result = fixture.execute(applyLoadPrivacy = true)
+
+    assertEquals(MutationResult.Success(Widget(1L, "after")), result)
+    assertEquals(
+      listOf(
+        "transaction-state",
+        "load-row",
+        "decode:before",
+        "capture-pending-edges",
+        "before-save:before",
+        "before:before:pending-edges",
+        "prepare:before:pending-edges",
+        "privacy:after",
+        "validation:after",
+        "update:1:after",
+        "decode:after",
+        "relationships:after",
+        "after:after",
+        "load-privacy",
+      ),
+      fixture.events,
+    )
+    val input = UpdateMutationInput<TestViewer, Draft>(
+      viewerContext = fixture.viewerContext,
+      request = fixture.request,
+      applyLoadPrivacy = true,
+    )
+    assertEquals(MutationRequirements("Widget update"), fixture.operation.requirements(input))
+    assertTrue(fixture.receivedContexts.all { it === fixture.viewerContext })
+    assertTrue(fixture.receivedClients.all { it === fixture.ruleClient })
+    val prepared = assertIs<UpdatePreparation.Ready<State>>(fixture.preparation)
+    assertEquals(2, fixture.receivedRuleInputs.size)
+    fixture.receivedRuleInputs.forEach { ruleInput -> assertSame(prepared.value.state, ruleInput) }
+    assertTrue(fixture.createRuleCalls.isEmpty(), "CREATE rules must not run for an update")
+  }
+
+  @Test
+  fun `pessimistic consistency is validated from the request before owner loading`() {
+    val missingTransaction = Fixture()
+
+    val transactionResult = missingTransaction.execute(
+      applyLoadPrivacy = false,
+      request = missingTransaction.request.copy(consistency = UpdateConsistency.Pessimistic),
+    )
+
+    val transactionFailure = assertIs<EntUnexpectedMutationException>(
+      assertIs<MutationResult.Failed>(transactionResult).exception,
+    )
+    assertIs<TransactionRequiredException>(transactionFailure.cause)
+    assertFalse("load-row" in missingTransaction.events)
+
+    val missingCapability = Fixture(inTransaction = true)
+    val capabilityResult = missingCapability.execute(
+      applyLoadPrivacy = false,
+      request = missingCapability.request.copy(consistency = UpdateConsistency.Pessimistic),
+    )
+
+    val capabilityFailure = assertIs<EntUnexpectedMutationException>(
+      assertIs<MutationResult.Failed>(capabilityResult).exception,
+    )
+    assertIs<UnsupportedDriverCapabilityException>(capabilityFailure.cause)
+    assertFalse("load-row" in missingCapability.events)
+  }
+
+  @Test
+  fun `relationship requirements are enforced and canonical locks precede owner loading`() {
+    val fixture = Fixture(
+      inTransaction = true,
+      supportsOwnerEdgeSerialization = true,
+      supportsInsertIgnore = true,
+      supportsRelationshipSerialization = true,
+    )
+    val requirements = UpdateRelationshipRequirements(
+      hasPendingWrites = true,
+      requiresInsertIgnore = true,
+      canonicalLockKeys = listOf(
+        RelationshipLockKey.canonical("widget_tags", listOf("widget_id", "tag_id")),
+      ),
+    )
+
+    val result = fixture.execute(
+      applyLoadPrivacy = false,
+      request = fixture.request.copy(relationshipLocking = RelationshipLocking.Canonical),
+      relationshipRequirements = requirements,
+    )
+
+    assertIs<MutationResult.Success<Widget>>(result)
+    val relationshipLock = fixture.events.indexOf("serialize-relationship:widget_tags")
+    val ownerLoad = fixture.events.indexOf("serialize-owner-edge-and-load")
+    val beforeHook = fixture.events.indexOf("before:before:pending-edges")
+    assertTrue(relationshipLock in 0 until ownerLoad && ownerLoad < beforeHook)
+  }
+
+  @Test
+  fun `relationship owner loading prefers row locking and falls back to owner serialization`() {
+    val requirements = UpdateRelationshipRequirements(
+      hasPendingWrites = true,
+      requiresInsertIgnore = false,
+      canonicalLockKeys = emptyList(),
+    )
+    val rowLockFixture = Fixture(
+      inTransaction = true,
+      supportsReadRowForUpdate = true,
+    )
+
+    rowLockFixture.execute(false, relationshipRequirements = requirements)
+
+    assertTrue("load-row-for-update" in rowLockFixture.events)
+    assertFalse("serialize-owner-edge-and-load" in rowLockFixture.events)
+
+    val ownerSerializationFixture = Fixture(
+      inTransaction = true,
+      supportsOwnerEdgeSerialization = true,
+    )
+    ownerSerializationFixture.execute(false, relationshipRequirements = requirements)
+
+    assertTrue("serialize-owner-edge-and-load" in ownerSerializationFixture.events)
+    assertFalse("load-row-for-update" in ownerSerializationFixture.events)
+  }
+
+  @Test
+  fun `relationship capability failures occur before owner loading`() {
+    val requirements = UpdateRelationshipRequirements(
+      hasPendingWrites = true,
+      requiresInsertIgnore = true,
+      canonicalLockKeys = listOf(
+        RelationshipLockKey.canonical("widget_tags", listOf("tag_id", "widget_id")),
+      ),
+    )
+    val fixture = Fixture(
+      inTransaction = true,
+      supportsOwnerEdgeSerialization = true,
+    )
+
+    val result = fixture.execute(false, relationshipRequirements = requirements)
+
+    val failure = assertIs<EntUnexpectedMutationException>(
+      assertIs<MutationResult.Failed>(result).exception,
+    )
+    assertIs<UnsupportedDriverCapabilityException>(failure.cause)
+    assertFalse(fixture.events.any {
+      it == "load-row" || it == "load-row-for-update" || it == "serialize-owner-edge-and-load"
+    })
+  }
+
+  @Test
+  fun `no-op still evaluates rules and load privacy but skips every post-persist phase`() {
+    val fixture = Fixture()
+    fixture.preparation = UpdatePreparation.Ready(
+      PreparedUpdate(State("before"), emptyMap(), isNoOp = true),
+    )
+
+    val result = fixture.execute(applyLoadPrivacy = true)
+
+    assertEquals(MutationResult.Success(Widget(1L, "before")), result)
+    assertTrue("privacy:before" in fixture.events)
+    assertTrue("validation:before" in fixture.events)
+    assertTrue("load-privacy" in fixture.events)
+    assertFalse(fixture.events.any { it.startsWith("update:") || it.startsWith("relationships:") || it.startsWith("after:") })
+    assertEquals("load-privacy", fixture.events.last())
+  }
+
+  @Test
+  fun `missing target is typed and does not capture pending edges`() {
+    val fixture = Fixture()
+    fixture.loadedRow = null
+
+    val result = fixture.execute(applyLoadPrivacy = false)
+
+    val failure = assertIs<EntTargetAbsentException>(
+      assertIs<MutationResult.Failed>(result).exception,
+    )
+    assertEquals(EntityKey("id", 1L), failure.key)
+    assertFalse("capture-pending-edges" in fixture.events)
+  }
+
+  @Test
+  fun `generated preparation violations are typed`() {
+    val fixture = Fixture()
+    fixture.preparation = UpdatePreparation.Invalid(
+      listOf(ValidationViolation("name is required", field = "name")),
+    )
+
+    val result = fixture.execute(applyLoadPrivacy = false)
+
+    val failure = assertIs<EntValidationException>(
+      assertIs<MutationResult.Failed>(result).exception,
+    )
+    assertEquals("name is required", failure.violations.single().message)
+    assertFalse(fixture.events.any { it.startsWith("privacy:") || it.startsWith("update:") })
+  }
+
+  @Test
+  fun `privacy and entity validation reject before owner persistence`() {
+    val privacyFixture = Fixture()
+    privacyFixture.privacyDecision = PrivacyDecision.Deny("owner only")
+
+    val privacyResult = privacyFixture.execute(applyLoadPrivacy = false)
+    val privacyFailure = assertIs<EntMutationPrivacyDeniedException>(
+      assertIs<MutationResult.Failed>(privacyResult).exception,
+    )
+    assertEquals(EntOperation.UPDATE, privacyFailure.operation)
+    assertEquals(MutationWriteState.NotPersisted, privacyFailure.writeState)
+    assertFalse(privacyFixture.events.any { it.startsWith("validation:") || it.startsWith("update:") })
+
+    val validationFixture = Fixture()
+    validationFixture.invalids = listOf(ValidationDecision.Invalid("reserved", field = "name"))
+    val validationResult = validationFixture.execute(applyLoadPrivacy = false)
+    val validationFailure = assertIs<EntValidationException>(
+      assertIs<MutationResult.Failed>(validationResult).exception,
+    )
+    assertEquals("reserved", validationFailure.violations.single().message)
+    assertFalse(validationFixture.events.any { it.startsWith("update:") })
+  }
+
+  @Test
+  fun `recognized owner-write failure is returned and recorded by identity`() {
+    val fixture = Fixture(inTransaction = true)
+    val driverFailure = IllegalStateException("conflict")
+    val classified = EntConflictException("Widget", EntOperation.UPDATE, "version", "conflict", driverFailure)
+    fixture.driver.updateFailure = driverFailure
+    fixture.driver.classifiedFailure = classified
+
+    val result = fixture.execute(applyLoadPrivacy = false)
+
+    assertSame(classified, assertIs<MutationResult.Failed>(result).exception)
+    assertSame(classified, fixture.transaction.recordedFailures().single())
+  }
+
+  @Test
+  fun `relationship failure promotes statement-level rejection after an earlier write`() {
+    val fixture = Fixture(inTransaction = true)
+    val relationshipFailure = IllegalStateException("junction")
+    val classified = EntConflictException(
+      "Widget",
+      EntOperation.UPDATE,
+      "relationship",
+      "conflict",
+      relationshipFailure,
+    )
+    fixture.driver.classifiedFailure = classified
+    fixture.relationshipAction = { _, writes ->
+      writes.markWritten()
+      throw relationshipFailure
     }
 
-    @Test
-    fun `relationship owner loading prefers row locking and falls back to owner serialization`() {
-        val requirements = UpdateRelationshipRequirements(
-            hasPendingWrites = true,
-            requiresInsertIgnore = false,
-            canonicalLockKeys = emptyList(),
-        )
-        val rowLockFixture = Fixture(
-            inTransaction = true,
-            supportsReadRowForUpdate = true,
-        )
+    val result = fixture.execute(applyLoadPrivacy = false)
 
-        rowLockFixture.execute(false, relationshipRequirements = requirements)
+    val failure = assertIs<EntUnexpectedMutationException>(
+      assertIs<MutationResult.Failed>(result).exception,
+    )
+    assertEquals(MutationWriteState.TransactionPending, failure.writeState)
+    assertSame(classified, failure.cause)
+  }
 
-        assertTrue("load-row-for-update" in rowLockFixture.events)
-        assertFalse("serialize-owner-edge-and-load" in rowLockFixture.events)
+  @Test
+  fun `after-hook and returned-load failures report the post-write posture`() {
+    val afterFixture = Fixture()
+    val hookFailure = IllegalStateException("after")
+    afterFixture.afterAction = { throw hookFailure }
 
-        val ownerSerializationFixture = Fixture(
-            inTransaction = true,
-            supportsOwnerEdgeSerialization = true,
-        )
-        ownerSerializationFixture.execute(false, relationshipRequirements = requirements)
+    val afterResult = afterFixture.execute(applyLoadPrivacy = false)
+    val afterFailure = assertIs<EntUnexpectedMutationException>(
+      assertIs<MutationResult.Failed>(afterResult).exception,
+    )
+    assertEquals(MutationWriteState.Committed, afterFailure.writeState)
+    assertSame(hookFailure, afterFailure.cause)
 
-        assertTrue("serialize-owner-edge-and-load" in ownerSerializationFixture.events)
-        assertFalse("load-row-for-update" in ownerSerializationFixture.events)
+    val loadFixture = Fixture(inTransaction = true)
+    loadFixture.loadDecision = PrivacyDecision.Deny("hidden")
+    val loadResult = loadFixture.execute(applyLoadPrivacy = true)
+    val loadFailure = assertIs<EntMutationPrivacyDeniedException>(
+      assertIs<MutationResult.Failed>(loadResult).exception,
+    )
+    assertEquals(EntOperation.LOAD, loadFailure.operation)
+    assertEquals(MutationWriteState.TransactionPending, loadFailure.writeState)
+  }
+
+  @Test
+  fun `cancellation propagates without failure recording`() {
+    val fixture = Fixture(inTransaction = true)
+    val cancellation = CancellationException("cancel")
+    fixture.relationshipAction = { _, _ -> throw cancellation }
+
+    val thrown = assertFailsWith<CancellationException> {
+      fixture.execute(applyLoadPrivacy = false)
     }
 
-    @Test
-    fun `relationship capability failures occur before owner loading`() {
-        val requirements = UpdateRelationshipRequirements(
-            hasPendingWrites = true,
-            requiresInsertIgnore = true,
-            canonicalLockKeys = listOf(
-                RelationshipLockKey.canonical("widget_tags", listOf("tag_id", "widget_id")),
-            ),
-        )
-        val fixture = Fixture(
-            inTransaction = true,
-            supportsOwnerEdgeSerialization = true,
-        )
-
-        val result = fixture.execute(false, relationshipRequirements = requirements)
-
-        val failure = assertIs<EntUnexpectedMutationException>(
-            assertIs<MutationResult.Failed>(result).exception,
-        )
-        assertIs<UnsupportedDriverCapabilityException>(failure.cause)
-        assertFalse(fixture.events.any {
-            it == "load-row" || it == "load-row-for-update" || it == "serialize-owner-edge-and-load"
-        })
-    }
-
-    @Test
-    fun `no-op still evaluates rules and load privacy but skips every post-persist phase`() {
-        val fixture = Fixture()
-        fixture.preparation = UpdatePreparation.Ready(
-            PreparedUpdate(State("before"), emptyMap(), isNoOp = true),
-        )
-
-        val result = fixture.execute(applyLoadPrivacy = true)
-
-        assertEquals(MutationResult.Success(Widget(1L, "before")), result)
-        assertTrue("privacy:before" in fixture.events)
-        assertTrue("validation:before" in fixture.events)
-        assertTrue("load-privacy" in fixture.events)
-        assertFalse(fixture.events.any { it.startsWith("update:") || it.startsWith("relationships:") || it.startsWith("after:") })
-        assertEquals("load-privacy", fixture.events.last())
-    }
-
-    @Test
-    fun `missing target is typed and does not capture pending edges`() {
-        val fixture = Fixture()
-        fixture.loadedRow = null
-
-        val result = fixture.execute(applyLoadPrivacy = false)
-
-        val failure = assertIs<EntTargetAbsentException>(
-            assertIs<MutationResult.Failed>(result).exception,
-        )
-        assertEquals(EntityKey("id", 1L), failure.key)
-        assertFalse("capture-pending-edges" in fixture.events)
-    }
-
-    @Test
-    fun `generated preparation violations are typed`() {
-        val fixture = Fixture()
-        fixture.preparation = UpdatePreparation.Invalid(
-            listOf(ValidationViolation("name is required", field = "name")),
-        )
-
-        val result = fixture.execute(applyLoadPrivacy = false)
-
-        val failure = assertIs<EntValidationException>(
-            assertIs<MutationResult.Failed>(result).exception,
-        )
-        assertEquals("name is required", failure.violations.single().message)
-        assertFalse(fixture.events.any { it.startsWith("privacy:") || it.startsWith("update:") })
-    }
-
-    @Test
-    fun `privacy and entity validation reject before owner persistence`() {
-        val privacyFixture = Fixture()
-        privacyFixture.privacyDecision = PrivacyDecision.Deny("owner only")
-
-        val privacyResult = privacyFixture.execute(applyLoadPrivacy = false)
-        val privacyFailure = assertIs<EntMutationPrivacyDeniedException>(
-            assertIs<MutationResult.Failed>(privacyResult).exception,
-        )
-        assertEquals(EntOperation.UPDATE, privacyFailure.operation)
-        assertEquals(MutationWriteState.NotPersisted, privacyFailure.writeState)
-        assertFalse(privacyFixture.events.any { it.startsWith("validation:") || it.startsWith("update:") })
-
-        val validationFixture = Fixture()
-        validationFixture.invalids = listOf(ValidationDecision.Invalid("reserved", field = "name"))
-        val validationResult = validationFixture.execute(applyLoadPrivacy = false)
-        val validationFailure = assertIs<EntValidationException>(
-            assertIs<MutationResult.Failed>(validationResult).exception,
-        )
-        assertEquals("reserved", validationFailure.violations.single().message)
-        assertFalse(validationFixture.events.any { it.startsWith("update:") })
-    }
-
-    @Test
-    fun `recognized owner-write failure is returned and recorded by identity`() {
-        val fixture = Fixture(inTransaction = true)
-        val driverFailure = IllegalStateException("conflict")
-        val classified = EntConflictException("Widget", EntOperation.UPDATE, "version", "conflict", driverFailure)
-        fixture.driver.updateFailure = driverFailure
-        fixture.driver.classifiedFailure = classified
-
-        val result = fixture.execute(applyLoadPrivacy = false)
-
-        assertSame(classified, assertIs<MutationResult.Failed>(result).exception)
-        assertSame(classified, fixture.transaction.recordedFailures().single())
-    }
-
-    @Test
-    fun `relationship failure promotes statement-level rejection after an earlier write`() {
-        val fixture = Fixture(inTransaction = true)
-        val relationshipFailure = IllegalStateException("junction")
-        val classified = EntConflictException(
-            "Widget",
-            EntOperation.UPDATE,
-            "relationship",
-            "conflict",
-            relationshipFailure,
-        )
-        fixture.driver.classifiedFailure = classified
-        fixture.relationshipAction = { _, writes ->
-            writes.markWritten()
-            throw relationshipFailure
-        }
-
-        val result = fixture.execute(applyLoadPrivacy = false)
-
-        val failure = assertIs<EntUnexpectedMutationException>(
-            assertIs<MutationResult.Failed>(result).exception,
-        )
-        assertEquals(MutationWriteState.TransactionPending, failure.writeState)
-        assertSame(classified, failure.cause)
-    }
-
-    @Test
-    fun `after-hook and returned-load failures report the post-write posture`() {
-        val afterFixture = Fixture()
-        val hookFailure = IllegalStateException("after")
-        afterFixture.afterAction = { throw hookFailure }
-
-        val afterResult = afterFixture.execute(applyLoadPrivacy = false)
-        val afterFailure = assertIs<EntUnexpectedMutationException>(
-            assertIs<MutationResult.Failed>(afterResult).exception,
-        )
-        assertEquals(MutationWriteState.Committed, afterFailure.writeState)
-        assertSame(hookFailure, afterFailure.cause)
-
-        val loadFixture = Fixture(inTransaction = true)
-        loadFixture.loadDecision = PrivacyDecision.Deny("hidden")
-        val loadResult = loadFixture.execute(applyLoadPrivacy = true)
-        val loadFailure = assertIs<EntMutationPrivacyDeniedException>(
-            assertIs<MutationResult.Failed>(loadResult).exception,
-        )
-        assertEquals(EntOperation.LOAD, loadFailure.operation)
-        assertEquals(MutationWriteState.TransactionPending, loadFailure.writeState)
-    }
-
-    @Test
-    fun `cancellation propagates without failure recording`() {
-        val fixture = Fixture(inTransaction = true)
-        val cancellation = CancellationException("cancel")
-        fixture.relationshipAction = { _, _ -> throw cancellation }
-
-        val thrown = assertFailsWith<CancellationException> {
-            fixture.execute(applyLoadPrivacy = false)
-        }
-
-        assertSame(cancellation, thrown)
-        assertTrue(fixture.transaction.recordedFailures().isEmpty())
-        assertEquals("relationships:after", fixture.events.last())
-    }
+    assertSame(cancellation, thrown)
+    assertTrue(fixture.transaction.recordedFailures().isEmpty())
+    assertEquals("relationships:after", fixture.events.last())
+  }
 }

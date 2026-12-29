@@ -24,16 +24,16 @@ import org.springframework.context.annotation.Configuration
 @Configuration
 class EntExplorerConfig {
 
-    @Bean
-    fun entExplorer(client: EntClient, auth: AuthContext): EntExplorer<AppViewer, EntClient> =
-        EntExplorer(client, GeneratedEntExplorerRegistry) {
-            path = "/_ent"
-            authorize { request -> request.principal != null }
-            viewerContext { auth.viewerContext() }
-        }
+  @Bean
+  fun entExplorer(client: EntClient, auth: AuthContext): EntExplorer<AppViewer, EntClient> =
+    EntExplorer(client, GeneratedEntExplorerRegistry) {
+      path = "/_ent"
+      authorize { request -> request.principal != null }
+      viewerContext { auth.viewerContext() }
+    }
 
-    /** Bridge the example's header-based auth into the explorer's principal. */
-    @Bean
-    fun entExplorerPrincipalResolver(auth: AuthContext): EntExplorerPrincipalResolver =
-        EntExplorerPrincipalResolver { auth.userId }
+  /** Bridge the example's header-based auth into the explorer's principal. */
+  @Bean
+  fun entExplorerPrincipalResolver(auth: AuthContext): EntExplorerPrincipalResolver =
+    EntExplorerPrincipalResolver { auth.userId }
 }

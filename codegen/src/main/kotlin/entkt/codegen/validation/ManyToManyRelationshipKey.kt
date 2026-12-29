@@ -5,6 +5,6 @@ package entkt.codegen.validation
  * order, so a declaration from either side gets the same key.
  */
 internal data class ManyToManyRelationshipKey(
-    val junctionEntityName: String,
-    val junctionEdgeNames: Set<String>,
+  val junctionEntityName: String,
+  val junctionEdgeNames: Set<String>,
 )

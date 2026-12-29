@@ -6,11 +6,11 @@ import entkt.runtime.entity.EntEntity
 /** LOAD-privacy behavior requested for one selected edge. */
 @EntktInternal
 enum class EdgeVisibility {
-    /** Fail the complete root read when a selected target is denied. */
-    REQUIRE_VISIBLE,
+  /** Fail the complete root read when a selected target is denied. */
+  REQUIRE_VISIBLE,
 
-    /** Omit denied targets from this edge without replacement scanning. */
-    FILTER_INVISIBLE,
+  /** Omit denied targets from this edge without replacement scanning. */
+  FILTER_INVISIBLE,
 }
 
 /**
@@ -21,17 +21,17 @@ enum class EdgeVisibility {
  */
 @EntktInternal
 class EdgeSelection<
-    Source : EntEntity<*>,
-    Target : EntEntity<*>,
+  Source : EntEntity<*>,
+  Target : EntEntity<*>,
 >(
-    val edge: LoadableEdgeMapping<Source, Target>,
-    val target: EntityQuery<Target>,
-    val visibility: EdgeVisibility,
+  val edge: LoadableEdgeMapping<Source, Target>,
+  val target: EntityQuery<Target>,
+  val visibility: EdgeVisibility,
 ) {
-    init {
-        require(edge.target === target.entity) {
-            "Edge '${edge.name}' targets '${edge.target.entityName}', " +
-                "but its selected query targets '${target.entity.entityName}'"
-        }
+  init {
+    require(edge.target === target.entity) {
+      "Edge '${edge.name}' targets '${edge.target.entityName}', " +
+        "but its selected query targets '${target.entity.entityName}'"
     }
+  }
 }

@@ -13,32 +13,32 @@ import entkt.codegen.mutation.HookStateFileSpecBuilder.StateProperty
  * the client, the viewer context, the loaded entity and the pending edge operations.
  */
 internal class BeforeUpdateStateGenerator(
-    private val packageName: String,
-    viewer: ClassName,
+  private val packageName: String,
+  viewer: ClassName,
 ) {
-    companion object {
-        private val BEFORE_UPDATE_HOOK_STATE = ClassName("entkt.runtime.mutation", "BeforeUpdateHookState")
-    }
+  companion object {
+    private val BEFORE_UPDATE_HOOK_STATE = ClassName("entkt.runtime.mutation", "BeforeUpdateHookState")
+  }
 
-    private val classNames = GeneratedClassNames(packageName)
-    private val viewerContext = viewerContextType(viewer)
-    private val fileSpecBuilder = HookStateFileSpecBuilder(packageName)
+  private val classNames = GeneratedClassNames(packageName)
+  private val viewerContext = viewerContextType(viewer)
+  private val fileSpecBuilder = HookStateFileSpecBuilder(packageName)
 
-    fun generateFileSpec(entitySpec: EntityGenerationSpec): FileSpec {
-        val entityName = entitySpec.entityName
-        val entityClass = classNames.entity(entityName)
+  fun generateFileSpec(entitySpec: EntityGenerationSpec): FileSpec {
+    val entityName = entitySpec.entityName
+    val entityClass = classNames.entity(entityName)
 
-        return fileSpecBuilder.buildFileSpec(
-            stateClass = classNames.beforeUpdateState(entityName),
-            marker = BEFORE_UPDATE_HOOK_STATE.parameterizedBy(entityClass),
-            context = listOf(
-                StateProperty("client", classNames.entClientScope),
-                StateProperty("viewerContext", viewerContext),
-                StateProperty("before", entityClass),
-                StateProperty("pendingEdges", classNames.pendingEdgeOps(entityName)),
-            ),
-            fields = entitySpec.nonForeignKeyFields.filterNot { it.immutable },
-            edgeForeignKeys = entitySpec.edgeForeignKeys.filterNot { it.immutable },
-        )
-    }
+    return fileSpecBuilder.buildFileSpec(
+      stateClass = classNames.beforeUpdateState(entityName),
+      marker = BEFORE_UPDATE_HOOK_STATE.parameterizedBy(entityClass),
+      context = listOf(
+        StateProperty("client", classNames.entClientScope),
+        StateProperty("viewerContext", viewerContext),
+        StateProperty("before", entityClass),
+        StateProperty("pendingEdges", classNames.pendingEdgeOps(entityName)),
+      ),
+      fields = entitySpec.nonForeignKeyFields.filterNot { it.immutable },
+      edgeForeignKeys = entitySpec.edgeForeignKeys.filterNot { it.immutable },
+    )
+  }
 }

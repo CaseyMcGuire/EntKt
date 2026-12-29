@@ -21,61 +21,61 @@ import entkt.codegen.metadata.entityValidationConfigType
 
 /** Generates `${Entity}PolicyScope`, the outer scope passed to `EntityPolicy.configure`. */
 internal class PolicyScopeGenerator(
-    private val packageName: String,
-    private val viewer: ClassName,
+  private val packageName: String,
+  private val viewer: ClassName,
 ) {
-    private val classNames = GeneratedClassNames(packageName)
+  private val classNames = GeneratedClassNames(packageName)
 
-    fun generateFileSpec(entitySpec: EntityGenerationSpec): FileSpec {
-        val entityName = entitySpec.entityName
-        val configType = entityPrivacyConfigType(classNames, entityName, viewer)
-        val privacyScopeClass = classNames.privacyScope(entityName)
-        val policyScopeClass = classNames.policyScope(entityName)
-        val policyScopeType = buildPolicyScope(entityName, policyScopeClass, privacyScopeClass, configType)
+  fun generateFileSpec(entitySpec: EntityGenerationSpec): FileSpec {
+    val entityName = entitySpec.entityName
+    val configType = entityPrivacyConfigType(classNames, entityName, viewer)
+    val privacyScopeClass = classNames.privacyScope(entityName)
+    val policyScopeClass = classNames.policyScope(entityName)
+    val policyScopeType = buildPolicyScope(entityName, policyScopeClass, privacyScopeClass, configType)
 
-        return kotlinFile(packageName, requireNotNull(policyScopeType.name)) {
-            addType(policyScopeType)
-        }
+    return kotlinFile(packageName, requireNotNull(policyScopeType.name)) {
+      addType(policyScopeType)
     }
+  }
 
-    private fun buildPolicyScope(
-        entityName: String,
-        policyScopeClass: ClassName,
-        privacyScopeClass: ClassName,
-        configType: TypeName,
-    ): TypeSpec {
-        val validationConfigType = entityValidationConfigType(classNames, entityName)
-        val validationScopeClass = classNames.validationScope(entityName)
-        val privacyBlockLambda = LambdaTypeName.get(
-            receiver = privacyScopeClass,
-            returnType = UNIT,
-        )
-        val validationBlockLambda = LambdaTypeName.get(
-            receiver = validationScopeClass,
-            returnType = UNIT,
-        )
-        return classType(policyScopeClass) {
-            primaryConstructor {
-                addModifiers(KModifier.INTERNAL)
-                parameter("privacyConfig", configType)
-                parameter("validationConfig", validationConfigType)
-            }
-            property("privacyConfig", configType) {
-                addModifiers(KModifier.PRIVATE)
-                initializer("privacyConfig")
-            }
-            property("validationConfig", validationConfigType) {
-                addModifiers(KModifier.PRIVATE)
-                initializer("validationConfig")
-            }
-            function("privacy") {
-                parameter("block", privacyBlockLambda)
-                statement("%T(privacyConfig).apply(block)", privacyScopeClass)
-            }
-            function("validation") {
-                parameter("block", validationBlockLambda)
-                statement("%T(validationConfig).apply(block)", validationScopeClass)
-            }
-        }
+  private fun buildPolicyScope(
+    entityName: String,
+    policyScopeClass: ClassName,
+    privacyScopeClass: ClassName,
+    configType: TypeName,
+  ): TypeSpec {
+    val validationConfigType = entityValidationConfigType(classNames, entityName)
+    val validationScopeClass = classNames.validationScope(entityName)
+    val privacyBlockLambda = LambdaTypeName.get(
+      receiver = privacyScopeClass,
+      returnType = UNIT,
+    )
+    val validationBlockLambda = LambdaTypeName.get(
+      receiver = validationScopeClass,
+      returnType = UNIT,
+    )
+    return classType(policyScopeClass) {
+      primaryConstructor {
+        addModifiers(KModifier.INTERNAL)
+        parameter("privacyConfig", configType)
+        parameter("validationConfig", validationConfigType)
+      }
+      property("privacyConfig", configType) {
+        addModifiers(KModifier.PRIVATE)
+        initializer("privacyConfig")
+      }
+      property("validationConfig", validationConfigType) {
+        addModifiers(KModifier.PRIVATE)
+        initializer("validationConfig")
+      }
+      function("privacy") {
+        parameter("block", privacyBlockLambda)
+        statement("%T(privacyConfig).apply(block)", privacyScopeClass)
+      }
+      function("validation") {
+        parameter("block", validationBlockLambda)
+        statement("%T(validationConfig).apply(block)", validationScopeClass)
+      }
     }
+  }
 }

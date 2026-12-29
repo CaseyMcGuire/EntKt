@@ -28,11 +28,11 @@ package entkt.query
  * interceptors before the driver runs, so drivers ignore them.
  */
 data class TraversalSourceShape<E : Any>(
-    val table: String,
-    val selectedColumn: String,
-    val predicates: List<Predicate<E>>,
-    val orderBy: List<OrderField<E>>,
-    val limit: Int?,
-    val offset: Int?,
-    val flags: Set<QueryFlag>,
+  val table: String,
+  val selectedColumn: String,
+  val predicates: List<Predicate<E>>,
+  val orderBy: List<OrderField<E>>,
+  val limit: Int?,
+  val offset: Int?,
+  val flags: Set<QueryFlag>,
 )

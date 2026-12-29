@@ -9,5 +9,5 @@ package entkt.query
  * its predicates with AND, or returns null when none were configured.
  */
 interface EdgeQuery<E : Any> {
-    fun combinedPredicate(): Predicate<E>?
+  fun combinedPredicate(): Predicate<E>?
 }

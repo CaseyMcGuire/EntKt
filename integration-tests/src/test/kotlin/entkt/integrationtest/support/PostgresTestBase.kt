@@ -22,43 +22,43 @@ import javax.sql.DataSource
 @Testcontainers
 abstract class PostgresTestBase {
 
-    companion object {
-        @Container
-        @JvmStatic
-        val postgres: PostgreSQLContainer = PostgreSQLContainer("postgres:16-alpine")
-    }
+  companion object {
+    @Container
+    @JvmStatic
+    val postgres: PostgreSQLContainer = PostgreSQLContainer("postgres:16-alpine")
+  }
 
-    protected val dataSource: DataSource by lazy {
-        PGSimpleDataSource().apply {
-            setURL(postgres.jdbcUrl)
-            user = postgres.username
-            password = postgres.password
-        }
+  protected val dataSource: DataSource by lazy {
+    PGSimpleDataSource().apply {
+      setURL(postgres.jdbcUrl)
+      user = postgres.username
+      password = postgres.password
     }
+  }
 
-    /**
-     * Register schemas (idempotent, autoDdl creates tables on first
-     * call) and return a non-DDL driver bound to the same data source.
-     * Callers truncate before each test via [resetAndDriver].
-     */
-    protected fun newDriver(): PostgresDriver {
-        PostgresDriver(dataSource, autoDdl = true).also { ddl ->
-            ddl.registerAll(EntClient.SCHEMAS)
-        }
-        return PostgresDriver(dataSource).also { driver ->
-            driver.registerAll(EntClient.SCHEMAS)
-        }
+  /**
+   * Register schemas (idempotent, autoDdl creates tables on first
+   * call) and return a non-DDL driver bound to the same data source.
+   * Callers truncate before each test via [resetAndDriver].
+   */
+  protected fun newDriver(): PostgresDriver {
+    PostgresDriver(dataSource, autoDdl = true).also { ddl ->
+      ddl.registerAll(EntClient.SCHEMAS)
     }
+    return PostgresDriver(dataSource).also { driver ->
+      driver.registerAll(EntClient.SCHEMAS)
+    }
+  }
 
-    /** Truncate every managed table, then return a fresh driver. */
-    protected fun resetAndDriver(): PostgresDriver {
-        val driver = newDriver()
-        val tables = EntClient.SCHEMAS.joinToString(", ") { "\"${it.tableName}\"" }
-        dataSource.connection.use { conn ->
-            conn.createStatement().use {
-                it.execute("TRUNCATE TABLE $tables RESTART IDENTITY CASCADE")
-            }
-        }
-        return driver
+  /** Truncate every managed table, then return a fresh driver. */
+  protected fun resetAndDriver(): PostgresDriver {
+    val driver = newDriver()
+    val tables = EntClient.SCHEMAS.joinToString(", ") { "\"${it.tableName}\"" }
+    dataSource.connection.use { conn ->
+      conn.createStatement().use {
+        it.execute("TRUNCATE TABLE $tables RESTART IDENTITY CASCADE")
+      }
     }
+    return driver
+  }
 }

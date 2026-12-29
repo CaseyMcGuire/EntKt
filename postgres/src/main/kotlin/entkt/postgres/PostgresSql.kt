@@ -12,7 +12,7 @@ import entkt.schema.FieldType
  * and order fields by hand.
  */
 internal fun quote(identifier: String): String =
-    "\"${identifier.replace("\"", "\"\"")}\""
+  "\"${identifier.replace("\"", "\"\"")}\""
 
 /**
  * One positional `?` binding: the column's [FieldType] (null when the
@@ -52,16 +52,16 @@ internal const val POSTGRES_BIND_PARAMETER_LIMIT = 65_535
  * takes any defensive snapshot of the operands.
  */
 internal fun requirePostgresBindCapacity(minimumParameters: Long, table: String) {
-    if (minimumParameters > POSTGRES_BIND_PARAMETER_LIMIT) {
-        throw PostgresBindLimitException(
-            "PostgreSQL query on \"$table\" requires at least " +
-                "%,d".format(java.util.Locale.ROOT, minimumParameters) +
-                " bind parameters; PostgreSQL supports at most " +
-                "%,d".format(java.util.Locale.ROOT, POSTGRES_BIND_PARAMETER_LIMIT.toLong()) +
-                ". Reduce the root result size or split the query. " +
-                "Large relationship batches are not yet chunked.",
-        )
-    }
+  if (minimumParameters > POSTGRES_BIND_PARAMETER_LIMIT) {
+    throw PostgresBindLimitException(
+      "PostgreSQL query on \"$table\" requires at least " +
+        "%,d".format(java.util.Locale.ROOT, minimumParameters) +
+        " bind parameters; PostgreSQL supports at most " +
+        "%,d".format(java.util.Locale.ROOT, POSTGRES_BIND_PARAMETER_LIMIT.toLong()) +
+        ". Reduce the root result size or split the query. " +
+        "Large relationship batches are not yet chunked.",
+    )
+  }
 }
 
 /**
@@ -79,27 +79,27 @@ internal fun requirePostgresBindCapacity(minimumParameters: Long, table: String)
  */
 @Suppress("UNCHECKED_CAST")
 internal fun List<Predicate<*>>.andTogether(): Predicate<*>? =
-    reduceOrNull { left, right ->
-        Predicate.And(left as Predicate<Any>, right as Predicate<Any>)
-    }
+  reduceOrNull { left, right ->
+    Predicate.And(left as Predicate<Any>, right as Predicate<Any>)
+  }
 
 /** [FieldType] of the named column, or null when it isn't on the schema. */
 internal fun EntitySchema.columnType(name: String): FieldType? =
-    columns.firstOrNull { it.name == name }?.fieldType
+  columns.firstOrNull { it.name == name }?.fieldType
 
 /** Native storage of the named column (e.g. pgvector), or null. */
 internal fun EntitySchema.nativeStorage(name: String): ColumnStorage.Native? =
-    columns.firstOrNull { it.name == name }?.storage as? ColumnStorage.Native
+  columns.firstOrNull { it.name == name }?.storage as? ColumnStorage.Native
 
 /** [FieldType] of the primary-key column. */
 internal val EntitySchema.idType: FieldType?
-    get() = columns.firstOrNull { it.name == idColumnName }?.fieldType
+  get() = columns.firstOrNull { it.name == idColumnName }?.fieldType
 
 /** Reject a [entkt.postgres.vector.PgVector] whose dimension doesn't match a native vector column. */
 internal fun checkVectorDimensions(native: ColumnStorage.Native?, value: Any?, label: String) {
-    if (native != null && native.codec == "postgres.vector" && value is entkt.postgres.vector.PgVector) {
-        require(value.dimensions == native.dimensions) {
-            "$label expects a ${native.dimensions}-dimensional vector, got ${value.dimensions}"
-        }
+  if (native != null && native.codec == "postgres.vector" && value is entkt.postgres.vector.PgVector) {
+    require(value.dimensions == native.dimensions) {
+      "$label expects a ${native.dimensions}-dimensional vector, got ${value.dimensions}"
     }
+  }
 }

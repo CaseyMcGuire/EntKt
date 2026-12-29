@@ -21,7 +21,7 @@ package entkt.runtime.mutation
  *   (when called with 2+ blocks) and
  *   `deleteMany(...)` (regardless of how many rows match — classified
  *   by operation shape, not result size, so an empty-match call
-     *   still rejects). Future link-table M2M write helpers
+   *   still rejects). Future link-table M2M write helpers
  *   (`tags.add(...)`, `tags.remove(...)`, `tags.set(...)`) will join
  *   the same classification once they land.
  * - [RequiredForAllWrites]: every generated write — create, update,
@@ -30,9 +30,9 @@ package entkt.runtime.mutation
  *   around mutations.
  */
 enum class TransactionRequirement {
-    Optional,
-    RequiredForMultiWrite,
-    RequiredForAllWrites,
+  Optional,
+  RequiredForMultiWrite,
+  RequiredForAllWrites,
 }
 
 /**

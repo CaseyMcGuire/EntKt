@@ -10,13 +10,13 @@ import entkt.runtime.rule.EntRuleClient
  * unchanged. An Allow stops evaluation, including any later denial checks.
  */
 fun <Viewer : Any, Client : EntRuleClient, Item> allowIf(
-    predicate: (context: PrivacyRuleContext<Viewer, Client>, item: Item) -> Boolean,
+  predicate: (context: PrivacyRuleContext<Viewer, Client>, item: Item) -> Boolean,
 ): PrivacyRule<Viewer, Client, Item> = PrivacyRule { context, item ->
-    if (predicate(context, item)) {
-        PrivacyDecision.Allow
-    } else {
-        PrivacyDecision.Continue
-    }
+  if (predicate(context, item)) {
+    PrivacyDecision.Allow
+  } else {
+    PrivacyDecision.Continue
+  }
 }
 
 /**
@@ -27,12 +27,12 @@ fun <Viewer : Any, Client : EntRuleClient, Item> allowIf(
  * unchanged. Put mandatory denial checks before rules that can allow access.
  */
 fun <Viewer : Any, Client : EntRuleClient, Item> denyIf(
-    reason: String,
-    predicate: (context: PrivacyRuleContext<Viewer, Client>, item: Item) -> Boolean,
+  reason: String,
+  predicate: (context: PrivacyRuleContext<Viewer, Client>, item: Item) -> Boolean,
 ): PrivacyRule<Viewer, Client, Item> = PrivacyRule { context, item ->
-    if (predicate(context, item)) {
-        PrivacyDecision.Deny(reason)
-    } else {
-        PrivacyDecision.Continue
-    }
+  if (predicate(context, item)) {
+    PrivacyDecision.Deny(reason)
+  } else {
+    PrivacyDecision.Continue
+  }
 }

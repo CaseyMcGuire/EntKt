@@ -8,12 +8,12 @@ package entkt.runtime.driver
  * are already taken.
  */
 enum class IdStrategy {
-    /** DatabaseDriver assigns the next available `Int` per table. */
-    AUTO_INT,
-    /** DatabaseDriver assigns the next available `Long` per table. */
-    AUTO_LONG,
-    /** Caller (generated `save()`) provides a `UUID`. */
-    CLIENT_UUID,
-    /** Caller provides any id of any type — the driver just stores it. */
-    EXPLICIT,
+  /** DatabaseDriver assigns the next available `Int` per table. */
+  AUTO_INT,
+  /** DatabaseDriver assigns the next available `Long` per table. */
+  AUTO_LONG,
+  /** Caller (generated `save()`) provides a `UUID`. */
+  CLIENT_UUID,
+  /** Caller provides any id of any type — the driver just stores it. */
+  EXPLICIT,
 }

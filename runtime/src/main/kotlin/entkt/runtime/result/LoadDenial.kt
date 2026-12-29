@@ -12,8 +12,8 @@ package entkt.runtime.result
  * classes.
  */
 data class EntityKey(
-    val field: String,
-    val value: Any,
+  val field: String,
+  val value: Any,
 )
 
 /**
@@ -30,21 +30,21 @@ data class EntityKey(
  * does not repeat an operation enum.
  */
 data class PrivacyDenial(
-    val entityType: String,
-    val entityKey: EntityKey,
-    val reason: String,
+  val entityType: String,
+  val entityKey: EntityKey,
+  val reason: String,
 )
 
 /** One selected edge in the path from a query root to a denied related entity. */
 data class SelectedEdgeStep(
-    /** Entity type on which the selected edge is declared. */
-    val sourceEntityType: String,
+  /** Entity type on which the selected edge is declared. */
+  val sourceEntityType: String,
 
-    /** Declaration-derived name of the selected edge. */
-    val edgeName: String,
+  /** Declaration-derived name of the selected edge. */
+  val edgeName: String,
 
-    /** Entity type reached through the selected edge. */
-    val targetEntityType: String,
+  /** Entity type reached through the selected edge. */
+  val targetEntityType: String,
 )
 
 /**
@@ -58,16 +58,16 @@ data class SelectedEdgeStep(
  * can never turn a visible root into apparent absence.
  */
 sealed interface LoadDenialOrigin {
-    /** The denied row is the terminal's own selected root. */
-    data object Root : LoadDenialOrigin
+  /** The denied row is the terminal's own selected root. */
+  data object Root : LoadDenialOrigin
 
-    /** The denied entity was reached through the non-empty selected-edge [steps]. */
-    data class SelectedEdgePath(
-        /** Complete path from the query root to the denied entity, outermost edge first. */
-        val steps: List<SelectedEdgeStep>,
-    ) : LoadDenialOrigin {
-        init {
-            require(steps.isNotEmpty()) { "SelectedEdgePath requires at least one edge" }
-        }
+  /** The denied entity was reached through the non-empty selected-edge [steps]. */
+  data class SelectedEdgePath(
+    /** Complete path from the query root to the denied entity, outermost edge first. */
+    val steps: List<SelectedEdgeStep>,
+  ) : LoadDenialOrigin {
+    init {
+      require(steps.isNotEmpty()) { "SelectedEdgePath requires at least one edge" }
     }
+  }
 }

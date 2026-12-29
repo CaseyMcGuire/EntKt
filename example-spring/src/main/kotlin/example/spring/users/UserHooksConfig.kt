@@ -10,10 +10,10 @@ import java.time.Instant
 
 @Component
 class UserHooksConfig {
-    fun apply(
-        hooks: EntityHooks<UserBeforeSaveState, UserBeforeCreateState, UserBeforeUpdateState, User>,
-    ) {
-        hooks.beforeSave { it.setUpdatedAt(Instant.now()) }
-        hooks.beforeCreate { it.setCreatedAt(Instant.now()) }
-    }
+  fun apply(
+    hooks: EntityHooks<UserBeforeSaveState, UserBeforeCreateState, UserBeforeUpdateState, User>,
+  ) {
+    hooks.beforeSave { it.setUpdatedAt(Instant.now()) }
+    hooks.beforeCreate { it.setCreatedAt(Instant.now()) }
+  }
 }

@@ -17,114 +17,114 @@ import entkt.schema.OnUpdate
  * must agree on the storage column.
  */
 data class EdgeForeignKey(
-    /** Relationship declaration name — the driver's edge-lookup key. */
-    val edgeName: String,
-    /**
-     * The edge's Kotlin declaration name, for caller-facing text. The
-     * FK's own API name is [propertyName]; this is the relationship the
-     * caller wrote, e.g. `curator` for the FK `curatorId`.
-     */
-    val edgeApiName: String,
-    val propertyName: String,
-    val columnName: String,
-    val targetName: String,
-    val targetTable: String,
-    val idType: FieldType,
-    val required: Boolean,
-    val unique: Boolean = false,
-    val onDelete: OnDelete? = null,
-    val onUpdate: OnUpdate? = null,
-    /** Declared name of the foreign key constraint, if any. */
-    val constraintName: String? = null,
-    /**
-     * `true` when the FK column was declared as an explicit scalar
-     * field via `belongsTo(...).field(handle)`. The same column must
-     * not also be emitted through the scalar field code path — use
-     * [EntSchema.nonForeignKeyFields] to get the filtered view.
-     */
-    val isFieldBacked: Boolean = false,
-    /**
-     * Create-time default for the FK value, carried from the backing
-     * field's `.default(...)` modifier. Implicit FKs have no DSL surface
-     * for defaults so this is always `null` for them. Applied to the
-     * create save path with explicit-null-wins semantics for nullable
-     * FKs.
-     */
-    val default: Any? = null,
-    /**
-     * `true` when the relationship is immutable — set on create only,
-     * never on update. Either the edge's `.immutable()` or an immutable
-     * backing field enables this restriction.
-     */
-    val immutable: Boolean = false,
-    /** Whether the backing field is marked `.sensitive()`. */
-    val sensitive: Boolean = false,
-    /**
-     * KDoc applied to every generated FK property (entity, create/update
-     * builders, hook states). For field-backed edges this is the
-     * backing field's `.comment(...)` if set, falling back to the edge's
-     * own `.comment(...)`. For implicit edges this is the edge's
-     * `.comment(...)`.
-     */
-    val comment: String? = null,
+  /** Relationship declaration name — the driver's edge-lookup key. */
+  val edgeName: String,
+  /**
+   * The edge's Kotlin declaration name, for caller-facing text. The
+   * FK's own API name is [propertyName]; this is the relationship the
+   * caller wrote, e.g. `curator` for the FK `curatorId`.
+   */
+  val edgeApiName: String,
+  val propertyName: String,
+  val columnName: String,
+  val targetName: String,
+  val targetTable: String,
+  val idType: FieldType,
+  val required: Boolean,
+  val unique: Boolean = false,
+  val onDelete: OnDelete? = null,
+  val onUpdate: OnUpdate? = null,
+  /** Declared name of the foreign key constraint, if any. */
+  val constraintName: String? = null,
+  /**
+   * `true` when the FK column was declared as an explicit scalar
+   * field via `belongsTo(...).field(handle)`. The same column must
+   * not also be emitted through the scalar field code path — use
+   * [EntSchema.nonForeignKeyFields] to get the filtered view.
+   */
+  val isFieldBacked: Boolean = false,
+  /**
+   * Create-time default for the FK value, carried from the backing
+   * field's `.default(...)` modifier. Implicit FKs have no DSL surface
+   * for defaults so this is always `null` for them. Applied to the
+   * create save path with explicit-null-wins semantics for nullable
+   * FKs.
+   */
+  val default: Any? = null,
+  /**
+   * `true` when the relationship is immutable — set on create only,
+   * never on update. Either the edge's `.immutable()` or an immutable
+   * backing field enables this restriction.
+   */
+  val immutable: Boolean = false,
+  /** Whether the backing field is marked `.sensitive()`. */
+  val sensitive: Boolean = false,
+  /**
+   * KDoc applied to every generated FK property (entity, create/update
+   * builders, hook states). For field-backed edges this is the
+   * backing field's `.comment(...)` if set, falling back to the edge's
+   * own `.comment(...)`. For implicit edges this is the edge's
+   * `.comment(...)`.
+   */
+  val comment: String? = null,
 ) {
-    companion object {
-        /**
-         * Builds one foreign key for each `belongsTo` edge of [schema], implicit and field-backed
-         * alike. Other edge kinds keep their foreign key on the opposite side or in a junction table.
-         */
-        fun allOf(schema: EntSchema): List<EdgeForeignKey> {
-            // Look up backing fields by name so field-backed FKs can carry the
-            // backing field's `.default(...)` value into the EdgeForeignKey metadata.
-            // Implicit edges have no DSL surface for defaults.
-            val fieldsByName: Map<String, Field> by lazy { schema.fields().associateBy { it.name } }
-            return schema.edges()
-                .filter { it.kind is EdgeKind.BelongsTo }
-                .map { edge ->
-                    val belongsTo = edge.kind as EdgeKind.BelongsTo
-                    val targetName = edge.target.entityName
-                    val backingColumn = belongsTo.field
-                    if (backingColumn != null) {
-                        val backingField = fieldsByName.getValue(backingColumn)
-                        EdgeForeignKey(
-                            edgeName = edge.name,
-                            edgeApiName = edge.apiName,
-                            // A field-backed FK takes its API name from the backing field's declaration.
-                            propertyName = backingField.apiName,
-                            columnName = backingColumn,
-                            targetName = targetName,
-                            targetTable = edge.target.tableName,
-                            idType = edge.target.id.type,
-                            required = belongsTo.required,
-                            unique = belongsTo.unique,
-                            onDelete = belongsTo.onDelete,
-                            onUpdate = belongsTo.onUpdate,
-                            constraintName = belongsTo.constraintName,
-                            isFieldBacked = true,
-                            default = backingField.default,
-                            immutable = belongsTo.immutable || backingField.immutable,
-                            sensitive = backingField.sensitive,
-                            comment = backingField.comment ?: edge.comment,
-                        )
-                    } else {
-                        EdgeForeignKey(
-                            edgeName = edge.name,
-                            edgeApiName = edge.apiName,
-                            propertyName = "${edge.apiName}Id",
-                            columnName = belongsTo.column,
-                            targetName = targetName,
-                            targetTable = edge.target.tableName,
-                            idType = edge.target.id.type,
-                            required = belongsTo.required,
-                            unique = belongsTo.unique,
-                            onDelete = belongsTo.onDelete,
-                            onUpdate = belongsTo.onUpdate,
-                            constraintName = belongsTo.constraintName,
-                            immutable = belongsTo.immutable,
-                            comment = edge.comment,
-                        )
-                    }
-                }
+  companion object {
+    /**
+     * Builds one foreign key for each `belongsTo` edge of [schema], implicit and field-backed
+     * alike. Other edge kinds keep their foreign key on the opposite side or in a junction table.
+     */
+    fun allOf(schema: EntSchema): List<EdgeForeignKey> {
+      // Look up backing fields by name so field-backed FKs can carry the
+      // backing field's `.default(...)` value into the EdgeForeignKey metadata.
+      // Implicit edges have no DSL surface for defaults.
+      val fieldsByName: Map<String, Field> by lazy { schema.fields().associateBy { it.name } }
+      return schema.edges()
+        .filter { it.kind is EdgeKind.BelongsTo }
+        .map { edge ->
+          val belongsTo = edge.kind as EdgeKind.BelongsTo
+          val targetName = edge.target.entityName
+          val backingColumn = belongsTo.field
+          if (backingColumn != null) {
+            val backingField = fieldsByName.getValue(backingColumn)
+            EdgeForeignKey(
+              edgeName = edge.name,
+              edgeApiName = edge.apiName,
+              // A field-backed FK takes its API name from the backing field's declaration.
+              propertyName = backingField.apiName,
+              columnName = backingColumn,
+              targetName = targetName,
+              targetTable = edge.target.tableName,
+              idType = edge.target.id.type,
+              required = belongsTo.required,
+              unique = belongsTo.unique,
+              onDelete = belongsTo.onDelete,
+              onUpdate = belongsTo.onUpdate,
+              constraintName = belongsTo.constraintName,
+              isFieldBacked = true,
+              default = backingField.default,
+              immutable = belongsTo.immutable || backingField.immutable,
+              sensitive = backingField.sensitive,
+              comment = backingField.comment ?: edge.comment,
+            )
+          } else {
+            EdgeForeignKey(
+              edgeName = edge.name,
+              edgeApiName = edge.apiName,
+              propertyName = "${edge.apiName}Id",
+              columnName = belongsTo.column,
+              targetName = targetName,
+              targetTable = edge.target.tableName,
+              idType = edge.target.id.type,
+              required = belongsTo.required,
+              unique = belongsTo.unique,
+              onDelete = belongsTo.onDelete,
+              onUpdate = belongsTo.onUpdate,
+              constraintName = belongsTo.constraintName,
+              immutable = belongsTo.immutable,
+              comment = edge.comment,
+            )
+          }
         }
     }
+  }
 }

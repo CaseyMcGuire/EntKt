@@ -27,70 +27,70 @@ import kotlin.test.assertTrue
  */
 class PostgresAutoCommitGuardTest {
 
-    /** Simulates a pool configured with `autoCommit = false`. */
-    private class NoAutoCommitDataSource(private val delegate: DataSource) : DataSource by delegate {
-        override fun getConnection(): Connection =
-            delegate.connection.also { it.autoCommit = false }
+  /** Simulates a pool configured with `autoCommit = false`. */
+  private class NoAutoCommitDataSource(private val delegate: DataSource) : DataSource by delegate {
+    override fun getConnection(): Connection =
+      delegate.connection.also { it.autoCommit = false }
+  }
+
+  private val items = EntitySchema(
+    tableName = "autocommit_guard_items",
+    idColumnName = "id",
+    idStrategy = IdStrategy.AUTO_LONG,
+    columns = listOf(
+      ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
+      ColumnMetadata("name", FieldType.STRING, isNullable = false),
+    ),
+    edgeNameToEdgeMetadata = emptyMap(),
+  )
+
+  @BeforeTest
+  fun resetTable() {
+    SharedPostgres.dataSource.connection.use { conn ->
+      conn.createStatement().use { it.execute("DROP TABLE IF EXISTS \"${items.tableName}\"") }
     }
+  }
 
-    private val items = EntitySchema(
-        tableName = "autocommit_guard_items",
-        idColumnName = "id",
-        idStrategy = IdStrategy.AUTO_LONG,
-        columns = listOf(
-            ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
-            ColumnMetadata("name", FieldType.STRING, isNullable = false),
-        ),
-        edgeNameToEdgeMetadata = emptyMap(),
-    )
+  @Test
+  fun `root operations reject a connection with autocommit disabled`() {
+    // Materialize the table with a healthy pool so registration on
+    // the broken one stays metadata-only (no connection borrowed).
+    PostgresDriver(SharedPostgres.dataSource, autoDdl = true).register(items)
 
-    @BeforeTest
-    fun resetTable() {
-        SharedPostgres.dataSource.connection.use { conn ->
-            conn.createStatement().use { it.execute("DROP TABLE IF EXISTS \"${items.tableName}\"") }
-        }
+    val broken = PostgresDriver(NoAutoCommitDataSource(SharedPostgres.dataSource))
+    broken.register(items)
+
+    val e = assertFailsWith<IllegalStateException> {
+      broken.insert(items.tableName, mapOf("name" to "lost"))
     }
+    assertTrue("autoCommit = true" in (e.message ?: ""), "actionable message; was: ${e.message}")
 
-    @Test
-    fun `root operations reject a connection with autocommit disabled`() {
-        // Materialize the table with a healthy pool so registration on
-        // the broken one stays metadata-only (no connection borrowed).
-        PostgresDriver(SharedPostgres.dataSource, autoDdl = true).register(items)
+    // The guard fired before the statement ran — nothing to roll back.
+    val good = PostgresDriver(SharedPostgres.dataSource).also { it.register(items) }
+    assertTrue(good.query(items.tableName, emptyList(), emptyList(), null, null).isEmpty())
+  }
 
-        val broken = PostgresDriver(NoAutoCommitDataSource(SharedPostgres.dataSource))
-        broken.register(items)
+  @Test
+  fun `auto-DDL rejects a connection with autocommit disabled instead of registering rolled-back tables`() {
+    val broken = PostgresDriver(NoAutoCommitDataSource(SharedPostgres.dataSource), autoDdl = true)
 
-        val e = assertFailsWith<IllegalStateException> {
-            broken.insert(items.tableName, mapOf("name" to "lost"))
-        }
-        assertTrue("autoCommit = true" in (e.message ?: ""), "actionable message; was: ${e.message}")
+    assertFailsWith<IllegalStateException> { broken.register(items) }
 
-        // The guard fired before the statement ran — nothing to roll back.
-        val good = PostgresDriver(SharedPostgres.dataSource).also { it.register(items) }
-        assertTrue(good.query(items.tableName, emptyList(), emptyList(), null, null).isEmpty())
-    }
+    // The failed registration must stay retryable: nothing cached,
+    // so a healthy driver can still materialize the table.
+    PostgresDriver(SharedPostgres.dataSource, autoDdl = true).register(items)
+  }
 
-    @Test
-    fun `auto-DDL rejects a connection with autocommit disabled instead of registering rolled-back tables`() {
-        val broken = PostgresDriver(NoAutoCommitDataSource(SharedPostgres.dataSource), autoDdl = true)
+  @Test
+  fun `withTransaction still works on an autocommit=false pool`() {
+    val good = PostgresDriver(SharedPostgres.dataSource, autoDdl = true).also { it.register(items) }
 
-        assertFailsWith<IllegalStateException> { broken.register(items) }
+    val broken = PostgresDriver(NoAutoCommitDataSource(SharedPostgres.dataSource))
+    broken.register(items)
+    val result = broken.withTransaction { tx -> tx.insert(items.tableName, mapOf("name" to "committed")) }
+    assertIs<DriverTransactionResult.Success<*>>(result)
 
-        // The failed registration must stay retryable: nothing cached,
-        // so a healthy driver can still materialize the table.
-        PostgresDriver(SharedPostgres.dataSource, autoDdl = true).register(items)
-    }
-
-    @Test
-    fun `withTransaction still works on an autocommit=false pool`() {
-        val good = PostgresDriver(SharedPostgres.dataSource, autoDdl = true).also { it.register(items) }
-
-        val broken = PostgresDriver(NoAutoCommitDataSource(SharedPostgres.dataSource))
-        broken.register(items)
-        val result = broken.withTransaction { tx -> tx.insert(items.tableName, mapOf("name" to "committed")) }
-        assertIs<DriverTransactionResult.Success<*>>(result)
-
-        val rows = good.query(items.tableName, emptyList(), emptyList(), null, null)
-        assertTrue(rows.any { it["name"] == "committed" }, "transactional write must be durable; rows: $rows")
-    }
+    val rows = good.query(items.tableName, emptyList(), emptyList(), null, null)
+    assertTrue(rows.any { it["name"] == "committed" }, "transactional write must be durable; rows: $rows")
+  }
 }

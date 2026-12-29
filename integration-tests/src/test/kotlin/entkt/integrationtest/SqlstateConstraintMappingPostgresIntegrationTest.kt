@@ -48,167 +48,167 @@ import kotlin.test.assertTrue
 @Testcontainers
 class SqlstateConstraintMappingPostgresIntegrationTest {
 
-    companion object {
-        @Container
-        @JvmStatic
-        val postgres: PostgreSQLContainer = PostgreSQLContainer("postgres:16-alpine")
+  companion object {
+    @Container
+    @JvmStatic
+    val postgres: PostgreSQLContainer = PostgreSQLContainer("postgres:16-alpine")
+  }
+
+  private val dataSource: DataSource by lazy {
+    PGSimpleDataSource().apply {
+      setURL(postgres.jdbcUrl)
+      user = postgres.username
+      password = postgres.password
+    }
+  }
+
+  private fun seedSchemas() {
+    val driver = PostgresDriver(dataSource, autoDdl = true)
+    driver.registerAll(EntClient.SCHEMAS)
+  }
+
+  private object AllowAllArticles : EntityPolicy<Article, ArticlePolicyScope> {
+    override fun configure(scope: ArticlePolicyScope) = scope.run {
+      privacy { load(PrivacyRule { _, _ -> PrivacyDecision.Allow }) }
+    }
+  }
+
+  private object OpenUser : EntityPolicy<User, UserPolicyScope> {
+    override fun configure(scope: UserPolicyScope) = scope.run {
+      privacy { load(PrivacyRule { _, _ -> PrivacyDecision.Allow }) }
+    }
+  }
+
+  private fun freshClient(): EntClient {
+    val driver = PostgresDriver(dataSource)
+    seedSchemas()
+
+    val tables = EntClient.SCHEMAS.joinToString(", ") { "\"${it.tableName}\"" }
+    dataSource.connection.use { conn ->
+      conn.createStatement().use {
+        it.execute("TRUNCATE TABLE $tables RESTART IDENTITY CASCADE")
+      }
     }
 
-    private val dataSource: DataSource by lazy {
-        PGSimpleDataSource().apply {
-            setURL(postgres.jdbcUrl)
-            user = postgres.username
-            password = postgres.password
-        }
+    return EntClient(driver) {
+
+      policies {
+        articles(AllowAllArticles)
+        users(OpenUser)
+      }
     }
+  }
 
-    private fun seedSchemas() {
-        val driver = PostgresDriver(dataSource, autoDdl = true)
-        driver.registerAll(EntClient.SCHEMAS)
+  // ---- SQLSTATE 23505: unique violation ----
+
+  @Test
+  fun `unique violation is Failed(EntConstraintViolationException) with driverCode 23505 and PSQLException cause`() {
+    val client = freshClient()
+
+    // User.email is unique on the schema. Insert two rows with
+    // the same email — the second trips the unique index.
+    client.users.create { name = "A"; email = "dup@example.com" }.save(testViewerContext).getOrThrow()
+
+    val result = client.users.create {
+      name = "B"
+      email = "dup@example.com"
+    }.save(testViewerContext)
+
+    val failed = assertIs<MutationResult.Failed>(result)
+    val ex = assertIs<EntConstraintViolationException>(failed.exception)
+    assertEquals("User", ex.entityType)
+    assertEquals(EntOperation.CREATE, ex.operation)
+    assertEquals(MutationWriteState.NotPersisted, ex.writeState)
+    assertEquals("23505", ex.driverCode)
+    // PSQLException carries the unique-index name on
+    // ServerErrorMessage.constraint.
+    assertNotNull(ex.constraint)
+    assertTrue(ex.constraint!!.contains("email"), "constraint should mention email: ${ex.constraint}")
+    // The original driver exception is preserved as the cause.
+    val cause = assertIs<PSQLException>(ex.cause)
+    assertEquals("23505", cause.sqlState)
+    // `field` mirrors ServerErrorMessage.column — Postgres does not
+    // populate it for unique violations, so no value is pinned here.
+  }
+
+  @Test
+  fun `getOrThrow throws the exact stored constraint exception`() {
+    val client = freshClient()
+    client.users.create { name = "A"; email = "dup2@example.com" }.save(testViewerContext).getOrThrow()
+
+    val result = client.users.create { name = "B"; email = "dup2@example.com" }.saveAndLoad(testViewerContext)
+    val failed = assertIs<MutationResult.Failed>(result)
+    try {
+      result.getOrThrow()
+      throw AssertionError("expected getOrThrow to throw")
+    } catch (e: EntConstraintViolationException) {
+      assertSame(failed.exception, e)
+      assertEquals("23505", e.driverCode)
+      assertIs<PSQLException>(e.cause)
     }
+  }
 
-    private object AllowAllArticles : EntityPolicy<Article, ArticlePolicyScope> {
-        override fun configure(scope: ArticlePolicyScope) = scope.run {
-            privacy { load(PrivacyRule { _, _ -> PrivacyDecision.Allow }) }
-        }
-    }
+  // ---- SQLSTATE 23503: foreign key violation ----
 
-    private object OpenUser : EntityPolicy<User, UserPolicyScope> {
-        override fun configure(scope: UserPolicyScope) = scope.run {
-            privacy { load(PrivacyRule { _, _ -> PrivacyDecision.Allow }) }
-        }
-    }
+  @Test
+  fun `foreign key violation is Failed(EntConstraintViolationException) with driverCode 23503`() {
+    val client = freshClient()
 
-    private fun freshClient(): EntClient {
-        val driver = PostgresDriver(dataSource)
-        seedSchemas()
+    // Article.authorId references User.id. Insert an article with a
+    // non-existent author id — trips the FK constraint declared by
+    // the belongsTo edge.
+    val result = client.articles.create {
+      title = "Orphan"
+      published = true
+      authorId = 999_999L
+    }.save(testViewerContext)
 
-        val tables = EntClient.SCHEMAS.joinToString(", ") { "\"${it.tableName}\"" }
-        dataSource.connection.use { conn ->
-            conn.createStatement().use {
-                it.execute("TRUNCATE TABLE $tables RESTART IDENTITY CASCADE")
-            }
-        }
+    val failed = assertIs<MutationResult.Failed>(result)
+    val ex = assertIs<EntConstraintViolationException>(failed.exception)
+    assertEquals("Article", ex.entityType)
+    assertEquals(EntOperation.CREATE, ex.operation)
+    assertEquals(MutationWriteState.NotPersisted, ex.writeState)
+    assertEquals("23503", ex.driverCode)
+    assertNotNull(ex.constraint)
+    assertIs<PSQLException>(ex.cause)
+  }
 
-        return EntClient(driver) {
+  @Test
+  fun `foreign key violation on update carries operation UPDATE and driverCode 23503`() {
+    val client = freshClient()
+    val author = client.users.create { name = "A"; email = "a@example.com" }
+      .saveAndLoad(testViewerContext).getOrThrow()
+    val article = client.articles.create {
+      title = "Hello"
+      published = true
+      authorId = author.id
+    }.saveAndLoad(testViewerContext).getOrThrow()
 
-            policies {
-                articles(AllowAllArticles)
-                users(OpenUser)
-            }
-        }
-    }
+    // Repoint authorId to a non-existent user — trips the FK on the
+    // UPDATE path.
+    val result = client.articles.update(article.id) {
+      authorId = 999_999L
+    }.save(testViewerContext)
 
-    // ---- SQLSTATE 23505: unique violation ----
+    val failed = assertIs<MutationResult.Failed>(result)
+    val ex = assertIs<EntConstraintViolationException>(failed.exception)
+    assertEquals("Article", ex.entityType)
+    assertEquals(EntOperation.UPDATE, ex.operation)
+    assertEquals("23503", ex.driverCode)
+    assertIs<PSQLException>(ex.cause)
+  }
 
-    @Test
-    fun `unique violation is Failed(EntConstraintViolationException) with driverCode 23505 and PSQLException cause`() {
-        val client = freshClient()
+  // ---- Read-path sanity ----
 
-        // User.email is unique on the schema. Insert two rows with
-        // the same email — the second trips the unique index.
-        client.users.create { name = "A"; email = "dup@example.com" }.save(testViewerContext).getOrThrow()
+  @Test
+  fun `findById of an absent row is Success(null) — no false constraint classification on reads`() {
+    // Read operations don't trip 23xxx (SELECT against an absent id
+    // returns no rows). Verifies the read path works on real
+    // Postgres without false-positive classifications.
+    val client = freshClient()
 
-        val result = client.users.create {
-            name = "B"
-            email = "dup@example.com"
-        }.save(testViewerContext)
-
-        val failed = assertIs<MutationResult.Failed>(result)
-        val ex = assertIs<EntConstraintViolationException>(failed.exception)
-        assertEquals("User", ex.entityType)
-        assertEquals(EntOperation.CREATE, ex.operation)
-        assertEquals(MutationWriteState.NotPersisted, ex.writeState)
-        assertEquals("23505", ex.driverCode)
-        // PSQLException carries the unique-index name on
-        // ServerErrorMessage.constraint.
-        assertNotNull(ex.constraint)
-        assertTrue(ex.constraint!!.contains("email"), "constraint should mention email: ${ex.constraint}")
-        // The original driver exception is preserved as the cause.
-        val cause = assertIs<PSQLException>(ex.cause)
-        assertEquals("23505", cause.sqlState)
-        // `field` mirrors ServerErrorMessage.column — Postgres does not
-        // populate it for unique violations, so no value is pinned here.
-    }
-
-    @Test
-    fun `getOrThrow throws the exact stored constraint exception`() {
-        val client = freshClient()
-        client.users.create { name = "A"; email = "dup2@example.com" }.save(testViewerContext).getOrThrow()
-
-        val result = client.users.create { name = "B"; email = "dup2@example.com" }.saveAndLoad(testViewerContext)
-        val failed = assertIs<MutationResult.Failed>(result)
-        try {
-            result.getOrThrow()
-            throw AssertionError("expected getOrThrow to throw")
-        } catch (e: EntConstraintViolationException) {
-            assertSame(failed.exception, e)
-            assertEquals("23505", e.driverCode)
-            assertIs<PSQLException>(e.cause)
-        }
-    }
-
-    // ---- SQLSTATE 23503: foreign key violation ----
-
-    @Test
-    fun `foreign key violation is Failed(EntConstraintViolationException) with driverCode 23503`() {
-        val client = freshClient()
-
-        // Article.authorId references User.id. Insert an article with a
-        // non-existent author id — trips the FK constraint declared by
-        // the belongsTo edge.
-        val result = client.articles.create {
-            title = "Orphan"
-            published = true
-            authorId = 999_999L
-        }.save(testViewerContext)
-
-        val failed = assertIs<MutationResult.Failed>(result)
-        val ex = assertIs<EntConstraintViolationException>(failed.exception)
-        assertEquals("Article", ex.entityType)
-        assertEquals(EntOperation.CREATE, ex.operation)
-        assertEquals(MutationWriteState.NotPersisted, ex.writeState)
-        assertEquals("23503", ex.driverCode)
-        assertNotNull(ex.constraint)
-        assertIs<PSQLException>(ex.cause)
-    }
-
-    @Test
-    fun `foreign key violation on update carries operation UPDATE and driverCode 23503`() {
-        val client = freshClient()
-        val author = client.users.create { name = "A"; email = "a@example.com" }
-            .saveAndLoad(testViewerContext).getOrThrow()
-        val article = client.articles.create {
-            title = "Hello"
-            published = true
-            authorId = author.id
-        }.saveAndLoad(testViewerContext).getOrThrow()
-
-        // Repoint authorId to a non-existent user — trips the FK on the
-        // UPDATE path.
-        val result = client.articles.update(article.id) {
-            authorId = 999_999L
-        }.save(testViewerContext)
-
-        val failed = assertIs<MutationResult.Failed>(result)
-        val ex = assertIs<EntConstraintViolationException>(failed.exception)
-        assertEquals("Article", ex.entityType)
-        assertEquals(EntOperation.UPDATE, ex.operation)
-        assertEquals("23503", ex.driverCode)
-        assertIs<PSQLException>(ex.cause)
-    }
-
-    // ---- Read-path sanity ----
-
-    @Test
-    fun `findById of an absent row is Success(null) — no false constraint classification on reads`() {
-        // Read operations don't trip 23xxx (SELECT against an absent id
-        // returns no rows). Verifies the read path works on real
-        // Postgres without false-positive classifications.
-        val client = freshClient()
-
-        val result = client.users.findById(testViewerContext, 999_999L)
-        val success = assertIs<ReadResult.Success<User?>>(result)
-        assertNull(success.value)
-    }
+    val result = client.users.findById(testViewerContext, 999_999L)
+    val success = assertIs<ReadResult.Success<User?>>(result)
+    assertNull(success.value)
+  }
 }

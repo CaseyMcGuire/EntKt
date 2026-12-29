@@ -10,10 +10,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 private class KeywordItem : EntSchema("keyword_items", clientName = "keywordItems") {
-    override val id = EntId.long()
+  override val id = EntId.long()
 
-    /** Inverse of [KeywordStorage.related]; storage name is a keyword too. */
-    val holder by belongsTo<KeywordStorage>("object").inverse(KeywordStorage::related)
+  /** Inverse of [KeywordStorage.related]; storage name is a keyword too. */
+  val holder by belongsTo<KeywordStorage>("object").inverse(KeywordStorage::related)
 }
 
 /**
@@ -22,14 +22,14 @@ private class KeywordItem : EntSchema("keyword_items", clientName = "keywordItem
  * vocabularies are exercised against each other.
  */
 private class KeywordStorage : EntSchema("object", clientName = "keywordStorages") {
-    override val id = EntId.long()
+  override val id = EntId.long()
 
-    val category by string("class")
-    val whenever by instant("when")
-    val truthy by bool("true")
-    val related by hasMany<KeywordItem>()
+  val category by string("class")
+  val whenever by instant("when")
+  val truthy by bool("true")
+  val related by hasMany<KeywordItem>()
 
-    val byCategory = index("class", category)
+  val byCategory = index("class", category)
 }
 
 /**
@@ -46,36 +46,36 @@ private class KeywordStorage : EntSchema("object", clientName = "keywordStorages
  */
 class KeywordStorageNameCompileTest {
 
-    private fun generate(): List<com.squareup.kotlinpoet.FileSpec> {
-        val item = KeywordItem()
-        val schema = KeywordStorage()
-        EntSchema.resolveEdges(listOf(item, schema))
-        return EntGenerator("com.example.ent", TEST_VIEWER_TYPE)
-            .generateFileSpecs(listOf(item, schema))
-    }
+  private fun generate(): List<com.squareup.kotlinpoet.FileSpec> {
+    val item = KeywordItem()
+    val schema = KeywordStorage()
+    EntSchema.resolveEdges(listOf(item, schema))
+    return EntGenerator("com.example.ent", TEST_VIEWER_TYPE)
+      .generateFileSpecs(listOf(item, schema))
+  }
 
-    @Test
-    fun `keyword storage names generate compilable source`() {
-        val result = compileSources(generate().toCompileTestSources())
-        assertEquals(
-            KotlinCompilation.ExitCode.OK,
-            result.exitCode,
-            "keyword storage names must not reach a raw identifier position:\n${result.messages}",
-        )
-    }
+  @Test
+  fun `keyword storage names generate compilable source`() {
+    val result = compileSources(generate().toCompileTestSources())
+    assertEquals(
+      KotlinCompilation.ExitCode.OK,
+      result.exitCode,
+      "keyword storage names must not reach a raw identifier position:\n${result.messages}",
+    )
+  }
 
-    @Test
-    fun `the Kotlin API comes from the declarations, and storage keeps the keywords`() {
-        val entity = generate().first { it.name == "KeywordStorage" }.toString()
+  @Test
+  fun `the Kotlin API comes from the declarations, and storage keeps the keywords`() {
+    val entity = generate().first { it.name == "KeywordStorage" }.toString()
 
-        // Declarations name the API...
-        for (api in listOf("category", "whenever", "truthy")) {
-            assertTrue("public val $api:" in entity, "expected API property '$api'\n$entity")
-        }
-        // ...and the keywords survive as storage strings.
-        assertTrue("""TABLE: String = "object"""" in entity, entity)
-        for (storage in listOf("\"class\"", "\"when\"", "\"true\"")) {
-            assertTrue(storage in entity, "expected storage literal $storage\n$entity")
-        }
+    // Declarations name the API...
+    for (api in listOf("category", "whenever", "truthy")) {
+      assertTrue("public val $api:" in entity, "expected API property '$api'\n$entity")
     }
+    // ...and the keywords survive as storage strings.
+    assertTrue("""TABLE: String = "object"""" in entity, entity)
+    for (storage in listOf("\"class\"", "\"when\"", "\"true\"")) {
+      assertTrue(storage in entity, "expected storage literal $storage\n$entity")
+    }
+  }
 }

@@ -17,6 +17,6 @@ package entkt.query
  */
 @Suppress("EnumEntryName")
 enum class QueryFlag {
-    withDeleted,
-    onlyDeleted,
+  withDeleted,
+  onlyDeleted,
 }

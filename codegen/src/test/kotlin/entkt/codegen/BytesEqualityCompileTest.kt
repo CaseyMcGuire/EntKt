@@ -14,17 +14,17 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 private class Attachment : EntSchema("attachments", clientName = "attachments") {
-    override val id = EntId.long()
-    val payload by bytes("payload")
-    val thumb by bytes("thumb").nullable()
-    val label by string("label")
+  override val id = EntId.long()
+  val payload by bytes("payload")
+  val thumb by bytes("thumb").nullable()
+  val label by string("label")
 }
 
 private object BinaryNameFixture {
-    class Bytes : EntSchema("bytes", clientName = "binaryRecords") {
-        override val id = EntId.long()
-        val payload by bytes("payload")
-    }
+  class Bytes : EntSchema("bytes", clientName = "binaryRecords") {
+    override val id = EntId.long()
+    val payload by bytes("payload")
+  }
 }
 
 /**
@@ -34,102 +34,102 @@ private object BinaryNameFixture {
  */
 class BytesEqualityCompileTest {
 
-    @Test
-    fun `an entity named Bytes does not shadow the binary value type`() {
-        val schema = BinaryNameFixture.Bytes()
-        EntSchema.resolveEdges(listOf(schema))
-        val generated = EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generateFileSpecs(listOf(schema))
-        val result = compileSources(generated.toCompileTestSources())
+  @Test
+  fun `an entity named Bytes does not shadow the binary value type`() {
+    val schema = BinaryNameFixture.Bytes()
+    EntSchema.resolveEdges(listOf(schema))
+    val generated = EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generateFileSpecs(listOf(schema))
+    val result = compileSources(generated.toCompileTestSources())
 
-        assertEquals(KotlinCompilation.ExitCode.OK, result.exitCode, result.messages)
-    }
+    assertEquals(KotlinCompilation.ExitCode.OK, result.exitCode, result.messages)
+  }
 
-    private fun compile(): JvmCompilationResult {
-        val schema = Attachment()
-        EntSchema.resolveEdges(listOf(schema))
-        val sources = EntGenerator("com.example.ent", TEST_VIEWER_TYPE)
-            .generateFileSpecs(listOf(schema))
-            .toCompileTestSources()
-        val probe = SourceFile.kotlin(
-            "BinaryValueProbe.kt",
-            """
-            import com.example.ent.*
-            import entkt.runtime.mutation.FieldPatch
-            import com.example.auth.AppViewer
-            import entkt.runtime.privacy.ViewerContext
-            import entkt.types.Bytes
+  private fun compile(): JvmCompilationResult {
+    val schema = Attachment()
+    EntSchema.resolveEdges(listOf(schema))
+    val sources = EntGenerator("com.example.ent", TEST_VIEWER_TYPE)
+      .generateFileSpecs(listOf(schema))
+      .toCompileTestSources()
+    val probe = SourceFile.kotlin(
+      "BinaryValueProbe.kt",
+      """
+      import com.example.ent.*
+      import entkt.runtime.mutation.FieldPatch
+      import com.example.auth.AppViewer
+      import entkt.runtime.privacy.ViewerContext
+      import entkt.types.Bytes
 
-            fun checkBinaryApis(client: EntClient, context: ViewerContext<AppViewer>) {
-                val value = Bytes.of(byteArrayOf(1, 2))
-                val created = client.attachments.create {
-                    payload = value
-                    thumb = null
-                    label = "doc"
-                }.saveAndLoad(context).getOrThrow()
-                val payload: Bytes = created.payload
-                val thumb: Bytes? = created.thumb
-                client.attachments.update(created.id) {
-                    this.payload = payload
-                    this.thumb = value
-                }.save(context).getOrThrow()
-                client.attachments.query {
-                    where(Attachment.payload eq value)
-                    where(Attachment.thumb `in` listOf(value))
-                }.all(context).getOrThrow()
-            }
+      fun checkBinaryApis(client: EntClient, context: ViewerContext<AppViewer>) {
+          val value = Bytes.of(byteArrayOf(1, 2))
+          val created = client.attachments.create {
+              payload = value
+              thumb = null
+              label = "doc"
+          }.saveAndLoad(context).getOrThrow()
+          val payload: Bytes = created.payload
+          val thumb: Bytes? = created.thumb
+          client.attachments.update(created.id) {
+              this.payload = payload
+              this.thumb = value
+          }.save(context).getOrThrow()
+          client.attachments.query {
+              where(Attachment.payload eq value)
+              where(Attachment.thumb `in` listOf(value))
+          }.all(context).getOrThrow()
+      }
 
-            fun checkBinaryValueEquality() {
-                val first = AttachmentWriteCandidate(Bytes.of(byteArrayOf(1, 2)), null, "doc")
-                val second = AttachmentWriteCandidate(Bytes.of(byteArrayOf(1, 2)), null, "doc")
-                check(first == second)
-                check(first.hashCode() == second.hashCode())
-                val firstPatch = AttachmentUpdatePatch(payload = FieldPatch.Set(first.payload))
-                val secondPatch = AttachmentUpdatePatch(payload = FieldPatch.Set(second.payload))
-                check(firstPatch == secondPatch)
-                check(firstPatch.hashCode() == secondPatch.hashCode())
-                check(firstPatch != AttachmentUpdatePatch(payload = FieldPatch.Set(Bytes.of(byteArrayOf(3)))))
-                check(AttachmentUpdatePatch() != AttachmentUpdatePatch(thumb = FieldPatch.Set(null)))
-            }
-            """.trimIndent(),
-        )
-        return compileSources(sources + probe)
-    }
+      fun checkBinaryValueEquality() {
+          val first = AttachmentWriteCandidate(Bytes.of(byteArrayOf(1, 2)), null, "doc")
+          val second = AttachmentWriteCandidate(Bytes.of(byteArrayOf(1, 2)), null, "doc")
+          check(first == second)
+          check(first.hashCode() == second.hashCode())
+          val firstPatch = AttachmentUpdatePatch(payload = FieldPatch.Set(first.payload))
+          val secondPatch = AttachmentUpdatePatch(payload = FieldPatch.Set(second.payload))
+          check(firstPatch == secondPatch)
+          check(firstPatch.hashCode() == secondPatch.hashCode())
+          check(firstPatch != AttachmentUpdatePatch(payload = FieldPatch.Set(Bytes.of(byteArrayOf(3)))))
+          check(AttachmentUpdatePatch() != AttachmentUpdatePatch(thumb = FieldPatch.Set(null)))
+      }
+      """.trimIndent(),
+    )
+    return compileSources(sources + probe)
+  }
 
-    @Test
-    fun `entities with equal byte content are equal and hash alike`() {
-        val result = compile()
-        assertEquals(
-            KotlinCompilation.ExitCode.OK,
-            result.exitCode,
-            "Expected the generated bytes entity to compile, got:\n${result.messages}",
-        )
+  @Test
+  fun `entities with equal byte content are equal and hash alike`() {
+    val result = compile()
+    assertEquals(
+      KotlinCompilation.ExitCode.OK,
+      result.exitCode,
+      "Expected the generated bytes entity to compile, got:\n${result.messages}",
+    )
 
-        val cls = result.classLoader.loadClass("com.example.ent.Attachment")
-        // Kotlin emits a synthetic defaults-overload constructor alongside
-        // the primary; select the primary by its exact parameter count.
-        // (id: Long, payload: Bytes, thumb: Bytes?, label: String)
-        val ctor = cls.constructors.single { it.parameterCount == 4 }
-        fun make(payload: ByteArray, thumb: ByteArray?) =
-            ctor.newInstance(1L, Bytes.of(payload), thumb?.let(Bytes::of), "doc")
+    val cls = result.classLoader.loadClass("com.example.ent.Attachment")
+    // Kotlin emits a synthetic defaults-overload constructor alongside
+    // the primary; select the primary by its exact parameter count.
+    // (id: Long, payload: Bytes, thumb: Bytes?, label: String)
+    val ctor = cls.constructors.single { it.parameterCount == 4 }
+    fun make(payload: ByteArray, thumb: ByteArray?) =
+      ctor.newInstance(1L, Bytes.of(payload), thumb?.let(Bytes::of), "doc")
 
-        val a = make(byteArrayOf(1, 2, 3), byteArrayOf(9))
-        val b = make(byteArrayOf(1, 2, 3), byteArrayOf(9))
-        assertTrue(a == b, "Entities with identical byte content should be equal")
-        assertEquals(a.hashCode(), b.hashCode(), "Equal entities should hash alike")
+    val a = make(byteArrayOf(1, 2, 3), byteArrayOf(9))
+    val b = make(byteArrayOf(1, 2, 3), byteArrayOf(9))
+    assertTrue(a == b, "Entities with identical byte content should be equal")
+    assertEquals(a.hashCode(), b.hashCode(), "Equal entities should hash alike")
 
-        val differentBytes = make(byteArrayOf(1, 2, 4), byteArrayOf(9))
-        assertFalse(a == differentBytes, "Entities with different byte content should not be equal")
+    val differentBytes = make(byteArrayOf(1, 2, 4), byteArrayOf(9))
+    assertFalse(a == differentBytes, "Entities with different byte content should not be equal")
 
-        val nullThumbA = make(byteArrayOf(1), null)
-        val nullThumbB = make(byteArrayOf(1), null)
-        assertTrue(nullThumbA == nullThumbB, "Null bytes fields should compare equal")
-        assertFalse(nullThumbA == a, "Null vs non-null bytes fields should not be equal")
+    val nullThumbA = make(byteArrayOf(1), null)
+    val nullThumbB = make(byteArrayOf(1), null)
+    assertTrue(nullThumbA == nullThumbB, "Null bytes fields should compare equal")
+    assertFalse(nullThumbA == a, "Null vs non-null bytes fields should not be equal")
 
-        val differentThumb = make(byteArrayOf(1, 2, 3), byteArrayOf(8))
-        assertFalse(a == differentThumb, "Nullable byte content participates in equality")
-        assertEquals(nullThumbA.hashCode(), nullThumbB.hashCode())
-        result.classLoader.loadClass("BinaryValueProbeKt")
-            .getMethod("checkBinaryValueEquality")
-            .invoke(null)
-    }
+    val differentThumb = make(byteArrayOf(1, 2, 3), byteArrayOf(8))
+    assertFalse(a == differentThumb, "Nullable byte content participates in equality")
+    assertEquals(nullThumbA.hashCode(), nullThumbB.hashCode())
+    result.classLoader.loadClass("BinaryValueProbeKt")
+      .getMethod("checkBinaryValueEquality")
+      .invoke(null)
+  }
 }

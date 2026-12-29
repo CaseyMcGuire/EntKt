@@ -11,40 +11,40 @@ import kotlin.test.assertEquals
 
 /** A declared constraint name reaches the compiled schema metadata unchanged, whatever characters it has. */
 class ForeignKeyConstraintNameCompileTest {
-    private companion object {
-        const val UNUSUAL_NAME = "Odd \"Name\" \$1__x"
-    }
+  private companion object {
+    const val UNUSUAL_NAME = "Odd \"Name\" \$1__x"
+  }
 
-    private class Owner : EntSchema("owners", clientName = "owners") {
-        override val id = EntId.long()
-    }
+  private class Owner : EntSchema("owners", clientName = "owners") {
+    override val id = EntId.long()
+  }
 
-    private class Pet : EntSchema("pets", clientName = "pets") {
-        override val id = EntId.long()
-        val owner by belongsTo<Owner>("owner_id", constraintName = UNUSUAL_NAME)
-    }
+  private class Pet : EntSchema("pets", clientName = "pets") {
+    override val id = EntId.long()
+    val owner by belongsTo<Owner>("owner_id", constraintName = UNUSUAL_NAME)
+  }
 
-    @Test
-    fun `a constraint name with quotes and a dollar sign compiles into the generated schema unchanged`() {
-        val inputs = listOf(Owner(), Pet())
-        val generated = EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generateFileSpecs(inputs)
-        val application = SourceFile.kotlin(
-            "Application.kt",
-            """
-            package com.example.app
-            import com.example.ent.Pet
+  @Test
+  fun `a constraint name with quotes and a dollar sign compiles into the generated schema unchanged`() {
+    val inputs = listOf(Owner(), Pet())
+    val generated = EntGenerator("com.example.ent", TEST_VIEWER_TYPE).generateFileSpecs(inputs)
+    val application = SourceFile.kotlin(
+      "Application.kt",
+      """
+      package com.example.app
+      import com.example.ent.Pet
 
-            fun constraintName(): String? =
-                Pet.SCHEMA.columns.single { it.name == "owner_id" }.foreignKey!!.constraintName
-            """.trimIndent(),
-        )
+      fun constraintName(): String? =
+          Pet.SCHEMA.columns.single { it.name == "owner_id" }.foreignKey!!.constraintName
+      """.trimIndent(),
+    )
 
-        val result = compileSources(generated.toCompileTestSources() + application)
+    val result = compileSources(generated.toCompileTestSources() + application)
 
-        assertEquals(KotlinCompilation.ExitCode.OK, result.exitCode, result.messages)
-        val compiledName = result.classLoader.loadClass("com.example.app.ApplicationKt")
-            .getMethod("constraintName")
-            .invoke(null)
-        assertEquals(UNUSUAL_NAME, compiledName)
-    }
+    assertEquals(KotlinCompilation.ExitCode.OK, result.exitCode, result.messages)
+    val compiledName = result.classLoader.loadClass("com.example.app.ApplicationKt")
+      .getMethod("constraintName")
+      .invoke(null)
+    assertEquals(UNUSUAL_NAME, compiledName)
+  }
 }

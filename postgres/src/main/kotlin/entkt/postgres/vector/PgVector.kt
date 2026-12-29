@@ -17,39 +17,39 @@ package entkt.postgres.vector
  * distance-query boundary, with the `vector(n)` column as the DB-side backstop.
  */
 class PgVector private constructor(private val values: FloatArray) {
-    init {
-        // pgvector rejects NaN / ±Infinity in a vector, and there is no
-        // portable text literal for them. Reject at the source so a bad
-        // component surfaces as a clear entkt error here, not an opaque
-        // JDBC/Postgres failure deep in a write or distance query.
-        val bad = values.indexOfFirst { !it.isFinite() }
-        require(bad < 0) {
-            "PgVector components must all be finite; component $bad is ${values[bad]}"
-        }
+  init {
+    // pgvector rejects NaN / ±Infinity in a vector, and there is no
+    // portable text literal for them. Reject at the source so a bad
+    // component surfaces as a clear entkt error here, not an opaque
+    // JDBC/Postgres failure deep in a write or distance query.
+    val bad = values.indexOfFirst { !it.isFinite() }
+    require(bad < 0) {
+      "PgVector components must all be finite; component $bad is ${values[bad]}"
     }
+  }
 
-    /** Number of components. */
-    val dimensions: Int get() = values.size
+  /** Number of components. */
+  val dimensions: Int get() = values.size
 
-    /** Read-only component access. */
-    operator fun get(index: Int): Float = values[index]
+  /** Read-only component access. */
+  operator fun get(index: Int): Float = values[index]
 
-    /** A defensive copy of the components (the backing array is never shared). */
-    fun toFloatArray(): FloatArray = values.copyOf()
+  /** A defensive copy of the components (the backing array is never shared). */
+  fun toFloatArray(): FloatArray = values.copyOf()
 
-    companion object {
-        /** Build from a float array (copied — the caller may keep mutating theirs). */
-        fun of(values: FloatArray): PgVector = PgVector(values.copyOf())
+  companion object {
+    /** Build from a float array (copied — the caller may keep mutating theirs). */
+    fun of(values: FloatArray): PgVector = PgVector(values.copyOf())
 
-        /** Build from a list of floats. */
-        fun of(values: List<Float>): PgVector = PgVector(values.toFloatArray())
-    }
+    /** Build from a list of floats. */
+    fun of(values: List<Float>): PgVector = PgVector(values.toFloatArray())
+  }
 
-    override fun equals(other: Any?): Boolean = other is PgVector && values.contentEquals(other.values)
+  override fun equals(other: Any?): Boolean = other is PgVector && values.contentEquals(other.values)
 
-    override fun hashCode(): Int = values.contentHashCode()
+  override fun hashCode(): Int = values.contentHashCode()
 
-    // Never dump the raw components — a vector can be large and is often a
-    // sensitive embedding.
-    override fun toString(): String = "PgVector(dimensions=$dimensions)"
+  // Never dump the raw components — a vector can be large and is often a
+  // sensitive embedding.
+  override fun toString(): String = "PgVector(dimensions=$dimensions)"
 }

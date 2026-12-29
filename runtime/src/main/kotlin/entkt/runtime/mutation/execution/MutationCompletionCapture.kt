@@ -12,18 +12,18 @@ import entkt.runtime.result.PrivacyDenial
  */
 @EntktInternal
 class MutationCompletionCapture {
-    internal var writeState: MutationWriteState = MutationWriteState.NotPersisted
-        private set
+  internal var writeState: MutationWriteState = MutationWriteState.NotPersisted
+    private set
 
-    internal var denial: PrivacyDenial? = null
-        private set
+  internal var denial: PrivacyDenial? = null
+    private set
 
-    internal var failure: Exception? = null
-        private set
+  internal var failure: Exception? = null
+    private set
 
-    internal fun record(completion: MutationCompletion<*>, writeState: MutationWriteState) {
-        this.writeState = writeState
-        denial = (completion as? MutationCompletion.ReturnDenied)?.denial
-        failure = (completion as? MutationCompletion.ReturnFailed)?.cause
-    }
+  internal fun record(completion: MutationCompletion<*>, writeState: MutationWriteState) {
+    this.writeState = writeState
+    denial = (completion as? MutationCompletion.ReturnDenied)?.denial
+    failure = (completion as? MutationCompletion.ReturnFailed)?.cause
+  }
 }

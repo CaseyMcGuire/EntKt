@@ -1,20 +1,20 @@
 plugins {
-    alias(libs.plugins.kotlin.jvm)
-    alias(libs.plugins.kotlin.serialization)
+  alias(libs.plugins.kotlin.jvm)
+  alias(libs.plugins.kotlin.serialization)
 }
 
 base {
-    archivesName = "integration-tests-schema"
+  archivesName = "integration-tests-schema"
 }
 
 repositories {
-    mavenCentral()
+  mavenCentral()
 }
 
 dependencies {
-    implementation(project(":schema"))
-    // For the @Serializable JSON fixture (ArticleMeta).
-    implementation(libs.kotlinx.serialization.core)
+  implementation(project(":schema"))
+  // For the @Serializable JSON fixture (ArticleMeta).
+  implementation(libs.kotlinx.serialization.core)
 }
 
 // A separate fixture client exercises required relationships without imposing
@@ -23,17 +23,17 @@ val requiredOne by sourceSets.creating
 configurations[requiredOne.implementationConfigurationName].extendsFrom(configurations.implementation.get())
 
 val requiredOneSchemas by configurations.creating {
-    isCanBeConsumed = true
-    isCanBeResolved = false
+  isCanBeConsumed = true
+  isCanBeResolved = false
 }
 val requiredOneSchemasJar = tasks.register<Jar>("requiredOneSchemasJar") {
-    archiveClassifier.set("required-one")
-    from(requiredOne.output)
+  archiveClassifier.set("required-one")
+  from(requiredOne.output)
 }
 artifacts.add(requiredOneSchemas.name, requiredOneSchemasJar)
 
 java {
-    toolchain {
-        languageVersion = JavaLanguageVersion.of(17)
-    }
+  toolchain {
+    languageVersion = JavaLanguageVersion.of(17)
+  }
 }

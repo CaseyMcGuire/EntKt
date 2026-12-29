@@ -12,10 +12,10 @@ import entkt.schema.EntSchema
  * (symmetric link-table writes) — both orientations are writable.
  */
 class Post : EntSchema("posts", clientName = "posts") {
-    override val id = EntId.long()
+  override val id = EntId.long()
 
-    val title by string("title")
+  val title by string("title")
 
-    val tags by manyToMany<Tag>()
-        .throughLink<PostTag>(PostTag::post, PostTag::tag)
+  val tags by manyToMany<Tag>()
+    .throughLink<PostTag>(PostTag::post, PostTag::tag)
 }

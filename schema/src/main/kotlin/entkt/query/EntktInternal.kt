@@ -60,11 +60,11 @@ package entkt.query
  * invariants above.
  */
 @RequiresOptIn(
-    message = "Framework-internal entkt API: this surface is wired by generated code " +
-        "and is unsupported for application use. Its soundness invariants are " +
-        "documented on entkt.query.EntktInternal. If extension code must use it, " +
-        "add @OptIn(EntktInternal::class) (or @file:OptIn) and own those invariants.",
-    level = RequiresOptIn.Level.ERROR,
+  message = "Framework-internal entkt API: this surface is wired by generated code " +
+    "and is unsupported for application use. Its soundness invariants are " +
+    "documented on entkt.query.EntktInternal. If extension code must use it, " +
+    "add @OptIn(EntktInternal::class) (or @file:OptIn) and own those invariants.",
+  level = RequiresOptIn.Level.ERROR,
 )
 @Retention(AnnotationRetention.BINARY)
 @MustBeDocumented

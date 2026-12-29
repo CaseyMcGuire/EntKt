@@ -7,23 +7,23 @@ package entkt.runtime.driver
  * automatic retries or change the lifetime of explicit transaction locks.
  */
 enum class IsolationLevel {
-    /**
-     * Prevents reads of another transaction's uncommitted changes. Later
-     * statements may observe changes committed by other transactions.
-     */
-    ReadCommitted,
+  /**
+   * Prevents reads of another transaction's uncommitted changes. Later
+   * statements may observe changes committed by other transactions.
+   */
+  ReadCommitted,
 
-    /**
-     * Also prevents previously read row values from changing on repeated reads.
-     * Newly matching rows may still appear, depending on the database; this
-     * level does not universally imply a transaction-wide snapshot.
-     */
-    RepeatableRead,
+  /**
+   * Also prevents previously read row values from changing on repeated reads.
+   * Newly matching rows may still appear, depending on the database; this
+   * level does not universally imply a transaction-wide snapshot.
+   */
+  RepeatableRead,
 
-    /**
-     * Successfully committed serializable transactions have an outcome
-     * equivalent to executing them one at a time. A database may reject a
-     * conflicting transaction, requiring the application to retry it in full.
-     */
-    Serializable,
+  /**
+   * Successfully committed serializable transactions have an outcome
+   * equivalent to executing them one at a time. A database may reject a
+   * conflicting transaction, requiring the application to retry it in full.
+   */
+  Serializable,
 }

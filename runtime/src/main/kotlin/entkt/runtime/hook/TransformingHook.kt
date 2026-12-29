@@ -10,8 +10,8 @@ package entkt.runtime.hook
  * each state in encounter order while retaining its batch correspondence.
  */
 fun interface TransformingHook<State> : BatchTransformingHook<State> {
-    fun transform(state: State): State
+  fun transform(state: State): State
 
-    override fun transformBatch(states: MutationBatch<State>): MutationBatch<State> =
-        states.mapStates(::transform)
+  override fun transformBatch(states: MutationBatch<State>): MutationBatch<State> =
+    states.mapStates(::transform)
 }

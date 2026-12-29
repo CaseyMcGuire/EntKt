@@ -9,5 +9,5 @@ import kotlinx.html.div
  * radius, so the tables themselves stay borderless with row separators.
  */
 internal fun FlowContent.card(block: FlowContent.() -> Unit) {
-    div("card") { block() }
+  div("card") { block() }
 }

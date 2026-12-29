@@ -49,153 +49,153 @@ import entkt.runtime.rule.EntRuleClient
  */
 @MustUseReturnValues
 abstract class EntityRepository<
-    Viewer : Any,
-    Entity : EntEntity<ID>,
-    ID : Any,
-    CreateDraft : CreateMutationDraft<Entity>,
-    UpdateDraft : UpdateMutationDraft<Entity>,
-    Query : EntityQueryBuilder<Viewer, Entity, Query>,
-    RuleClient : EntRuleClient,
-    Self : EntityRepository<Viewer, Entity, ID, CreateDraft, UpdateDraft, Query, RuleClient, Self>,
+  Viewer : Any,
+  Entity : EntEntity<ID>,
+  ID : Any,
+  CreateDraft : CreateMutationDraft<Entity>,
+  UpdateDraft : UpdateMutationDraft<Entity>,
+  Query : EntityQueryBuilder<Viewer, Entity, Query>,
+  RuleClient : EntRuleClient,
+  Self : EntityRepository<Viewer, Entity, ID, CreateDraft, UpdateDraft, Query, RuleClient, Self>,
 > @EntktInternal protected constructor(
-    private val entity: EntityDescriptor<Entity, ID>,
-    driver: DatabaseDriver,
-    private val mutationExecutor: MutationExecutor,
-    loadPrivacyRules: List<BatchPrivacyRule<Viewer, RuleClient, Entity>>,
-    protected val createOperations: CreateMutationOperations<Viewer, RuleClient, CreateDraft, Entity>,
-    protected val updateOperation: MutationOperation<RuleClient, UpdateMutationInput<Viewer, UpdateDraft>, Entity>,
-    protected val deleteOperation: MutationOperation<RuleClient, DeleteMutationInput<Viewer>, Boolean>,
-    protected val deleteManyOperation: MutationOperation<RuleClient, DeleteManyMutationInput<Viewer, Entity>, Int>,
-    private val defaultUpdateConsistency: UpdateConsistency = UpdateConsistency.ReadCurrent,
-    private val defaultRelationshipLocking: RelationshipLocking = RelationshipLocking.OwnerOnly,
+  private val entity: EntityDescriptor<Entity, ID>,
+  driver: DatabaseDriver,
+  private val mutationExecutor: MutationExecutor,
+  loadPrivacyRules: List<BatchPrivacyRule<Viewer, RuleClient, Entity>>,
+  protected val createOperations: CreateMutationOperations<Viewer, RuleClient, CreateDraft, Entity>,
+  protected val updateOperation: MutationOperation<RuleClient, UpdateMutationInput<Viewer, UpdateDraft>, Entity>,
+  protected val deleteOperation: MutationOperation<RuleClient, DeleteMutationInput<Viewer>, Boolean>,
+  protected val deleteManyOperation: MutationOperation<RuleClient, DeleteManyMutationInput<Viewer, Entity>, Int>,
+  private val defaultUpdateConsistency: UpdateConsistency = UpdateConsistency.ReadCurrent,
+  private val defaultRelationshipLocking: RelationshipLocking = RelationshipLocking.OwnerOnly,
 ) {
-    init {
-        driver.checkRequiredOneConstraintsSupported(entity.schema)
-        driver.register(entity.schema)
-    }
+  init {
+    driver.checkRequiredOneConstraintsSupported(entity.schema)
+    driver.register(entity.schema)
+  }
 
-    private val loadPrivacyEvaluator = PrivacyEvaluator(
-        entityName = entity.entityName,
-        operation = PrivacyOperation.LOAD,
-        rules = loadPrivacyRules,
+  private val loadPrivacyEvaluator = PrivacyEvaluator(
+    entityName = entity.entityName,
+    operation = PrivacyOperation.LOAD,
+    rules = loadPrivacyRules,
+  )
+
+  protected abstract val self: Self
+
+  /**
+   * Resolve only when an entry point is called, after client/repository construction is complete.
+   *
+   * The read-only client currently delegates LOAD privacy to the client's repositories, so
+   * constructor injection would resolve it before those repositories are initialized. Generated
+   * subclasses use a getter to defer access until the repository graph and transaction scope
+   * are ready.
+   */
+  protected abstract val ruleClient: RuleClient
+
+  protected abstract fun newQuery(): Query
+
+  protected abstract fun newUpdateDraft(): UpdateDraft
+
+  /**
+   * Bind the block to this repository's counterpart inside the client's transaction boundary.
+   * Generated wiring only selects that counterpart; the base supplies execution and rollback.
+   * The executor calls this only when an operation needs an owned transaction.
+   */
+  protected abstract fun <Result> withTransaction(
+    block: TransactionScope.(Self) -> Result,
+  ): TransactionResult<Result>
+
+  fun query(): Query = newQuery()
+
+  fun findById(viewerContext: ViewerContext<Viewer>, id: ID): ReadResult<Entity?> {
+    return newQuery().readOne(
+      viewerContext = viewerContext,
+      operation = ReadOperation.BY_ID,
+      structuralPredicates = listOf(Predicate.Leaf<Entity>(entity.idColumn, Op.EQ, id)),
+    )
+  }
+
+  fun update(
+    id: ID,
+    consistency: UpdateConsistency = defaultUpdateConsistency,
+    relationshipLocking: RelationshipLocking = defaultRelationshipLocking,
+    block: UpdateDraft.() -> Unit,
+  ): PendingUpdateMutation<Viewer, UpdateDraft, Entity> {
+    val draft = newUpdateDraft().apply(block)
+    val request = UpdateMutationRequest(id, draft, consistency, relationshipLocking)
+    val executor = mutationExecutor
+    val operation = updateOperation
+    val client = ruleClient
+    val execution = UpdateMutationRepository<Viewer, UpdateDraft, Entity> { context, input, applyLoadPrivacy ->
+      executor.execute(
+        operation = operation,
+        ruleClient = client,
+        input = UpdateMutationInput(context, input, applyLoadPrivacy),
+      )
+    }
+    return PendingUpdateMutation(request, execution)
+  }
+
+  /** Delete the current row by ID, returning false when it is already absent. */
+  fun deleteById(viewerContext: ViewerContext<Viewer>, id: ID): MutationResult<Boolean> =
+    mutationExecutor.execute(
+      operation = deleteOperation,
+      ruleClient = ruleClient,
+      input = DeleteMutationInput(viewerContext, id),
     )
 
-    protected abstract val self: Self
-
-    /**
-     * Resolve only when an entry point is called, after client/repository construction is complete.
-     *
-     * The read-only client currently delegates LOAD privacy to the client's repositories, so
-     * constructor injection would resolve it before those repositories are initialized. Generated
-     * subclasses use a getter to defer access until the repository graph and transaction scope
-     * are ready.
-     */
-    protected abstract val ruleClient: RuleClient
-
-    protected abstract fun newQuery(): Query
-
-    protected abstract fun newUpdateDraft(): UpdateDraft
-
-    /**
-     * Bind the block to this repository's counterpart inside the client's transaction boundary.
-     * Generated wiring only selects that counterpart; the base supplies execution and rollback.
-     * The executor calls this only when an operation needs an owned transaction.
-     */
-    protected abstract fun <Result> withTransaction(
-        block: TransactionScope.(Self) -> Result,
-    ): TransactionResult<Result>
-
-    fun query(): Query = newQuery()
-
-    fun findById(viewerContext: ViewerContext<Viewer>, id: ID): ReadResult<Entity?> {
-        return newQuery().readOne(
-            viewerContext = viewerContext,
-            operation = ReadOperation.BY_ID,
-            structuralPredicates = listOf(Predicate.Leaf<Entity>(entity.idColumn, Op.EQ, id)),
-        )
-    }
-
-    fun update(
-        id: ID,
-        consistency: UpdateConsistency = defaultUpdateConsistency,
-        relationshipLocking: RelationshipLocking = defaultRelationshipLocking,
-        block: UpdateDraft.() -> Unit,
-    ): PendingUpdateMutation<Viewer, UpdateDraft, Entity> {
-        val draft = newUpdateDraft().apply(block)
-        val request = UpdateMutationRequest(id, draft, consistency, relationshipLocking)
-        val executor = mutationExecutor
-        val operation = updateOperation
-        val client = ruleClient
-        val execution = UpdateMutationRepository<Viewer, UpdateDraft, Entity> { context, input, applyLoadPrivacy ->
-            executor.execute(
-                operation = operation,
-                ruleClient = client,
-                input = UpdateMutationInput(context, input, applyLoadPrivacy),
-            )
-        }
-        return PendingUpdateMutation(request, execution)
-    }
-
-    /** Delete the current row by ID, returning false when it is already absent. */
-    fun deleteById(viewerContext: ViewerContext<Viewer>, id: ID): MutationResult<Boolean> =
-        mutationExecutor.execute(
-            operation = deleteOperation,
-            ruleClient = ruleClient,
-            input = DeleteMutationInput(viewerContext, id),
-        )
-
-    fun deleteMany(viewerContext: ViewerContext<Viewer>, vararg predicates: Predicate<Entity>): MutationResult<Int> =
-        executeMutation(
-            input = DeleteManyMutationInput(viewerContext, predicates.asList()),
-            operation = { it.deleteManyOperation },
-        )
-
-    @EntktInternal
-    fun evaluateLoadPrivacy(viewerContext: ViewerContext<Viewer>, entities: List<Entity>): PrivacyEvaluation<Entity> =
-        loadPrivacyEvaluator.evaluate(viewerContext, ruleClient, entities)
-
-    /** Bind immutable execution dependencies now; saving does not call back into this repository. */
-    protected fun pendingCreate(draft: CreateDraft): PendingCreateMutation<Viewer, CreateDraft, Entity> {
-        val executor = mutationExecutor
-        val operation = createOperations.single
-        val client = ruleClient
-        val execution = object : CreateMutationRepository<Viewer, CreateDraft, Entity> {
-            override fun saveCreation(viewerContext: ViewerContext<Viewer>, draft: CreateDraft): MutationResult<Unit> =
-                executor.execute(
-                    operation = operation,
-                    ruleClient = client,
-                    input = CreateMutationInput(viewerContext, draft, checkReturnedEntityPrivacy = false),
-                ).withoutValue()
-
-            override fun saveAndLoadCreation(viewerContext: ViewerContext<Viewer>, draft: CreateDraft): MutationResult<Entity> =
-                executor.execute(
-                    operation = operation,
-                    ruleClient = client,
-                    input = CreateMutationInput(viewerContext, draft, checkReturnedEntityPrivacy = true),
-                )
-        }
-        return PendingCreateMutation(draft, execution)
-    }
-
-    /** Select the operation again on the transaction-bound repository, never reuse the root binding. */
-    protected fun <Input, Result> executeMutation(
-        input: Input,
-        operation: (Self) -> MutationOperation<RuleClient, Input, Result>,
-    ): MutationResult<Result> = mutationExecutor.execute(
-        operation = operation(self),
-        ruleClient = ruleClient,
-        input = input,
-        ownedTransaction = { transactionInput, completionCapture ->
-            withTransaction { transactionRepository ->
-                val bound: EntityRepository<Viewer, Entity, ID, CreateDraft, UpdateDraft, Query, RuleClient, Self> =
-                    transactionRepository
-                bound.mutationExecutor.executeInOwnedTransactionForInternalUse(
-                    operation = operation(transactionRepository),
-                    ruleClient = bound.ruleClient,
-                    input = transactionInput,
-                    completionCapture = completionCapture,
-                ).orRollback()
-            }
-        },
+  fun deleteMany(viewerContext: ViewerContext<Viewer>, vararg predicates: Predicate<Entity>): MutationResult<Int> =
+    executeMutation(
+      input = DeleteManyMutationInput(viewerContext, predicates.asList()),
+      operation = { it.deleteManyOperation },
     )
+
+  @EntktInternal
+  fun evaluateLoadPrivacy(viewerContext: ViewerContext<Viewer>, entities: List<Entity>): PrivacyEvaluation<Entity> =
+    loadPrivacyEvaluator.evaluate(viewerContext, ruleClient, entities)
+
+  /** Bind immutable execution dependencies now; saving does not call back into this repository. */
+  protected fun pendingCreate(draft: CreateDraft): PendingCreateMutation<Viewer, CreateDraft, Entity> {
+    val executor = mutationExecutor
+    val operation = createOperations.single
+    val client = ruleClient
+    val execution = object : CreateMutationRepository<Viewer, CreateDraft, Entity> {
+      override fun saveCreation(viewerContext: ViewerContext<Viewer>, draft: CreateDraft): MutationResult<Unit> =
+        executor.execute(
+          operation = operation,
+          ruleClient = client,
+          input = CreateMutationInput(viewerContext, draft, checkReturnedEntityPrivacy = false),
+        ).withoutValue()
+
+      override fun saveAndLoadCreation(viewerContext: ViewerContext<Viewer>, draft: CreateDraft): MutationResult<Entity> =
+        executor.execute(
+          operation = operation,
+          ruleClient = client,
+          input = CreateMutationInput(viewerContext, draft, checkReturnedEntityPrivacy = true),
+        )
+    }
+    return PendingCreateMutation(draft, execution)
+  }
+
+  /** Select the operation again on the transaction-bound repository, never reuse the root binding. */
+  protected fun <Input, Result> executeMutation(
+    input: Input,
+    operation: (Self) -> MutationOperation<RuleClient, Input, Result>,
+  ): MutationResult<Result> = mutationExecutor.execute(
+    operation = operation(self),
+    ruleClient = ruleClient,
+    input = input,
+    ownedTransaction = { transactionInput, completionCapture ->
+      withTransaction { transactionRepository ->
+        val bound: EntityRepository<Viewer, Entity, ID, CreateDraft, UpdateDraft, Query, RuleClient, Self> =
+          transactionRepository
+        bound.mutationExecutor.executeInOwnedTransactionForInternalUse(
+          operation = operation(transactionRepository),
+          ruleClient = bound.ruleClient,
+          input = transactionInput,
+          completionCapture = completionCapture,
+        ).orRollback()
+      }
+    },
+  )
 }

@@ -11,25 +11,25 @@ import entkt.codegen.metadata.EntityGenerationSpec
  * nothing else.
  */
 internal class BeforeSaveStateGenerator(
-    private val packageName: String,
+  private val packageName: String,
 ) {
-    companion object {
-        private val BEFORE_SAVE_HOOK_STATE = ClassName("entkt.runtime.mutation", "BeforeSaveHookState")
-    }
+  companion object {
+    private val BEFORE_SAVE_HOOK_STATE = ClassName("entkt.runtime.mutation", "BeforeSaveHookState")
+  }
 
-    private val classNames = GeneratedClassNames(packageName)
-    private val fileSpecBuilder = HookStateFileSpecBuilder(packageName)
+  private val classNames = GeneratedClassNames(packageName)
+  private val fileSpecBuilder = HookStateFileSpecBuilder(packageName)
 
-    fun generateFileSpec(entitySpec: EntityGenerationSpec): FileSpec {
-        val entityName = entitySpec.entityName
-        val entityClass = classNames.entity(entityName)
+  fun generateFileSpec(entitySpec: EntityGenerationSpec): FileSpec {
+    val entityName = entitySpec.entityName
+    val entityClass = classNames.entity(entityName)
 
-        return fileSpecBuilder.buildFileSpec(
-            stateClass = classNames.beforeSaveState(entityName),
-            marker = BEFORE_SAVE_HOOK_STATE.parameterizedBy(entityClass),
-            context = emptyList(),
-            fields = entitySpec.nonForeignKeyFields.filterNot { it.immutable },
-            edgeForeignKeys = entitySpec.edgeForeignKeys.filterNot { it.immutable },
-        )
-    }
+    return fileSpecBuilder.buildFileSpec(
+      stateClass = classNames.beforeSaveState(entityName),
+      marker = BEFORE_SAVE_HOOK_STATE.parameterizedBy(entityClass),
+      context = emptyList(),
+      fields = entitySpec.nonForeignKeyFields.filterNot { it.immutable },
+      edgeForeignKeys = entitySpec.edgeForeignKeys.filterNot { it.immutable },
+    )
+  }
 }

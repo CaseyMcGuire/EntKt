@@ -18,8 +18,8 @@ import entkt.runtime.driver.ColumnMetadata
  * set is the effective patch's `Set` entries only.
  */
 sealed interface FieldPatch<out T> {
-    data object Unset : FieldPatch<Nothing>
-    data class Set<T>(val value: T) : FieldPatch<T>
+  data object Unset : FieldPatch<Nothing>
+  data class Set<T>(val value: T) : FieldPatch<T>
 }
 
 /**
@@ -30,12 +30,12 @@ sealed interface FieldPatch<out T> {
  * patch onto the loaded `before` row.
  */
 fun <T> FieldPatch<T>.orElse(fallback: T): T = when (this) {
-    is FieldPatch.Set -> value
-    FieldPatch.Unset -> fallback
+  is FieldPatch.Set -> value
+  FieldPatch.Unset -> fallback
 }
 
 /** Displays the assignment state while masking every [FieldPatch.Set] value, including null. */
 fun FieldPatch<*>.toRedactedString(): String = when (this) {
-    FieldPatch.Unset -> "Unset"
-    is FieldPatch.Set<*> -> "Set(value=${ColumnMetadata.REDACTED_VALUE})"
+  FieldPatch.Unset -> "Unset"
+  is FieldPatch.Set<*> -> "Set(value=${ColumnMetadata.REDACTED_VALUE})"
 }

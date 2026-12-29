@@ -43,223 +43,223 @@ import kotlin.test.assertTrue
  */
 class EagerJunctionInterceptorIntegrationTest : PostgresTestBase() {
 
-    private fun seedGroupWithMembers(client: EntClient): Triple<Group, User, User> {
-        val g1 = client.groups.create { name = "g1" }.saveAndLoad(testViewerContext).getOrThrow()
-        val member = client.users.create { name = "member"; email = "m@example.com" }.saveAndLoad(testViewerContext).getOrThrow()
-        val banned = client.users.create { name = "banned"; email = "b@example.com" }.saveAndLoad(testViewerContext).getOrThrow()
-        client.memberships.create { groupId = g1.id; userId = member.id; role = "member" }.save(testViewerContext).getOrThrow()
-        client.memberships.create { groupId = g1.id; userId = banned.id; role = "banned" }.save(testViewerContext).getOrThrow()
-        return Triple(g1, member, banned)
-    }
+  private fun seedGroupWithMembers(client: EntClient): Triple<Group, User, User> {
+    val g1 = client.groups.create { name = "g1" }.saveAndLoad(testViewerContext).getOrThrow()
+    val member = client.users.create { name = "member"; email = "m@example.com" }.saveAndLoad(testViewerContext).getOrThrow()
+    val banned = client.users.create { name = "banned"; email = "b@example.com" }.saveAndLoad(testViewerContext).getOrThrow()
+    client.memberships.create { groupId = g1.id; userId = member.id; role = "member" }.save(testViewerContext).getOrThrow()
+    client.memberships.create { groupId = g1.id; userId = banned.id; role = "banned" }.save(testViewerContext).getOrThrow()
+    return Triple(g1, member, banned)
+  }
 
-    @Test
-    fun `a junction interceptor narrows eager discovery exactly as it narrows direct junction reads`() {
-        val client = EntClient(resetAndDriver()) {
+  @Test
+  fun `a junction interceptor narrows eager discovery exactly as it narrows direct junction reads`() {
+    val client = EntClient(resetAndDriver()) {
 
-            interceptors {
-                memberships(
-                    QueryInterceptor { scope, _ ->
-                        scope.addPredicate(Predicate.Leaf("role", Op.EQ, "member"))
-                    },
-                    name = "members-only",
-                )
-            }
-        }
-        val (_, member, _) = seedGroupWithMembers(client)
-
-        val groups = client.groups.query { loadUsers() }.all(testViewerContext).getOrThrow()
-
-        // The banned membership row never contributes a relationship —
-        // the same rows a direct junction read returns drive discovery.
-        assertEquals(
-            listOf(member.id),
-            groups.single().edges.users.requireLoaded().map { it.id },
+      interceptors {
+        memberships(
+          QueryInterceptor { scope, _ ->
+            scope.addPredicate(Predicate.Leaf("role", Op.EQ, "member"))
+          },
+          name = "members-only",
         )
-        assertEquals(1, client.memberships.query().all(testViewerContext).getOrThrow().size)
+      }
     }
+    val (_, member, _) = seedGroupWithMembers(client)
 
-    @Test
-    fun `the junction pass exposes the discovery context and the source-ID structural predicate`() {
-        val contexts = mutableListOf<QueryContext<TestViewer>>()
-        val inValues = mutableListOf<List<Any?>>()
-        val client = EntClient(resetAndDriver()) {
+    val groups = client.groups.query { loadUsers() }.all(testViewerContext).getOrThrow()
 
-            interceptors {
-                memberships(
-                    QueryInterceptor { scope, ctx ->
-                        if (ctx.operation == ReadOperation.EAGER_JUNCTION) {
-                            contexts.add(ctx)
-                            inValues.add(
-                                (
-                                    scope.shape.predicates
-                                        .filterIsInstance<Predicate.Leaf<*>>()
-                                        .single { it.field == "group_id" && it.op == Op.IN }
-                                        .value as List<*>
-                                    ).toList(),
-                            )
-                        }
-                    },
-                    name = "junction-context-observer",
-                )
+    // The banned membership row never contributes a relationship —
+    // the same rows a direct junction read returns drive discovery.
+    assertEquals(
+      listOf(member.id),
+      groups.single().edges.users.requireLoaded().map { it.id },
+    )
+    assertEquals(1, client.memberships.query().all(testViewerContext).getOrThrow().size)
+  }
+
+  @Test
+  fun `the junction pass exposes the discovery context and the source-ID structural predicate`() {
+    val contexts = mutableListOf<QueryContext<TestViewer>>()
+    val inValues = mutableListOf<List<Any?>>()
+    val client = EntClient(resetAndDriver()) {
+
+      interceptors {
+        memberships(
+          QueryInterceptor { scope, ctx ->
+            if (ctx.operation == ReadOperation.EAGER_JUNCTION) {
+              contexts.add(ctx)
+              inValues.add(
+                (
+                  scope.shape.predicates
+                    .filterIsInstance<Predicate.Leaf<*>>()
+                    .single { it.field == "group_id" && it.op == Op.IN }
+                    .value as List<*>
+                  ).toList(),
+              )
             }
-        }
-        val (g1, _, _) = seedGroupWithMembers(client)
-
-        client.groups.query { loadUsers() }.all(testViewerContext).getOrThrow()
-
-        // currentEntity is the JUNCTION; source/edge/path describe the
-        // eager M2M step being discovered.
-        val ctx = contexts.single()
-        assertEquals(ReadOperation.EAGER_JUNCTION, ctx.operation)
-        assertTrue(ctx.isEagerSubquery)
-        assertEquals(Membership::class, ctx.currentEntity)
-        assertEquals(Group::class, ctx.sourceEntity)
-        assertEquals("users", ctx.edgeName)
-        assertEquals(listOf(EdgeStep(Group::class, "users", User::class)), ctx.path)
-        assertEquals(Group::class, ctx.rootEntity)
-        assertEquals(listOf(listOf<Any?>(g1.id)), inValues)
-    }
-
-    @Test
-    fun `a nested M2M step's junction pass carries the full path from the root`() {
-        val contexts = mutableListOf<QueryContext<TestViewer>>()
-        val client = EntClient(resetAndDriver()) {
-
-            interceptors {
-                postTags(
-                    QueryInterceptor { _, ctx ->
-                        if (ctx.operation == ReadOperation.EAGER_JUNCTION) contexts.add(ctx)
-                    },
-                    name = "junction-context-observer",
-                )
-            }
-        }
-        val post = client.posts.create { title = "p" }.saveAndLoad(testViewerContext).getOrThrow()
-        val tag = client.tags.create { name = "t" }.saveAndLoad(testViewerContext).getOrThrow()
-        client.postTags.create { postId = post.id; tagId = tag.id }.save(testViewerContext).getOrThrow()
-
-        // Post → tags (M2M) → posts (M2M): the SAME junction entity
-        // serves both steps, so one interceptor observes both
-        // discovery passes and their distinct contexts.
-        client.posts.query { loadTags { loadPosts() } }.all(testViewerContext).getOrThrow()
-
-        val tagsStep = EdgeStep(entkt.integrationtest.ent.Post::class, "tags", entkt.integrationtest.ent.Tag::class)
-        val nestedStep = EdgeStep(entkt.integrationtest.ent.Tag::class, "posts", entkt.integrationtest.ent.Post::class)
-        assertEquals(2, contexts.size, "one junction pass per configured M2M step")
-        val (top, nested) = contexts
-        assertEquals(listOf(tagsStep), top.path)
-        assertEquals("tags", top.edgeName)
-        // The nested step's junction pass sees the complete
-        // root-to-target path — parent scoping/restore must not have
-        // clipped it — and the chain's true root.
-        assertEquals(listOf(tagsStep, nestedStep), nested.path)
-        assertEquals("posts", nested.edgeName)
-        assertEquals(entkt.integrationtest.ent.Tag::class, nested.sourceEntity)
-        assertEquals(entkt.integrationtest.ent.Post::class, nested.rootEntity)
-    }
-
-    @Test
-    fun `a junction rejection stops the step before junction IO and the target pass`() {
-        val recording = RecordingDriver(resetAndDriver())
-        var targetPassFires = 0
-        val client = EntClient(recording) {
-
-            interceptors {
-                memberships(
-                    QueryInterceptor { scope, ctx ->
-                        if (ctx.operation == ReadOperation.EAGER_JUNCTION) {
-                            scope.reject("no discovery", code = "junction_rej")
-                        }
-                    },
-                    name = "junction-rejector",
-                )
-                users(
-                    QueryInterceptor { _, ctx ->
-                        if (ctx.operation == ReadOperation.EAGER_LOAD) targetPassFires++
-                    },
-                    name = "target-pass-counter",
-                )
-            }
-        }
-        seedGroupWithMembers(client)
-        recording.reset()
-
-        val result = client.groups.query { loadUsers() }.all(testViewerContext)
-
-        val failed = assertIs<ReadCollectionResult.Failed>(result)
-        val ex = assertIs<EntQueryRejectedException>(failed.exception)
-        assertEquals("junction_rej", ex.code)
-        assertEquals("Membership", ex.entityType)
-        assertEquals(0, targetPassFires, "the target interceptor pass must not run after a junction rejection")
-        assertEquals(listOf("query:groups"), recording.calls, "no junction I/O after the rejection")
-    }
-
-    @Test
-    fun `the junction pass runs exactly once with an empty predicate when no parents exist`() {
-        val recording = RecordingDriver(resetAndDriver())
-        val inValues = mutableListOf<List<Any?>>()
-        val client = EntClient(recording) {
-
-            interceptors {
-                memberships(
-                    QueryInterceptor { scope, ctx ->
-                        if (ctx.operation == ReadOperation.EAGER_JUNCTION) {
-                            inValues.add(
-                                (
-                                    scope.shape.predicates
-                                        .filterIsInstance<Predicate.Leaf<*>>()
-                                        .single { it.field == "group_id" && it.op == Op.IN }
-                                        .value as List<*>
-                                    ).toList(),
-                            )
-                        }
-                    },
-                    name = "junction-pass-observer",
-                )
-            }
-        }
-        client.groups.create { name = "g1" }.save(testViewerContext).getOrThrow()
-        recording.reset()
-
-        client.groups.query {
-            where(Group.name eq "nobody")
-            loadUsers()
-        }.all(testViewerContext).getOrThrow()
-
-        // Whether the pass runs must not depend on the parent data;
-        // whether the driver is consulted must.
-        assertEquals(listOf(emptyList<Any?>()), inValues)
-        assertEquals(listOf("query:groups"), recording.calls)
-    }
-
-    @Test
-    fun `a throughLink junction's interceptors apply the same way`() {
-        val seeder = EntClient(resetAndDriver())
-        val post = seeder.posts.create { title = "p" }.saveAndLoad(testViewerContext).getOrThrow()
-        val keep = seeder.tags.create { name = "keep" }.saveAndLoad(testViewerContext).getOrThrow()
-        val drop = seeder.tags.create { name = "drop" }.saveAndLoad(testViewerContext).getOrThrow()
-        seeder.postTags.create { postId = post.id; tagId = keep.id }.save(testViewerContext).getOrThrow()
-        seeder.postTags.create { postId = post.id; tagId = drop.id }.save(testViewerContext).getOrThrow()
-        // A link junction is payload-free, but its interceptor slot is
-        // just as real: predicates registered on it narrow discovery.
-        val narrowing = EntClient(newDriver()) {
-
-            interceptors {
-                postTags(
-                    QueryInterceptor { scope, _ ->
-                        scope.addPredicate(Predicate.Leaf("tag_id", Op.EQ, keep.id))
-                    },
-                    name = "keep-only",
-                )
-            }
-        }
-
-        val posts = narrowing.posts.query { loadTags() }.all(testViewerContext).getOrThrow()
-
-        assertEquals(
-            listOf("keep"),
-            posts.single().edges.tags.requireLoaded().map { it.name },
+          },
+          name = "junction-context-observer",
         )
+      }
     }
+    val (g1, _, _) = seedGroupWithMembers(client)
+
+    client.groups.query { loadUsers() }.all(testViewerContext).getOrThrow()
+
+    // currentEntity is the JUNCTION; source/edge/path describe the
+    // eager M2M step being discovered.
+    val ctx = contexts.single()
+    assertEquals(ReadOperation.EAGER_JUNCTION, ctx.operation)
+    assertTrue(ctx.isEagerSubquery)
+    assertEquals(Membership::class, ctx.currentEntity)
+    assertEquals(Group::class, ctx.sourceEntity)
+    assertEquals("users", ctx.edgeName)
+    assertEquals(listOf(EdgeStep(Group::class, "users", User::class)), ctx.path)
+    assertEquals(Group::class, ctx.rootEntity)
+    assertEquals(listOf(listOf<Any?>(g1.id)), inValues)
+  }
+
+  @Test
+  fun `a nested M2M step's junction pass carries the full path from the root`() {
+    val contexts = mutableListOf<QueryContext<TestViewer>>()
+    val client = EntClient(resetAndDriver()) {
+
+      interceptors {
+        postTags(
+          QueryInterceptor { _, ctx ->
+            if (ctx.operation == ReadOperation.EAGER_JUNCTION) contexts.add(ctx)
+          },
+          name = "junction-context-observer",
+        )
+      }
+    }
+    val post = client.posts.create { title = "p" }.saveAndLoad(testViewerContext).getOrThrow()
+    val tag = client.tags.create { name = "t" }.saveAndLoad(testViewerContext).getOrThrow()
+    client.postTags.create { postId = post.id; tagId = tag.id }.save(testViewerContext).getOrThrow()
+
+    // Post → tags (M2M) → posts (M2M): the SAME junction entity
+    // serves both steps, so one interceptor observes both
+    // discovery passes and their distinct contexts.
+    client.posts.query { loadTags { loadPosts() } }.all(testViewerContext).getOrThrow()
+
+    val tagsStep = EdgeStep(entkt.integrationtest.ent.Post::class, "tags", entkt.integrationtest.ent.Tag::class)
+    val nestedStep = EdgeStep(entkt.integrationtest.ent.Tag::class, "posts", entkt.integrationtest.ent.Post::class)
+    assertEquals(2, contexts.size, "one junction pass per configured M2M step")
+    val (top, nested) = contexts
+    assertEquals(listOf(tagsStep), top.path)
+    assertEquals("tags", top.edgeName)
+    // The nested step's junction pass sees the complete
+    // root-to-target path — parent scoping/restore must not have
+    // clipped it — and the chain's true root.
+    assertEquals(listOf(tagsStep, nestedStep), nested.path)
+    assertEquals("posts", nested.edgeName)
+    assertEquals(entkt.integrationtest.ent.Tag::class, nested.sourceEntity)
+    assertEquals(entkt.integrationtest.ent.Post::class, nested.rootEntity)
+  }
+
+  @Test
+  fun `a junction rejection stops the step before junction IO and the target pass`() {
+    val recording = RecordingDriver(resetAndDriver())
+    var targetPassFires = 0
+    val client = EntClient(recording) {
+
+      interceptors {
+        memberships(
+          QueryInterceptor { scope, ctx ->
+            if (ctx.operation == ReadOperation.EAGER_JUNCTION) {
+              scope.reject("no discovery", code = "junction_rej")
+            }
+          },
+          name = "junction-rejector",
+        )
+        users(
+          QueryInterceptor { _, ctx ->
+            if (ctx.operation == ReadOperation.EAGER_LOAD) targetPassFires++
+          },
+          name = "target-pass-counter",
+        )
+      }
+    }
+    seedGroupWithMembers(client)
+    recording.reset()
+
+    val result = client.groups.query { loadUsers() }.all(testViewerContext)
+
+    val failed = assertIs<ReadCollectionResult.Failed>(result)
+    val ex = assertIs<EntQueryRejectedException>(failed.exception)
+    assertEquals("junction_rej", ex.code)
+    assertEquals("Membership", ex.entityType)
+    assertEquals(0, targetPassFires, "the target interceptor pass must not run after a junction rejection")
+    assertEquals(listOf("query:groups"), recording.calls, "no junction I/O after the rejection")
+  }
+
+  @Test
+  fun `the junction pass runs exactly once with an empty predicate when no parents exist`() {
+    val recording = RecordingDriver(resetAndDriver())
+    val inValues = mutableListOf<List<Any?>>()
+    val client = EntClient(recording) {
+
+      interceptors {
+        memberships(
+          QueryInterceptor { scope, ctx ->
+            if (ctx.operation == ReadOperation.EAGER_JUNCTION) {
+              inValues.add(
+                (
+                  scope.shape.predicates
+                    .filterIsInstance<Predicate.Leaf<*>>()
+                    .single { it.field == "group_id" && it.op == Op.IN }
+                    .value as List<*>
+                  ).toList(),
+              )
+            }
+          },
+          name = "junction-pass-observer",
+        )
+      }
+    }
+    client.groups.create { name = "g1" }.save(testViewerContext).getOrThrow()
+    recording.reset()
+
+    client.groups.query {
+      where(Group.name eq "nobody")
+      loadUsers()
+    }.all(testViewerContext).getOrThrow()
+
+    // Whether the pass runs must not depend on the parent data;
+    // whether the driver is consulted must.
+    assertEquals(listOf(emptyList<Any?>()), inValues)
+    assertEquals(listOf("query:groups"), recording.calls)
+  }
+
+  @Test
+  fun `a throughLink junction's interceptors apply the same way`() {
+    val seeder = EntClient(resetAndDriver())
+    val post = seeder.posts.create { title = "p" }.saveAndLoad(testViewerContext).getOrThrow()
+    val keep = seeder.tags.create { name = "keep" }.saveAndLoad(testViewerContext).getOrThrow()
+    val drop = seeder.tags.create { name = "drop" }.saveAndLoad(testViewerContext).getOrThrow()
+    seeder.postTags.create { postId = post.id; tagId = keep.id }.save(testViewerContext).getOrThrow()
+    seeder.postTags.create { postId = post.id; tagId = drop.id }.save(testViewerContext).getOrThrow()
+    // A link junction is payload-free, but its interceptor slot is
+    // just as real: predicates registered on it narrow discovery.
+    val narrowing = EntClient(newDriver()) {
+
+      interceptors {
+        postTags(
+          QueryInterceptor { scope, _ ->
+            scope.addPredicate(Predicate.Leaf("tag_id", Op.EQ, keep.id))
+          },
+          name = "keep-only",
+        )
+      }
+    }
+
+    val posts = narrowing.posts.query { loadTags() }.all(testViewerContext).getOrThrow()
+
+    assertEquals(
+      listOf("keep"),
+      posts.single().edges.tags.requireLoaded().map { it.name },
+    )
+  }
 
 }

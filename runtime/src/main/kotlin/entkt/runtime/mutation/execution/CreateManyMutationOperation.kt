@@ -40,325 +40,325 @@ import java.util.concurrent.CancellationException
  */
 @EntktInternal
 class CreateManyMutationOperation<
-    Viewer : Any,
-    RuleClient : EntRuleClient,
-    Draft : CreateMutationDraft<Entity>,
-    Candidate : WriteCandidate<Entity>,
-    Entity : EntEntity<*>,
-    BeforeSaveState : BeforeSaveHookState<Entity>,
-    BeforeCreateState : BeforeCreateHookState<Entity>,
-    >(
-    private val entity: EntityMapping<Entity>,
-    private val callbacks:
-        CreateMutationCallbacks<Viewer, Draft, Candidate, Entity, BeforeSaveState, BeforeCreateState>,
-    private val createPrivacyEvaluator: PrivacyEvaluator<Viewer, RuleClient, Candidate>,
-    private val validationEvaluator: ValidationEvaluator<RuleClient, Candidate>,
-    private val loadPrivacyEvaluator: PrivacyEvaluator<Viewer, RuleClient, Entity>,
-    private val beforeSave: List<BatchTransformingHook<BeforeSaveState>>,
-    private val beforeCreate: List<BatchTransformingHook<BeforeCreateState>>,
-    private val afterCreate: List<BatchActionHook<Entity>>,
+  Viewer : Any,
+  RuleClient : EntRuleClient,
+  Draft : CreateMutationDraft<Entity>,
+  Candidate : WriteCandidate<Entity>,
+  Entity : EntEntity<*>,
+  BeforeSaveState : BeforeSaveHookState<Entity>,
+  BeforeCreateState : BeforeCreateHookState<Entity>,
+  >(
+  private val entity: EntityMapping<Entity>,
+  private val callbacks:
+    CreateMutationCallbacks<Viewer, Draft, Candidate, Entity, BeforeSaveState, BeforeCreateState>,
+  private val createPrivacyEvaluator: PrivacyEvaluator<Viewer, RuleClient, Candidate>,
+  private val validationEvaluator: ValidationEvaluator<RuleClient, Candidate>,
+  private val loadPrivacyEvaluator: PrivacyEvaluator<Viewer, RuleClient, Entity>,
+  private val beforeSave: List<BatchTransformingHook<BeforeSaveState>>,
+  private val beforeCreate: List<BatchTransformingHook<BeforeCreateState>>,
+  private val afterCreate: List<BatchActionHook<Entity>>,
 ) : MutationOperation<RuleClient, CreateManyMutationInput<Viewer, Draft>, List<Entity>> {
-    internal val entityName: String get() = entity.entityName
+  internal val entityName: String get() = entity.entityName
 
-    override fun requirements(input: CreateManyMutationInput<Viewer, Draft>): MutationRequirements =
-        MutationRequirements(
-            operationName = "${entity.entityName} createMany",
-            multiWrite = input.blocks.size > 1,
-            requiresAtomicTransaction = input.blocks.isNotEmpty(),
-        )
+  override fun requirements(input: CreateManyMutationInput<Viewer, Draft>): MutationRequirements =
+    MutationRequirements(
+      operationName = "${entity.entityName} createMany",
+      multiWrite = input.blocks.size > 1,
+      requiresAtomicTransaction = input.blocks.isNotEmpty(),
+    )
 
-    override fun run(
-        execution: MutationExecution,
-        ruleClient: RuleClient,
-        input: CreateManyMutationInput<Viewer, Draft>,
-    ): MutationCompletion<List<Entity>> {
-        if (input.blocks.isEmpty()) return MutationCompletion.Ready(emptyList())
-        val drafts = input.blocks.map { block -> input.newDraft().apply(block) }
-        return createBatch(
-            execution = execution,
-            ruleClient = ruleClient,
-            viewerContext = input.viewerContext,
-            drafts = drafts,
-            persistence = CreatePersistence.Many,
-            checkReturnedEntityPrivacy = true,
-        )
+  override fun run(
+    execution: MutationExecution,
+    ruleClient: RuleClient,
+    input: CreateManyMutationInput<Viewer, Draft>,
+  ): MutationCompletion<List<Entity>> {
+    if (input.blocks.isEmpty()) return MutationCompletion.Ready(emptyList())
+    val drafts = input.blocks.map { block -> input.newDraft().apply(block) }
+    return createBatch(
+      execution = execution,
+      ruleClient = ruleClient,
+      viewerContext = input.viewerContext,
+      drafts = drafts,
+      persistence = CreatePersistence.Many,
+      checkReturnedEntityPrivacy = true,
+    )
+  }
+
+  /** Run the same ordered phases for scalar and bulk terminals. */
+  internal fun createBatch(
+    execution: MutationExecution,
+    ruleClient: RuleClient,
+    viewerContext: ViewerContext<Viewer>,
+    drafts: List<Draft>,
+    persistence: CreatePersistence,
+    checkReturnedEntityPrivacy: Boolean,
+  ): MutationCompletion<List<Entity>> {
+    val created = runCreateLifecycle(
+      attempt = execution,
+      ruleClient = ruleClient,
+      viewerContext = viewerContext,
+      drafts = drafts,
+      persistence = persistence,
+      promoteDriverNotPersisted = persistence == CreatePersistence.Many && !execution.isOwnedTransaction,
+    )
+    return if (checkReturnedEntityPrivacy) {
+      evaluateReturnedEntityPrivacy(viewerContext, ruleClient, created, entity)
+    } else {
+      MutationCompletion.Ready(created)
     }
+  }
 
-    /** Run the same ordered phases for scalar and bulk terminals. */
-    internal fun createBatch(
-        execution: MutationExecution,
-        ruleClient: RuleClient,
-        viewerContext: ViewerContext<Viewer>,
-        drafts: List<Draft>,
-        persistence: CreatePersistence,
-        checkReturnedEntityPrivacy: Boolean,
-    ): MutationCompletion<List<Entity>> {
-        val created = runCreateLifecycle(
-            attempt = execution,
-            ruleClient = ruleClient,
-            viewerContext = viewerContext,
-            drafts = drafts,
-            persistence = persistence,
-            promoteDriverNotPersisted = persistence == CreatePersistence.Many && !execution.isOwnedTransaction,
-        )
-        return if (checkReturnedEntityPrivacy) {
-            evaluateReturnedEntityPrivacy(viewerContext, ruleClient, created, entity)
-        } else {
-            MutationCompletion.Ready(created)
-        }
+  /** Run every scalar or batch create phase in lifecycle order. */
+  private fun runCreateLifecycle(
+    attempt: MutationExecution,
+    ruleClient: RuleClient,
+    viewerContext: ViewerContext<Viewer>,
+    drafts: List<Draft>,
+    persistence: CreatePersistence,
+    promoteDriverNotPersisted: Boolean,
+  ): List<Entity> {
+    val beforeSaveStates = runTransformingHooks(
+      lifecycle = "$entityName.beforeSave",
+      states = MutationBatch.from(drafts.map(callbacks::toBeforeSaveState)),
+      hooks = beforeSave,
+    )
+    val beforeCreateStates = beforeSaveStates.mapStatesIndexed { index, beforeSaveState ->
+      callbacks.toBeforeCreateState(
+        viewerContext = viewerContext,
+        draft = drafts[index],
+        beforeSaveState = beforeSaveState,
+      )
     }
+    val finalHookStates = runTransformingHooks(
+      lifecycle = "$entityName.beforeCreate",
+      states = beforeCreateStates,
+      hooks = beforeCreate,
+    )
 
-    /** Run every scalar or batch create phase in lifecycle order. */
-    private fun runCreateLifecycle(
-        attempt: MutationExecution,
-        ruleClient: RuleClient,
-        viewerContext: ViewerContext<Viewer>,
-        drafts: List<Draft>,
-        persistence: CreatePersistence,
-        promoteDriverNotPersisted: Boolean,
-    ): List<Entity> {
-        val beforeSaveStates = runTransformingHooks(
-            lifecycle = "$entityName.beforeSave",
-            states = MutationBatch.from(drafts.map(callbacks::toBeforeSaveState)),
-            hooks = beforeSave,
-        )
-        val beforeCreateStates = beforeSaveStates.mapStatesIndexed { index, beforeSaveState ->
-            callbacks.toBeforeCreateState(
-                viewerContext = viewerContext,
-                draft = drafts[index],
-                beforeSaveState = beforeSaveState,
-            )
-        }
-        val finalHookStates = runTransformingHooks(
-            lifecycle = "$entityName.beforeCreate",
-            states = beforeCreateStates,
-            hooks = beforeCreate,
-        )
-
-        rejectRequiredInputViolations(
-            attempt = attempt,
-            states = finalHookStates,
-            entityName = entityName,
-        )
-        val preparedCreates = finalHookStates.mapIndexed { index, state ->
-            callbacks.buildWriteCandidate(drafts[index], state)
-        }
-        rejectFieldViolations(
-            attempt = attempt,
-            entityName = entityName,
-            prepared = preparedCreates,
-        )
-        evaluateCreatePrivacy(
-            attempt = attempt,
-            entityName = entityName,
-            prepared = preparedCreates,
-            viewerContext = viewerContext,
-            ruleClient = ruleClient,
-        )
-        evaluateCreateValidation(
-            attempt = attempt,
-            context = ValidationRuleContext(ruleClient),
-            entityName = entityName,
-            prepared = preparedCreates,
-        )
-
-        val createdEntities = persistCreates(
-            attempt = attempt,
-            prepared = preparedCreates,
-            entity = entity,
-            persistence = persistence,
-            promoteDriverNotPersisted = promoteDriverNotPersisted,
-        )
-        runActionHooks(createdEntities, afterCreate)
-
-        return createdEntities
+    rejectRequiredInputViolations(
+      attempt = attempt,
+      states = finalHookStates,
+      entityName = entityName,
+    )
+    val preparedCreates = finalHookStates.mapIndexed { index, state ->
+      callbacks.buildWriteCandidate(drafts[index], state)
     }
+    rejectFieldViolations(
+      attempt = attempt,
+      entityName = entityName,
+      prepared = preparedCreates,
+    )
+    evaluateCreatePrivacy(
+      attempt = attempt,
+      entityName = entityName,
+      prepared = preparedCreates,
+      viewerContext = viewerContext,
+      ruleClient = ruleClient,
+    )
+    evaluateCreateValidation(
+      attempt = attempt,
+      context = ValidationRuleContext(ruleClient),
+      entityName = entityName,
+      prepared = preparedCreates,
+    )
 
-    /** Reject missing required inputs before resolution evaluates defaults. */
-    private fun rejectRequiredInputViolations(
-        attempt: MutationExecution,
-        states: List<BeforeCreateState>,
-        entityName: String,
-    ) {
-        for (state in states) {
-            val violations = callbacks.requiredInputViolations(state)
-            if (violations.isNotEmpty()) {
-                attempt.reject(
-                    EntValidationException(
-                        entityType = entityName,
-                        operation = EntOperation.CREATE,
-                        violations = violations,
-                    ),
-                )
-            }
-        }
-    }
+    val createdEntities = persistCreates(
+      attempt = attempt,
+      prepared = preparedCreates,
+      entity = entity,
+      persistence = persistence,
+      promoteDriverNotPersisted = promoteDriverNotPersisted,
+    )
+    runActionHooks(createdEntities, afterCreate)
 
-    /** Reject invalid storage shape before CREATE privacy sees candidates. */
-    private fun rejectFieldViolations(
-        attempt: MutationExecution,
-        entityName: String,
-        prepared: List<PreparedCreate<Candidate>>,
-    ) {
-        for (create in prepared) {
-            val violations = callbacks.fieldViolations(create.candidate)
-            if (violations.isNotEmpty()) {
-                attempt.reject(
-                    EntValidationException(
-                        entityType = entityName,
-                        operation = EntOperation.CREATE,
-                        violations = violations,
-                    ),
-                )
-            }
-        }
-    }
+    return createdEntities
+  }
 
-    /** Reject the entire create operation when any candidate is denied. */
-    private fun evaluateCreatePrivacy(
-        attempt: MutationExecution,
-        entityName: String,
-        prepared: List<PreparedCreate<Candidate>>,
-        viewerContext: ViewerContext<Viewer>,
-        ruleClient: RuleClient,
-    ) {
-        val candidates = prepared.map { create -> create.candidate }
-        val evaluation = createPrivacyEvaluator.evaluate(
-            viewerContext = viewerContext,
-            client = ruleClient,
-            inputs = candidates,
-        )
-        val firstDenial = evaluation.firstDeniedOrNull()
-        if (firstDenial == null) {
-            return
-        }
-
+  /** Reject missing required inputs before resolution evaluates defaults. */
+  private fun rejectRequiredInputViolations(
+    attempt: MutationExecution,
+    states: List<BeforeCreateState>,
+    entityName: String,
+  ) {
+    for (state in states) {
+      val violations = callbacks.requiredInputViolations(state)
+      if (violations.isNotEmpty()) {
         attempt.reject(
-            EntMutationPrivacyDeniedException(
-                writeState = MutationWriteState.NotPersisted,
-                entityType = entityName,
-                operation = EntOperation.CREATE,
-                entityKey = null,
-                reason = firstDenial.reason,
-            ),
+          EntValidationException(
+            entityType = entityName,
+            operation = EntOperation.CREATE,
+            violations = violations,
+          ),
         )
+      }
     }
+  }
 
-    /** Reject the entire create operation when any candidate is invalid. */
-    private fun evaluateCreateValidation(
-        attempt: MutationExecution,
-        context: ValidationRuleContext<RuleClient>,
-        entityName: String,
-        prepared: List<PreparedCreate<Candidate>>,
-    ) {
-        val candidates = prepared.map { create -> create.candidate }
-        val violationsPerCandidate = validationEvaluator.evaluate(context, candidates)
-        val firstViolations = violationsPerCandidate.firstOrNull { violations -> violations.isNotEmpty() }
-        if (firstViolations == null) {
-            return
-        }
-
+  /** Reject invalid storage shape before CREATE privacy sees candidates. */
+  private fun rejectFieldViolations(
+    attempt: MutationExecution,
+    entityName: String,
+    prepared: List<PreparedCreate<Candidate>>,
+  ) {
+    for (create in prepared) {
+      val violations = callbacks.fieldViolations(create.candidate)
+      if (violations.isNotEmpty()) {
         attempt.reject(
-            EntValidationException(
-                entityType = entityName,
-                operation = EntOperation.CREATE,
-                violations = firstViolations.map { violation -> violation.toValidationViolation() },
-            ),
+          EntValidationException(
+            entityType = entityName,
+            operation = EntOperation.CREATE,
+            violations = violations,
+          ),
         )
+      }
+    }
+  }
+
+  /** Reject the entire create operation when any candidate is denied. */
+  private fun evaluateCreatePrivacy(
+    attempt: MutationExecution,
+    entityName: String,
+    prepared: List<PreparedCreate<Candidate>>,
+    viewerContext: ViewerContext<Viewer>,
+    ruleClient: RuleClient,
+  ) {
+    val candidates = prepared.map { create -> create.candidate }
+    val evaluation = createPrivacyEvaluator.evaluate(
+      viewerContext = viewerContext,
+      client = ruleClient,
+      inputs = candidates,
+    )
+    val firstDenial = evaluation.firstDeniedOrNull()
+    if (firstDenial == null) {
+      return
     }
 
-    /** Persist prepared rows with the scalar or batch driver primitive. */
-    private fun persistCreates(
-        attempt: MutationExecution,
-        prepared: List<PreparedCreate<Candidate>>,
-        entity: EntityMapping<Entity>,
-        persistence: CreatePersistence,
-        promoteDriverNotPersisted: Boolean,
-    ): List<Entity> {
-        val rows = try {
-            when (persistence) {
-                CreatePersistence.One -> listOf(
-                    attempt.driver.insert(entity.table, prepared.single().values),
-                )
+    attempt.reject(
+      EntMutationPrivacyDeniedException(
+        writeState = MutationWriteState.NotPersisted,
+        entityType = entityName,
+        operation = EntOperation.CREATE,
+        entityKey = null,
+        reason = firstDenial.reason,
+      ),
+    )
+  }
 
-                CreatePersistence.Many -> {
-                    attempt.markWritePending()
-                    attempt.driver.insertMany(entity.table, prepared.map { it.values })
-                }
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            val fallback = when (persistence) {
-                CreatePersistence.One -> MutationWriteState.PersistenceUnknown
-                CreatePersistence.Many -> MutationWriteState.TransactionPending
-            }
-            val classified = attempt.driver.classifyMutationException(
-                e,
-                entity.entityName,
-                EntOperation.CREATE,
-            ) ?: EntUnexpectedMutationException(fallback, e)
-            val reported = if (
-                persistence == CreatePersistence.Many &&
-                promoteDriverNotPersisted &&
-                prepared.size > 1 &&
-                classified.writeState == MutationWriteState.NotPersisted
-            ) {
-                EntUnexpectedMutationException(
-                    MutationWriteState.TransactionPending,
-                    classified,
-                )
-            } else {
-                classified
-            }
-            attempt.reject(reported)
-        }
-
-        attempt.markWriteSucceeded()
-        check(rows.size == prepared.size) {
-            "DatabaseDriver.${if (persistence == CreatePersistence.One) "insert" else "insertMany"} " +
-                "contract violation for ${entity.entityName}: expected " +
-                "${prepared.size} persisted rows but received ${rows.size}"
-        }
-        return rows.map(entity::decode)
+  /** Reject the entire create operation when any candidate is invalid. */
+  private fun evaluateCreateValidation(
+    attempt: MutationExecution,
+    context: ValidationRuleContext<RuleClient>,
+    entityName: String,
+    prepared: List<PreparedCreate<Candidate>>,
+  ) {
+    val candidates = prepared.map { create -> create.candidate }
+    val violationsPerCandidate = validationEvaluator.evaluate(context, candidates)
+    val firstViolations = violationsPerCandidate.firstOrNull { violations -> violations.isNotEmpty() }
+    if (firstViolations == null) {
+      return
     }
 
-    /** Evaluate only returned LOAD privacy; lifecycle failures must still reject execution. */
-    private fun evaluateReturnedEntityPrivacy(
-        viewerContext: ViewerContext<Viewer>,
-        ruleClient: RuleClient,
-        created: List<Entity>,
-        entity: EntityMapping<Entity>,
-    ): MutationCompletion<List<Entity>> = try {
-        val denial = returnedEntityDenial(viewerContext, ruleClient, created, entity)
-        if (denial == null) {
-            MutationCompletion.Ready(created)
-        } else {
-            MutationCompletion.ReturnDenied(denial)
+    attempt.reject(
+      EntValidationException(
+        entityType = entityName,
+        operation = EntOperation.CREATE,
+        violations = firstViolations.map { violation -> violation.toValidationViolation() },
+      ),
+    )
+  }
+
+  /** Persist prepared rows with the scalar or batch driver primitive. */
+  private fun persistCreates(
+    attempt: MutationExecution,
+    prepared: List<PreparedCreate<Candidate>>,
+    entity: EntityMapping<Entity>,
+    persistence: CreatePersistence,
+    promoteDriverNotPersisted: Boolean,
+  ): List<Entity> {
+    val rows = try {
+      when (persistence) {
+        CreatePersistence.One -> listOf(
+          attempt.driver.insert(entity.table, prepared.single().values),
+        )
+
+        CreatePersistence.Many -> {
+          attempt.markWritePending()
+          attempt.driver.insertMany(entity.table, prepared.map { it.values })
         }
+      }
     } catch (e: CancellationException) {
-        throw e
+      throw e
     } catch (e: Exception) {
-        MutationCompletion.ReturnFailed(e)
+      val fallback = when (persistence) {
+        CreatePersistence.One -> MutationWriteState.PersistenceUnknown
+        CreatePersistence.Many -> MutationWriteState.TransactionPending
+      }
+      val classified = attempt.driver.classifyMutationException(
+        e,
+        entity.entityName,
+        EntOperation.CREATE,
+      ) ?: EntUnexpectedMutationException(fallback, e)
+      val reported = if (
+        persistence == CreatePersistence.Many &&
+        promoteDriverNotPersisted &&
+        prepared.size > 1 &&
+        classified.writeState == MutationWriteState.NotPersisted
+      ) {
+        EntUnexpectedMutationException(
+          MutationWriteState.TransactionPending,
+          classified,
+        )
+      } else {
+        classified
+      }
+      attempt.reject(reported)
     }
 
-    /** Return the first LOAD denial without assigning a mutation write state. */
-    private fun returnedEntityDenial(
-        viewerContext: ViewerContext<Viewer>,
-        ruleClient: RuleClient,
-        created: List<Entity>,
-        entity: EntityMapping<Entity>,
-    ): PrivacyDenial? {
-        val evaluation = loadPrivacyEvaluator.evaluate(
-            viewerContext = viewerContext,
-            client = ruleClient,
-            inputs = created,
-        )
-        val denied = evaluation.firstDeniedOrNull() ?: return null
-        return PrivacyDenial(
-            entityType = entity.entityName,
-            entityKey = EntityKey("id", denied.subject.id),
-            reason = denied.reason,
-        )
+    attempt.markWriteSucceeded()
+    check(rows.size == prepared.size) {
+      "DatabaseDriver.${if (persistence == CreatePersistence.One) "insert" else "insertMany"} " +
+        "contract violation for ${entity.entityName}: expected " +
+        "${prepared.size} persisted rows but received ${rows.size}"
     }
+    return rows.map(entity::decode)
+  }
+
+  /** Evaluate only returned LOAD privacy; lifecycle failures must still reject execution. */
+  private fun evaluateReturnedEntityPrivacy(
+    viewerContext: ViewerContext<Viewer>,
+    ruleClient: RuleClient,
+    created: List<Entity>,
+    entity: EntityMapping<Entity>,
+  ): MutationCompletion<List<Entity>> = try {
+    val denial = returnedEntityDenial(viewerContext, ruleClient, created, entity)
+    if (denial == null) {
+      MutationCompletion.Ready(created)
+    } else {
+      MutationCompletion.ReturnDenied(denial)
+    }
+  } catch (e: CancellationException) {
+    throw e
+  } catch (e: Exception) {
+    MutationCompletion.ReturnFailed(e)
+  }
+
+  /** Return the first LOAD denial without assigning a mutation write state. */
+  private fun returnedEntityDenial(
+    viewerContext: ViewerContext<Viewer>,
+    ruleClient: RuleClient,
+    created: List<Entity>,
+    entity: EntityMapping<Entity>,
+  ): PrivacyDenial? {
+    val evaluation = loadPrivacyEvaluator.evaluate(
+      viewerContext = viewerContext,
+      client = ruleClient,
+      inputs = created,
+    )
+    val denied = evaluation.firstDeniedOrNull() ?: return null
+    return PrivacyDenial(
+      entityType = entity.entityName,
+      entityKey = EntityKey("id", denied.subject.id),
+      reason = denied.reason,
+    )
+  }
 }

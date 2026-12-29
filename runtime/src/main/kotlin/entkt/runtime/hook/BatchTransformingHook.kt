@@ -10,13 +10,13 @@ package entkt.runtime.hook
  * invocation is rejected by [runTransformingHooks].
  */
 interface BatchTransformingHook<State> {
-    fun transformBatch(states: MutationBatch<State>): MutationBatch<State>
+  fun transformBatch(states: MutationBatch<State>): MutationBatch<State>
 }
 
 /** Construct an explicitly batch-aware transforming hook. */
 fun <State> batchTransformingHook(
-    transform: (MutationBatch<State>) -> MutationBatch<State>,
+  transform: (MutationBatch<State>) -> MutationBatch<State>,
 ): BatchTransformingHook<State> = object : BatchTransformingHook<State> {
-    override fun transformBatch(states: MutationBatch<State>): MutationBatch<State> =
-        transform(states)
+  override fun transformBatch(states: MutationBatch<State>): MutationBatch<State> =
+    transform(states)
 }

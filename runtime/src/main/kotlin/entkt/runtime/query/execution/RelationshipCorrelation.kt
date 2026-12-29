@@ -15,13 +15,13 @@ import entkt.runtime.entity.EntEntity
  * @return the ordered, ID-distinct targets retained by at least one source group.
  */
 internal fun <Key, Target : EntEntity<*>> retainTargets(
-    groups: Map<Key, List<Target>>,
-    orderedTargets: List<Target>,
+  groups: Map<Key, List<Target>>,
+  orderedTargets: List<Target>,
 ): List<Target> {
-    val retainedIds = groups.values.flatten().mapTo(linkedSetOf()) { it.id }
-    return orderedTargets
-        .filter { it.id in retainedIds }
-        .distinctBy { it.id }
+  val retainedIds = groups.values.flatten().mapTo(linkedSetOf()) { it.id }
+  return orderedTargets
+    .filter { it.id in retainedIds }
+    .distinctBy { it.id }
 }
 
 /**
@@ -38,11 +38,11 @@ internal fun <Key, Target : EntEntity<*>> retainTargets(
  * @return the original source groups and ordering populated with evaluated target instances.
  */
 internal fun <Key, Target : EntEntity<*>> replaceWithEvaluatedTargets(
-    groups: Map<Key, List<Target>>,
-    evaluatedTargets: List<Target>,
+  groups: Map<Key, List<Target>>,
+  evaluatedTargets: List<Target>,
 ): Map<Key, List<Target>> {
-    val evaluatedById = evaluatedTargets.associateBy { it.id }
-    return groups.mapValues { (_, targets) ->
-        targets.mapNotNull { evaluatedById[it.id] }
-    }
+  val evaluatedById = evaluatedTargets.associateBy { it.id }
+  return groups.mapValues { (_, targets) ->
+    targets.mapNotNull { evaluatedById[it.id] }
+  }
 }

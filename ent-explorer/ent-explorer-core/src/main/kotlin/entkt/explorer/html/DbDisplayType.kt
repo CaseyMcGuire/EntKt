@@ -13,26 +13,26 @@ import entkt.schema.FieldType
  * serial/bigserial for auto-increment primary keys.
  */
 internal fun dbDisplayType(schema: EntitySchema, column: ColumnMetadata): String {
-    (column.storage as? ColumnStorage.Native)?.let { return it.sqlType }
-    if (column.isPrimaryKey) {
-        when (schema.idStrategy) {
-            IdStrategy.AUTO_INT -> return "serial"
-            IdStrategy.AUTO_LONG -> return "bigserial"
-            else -> {}
-        }
+  (column.storage as? ColumnStorage.Native)?.let { return it.sqlType }
+  if (column.isPrimaryKey) {
+    when (schema.idStrategy) {
+      IdStrategy.AUTO_INT -> return "serial"
+      IdStrategy.AUTO_LONG -> return "bigserial"
+      else -> {}
     }
-    return when (column.fieldType) {
-        FieldType.STRING, FieldType.ENUM -> "text"
-        FieldType.BOOL -> "boolean"
-        FieldType.INT -> "integer"
-        FieldType.LONG -> "bigint"
-        FieldType.FLOAT -> "real"
-        FieldType.DOUBLE -> "double precision"
-        FieldType.INSTANT -> "timestamptz"
-        FieldType.DATE -> "date"
-        FieldType.UUID -> "uuid"
-        FieldType.BYTES -> "bytea"
-        FieldType.JSON -> "jsonb"
-        FieldType.PGVECTOR -> "vector"
-    }
+  }
+  return when (column.fieldType) {
+    FieldType.STRING, FieldType.ENUM -> "text"
+    FieldType.BOOL -> "boolean"
+    FieldType.INT -> "integer"
+    FieldType.LONG -> "bigint"
+    FieldType.FLOAT -> "real"
+    FieldType.DOUBLE -> "double precision"
+    FieldType.INSTANT -> "timestamptz"
+    FieldType.DATE -> "date"
+    FieldType.UUID -> "uuid"
+    FieldType.BYTES -> "bytea"
+    FieldType.JSON -> "jsonb"
+    FieldType.PGVECTOR -> "vector"
+  }
 }

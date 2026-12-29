@@ -11,11 +11,11 @@ enum class FriendshipStatus { PENDING, ACCEPTED }
  * transparent M2M join.
  */
 class Friendship : EntSchema("friendships", clientName = "friendships") {
-    override val id = EntId.int()
-    val status by enum<FriendshipStatus>("status")
+  override val id = EntId.int()
+  val status by enum<FriendshipStatus>("status")
 
-    val requester by belongsTo<User>("requester_id").inverse(User::sentRequests)
-    val recipient by belongsTo<User>("recipient_id").inverse(User::receivedRequests)
+  val requester by belongsTo<User>("requester_id").inverse(User::sentRequests)
+  val recipient by belongsTo<User>("recipient_id").inverse(User::receivedRequests)
 
-    val idx = index("idx_friendships_requester_id_recipient_id_unique", requester.fk, recipient.fk).unique()
+  val idx = index("idx_friendships_requester_id_recipient_id_unique", requester.fk, recipient.fk).unique()
 }

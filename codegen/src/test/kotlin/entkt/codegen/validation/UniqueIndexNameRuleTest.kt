@@ -9,83 +9,83 @@ import kotlin.test.assertIs
 
 class UniqueIndexNameRuleTest {
 
-    private class User : EntSchema("users", clientName = "users") {
-        override val id = EntId.int()
-        val email by string("email")
-        val byEmail = index("idx_users_email", email)
-    }
+  private class User : EntSchema("users", clientName = "users") {
+    override val id = EntId.int()
+    val email by string("email")
+    val byEmail = index("idx_users_email", email)
+  }
 
-    /** A unique field makes the driver create `idx_members_email_unique`, which no index here declares. */
-    private class Member : EntSchema("members", clientName = "members") {
-        override val id = EntId.int()
-        val email by string("email").uniqueIndex()
-    }
+  /** A unique field makes the driver create `idx_members_email_unique`, which no index here declares. */
+  private class Member : EntSchema("members", clientName = "members") {
+    override val id = EntId.int()
+    val email by string("email").uniqueIndex()
+  }
 
-    /** A schema whose one index takes the name a test gives it. */
-    private class Org(indexName: String) : EntSchema("orgs", clientName = "orgs") {
-        override val id = EntId.int()
-        val name by string("name")
-        val byName = index(indexName, name)
-    }
+  /** A schema whose one index takes the name a test gives it. */
+  private class Org(indexName: String) : EntSchema("orgs", clientName = "orgs") {
+    override val id = EntId.int()
+    val name by string("name")
+    val byName = index(indexName, name)
+  }
 
-    /** A schema whose two indexes take the names a test gives them. */
-    private class Team(nameIndexName: String, slugIndexName: String) : EntSchema("teams", clientName = "teams") {
-        override val id = EntId.int()
-        val name by string("name")
-        val slug by string("slug")
-        val byName = index(nameIndexName, name)
-        val bySlug = index(slugIndexName, slug)
-    }
+  /** A schema whose two indexes take the names a test gives them. */
+  private class Team(nameIndexName: String, slugIndexName: String) : EntSchema("teams", clientName = "teams") {
+    override val id = EntId.int()
+    val name by string("name")
+    val slug by string("slug")
+    val byName = index(nameIndexName, name)
+    val bySlug = index(slugIndexName, slug)
+  }
 
-    @Test
-    fun `index names that no other table or index uses are valid`() {
-        val result = UniqueIndexNameRule.validate(listOf(User(), Member(), Org("idx_orgs_name")))
+  @Test
+  fun `index names that no other table or index uses are valid`() {
+    val result = UniqueIndexNameRule.validate(listOf(User(), Member(), Org("idx_orgs_name")))
 
-        assertEquals(SchemaValidationResult.Valid, result)
-    }
+    assertEquals(SchemaValidationResult.Valid, result)
+  }
 
-    @Test
-    fun `an index named like a table is reported`() {
-        val result = UniqueIndexNameRule.validate(listOf(User(), Org("users")))
+  @Test
+  fun `an index named like a table is reported`() {
+    val result = UniqueIndexNameRule.validate(listOf(User(), Org("users")))
 
-        assertIs<SchemaValidationResult.Invalid>(result)
-        assertContains(
-            result.reasons.single(),
-            "Index name 'users' on schema 'Org' collides with table 'User' — relation names must be globally unique",
-        )
-    }
+    assertIs<SchemaValidationResult.Invalid>(result)
+    assertContains(
+      result.reasons.single(),
+      "Index name 'users' on schema 'Org' collides with table 'User' — relation names must be globally unique",
+    )
+  }
 
-    @Test
-    fun `an index named like an index on another table is reported`() {
-        val result = UniqueIndexNameRule.validate(listOf(User(), Org("idx_users_email")))
+  @Test
+  fun `an index named like an index on another table is reported`() {
+    val result = UniqueIndexNameRule.validate(listOf(User(), Org("idx_users_email")))
 
-        assertIs<SchemaValidationResult.Invalid>(result)
-        assertContains(
-            result.reasons.single(),
-            "Index name 'idx_users_email' on schema 'Org' collides with index 'idx_users_email' on 'User'",
-        )
-    }
+    assertIs<SchemaValidationResult.Invalid>(result)
+    assertContains(
+      result.reasons.single(),
+      "Index name 'idx_users_email' on schema 'Org' collides with index 'idx_users_email' on 'User'",
+    )
+  }
 
-    @Test
-    fun `two indexes on one table with the same name are reported`() {
-        val result = UniqueIndexNameRule.validate(listOf(Team("idx_teams", "idx_teams")))
+  @Test
+  fun `two indexes on one table with the same name are reported`() {
+    val result = UniqueIndexNameRule.validate(listOf(Team("idx_teams", "idx_teams")))
 
-        assertIs<SchemaValidationResult.Invalid>(result)
-        assertContains(
-            result.reasons.single(),
-            "Index name 'idx_teams' on schema 'Team' collides with index 'idx_teams' on 'Team'",
-        )
-    }
+    assertIs<SchemaValidationResult.Invalid>(result)
+    assertContains(
+      result.reasons.single(),
+      "Index name 'idx_teams' on schema 'Team' collides with index 'idx_teams' on 'Team'",
+    )
+  }
 
-    @Test
-    fun `an index named like a synthesized unique index is reported`() {
-        val result = UniqueIndexNameRule.validate(listOf(Member(), Org("idx_members_email_unique")))
+  @Test
+  fun `an index named like a synthesized unique index is reported`() {
+    val result = UniqueIndexNameRule.validate(listOf(Member(), Org("idx_members_email_unique")))
 
-        assertIs<SchemaValidationResult.Invalid>(result)
-        assertContains(
-            result.reasons.single(),
-            "Index name 'idx_members_email_unique' on schema 'Org' collides with " +
-                "synthesized unique index 'idx_members_email_unique' on 'Member'",
-        )
-    }
+    assertIs<SchemaValidationResult.Invalid>(result)
+    assertContains(
+      result.reasons.single(),
+      "Index name 'idx_members_email_unique' on schema 'Org' collides with " +
+        "synthesized unique index 'idx_members_email_unique' on 'Member'",
+    )
+  }
 }

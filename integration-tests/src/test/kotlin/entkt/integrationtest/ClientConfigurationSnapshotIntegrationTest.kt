@@ -23,63 +23,63 @@ import kotlin.test.assertFailsWith
 
 class ClientConfigurationSnapshotIntegrationTest : PostgresTestBase() {
 
-    @Test
-    fun `retained configuration scopes cannot mutate an existing client or its derived clients`() {
-        lateinit var retainedHooks:
-            EntityHooks<UserBeforeSaveState, UserBeforeCreateState, UserBeforeUpdateState, User>
-        lateinit var retainedPolicy: UserPolicyScope
-        lateinit var retainedInterceptors: EntClientInterceptors
+  @Test
+  fun `retained configuration scopes cannot mutate an existing client or its derived clients`() {
+    lateinit var retainedHooks:
+      EntityHooks<UserBeforeSaveState, UserBeforeCreateState, UserBeforeUpdateState, User>
+    lateinit var retainedPolicy: UserPolicyScope
+    lateinit var retainedInterceptors: EntClientInterceptors
 
-        val client = EntClient(resetAndDriver()) {
-            hooks {
-                users { retainedHooks = this }
-            }
-            policies {
-                users(object : EntityPolicy<User, UserPolicyScope> {
-                    override fun configure(scope: UserPolicyScope) {
-                        retainedPolicy = scope
-                    }
-                })
-            }
-            interceptors {
-                retainedInterceptors = this
-            }
-        }
-
-        retainedHooks.beforeCreate { error("late hook must not run") }
-        retainedPolicy.privacy {
-            load(PrivacyRule { _, _ -> PrivacyDecision.Allow })
-        }
-        retainedPolicy.validation {
-            create(ValidationRule { _, _ ->
-                ValidationDecision.Invalid("late validation must not run")
-            })
-        }
-        retainedInterceptors.users(
-            QueryInterceptor { scope, _ -> scope.reject("late interceptor must not run") },
-            name = "late-interceptor",
-        )
-
-        val created = run {
-            val scoped = client
-            val testViewerContext = testBypassContext("seed")
-            scoped.users.create {
-                name = "Ada"
-                email = "ada@example.com"
-            }.saveAndLoad(testViewerContext).getOrThrow()
-        }
-        assertEquals("Ada", created.name)
-
-        val anonymousContext = ViewerContext.AsViewer(TestViewer.Anonymous)
-        assertFailsWith<EntPrivacyDeniedException> { client.users.query().all(anonymousContext).getOrThrow() }
-
-        val transactionRead = client.withTransaction { transaction ->
-            run {
-                val scoped = transaction
-                val testViewerContext = ViewerContext.AsViewer(TestViewer.Anonymous)
-                scoped.users.query().all(testViewerContext)
-            }
-        }.getOrThrow()
-        assertFailsWith<EntPrivacyDeniedException> { transactionRead.getOrThrow() }
+    val client = EntClient(resetAndDriver()) {
+      hooks {
+        users { retainedHooks = this }
+      }
+      policies {
+        users(object : EntityPolicy<User, UserPolicyScope> {
+          override fun configure(scope: UserPolicyScope) {
+            retainedPolicy = scope
+          }
+        })
+      }
+      interceptors {
+        retainedInterceptors = this
+      }
     }
+
+    retainedHooks.beforeCreate { error("late hook must not run") }
+    retainedPolicy.privacy {
+      load(PrivacyRule { _, _ -> PrivacyDecision.Allow })
+    }
+    retainedPolicy.validation {
+      create(ValidationRule { _, _ ->
+        ValidationDecision.Invalid("late validation must not run")
+      })
+    }
+    retainedInterceptors.users(
+      QueryInterceptor { scope, _ -> scope.reject("late interceptor must not run") },
+      name = "late-interceptor",
+    )
+
+    val created = run {
+      val scoped = client
+      val testViewerContext = testBypassContext("seed")
+      scoped.users.create {
+        name = "Ada"
+        email = "ada@example.com"
+      }.saveAndLoad(testViewerContext).getOrThrow()
+    }
+    assertEquals("Ada", created.name)
+
+    val anonymousContext = ViewerContext.AsViewer(TestViewer.Anonymous)
+    assertFailsWith<EntPrivacyDeniedException> { client.users.query().all(anonymousContext).getOrThrow() }
+
+    val transactionRead = client.withTransaction { transaction ->
+      run {
+        val scoped = transaction
+        val testViewerContext = ViewerContext.AsViewer(TestViewer.Anonymous)
+        scoped.users.query().all(testViewerContext)
+      }
+    }.getOrThrow()
+    assertFailsWith<EntPrivacyDeniedException> { transactionRead.getOrThrow() }
+  }
 }

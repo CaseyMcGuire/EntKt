@@ -11,13 +11,13 @@ import entkt.runtime.result.MutationWriteState
  * Do not classify arbitrary callback exceptions by inspecting their codes or cause chains.
  */
 internal fun mutationFailure(
-    writeState: MutationWriteState,
-    cause: Exception,
+  writeState: MutationWriteState,
+  cause: Exception,
 ): EntMutationException = when (cause) {
-    is EntDatabaseConflictException -> EntMutationDatabaseConflictException(writeState, cause)
-    is EntMutationDatabaseConflictException ->
-        EntMutationDatabaseConflictException(writeState, cause.cause).also { failure ->
-            cause.suppressed.forEach(failure::addSuppressed)
-        }
-    else -> EntUnexpectedMutationException(writeState, cause)
+  is EntDatabaseConflictException -> EntMutationDatabaseConflictException(writeState, cause)
+  is EntMutationDatabaseConflictException ->
+    EntMutationDatabaseConflictException(writeState, cause.cause).also { failure ->
+      cause.suppressed.forEach(failure::addSuppressed)
+    }
+  else -> EntUnexpectedMutationException(writeState, cause)
 }

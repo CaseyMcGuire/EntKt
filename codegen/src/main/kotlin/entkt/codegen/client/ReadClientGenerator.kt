@@ -24,33 +24,33 @@ import entkt.codegen.metadata.EntityGenerationSpec
  * contract stays on the implementation.
  */
 internal class ReadClientGenerator(
-    private val packageName: String,
+  private val packageName: String,
 ) {
-    companion object {
-        private val ENT_RULE_CLIENT = ClassName("entkt.runtime.rule", "EntRuleClient")
+  companion object {
+    private val ENT_RULE_CLIENT = ClassName("entkt.runtime.rule", "EntRuleClient")
+  }
+
+  private val classNames = GeneratedClassNames(packageName)
+
+  fun generateFileSpec(entitySpecsInDependencyOrder: List<EntityGenerationSpec>): FileSpec {
+    val clientInterfaceType = buildClientInterface(entitySpecsInDependencyOrder)
+
+    return kotlinFile(packageName, requireNotNull(clientInterfaceType.name)) {
+      // Extending EntRuleClient requires the `@EntktInternal` opt-in; the file-level OptIn consumes
+      // the requirement here without propagating it to rule code.
+      addAnnotation(entktInternalFileOptIn())
+      addType(clientInterfaceType)
     }
+  }
 
-    private val classNames = GeneratedClassNames(packageName)
-
-    fun generateFileSpec(entitySpecsInDependencyOrder: List<EntityGenerationSpec>): FileSpec {
-        val clientInterfaceType = buildClientInterface(entitySpecsInDependencyOrder)
-
-        return kotlinFile(packageName, requireNotNull(clientInterfaceType.name)) {
-            // Extending EntRuleClient requires the `@EntktInternal` opt-in; the file-level OptIn consumes
-            // the requirement here without propagating it to rule code.
-            addAnnotation(entktInternalFileOptIn())
-            addType(clientInterfaceType)
+  private fun buildClientInterface(sorted: List<EntityGenerationSpec>): TypeSpec {
+    return interfaceType(classNames.readOnlyEntClient) {
+      addSuperinterface(ENT_RULE_CLIENT)
+      for (entitySpec in sorted) {
+        property(entitySpec.clientName, classNames.readRepo(entitySpec.entityName)) {
+          addModifiers(KModifier.ABSTRACT)
         }
+      }
     }
-
-    private fun buildClientInterface(sorted: List<EntityGenerationSpec>): TypeSpec {
-        return interfaceType(classNames.readOnlyEntClient) {
-            addSuperinterface(ENT_RULE_CLIENT)
-            for (entitySpec in sorted) {
-                property(entitySpec.clientName, classNames.readRepo(entitySpec.entityName)) {
-                    addModifiers(KModifier.ABSTRACT)
-                }
-            }
-        }
-    }
+  }
 }

@@ -23,6 +23,6 @@ package entkt.query
  * the return value is usually unused.
  */
 interface EdgePredicateScope<E : Any> {
-    /** AND another predicate into this query's where-list. */
-    fun where(predicate: Predicate<E>): EdgePredicateScope<E>
+  /** AND another predicate into this query's where-list. */
+  fun where(predicate: Predicate<E>): EdgePredicateScope<E>
 }

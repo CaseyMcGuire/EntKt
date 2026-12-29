@@ -14,9 +14,9 @@ import entkt.schema.EntSchema
  * candidate.
  */
 class Profile : EntSchema("profiles", clientName = "profiles") {
-    override val id = EntId.long()
+  override val id = EntId.long()
 
-    val owner by belongsTo<User>("owner_id").uniqueIndex().inverse(User::profile)
+  val owner by belongsTo<User>("owner_id").uniqueIndex().inverse(User::profile)
 
-    val bio by string("bio")
+  val bio by string("bio")
 }

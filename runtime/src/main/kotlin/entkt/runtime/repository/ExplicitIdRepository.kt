@@ -24,45 +24,45 @@ import entkt.runtime.rule.EntRuleClient
 /** CREATE entry point for caller-assigned IDs; intentionally has no no-ID create or batch terminal. */
 @MustUseReturnValues
 abstract class ExplicitIdRepository<
-    Viewer : Any,
-    Entity : EntEntity<ID>,
-    ID : Any,
-    CreateDraft : CreateMutationDraft<Entity>,
-    UpdateDraft : UpdateMutationDraft<Entity>,
-    Query : EntityQueryBuilder<Viewer, Entity, Query>,
-    RuleClient : EntRuleClient,
+  Viewer : Any,
+  Entity : EntEntity<ID>,
+  ID : Any,
+  CreateDraft : CreateMutationDraft<Entity>,
+  UpdateDraft : UpdateMutationDraft<Entity>,
+  Query : EntityQueryBuilder<Viewer, Entity, Query>,
+  RuleClient : EntRuleClient,
 > @EntktInternal protected constructor(
-    entity: EntityDescriptor<Entity, ID>,
-    driver: DatabaseDriver,
-    mutationExecutor: MutationExecutor,
-    loadPrivacyRules: List<BatchPrivacyRule<Viewer, RuleClient, Entity>>,
-    createOperations: CreateMutationOperations<Viewer, RuleClient, CreateDraft, Entity>,
-    updateOperation: MutationOperation<RuleClient, UpdateMutationInput<Viewer, UpdateDraft>, Entity>,
-    deleteOperation: MutationOperation<RuleClient, DeleteMutationInput<Viewer>, Boolean>,
-    deleteManyOperation: MutationOperation<RuleClient, DeleteManyMutationInput<Viewer, Entity>, Int>,
-    defaultUpdateConsistency: UpdateConsistency = UpdateConsistency.ReadCurrent,
-    defaultRelationshipLocking: RelationshipLocking = RelationshipLocking.OwnerOnly,
+  entity: EntityDescriptor<Entity, ID>,
+  driver: DatabaseDriver,
+  mutationExecutor: MutationExecutor,
+  loadPrivacyRules: List<BatchPrivacyRule<Viewer, RuleClient, Entity>>,
+  createOperations: CreateMutationOperations<Viewer, RuleClient, CreateDraft, Entity>,
+  updateOperation: MutationOperation<RuleClient, UpdateMutationInput<Viewer, UpdateDraft>, Entity>,
+  deleteOperation: MutationOperation<RuleClient, DeleteMutationInput<Viewer>, Boolean>,
+  deleteManyOperation: MutationOperation<RuleClient, DeleteManyMutationInput<Viewer, Entity>, Int>,
+  defaultUpdateConsistency: UpdateConsistency = UpdateConsistency.ReadCurrent,
+  defaultRelationshipLocking: RelationshipLocking = RelationshipLocking.OwnerOnly,
 ) : EntityRepository<
-    Viewer,
-    Entity, ID, CreateDraft, UpdateDraft, Query, RuleClient,
-    ExplicitIdRepository<Viewer, Entity, ID, CreateDraft, UpdateDraft, Query, RuleClient>,
+  Viewer,
+  Entity, ID, CreateDraft, UpdateDraft, Query, RuleClient,
+  ExplicitIdRepository<Viewer, Entity, ID, CreateDraft, UpdateDraft, Query, RuleClient>,
 >(
-    entity,
-    driver,
-    mutationExecutor,
-    loadPrivacyRules,
-    createOperations,
-    updateOperation,
-    deleteOperation,
-    deleteManyOperation,
-    defaultUpdateConsistency,
-    defaultRelationshipLocking,
+  entity,
+  driver,
+  mutationExecutor,
+  loadPrivacyRules,
+  createOperations,
+  updateOperation,
+  deleteOperation,
+  deleteManyOperation,
+  defaultUpdateConsistency,
+  defaultRelationshipLocking,
 ) {
-    final override val self: ExplicitIdRepository<Viewer, Entity, ID, CreateDraft, UpdateDraft, Query, RuleClient>
-        get() = this
+  final override val self: ExplicitIdRepository<Viewer, Entity, ID, CreateDraft, UpdateDraft, Query, RuleClient>
+    get() = this
 
-    protected abstract fun newCreateDraft(id: ID): CreateDraft
+  protected abstract fun newCreateDraft(id: ID): CreateDraft
 
-    fun create(id: ID, block: CreateDraft.() -> Unit): PendingCreateMutation<Viewer, CreateDraft, Entity> =
-        pendingCreate(newCreateDraft(id).apply(block))
+  fun create(id: ID, block: CreateDraft.() -> Unit): PendingCreateMutation<Viewer, CreateDraft, Entity> =
+    pendingCreate(newCreateDraft(id).apply(block))
 }

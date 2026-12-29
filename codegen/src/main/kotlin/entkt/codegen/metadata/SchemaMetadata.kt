@@ -10,4 +10,4 @@ internal val FIELD_TYPE = ClassName("entkt.schema", "FieldType")
 
 /** The `ViewerContext` type generated code declares for the application's [viewer] type. */
 internal fun viewerContextType(viewer: ClassName): ParameterizedTypeName =
-    VIEWER_CONTEXT.parameterizedBy(viewer)
+  VIEWER_CONTEXT.parameterizedBy(viewer)

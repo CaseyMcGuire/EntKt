@@ -6,17 +6,17 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 private class IdIndexChat : EntSchema("id_index_chats", clientName = "idIndexChats") {
-    override val id = EntId.long()
+  override val id = EntId.long()
 }
 
 private class IdIndexMessage : EntSchema("id_index_messages", clientName = "idIndexMessages") {
-    override val id = EntId.long()
-    val chat by belongsTo<IdIndexChat>("chat_id")
-    val sentAt by instant("sent_at")
+  override val id = EntId.long()
+  val chat by belongsTo<IdIndexChat>("chat_id")
+  val sentAt by instant("sent_at")
 
-    val idLast = index("idx_id_index_messages_chat_id", chat.fk, id)
-    val idFirst = index("idx_id_index_messages_id_chat", id, chat.fk)
-    val idInTheMiddle = index("idx_id_index_messages_chat_id_sent", chat.fk, id, sentAt)
+  val idLast = index("idx_id_index_messages_chat_id", chat.fk, id)
+  val idFirst = index("idx_id_index_messages_id_chat", id, chat.fk)
+  val idInTheMiddle = index("idx_id_index_messages_chat_id_sent", chat.fk, id, sentAt)
 }
 
 /**
@@ -24,74 +24,74 @@ private class IdIndexMessage : EntSchema("id_index_messages", clientName = "idIn
  */
 class IdIndexTest {
 
-    @Test
-    fun `an index can include the id at any position`() {
-        val message = IdIndexMessage()
-        EntSchema.resolveEdges(listOf(message, IdIndexChat()))
-        assertEquals(emptyList(), message.findDeclarationProblems())
+  @Test
+  fun `an index can include the id at any position`() {
+    val message = IdIndexMessage()
+    EntSchema.resolveEdges(listOf(message, IdIndexChat()))
+    assertEquals(emptyList(), message.findDeclarationProblems())
 
-        val columnsByName = message.indexes().associate { it.name to it.fields }
+    val columnsByName = message.indexes().associate { it.name to it.fields }
 
-        assertEquals(listOf("chat_id", "id"), columnsByName["idx_id_index_messages_chat_id"])
-        assertEquals(listOf("id", "chat_id"), columnsByName["idx_id_index_messages_id_chat"])
-        assertEquals(listOf("chat_id", "id", "sent_at"), columnsByName["idx_id_index_messages_chat_id_sent"])
+    assertEquals(listOf("chat_id", "id"), columnsByName["idx_id_index_messages_chat_id"])
+    assertEquals(listOf("id", "chat_id"), columnsByName["idx_id_index_messages_id_chat"])
+    assertEquals(listOf("chat_id", "id", "sent_at"), columnsByName["idx_id_index_messages_chat_id_sent"])
+  }
+
+  @Test
+  fun `a unique index can include the id`() {
+    val schema = object : EntSchema("id_index_unique", clientName = "idIndexUniques") {
+      override val id = EntId.long()
+      val tenantId by long("tenant_id")
+      val byTenant = index("idx_id_index_unique_tenant_id", tenantId, id).unique()
+    }
+    assertEquals(emptyList(), schema.findDeclarationProblems())
+
+    val index = schema.indexes().single()
+
+    assertEquals(listOf("tenant_id", "id"), index.fields)
+    assertTrue(index.unique)
+  }
+
+  @Test
+  fun `an id that is not the schema's own is reported as a declaration problem`() {
+    val schema = object : EntSchema("id_index_foreign", clientName = "idIndexForeigns") {
+      override val id = EntId.long()
+      val tenantId by long("tenant_id")
+      val byTenant = index("idx_id_index_foreign_tenant", tenantId, EntId.uuid())
     }
 
-    @Test
-    fun `a unique index can include the id`() {
-        val schema = object : EntSchema("id_index_unique", clientName = "idIndexUniques") {
-            override val id = EntId.long()
-            val tenantId by long("tenant_id")
-            val byTenant = index("idx_id_index_unique_tenant_id", tenantId, id).unique()
-        }
-        assertEquals(emptyList(), schema.findDeclarationProblems())
+    val problem = schema.findDeclarationProblems().single()
 
-        val index = schema.indexes().single()
+    assertContains(problem, "idx_id_index_foreign_tenant")
+    assertContains(problem, "not this schema's id")
+  }
 
-        assertEquals(listOf("tenant_id", "id"), index.fields)
-        assertTrue(index.unique)
+  @Test
+  fun `an id declared with a getter is accepted because ids compare by value`() {
+    // Each read of this `id` returns a new instance, so comparing by
+    // identity would reject the schema's own id.
+    val schema = object : EntSchema("id_index_getter", clientName = "idIndexGetters") {
+      override val id get() = EntId.long()
+      val tenantId by long("tenant_id")
+      val byTenant = index("idx_id_index_getter_tenant", tenantId, id)
     }
+    assertEquals(emptyList(), schema.findDeclarationProblems())
 
-    @Test
-    fun `an id that is not the schema's own is reported as a declaration problem`() {
-        val schema = object : EntSchema("id_index_foreign", clientName = "idIndexForeigns") {
-            override val id = EntId.long()
-            val tenantId by long("tenant_id")
-            val byTenant = index("idx_id_index_foreign_tenant", tenantId, EntId.uuid())
-        }
+    assertEquals(listOf("tenant_id", "id"), schema.indexes().single().fields)
+  }
 
-        val problem = schema.findDeclarationProblems().single()
-
-        assertContains(problem, "idx_id_index_foreign_tenant")
-        assertContains(problem, "not this schema's id")
+  @Test
+  fun `a partial index on the id alone is accepted`() {
+    val schema = object : EntSchema("id_index_partial", clientName = "idIndexPartials") {
+      override val id = EntId.long()
+      val processedAt by instant("processed_at").nullable()
+      val pending = index("idx_id_index_partial_pending", id).where("processed_at IS NULL")
     }
+    EntSchema.resolveEdges(listOf(schema))
 
-    @Test
-    fun `an id declared with a getter is accepted because ids compare by value`() {
-        // Each read of this `id` returns a new instance, so comparing by
-        // identity would reject the schema's own id.
-        val schema = object : EntSchema("id_index_getter", clientName = "idIndexGetters") {
-            override val id get() = EntId.long()
-            val tenantId by long("tenant_id")
-            val byTenant = index("idx_id_index_getter_tenant", tenantId, id)
-        }
-        assertEquals(emptyList(), schema.findDeclarationProblems())
+    val index = schema.indexes().single()
 
-        assertEquals(listOf("tenant_id", "id"), schema.indexes().single().fields)
-    }
-
-    @Test
-    fun `a partial index on the id alone is accepted`() {
-        val schema = object : EntSchema("id_index_partial", clientName = "idIndexPartials") {
-            override val id = EntId.long()
-            val processedAt by instant("processed_at").nullable()
-            val pending = index("idx_id_index_partial_pending", id).where("processed_at IS NULL")
-        }
-        EntSchema.resolveEdges(listOf(schema))
-
-        val index = schema.indexes().single()
-
-        assertEquals(listOf("id"), index.fields)
-        assertEquals("processed_at IS NULL", index.where)
-    }
+    assertEquals(listOf("id"), index.fields)
+    assertEquals("processed_at IS NULL", index.where)
+  }
 }

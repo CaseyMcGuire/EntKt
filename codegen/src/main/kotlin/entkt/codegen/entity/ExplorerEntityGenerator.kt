@@ -39,349 +39,349 @@ import entkt.schema.FieldType
  * application needs no `io.entkt:ent-explorer-core` dependency.
  */
 internal class ExplorerEntityGenerator(
-    private val packageName: String,
-    private val viewer: ClassName,
+  private val packageName: String,
+  private val viewer: ClassName,
 ) {
-    companion object {
-        private val EXPLORER_ENTITY = ClassName("entkt.explorer", "EntExplorerEntity")
-        private val EXPLORER_COLUMN = ClassName("entkt.explorer", "EntExplorerColumn")
-        private val EXPLORER_EDGE = ClassName("entkt.explorer", "EntExplorerEdge")
-        private val EXPLORER_ROW = ClassName("entkt.explorer", "EntExplorerRow")
-        private val EXPLORER_VALUE = ClassName("entkt.explorer", "EntExplorerValue")
-        private val EXPLORER_LIST_REQUEST = ClassName("entkt.explorer", "EntExplorerListRequest")
-        private val EXPLORER_LIST_RESULT = ClassName("entkt.explorer", "EntExplorerListResult")
-        private val EXPLORER_FILTER = ClassName("entkt.explorer", "EntExplorerFilter")
-        private val EXPLORER_FILTERS = ClassName("entkt.explorer", "EntExplorerFilters")
-        private val EXPLORER_BAD_REQUEST = ClassName("entkt.explorer", "EntExplorerBadRequestException")
-        private val PREDICATE = ClassName("entkt.query", "Predicate")
-        private val ORDER_FIELD = ClassName("entkt.query", "OrderField")
-        private val ORDER_DIRECTION = ClassName("entkt.query", "OrderDirection")
-        private val ENT_PRIVACY_DENIED = ClassName("entkt.runtime.result", "EntPrivacyDeniedException")
-        private val LOAD_DENIAL_ORIGIN = ClassName("entkt.runtime.result", "LoadDenialOrigin")
-        private val VISIBLE_OR_NULL = com.squareup.kotlinpoet.MemberName("entkt.runtime.result", "visibleOrNull")
+  companion object {
+    private val EXPLORER_ENTITY = ClassName("entkt.explorer", "EntExplorerEntity")
+    private val EXPLORER_COLUMN = ClassName("entkt.explorer", "EntExplorerColumn")
+    private val EXPLORER_EDGE = ClassName("entkt.explorer", "EntExplorerEdge")
+    private val EXPLORER_ROW = ClassName("entkt.explorer", "EntExplorerRow")
+    private val EXPLORER_VALUE = ClassName("entkt.explorer", "EntExplorerValue")
+    private val EXPLORER_LIST_REQUEST = ClassName("entkt.explorer", "EntExplorerListRequest")
+    private val EXPLORER_LIST_RESULT = ClassName("entkt.explorer", "EntExplorerListResult")
+    private val EXPLORER_FILTER = ClassName("entkt.explorer", "EntExplorerFilter")
+    private val EXPLORER_FILTERS = ClassName("entkt.explorer", "EntExplorerFilters")
+    private val EXPLORER_BAD_REQUEST = ClassName("entkt.explorer", "EntExplorerBadRequestException")
+    private val PREDICATE = ClassName("entkt.query", "Predicate")
+    private val ORDER_FIELD = ClassName("entkt.query", "OrderField")
+    private val ORDER_DIRECTION = ClassName("entkt.query", "OrderDirection")
+    private val ENT_PRIVACY_DENIED = ClassName("entkt.runtime.result", "EntPrivacyDeniedException")
+    private val LOAD_DENIAL_ORIGIN = ClassName("entkt.runtime.result", "LoadDenialOrigin")
+    private val VISIBLE_OR_NULL = com.squareup.kotlinpoet.MemberName("entkt.runtime.result", "visibleOrNull")
+  }
+
+  private val classNames = GeneratedClassNames(packageName)
+  private val viewerContext = viewerContextType(viewer)
+
+  fun generateFileSpec(entitySpec: EntityGenerationSpec): FileSpec {
+    val schema = entitySpec.schema
+    val entityName = entitySpec.entityName
+    val entityClass = classNames.entity(entityName)
+    val clientClass = classNames.entClient
+    val objectName = classNames.explorerEntity(entityName).simpleName
+    val repoProp = entitySpec.clientName
+
+    val columns = entitySpec.columns
+
+    val type = objectType(objectName) {
+      addSuperinterface(EXPLORER_ENTITY.parameterizedBy(viewer, clientClass))
+      property("schema", ClassName("entkt.runtime.driver", "EntitySchema")) {
+        addModifiers(KModifier.OVERRIDE)
+        initializer("%T.SCHEMA", entityClass)
+      }
+      property("displayName", String::class.asTypeName()) {
+        addModifiers(KModifier.OVERRIDE)
+        initializer("%S", entityName)
+      }
+      // The explorer route is the schema's declared client name.
+      property("routeName", String::class.asTypeName()) {
+        addModifiers(KModifier.OVERRIDE)
+        initializer("%S", entitySpec.clientName)
+      }
+      addProperty(buildColumnsProperty(columns, schema))
+      addProperty(buildEdgesProperty(entitySpec))
+        property(
+        "columnsByName",
+        ClassName("kotlin.collections", "Map").parameterizedBy(
+          ClassName("kotlin", "String"), EXPLORER_COLUMN,
+        ),
+      ) {
+        addModifiers(KModifier.PRIVATE)
+        initializer("columns.associateBy { it.name }")
+      }
+      addProperty(buildEnumNamesProperty(schema))
+      addFunction(buildListFunction(clientClass, entityClass, repoProp))
+      addFunction(buildGetFunction(schema, clientClass, repoProp))
+      addFunction(buildToRowFunction(entitySpec, entityClass))
+      addFunction(buildPredicateFunction(entityClass))
     }
 
-    private val classNames = GeneratedClassNames(packageName)
-    private val viewerContext = viewerContextType(viewer)
+    return kotlinFile(packageName, objectName) { addType(type) }
+  }
 
-    fun generateFileSpec(entitySpec: EntityGenerationSpec): FileSpec {
-        val schema = entitySpec.schema
-        val entityName = entitySpec.entityName
-        val entityClass = classNames.entity(entityName)
-        val clientClass = classNames.entClient
-        val objectName = classNames.explorerEntity(entityName).simpleName
-        val repoProp = entitySpec.clientName
+  private fun buildColumnsProperty(columns: List<ColumnDescriptor>, schema: EntSchema): PropertySpec {
+    val fieldsByColumn = schema.fields().associateBy { it.columnName }
+    val entries = columns.map { col ->
+      val filterable = !col.sensitive && supportsFilters(col.type)
+      CodeBlock.of(
+        "%T(name = %S, type = %T.%L, nullable = %L, unique = %L, sensitive = %L, filterable = %L, orderable = %L, entType = %S)",
+        EXPLORER_COLUMN, col.name, FIELD_TYPE, col.type.name,
+        col.nullable, col.unique, col.sensitive, filterable, filterable,
+        entTypeDisplay(col, fieldsByColumn[col.name]),
+      )
+    }
+    return property(
+      "columns",
+      ClassName("kotlin.collections", "List").parameterizedBy(EXPLORER_COLUMN),
+    ) {
+      addModifiers(KModifier.OVERRIDE)
+      initializer(entries.joinToCodeList())
+    }
+  }
 
-        val columns = entitySpec.columns
+  /** Kotlin-facing display type: scalars fixed, enums/JSON from the schema field. */
+  private fun entTypeDisplay(col: ColumnDescriptor, field: entkt.schema.Field?): String = when (col.type) {
+    FieldType.STRING -> "String"
+    FieldType.BOOL -> "Boolean"
+    FieldType.INT -> "Int"
+    FieldType.LONG -> "Long"
+    FieldType.FLOAT -> "Float"
+    FieldType.DOUBLE -> "Double"
+    FieldType.INSTANT -> "Instant"
+    FieldType.DATE -> "LocalDate"
+    FieldType.UUID -> "UUID"
+    FieldType.BYTES -> "Bytes"
+    FieldType.ENUM -> field?.enumClass?.simpleName ?: "enum"
+    FieldType.JSON -> field?.jsonType?.let { simpleTypeName(it) } ?: "json"
+    FieldType.PGVECTOR -> "PgVector"
+  }
 
-        val type = objectType(objectName) {
-            addSuperinterface(EXPLORER_ENTITY.parameterizedBy(viewer, clientClass))
-            property("schema", ClassName("entkt.runtime.driver", "EntitySchema")) {
-                addModifiers(KModifier.OVERRIDE)
-                initializer("%T.SCHEMA", entityClass)
-            }
-            property("displayName", String::class.asTypeName()) {
-                addModifiers(KModifier.OVERRIDE)
-                initializer("%S", entityName)
-            }
-            // The explorer route is the schema's declared client name.
-            property("routeName", String::class.asTypeName()) {
-                addModifiers(KModifier.OVERRIDE)
-                initializer("%S", entitySpec.clientName)
-            }
-            addProperty(buildColumnsProperty(columns, schema))
-            addProperty(buildEdgesProperty(entitySpec))
-                property(
-                "columnsByName",
-                ClassName("kotlin.collections", "Map").parameterizedBy(
-                    ClassName("kotlin", "String"), EXPLORER_COLUMN,
-                ),
-            ) {
-                addModifiers(KModifier.PRIVATE)
-                initializer("columns.associateBy { it.name }")
-            }
-            addProperty(buildEnumNamesProperty(schema))
-            addFunction(buildListFunction(clientClass, entityClass, repoProp))
-            addFunction(buildGetFunction(schema, clientClass, repoProp))
-            addFunction(buildToRowFunction(entitySpec, entityClass))
-            addFunction(buildPredicateFunction(entityClass))
+  /** `kotlin.collections.List<com.x.Rect>` -> `List<Rect>` for display. */
+  private fun simpleTypeName(type: kotlin.reflect.KType): String = buildString {
+    append((type.classifier as? kotlin.reflect.KClass<*>)?.simpleName ?: type.toString())
+    if (type.arguments.isNotEmpty()) {
+      append('<')
+      append(type.arguments.joinToString(", ") { it.type?.let(::simpleTypeName) ?: "*" })
+      append('>')
+    }
+    if (type.isMarkedNullable) append('?')
+  }
+
+  private fun supportsFilters(type: FieldType): Boolean = when (type) {
+    FieldType.BYTES, FieldType.JSON, FieldType.PGVECTOR -> false
+    else -> true
+  }
+
+  private fun buildEdgesProperty(entitySpec: EntityGenerationSpec): PropertySpec {
+    val entries = entitySpec.edges.map { edge ->
+      // Route to the target's declared client name, so explorer links
+      // agree with the routes those entities register under.
+      val targetRoute = edge.edge.target.clientName
+      val join = if (edge.isManyToMany) null else edge.join
+      val (cardinality, localForeignKey, targetFilter) = when (edge.edge.kind) {
+        is EdgeKind.BelongsTo -> Triple("to-one", join?.sourceColumn, null)
+        is EdgeKind.HasOne -> Triple("to-one", null, join?.targetColumn)
+        is EdgeKind.HasMany -> Triple("to-many", null, join?.targetColumn)
+        is EdgeKind.ManyToMany -> Triple("many-to-many", null, null)
+      }
+      CodeBlock.of(
+        "%T(name = %S, targetRouteName = %S, cardinality = %S, localFkColumn = %L, targetFilterColumn = %L)",
+        EXPLORER_EDGE, edge.apiName,
+        targetRoute,
+        cardinality,
+        localForeignKey?.let { CodeBlock.of("%S", it) } ?: CodeBlock.of("null"),
+        targetFilter?.let { CodeBlock.of("%S", it) } ?: CodeBlock.of("null"),
+      )
+    }
+    return property(
+      "edges",
+      ClassName("kotlin.collections", "List").parameterizedBy(EXPLORER_EDGE),
+    ) {
+      addModifiers(KModifier.OVERRIDE)
+      initializer(entries.joinToCodeList())
+    }
+  }
+
+  private fun buildEnumNamesProperty(schema: EntSchema): PropertySpec {
+    val enumFields = schema.fields().filter { it.type == FieldType.ENUM }
+    val initializer = if (enumFields.isEmpty()) {
+      CodeBlock.of("emptyMap()")
+    } else {
+      val entries = enumFields.map { field ->
+        val constants = field.enumClass!!.java.enumConstants.joinToString(", ") { "\"${(it as Enum<*>).name}\"" }
+        CodeBlock.of("%S to setOf(%L)", field.columnName, constants)
+      }
+      codeBlock {
+        add("mapOf(\n")
+        entries.forEach { add("  %L,\n", it) }
+        add(")")
+      }
+    }
+    return property(
+      "enumNames",
+      ClassName("kotlin.collections", "Map").parameterizedBy(
+        ClassName("kotlin", "String"),
+        ClassName("kotlin.collections", "Set").parameterizedBy(ClassName("kotlin", "String")),
+      ),
+    ) {
+      addModifiers(KModifier.PRIVATE)
+      initializer(initializer)
+    }
+  }
+
+  private fun buildListFunction(
+    clientClass: ClassName,
+    entityClass: ClassName,
+    repoProp: String,
+  ): FunSpec {
+    // Canonical strict pagination: the window is fetched with a
+    // pageSize+1 probe for an exact hasNext — sound because the
+    // strict getOrThrow() projection is all-or-nothing, so a successful page was
+    // never filtered. A LOAD-denied row anywhere in the probed
+    // window fails the whole read; the explorer reports that as an
+    // explicitly privacy-filtered empty page rather than showing a
+    // partial window. Debug listings that must see every row run
+    // the explorer with a privacy-bypass-scoped client, where every
+    // page succeeds and pagination is exact.
+    val body = codeBlock {
+      statement("val fetchLimit = request.pageSize + 1")
+      beginControlFlow("val result = client.%L.query", repoProp)
+      statement("for (filter in request.filters) `where`(predicateFor(filter))")
+      statement("val order = request.order")
+      beginControlFlow("if (order != null)")
+      statement(
+        "val column = columnsByName[order.column] ?: throw %T(%P)",
+        EXPLORER_BAD_REQUEST, "Unknown order column '\${order.column}'.",
+      )
+      statement(
+        "if (!column.orderable) throw %T(%P)",
+        EXPLORER_BAD_REQUEST, "Column '\${column.name}' is not orderable.",
+      )
+      statement(
+        "orderBy(%T(order.column, if (order.descending) %T.DESC else %T.ASC))",
+        ORDER_FIELD.parameterizedBy(entityClass), ORDER_DIRECTION, ORDER_DIRECTION,
+      )
+      endControlFlow()
+      statement("limit(fetchLimit)")
+      statement("offset(request.offset)")
+      endControlFlow()
+      statement(".all(viewerContext)")
+      beginControlFlow("val rows = try")
+      statement("result.getOrThrow()")
+      nextControlFlow("catch (e: %T)", ENT_PRIVACY_DENIED)
+      beginControlFlow("if (e.origin is %T.Root)", LOAD_DENIAL_ORIGIN)
+      statement(
+        "return %T(emptyList(), hasNext = null, privacyFiltered = true)",
+        EXPLORER_LIST_RESULT,
+      )
+      endControlFlow()
+      statement("throw e")
+      endControlFlow()
+      statement(
+        "return %T(rows.take(request.pageSize).map { toRow(it) }, hasNext = rows.size > request.pageSize)",
+        EXPLORER_LIST_RESULT,
+      )
+    }
+    return function("list", EXPLORER_LIST_RESULT) {
+      addModifiers(KModifier.OVERRIDE)
+      parameter("client", clientClass)
+      parameter("viewerContext", viewerContext)
+      parameter("request", EXPLORER_LIST_REQUEST)
+      addCode(body)
+    }
+  }
+
+  private fun buildGetFunction(
+    schema: EntSchema,
+    clientClass: ClassName,
+    repoProp: String,
+  ): FunSpec {
+    val idParse = when (schema.id.type) {
+      FieldType.INT -> CodeBlock.of("id.toIntOrNull() ?: return null")
+      FieldType.LONG -> CodeBlock.of("id.toLongOrNull() ?: return null")
+      FieldType.UUID -> CodeBlock.of(
+        "try { %T.fromString(id) } catch (_: %T) { return null }",
+        ClassName("java.util", "UUID"), ClassName("kotlin", "IllegalArgumentException"),
+      )
+      else -> CodeBlock.of("id")
+    }
+    return function("get", EXPLORER_ROW.copy(nullable = true)) {
+      addModifiers(KModifier.OVERRIDE)
+      parameter("client", clientClass)
+      parameter("viewerContext", viewerContext)
+      parameter("id", String::class.asTypeName())
+      addCode(codeBlock {
+        // Unparseable id, missing row, and privacy-denied row all return null.
+        statement("val parsed = %L", idParse)
+        statement(
+            "val entity = client.%L.findById(viewerContext, parsed).%M().getOrThrow() ?: return·null",
+            repoProp, VISIBLE_OR_NULL,
+          )
+        statement("return toRow(entity)")
+      })
+    }
+  }
+
+  private fun buildToRowFunction(
+    entitySpec: EntityGenerationSpec,
+    entityClass: ClassName,
+  ): FunSpec {
+    val columns = entitySpec.columns
+    val fieldsByColumn = entitySpec.schema.fields().associateBy { it.columnName }
+    val columnNameToForeignKey = entitySpec.edgeForeignKeys.associateBy { it.columnName }
+
+    val values = columns.map { col ->
+      if (col.sensitive) {
+        // Never materialize the value — and don't disclose null-ness.
+        return@map CodeBlock.of("%T.redacted(%S)", EXPLORER_VALUE, col.name)
+      }
+      val expr: CodeBlock = if (col.name == "id") {
+        CodeBlock.of("entity.id.toString()")
+      } else {
+        val field = fieldsByColumn[col.name]
+        // FK columns first: field-backed FKs surface as an entity
+        // property named after the captured Kotlin val (EdgeForeignKey
+        // .propertyName), which is declaration-derived.
+        val prop = columnNameToForeignKey[col.name]?.propertyName
+          ?: field?.let { it.apiName }
+          ?: col.name
+        val access = if (col.nullable) "entity.$prop?" else "entity.$prop"
+        when (col.type) {
+          FieldType.STRING ->
+            CodeBlock.of("%L", "entity.$prop")
+          FieldType.ENUM ->
+            CodeBlock.of("%L", "$access.name")
+          FieldType.BYTES ->
+            if (col.nullable) CodeBlock.of("%L", "entity.$prop?.let { \"bytes[\" + it.size + \"]\" }")
+            else CodeBlock.of("%L", "\"bytes[\" + entity.$prop.size + \"]\"")
+          else ->
+            CodeBlock.of("%L", "$access.toString()")
         }
-
-        return kotlinFile(packageName, objectName) { addType(type) }
+      }
+      CodeBlock.of("%T.of(%S, %L)", EXPLORER_VALUE, col.name, expr)
     }
 
-    private fun buildColumnsProperty(columns: List<ColumnDescriptor>, schema: EntSchema): PropertySpec {
-        val fieldsByColumn = schema.fields().associateBy { it.columnName }
-        val entries = columns.map { col ->
-            val filterable = !col.sensitive && supportsFilters(col.type)
-            CodeBlock.of(
-                "%T(name = %S, type = %T.%L, nullable = %L, unique = %L, sensitive = %L, filterable = %L, orderable = %L, entType = %S)",
-                EXPLORER_COLUMN, col.name, FIELD_TYPE, col.type.name,
-                col.nullable, col.unique, col.sensitive, filterable, filterable,
-                entTypeDisplay(col, fieldsByColumn[col.name]),
-            )
-        }
-        return property(
-            "columns",
-            ClassName("kotlin.collections", "List").parameterizedBy(EXPLORER_COLUMN),
-        ) {
-            addModifiers(KModifier.OVERRIDE)
-            initializer(entries.joinToCodeList())
-        }
+    return function("toRow", EXPLORER_ROW) {
+      addModifiers(KModifier.PRIVATE)
+      parameter("entity", entityClass)
+      addCode(codeBlock {
+        add("return %T(\n  id = entity.id.toString(),\n  values = ", EXPLORER_ROW)
+        add(values.joinToCodeList())
+        add(",\n)")
+      })
     }
+  }
 
-    /** Kotlin-facing display type: scalars fixed, enums/JSON from the schema field. */
-    private fun entTypeDisplay(col: ColumnDescriptor, field: entkt.schema.Field?): String = when (col.type) {
-        FieldType.STRING -> "String"
-        FieldType.BOOL -> "Boolean"
-        FieldType.INT -> "Int"
-        FieldType.LONG -> "Long"
-        FieldType.FLOAT -> "Float"
-        FieldType.DOUBLE -> "Double"
-        FieldType.INSTANT -> "Instant"
-        FieldType.DATE -> "LocalDate"
-        FieldType.UUID -> "UUID"
-        FieldType.BYTES -> "Bytes"
-        FieldType.ENUM -> field?.enumClass?.simpleName ?: "enum"
-        FieldType.JSON -> field?.jsonType?.let { simpleTypeName(it) } ?: "json"
-        FieldType.PGVECTOR -> "PgVector"
+  private fun buildPredicateFunction(entityClass: ClassName): FunSpec =
+    function("predicateFor", PREDICATE.parameterizedBy(entityClass)) {
+      addModifiers(KModifier.PRIVATE)
+      parameter("filter", EXPLORER_FILTER)
+      addCode(codeBlock {
+        statement(
+            "val column = columnsByName[filter.column] ?: throw %T(%P)",
+            EXPLORER_BAD_REQUEST, "Unknown filter column '\${filter.column}'.",
+          )
+        statement("return %T.predicate(column, filter, enumNames[column.name])", EXPLORER_FILTERS)
+      })
     }
-
-    /** `kotlin.collections.List<com.x.Rect>` -> `List<Rect>` for display. */
-    private fun simpleTypeName(type: kotlin.reflect.KType): String = buildString {
-        append((type.classifier as? kotlin.reflect.KClass<*>)?.simpleName ?: type.toString())
-        if (type.arguments.isNotEmpty()) {
-            append('<')
-            append(type.arguments.joinToString(", ") { it.type?.let(::simpleTypeName) ?: "*" })
-            append('>')
-        }
-        if (type.isMarkedNullable) append('?')
-    }
-
-    private fun supportsFilters(type: FieldType): Boolean = when (type) {
-        FieldType.BYTES, FieldType.JSON, FieldType.PGVECTOR -> false
-        else -> true
-    }
-
-    private fun buildEdgesProperty(entitySpec: EntityGenerationSpec): PropertySpec {
-        val entries = entitySpec.edges.map { edge ->
-            // Route to the target's declared client name, so explorer links
-            // agree with the routes those entities register under.
-            val targetRoute = edge.edge.target.clientName
-            val join = if (edge.isManyToMany) null else edge.join
-            val (cardinality, localForeignKey, targetFilter) = when (edge.edge.kind) {
-                is EdgeKind.BelongsTo -> Triple("to-one", join?.sourceColumn, null)
-                is EdgeKind.HasOne -> Triple("to-one", null, join?.targetColumn)
-                is EdgeKind.HasMany -> Triple("to-many", null, join?.targetColumn)
-                is EdgeKind.ManyToMany -> Triple("many-to-many", null, null)
-            }
-            CodeBlock.of(
-                "%T(name = %S, targetRouteName = %S, cardinality = %S, localFkColumn = %L, targetFilterColumn = %L)",
-                EXPLORER_EDGE, edge.apiName,
-                targetRoute,
-                cardinality,
-                localForeignKey?.let { CodeBlock.of("%S", it) } ?: CodeBlock.of("null"),
-                targetFilter?.let { CodeBlock.of("%S", it) } ?: CodeBlock.of("null"),
-            )
-        }
-        return property(
-            "edges",
-            ClassName("kotlin.collections", "List").parameterizedBy(EXPLORER_EDGE),
-        ) {
-            addModifiers(KModifier.OVERRIDE)
-            initializer(entries.joinToCodeList())
-        }
-    }
-
-    private fun buildEnumNamesProperty(schema: EntSchema): PropertySpec {
-        val enumFields = schema.fields().filter { it.type == FieldType.ENUM }
-        val initializer = if (enumFields.isEmpty()) {
-            CodeBlock.of("emptyMap()")
-        } else {
-            val entries = enumFields.map { field ->
-                val constants = field.enumClass!!.java.enumConstants.joinToString(", ") { "\"${(it as Enum<*>).name}\"" }
-                CodeBlock.of("%S to setOf(%L)", field.columnName, constants)
-            }
-            codeBlock {
-                add("mapOf(\n")
-                entries.forEach { add("  %L,\n", it) }
-                add(")")
-            }
-        }
-        return property(
-            "enumNames",
-            ClassName("kotlin.collections", "Map").parameterizedBy(
-                ClassName("kotlin", "String"),
-                ClassName("kotlin.collections", "Set").parameterizedBy(ClassName("kotlin", "String")),
-            ),
-        ) {
-            addModifiers(KModifier.PRIVATE)
-            initializer(initializer)
-        }
-    }
-
-    private fun buildListFunction(
-        clientClass: ClassName,
-        entityClass: ClassName,
-        repoProp: String,
-    ): FunSpec {
-        // Canonical strict pagination: the window is fetched with a
-        // pageSize+1 probe for an exact hasNext — sound because the
-        // strict getOrThrow() projection is all-or-nothing, so a successful page was
-        // never filtered. A LOAD-denied row anywhere in the probed
-        // window fails the whole read; the explorer reports that as an
-        // explicitly privacy-filtered empty page rather than showing a
-        // partial window. Debug listings that must see every row run
-        // the explorer with a privacy-bypass-scoped client, where every
-        // page succeeds and pagination is exact.
-        val body = codeBlock {
-            statement("val fetchLimit = request.pageSize + 1")
-            beginControlFlow("val result = client.%L.query", repoProp)
-            statement("for (filter in request.filters) `where`(predicateFor(filter))")
-            statement("val order = request.order")
-            beginControlFlow("if (order != null)")
-            statement(
-                "val column = columnsByName[order.column] ?: throw %T(%P)",
-                EXPLORER_BAD_REQUEST, "Unknown order column '\${order.column}'.",
-            )
-            statement(
-                "if (!column.orderable) throw %T(%P)",
-                EXPLORER_BAD_REQUEST, "Column '\${column.name}' is not orderable.",
-            )
-            statement(
-                "orderBy(%T(order.column, if (order.descending) %T.DESC else %T.ASC))",
-                ORDER_FIELD.parameterizedBy(entityClass), ORDER_DIRECTION, ORDER_DIRECTION,
-            )
-            endControlFlow()
-            statement("limit(fetchLimit)")
-            statement("offset(request.offset)")
-            endControlFlow()
-            statement(".all(viewerContext)")
-            beginControlFlow("val rows = try")
-            statement("result.getOrThrow()")
-            nextControlFlow("catch (e: %T)", ENT_PRIVACY_DENIED)
-            beginControlFlow("if (e.origin is %T.Root)", LOAD_DENIAL_ORIGIN)
-            statement(
-                "return %T(emptyList(), hasNext = null, privacyFiltered = true)",
-                EXPLORER_LIST_RESULT,
-            )
-            endControlFlow()
-            statement("throw e")
-            endControlFlow()
-            statement(
-                "return %T(rows.take(request.pageSize).map { toRow(it) }, hasNext = rows.size > request.pageSize)",
-                EXPLORER_LIST_RESULT,
-            )
-        }
-        return function("list", EXPLORER_LIST_RESULT) {
-            addModifiers(KModifier.OVERRIDE)
-            parameter("client", clientClass)
-            parameter("viewerContext", viewerContext)
-            parameter("request", EXPLORER_LIST_REQUEST)
-            addCode(body)
-        }
-    }
-
-    private fun buildGetFunction(
-        schema: EntSchema,
-        clientClass: ClassName,
-        repoProp: String,
-    ): FunSpec {
-        val idParse = when (schema.id.type) {
-            FieldType.INT -> CodeBlock.of("id.toIntOrNull() ?: return null")
-            FieldType.LONG -> CodeBlock.of("id.toLongOrNull() ?: return null")
-            FieldType.UUID -> CodeBlock.of(
-                "try { %T.fromString(id) } catch (_: %T) { return null }",
-                ClassName("java.util", "UUID"), ClassName("kotlin", "IllegalArgumentException"),
-            )
-            else -> CodeBlock.of("id")
-        }
-        return function("get", EXPLORER_ROW.copy(nullable = true)) {
-            addModifiers(KModifier.OVERRIDE)
-            parameter("client", clientClass)
-            parameter("viewerContext", viewerContext)
-            parameter("id", String::class.asTypeName())
-            addCode(codeBlock {
-                // Unparseable id, missing row, and privacy-denied row all return null.
-                statement("val parsed = %L", idParse)
-                statement(
-                        "val entity = client.%L.findById(viewerContext, parsed).%M().getOrThrow() ?: return·null",
-                        repoProp, VISIBLE_OR_NULL,
-                    )
-                statement("return toRow(entity)")
-            })
-        }
-    }
-
-    private fun buildToRowFunction(
-        entitySpec: EntityGenerationSpec,
-        entityClass: ClassName,
-    ): FunSpec {
-        val columns = entitySpec.columns
-        val fieldsByColumn = entitySpec.schema.fields().associateBy { it.columnName }
-        val columnNameToForeignKey = entitySpec.edgeForeignKeys.associateBy { it.columnName }
-
-        val values = columns.map { col ->
-            if (col.sensitive) {
-                // Never materialize the value — and don't disclose null-ness.
-                return@map CodeBlock.of("%T.redacted(%S)", EXPLORER_VALUE, col.name)
-            }
-            val expr: CodeBlock = if (col.name == "id") {
-                CodeBlock.of("entity.id.toString()")
-            } else {
-                val field = fieldsByColumn[col.name]
-                // FK columns first: field-backed FKs surface as an entity
-                // property named after the captured Kotlin val (EdgeForeignKey
-                // .propertyName), which is declaration-derived.
-                val prop = columnNameToForeignKey[col.name]?.propertyName
-                    ?: field?.let { it.apiName }
-                    ?: col.name
-                val access = if (col.nullable) "entity.$prop?" else "entity.$prop"
-                when (col.type) {
-                    FieldType.STRING ->
-                        CodeBlock.of("%L", "entity.$prop")
-                    FieldType.ENUM ->
-                        CodeBlock.of("%L", "$access.name")
-                    FieldType.BYTES ->
-                        if (col.nullable) CodeBlock.of("%L", "entity.$prop?.let { \"bytes[\" + it.size + \"]\" }")
-                        else CodeBlock.of("%L", "\"bytes[\" + entity.$prop.size + \"]\"")
-                    else ->
-                        CodeBlock.of("%L", "$access.toString()")
-                }
-            }
-            CodeBlock.of("%T.of(%S, %L)", EXPLORER_VALUE, col.name, expr)
-        }
-
-        return function("toRow", EXPLORER_ROW) {
-            addModifiers(KModifier.PRIVATE)
-            parameter("entity", entityClass)
-            addCode(codeBlock {
-                add("return %T(\n  id = entity.id.toString(),\n  values = ", EXPLORER_ROW)
-                add(values.joinToCodeList())
-                add(",\n)")
-            })
-        }
-    }
-
-    private fun buildPredicateFunction(entityClass: ClassName): FunSpec =
-        function("predicateFor", PREDICATE.parameterizedBy(entityClass)) {
-            addModifiers(KModifier.PRIVATE)
-            parameter("filter", EXPLORER_FILTER)
-            addCode(codeBlock {
-                statement(
-                        "val column = columnsByName[filter.column] ?: throw %T(%P)",
-                        EXPLORER_BAD_REQUEST, "Unknown filter column '\${filter.column}'.",
-                    )
-                statement("return %T.predicate(column, filter, enumNames[column.name])", EXPLORER_FILTERS)
-            })
-        }
 }
 
 private fun List<CodeBlock>.joinToCodeList(): CodeBlock {
-    if (isEmpty()) return CodeBlock.of("emptyList()")
-    return codeBlock {
-        add("listOf(\n")
-        this@joinToCodeList.forEach { add("  %L,\n", it) }
-        add(")")
-    }
+  if (isEmpty()) return CodeBlock.of("emptyList()")
+  return codeBlock {
+    add("listOf(\n")
+    this@joinToCodeList.forEach { add("  %L,\n", it) }
+    add(")")
+  }
 }

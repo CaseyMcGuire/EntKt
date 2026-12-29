@@ -20,32 +20,32 @@ import entkt.runtime.rule.RuleDecisions
  * wherever any `ViewerContext` is.
  */
 sealed interface ViewerContext<out Viewer : Any> {
-    /** Run as [viewer]. Privacy rules decide what is allowed. */
-    data class AsViewer<out Viewer : Any>(val viewer: Viewer) : ViewerContext<Viewer>
+  /** Run as [viewer]. Privacy rules decide what is allowed. */
+  data class AsViewer<out Viewer : Any>(val viewer: Viewer) : ViewerContext<Viewer>
 
-    /**
-     * Trusted framework/application escape hatch that bypasses generated privacy
-     * checks (LOAD / CREATE / UPDATE / DELETE). It does NOT bypass validation,
-     * hooks, query interceptors, transactions, or database constraints. Use only
-     * for seed data, migrations, validation reads, tests, and similarly explicit
-     * internal operations. Created only by
-     * [ViewerContext.privacyBypass_DANGEROUS]; the required [reason] forces
-     * authors to say why the escape hatch is being used.
-     */
-    @ConsistentCopyVisibility
-    data class PrivacyBypass internal constructor(val reason: String) : ViewerContext<Nothing> {
-        init {
-            require(reason.isNotBlank()) {
-                "ViewerContext.PrivacyBypass requires a non-blank reason"
-            }
-        }
+  /**
+   * Trusted framework/application escape hatch that bypasses generated privacy
+   * checks (LOAD / CREATE / UPDATE / DELETE). It does NOT bypass validation,
+   * hooks, query interceptors, transactions, or database constraints. Use only
+   * for seed data, migrations, validation reads, tests, and similarly explicit
+   * internal operations. Created only by
+   * [ViewerContext.privacyBypass_DANGEROUS]; the required [reason] forces
+   * authors to say why the escape hatch is being used.
+   */
+  @ConsistentCopyVisibility
+  data class PrivacyBypass internal constructor(val reason: String) : ViewerContext<Nothing> {
+    init {
+      require(reason.isNotBlank()) {
+        "ViewerContext.PrivacyBypass requires a non-blank reason"
+      }
     }
+  }
 
-    companion object {
-        /** Construct an explicitly privileged operation context. */
-        fun privacyBypass_DANGEROUS(reason: String): PrivacyBypass =
-            PrivacyBypass(reason)
-    }
+  companion object {
+    /** Construct an explicitly privileged operation context. */
+    fun privacyBypass_DANGEROUS(reason: String): PrivacyBypass =
+      PrivacyBypass(reason)
+  }
 }
 
 /**
@@ -63,22 +63,22 @@ sealed interface ViewerContext<out Viewer : Any> {
  * and generated rule aliases bind it.
  */
 class PrivacyRuleContext<out Viewer : Any, out Client : EntRuleClient>(
-    val viewerContext: ViewerContext.AsViewer<Viewer>,
-    val client: Client,
+  val viewerContext: ViewerContext.AsViewer<Viewer>,
+  val client: Client,
 ) {
-    /** The viewer the operation runs as. */
-    val viewer: Viewer
-        get() = viewerContext.viewer
+  /** The viewer the operation runs as. */
+  val viewer: Viewer
+    get() = viewerContext.viewer
 }
 
 /**
  * The kind of operation being privacy-checked.
  */
 enum class PrivacyOperation {
-    LOAD,
-    CREATE,
-    UPDATE,
-    DELETE,
+  LOAD,
+  CREATE,
+  UPDATE,
+  DELETE,
 }
 
 /**
@@ -90,9 +90,9 @@ enum class PrivacyOperation {
  */
 @MustUseReturnValues
 sealed interface PrivacyDecision {
-    data object Allow : PrivacyDecision
-    data object Continue : PrivacyDecision
-    data class Deny(val reason: String) : PrivacyDecision
+  data object Allow : PrivacyDecision
+  data object Continue : PrivacyDecision
+  data class Deny(val reason: String) : PrivacyDecision
 }
 
 /**
@@ -102,9 +102,9 @@ sealed interface PrivacyDecision {
  * `MutationResult.Failed(EntMutationPrivacyDeniedException)`.
  */
 class PrivacyDeniedException(
-    val entity: String,
-    val operation: PrivacyOperation,
-    val reason: String,
+  val entity: String,
+  val operation: PrivacyOperation,
+  val reason: String,
 ) : RuntimeException("$operation denied on $entity: $reason")
 
 /**
@@ -121,11 +121,11 @@ class PrivacyDeniedException(
  * in a slot typed for it.
  */
 interface BatchPrivacyRule<in Viewer : Any, in Client : EntRuleClient, in Item> {
-    @JvmSuppressWildcards
-    fun runBatch(
-        context: PrivacyRuleContext<Viewer, Client>,
-        batch: RuleBatch<Item>,
-    ): RuleDecisions<PrivacyDecision>
+  @JvmSuppressWildcards
+  fun runBatch(
+    context: PrivacyRuleContext<Viewer, Client>,
+    batch: RuleBatch<Item>,
+  ): RuleDecisions<PrivacyDecision>
 }
 
 /**
@@ -136,18 +136,18 @@ interface BatchPrivacyRule<in Viewer : Any, in Client : EntRuleClient, in Item> 
  * order; the first non-[PrivacyDecision.Continue] result wins for each item.
  */
 fun interface PrivacyRule<in Viewer : Any, in Client : EntRuleClient, in Item> : BatchPrivacyRule<Viewer, Client, Item> {
-    @JvmSuppressWildcards
-    fun run(
-        context: PrivacyRuleContext<Viewer, Client>,
-        item: Item,
-    ): PrivacyDecision
+  @JvmSuppressWildcards
+  fun run(
+    context: PrivacyRuleContext<Viewer, Client>,
+    item: Item,
+  ): PrivacyDecision
 
-    @JvmSuppressWildcards
-    override fun runBatch(
-        context: PrivacyRuleContext<Viewer, Client>,
-        batch: RuleBatch<Item>,
-    ): RuleDecisions<PrivacyDecision> =
-        batch.decideEach { run(context, it) }
+  @JvmSuppressWildcards
+  override fun runBatch(
+    context: PrivacyRuleContext<Viewer, Client>,
+    batch: RuleBatch<Item>,
+  ): RuleDecisions<PrivacyDecision> =
+    batch.decideEach { run(context, it) }
 }
 
 /**
@@ -157,15 +157,15 @@ fun interface PrivacyRule<in Viewer : Any, in Client : EntRuleClient, in Item> :
  * explicit at Kotlin registration sites. Use [PrivacyRule] for a scalar callback.
  */
 fun <Viewer : Any, Client : EntRuleClient, Item> batchPrivacyRule(
-    block: (
-        context: PrivacyRuleContext<Viewer, Client>,
-        batch: RuleBatch<Item>,
-    ) -> RuleDecisions<PrivacyDecision>,
+  block: (
+    context: PrivacyRuleContext<Viewer, Client>,
+    batch: RuleBatch<Item>,
+  ) -> RuleDecisions<PrivacyDecision>,
 ): BatchPrivacyRule<Viewer, Client, Item> = object : BatchPrivacyRule<Viewer, Client, Item> {
-    override fun runBatch(
-        context: PrivacyRuleContext<Viewer, Client>,
-        batch: RuleBatch<Item>,
-    ): RuleDecisions<PrivacyDecision> = block(context, batch)
+  override fun runBatch(
+    context: PrivacyRuleContext<Viewer, Client>,
+    batch: RuleBatch<Item>,
+  ): RuleDecisions<PrivacyDecision> = block(context, batch)
 }
 
 /**
@@ -176,7 +176,7 @@ fun <Viewer : Any, Client : EntRuleClient, Item> batchPrivacyRule(
  * Returning these decisions from a rule finalizes each supplied item; later rules skip it.
  */
 fun RuleBatch<*>.allowAll(): RuleDecisions<PrivacyDecision> =
-    decideEach { PrivacyDecision.Allow }
+  decideEach { PrivacyDecision.Allow }
 
 /**
  * Deny every item in this batch with [reason], including duplicate or equal items.
@@ -186,7 +186,7 @@ fun RuleBatch<*>.allowAll(): RuleDecisions<PrivacyDecision> =
  * Returning these decisions from a rule finalizes each supplied item; later rules skip it.
  */
 fun RuleBatch<*>.denyAll(reason: String): RuleDecisions<PrivacyDecision> =
-    decideEach { PrivacyDecision.Deny(reason) }
+  decideEach { PrivacyDecision.Deny(reason) }
 
 /**
  * A stock rule that allows any operation on any entity. Because [PrivacyRule]
@@ -206,5 +206,5 @@ val allowAll: PrivacyRule<Any, EntRuleClient, Any?> = PrivacyRule { _, _ -> Priv
  * are registered per-entity on the generated `EntClient`.
  */
 interface EntityPolicy<E, Scope> {
-    fun configure(scope: Scope)
+  fun configure(scope: Scope)
 }

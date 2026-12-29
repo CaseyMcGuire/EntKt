@@ -13,41 +13,41 @@ import entkt.codegen.kotlinpoet.primaryConstructor
 
 /** Generates `EntTransactionClient`, the client that code inside a transaction receives. */
 internal class EntTransactionClientGenerator(
-    private val packageName: String,
+  private val packageName: String,
 ) {
-    private val classNames = GeneratedClassNames(packageName)
+  private val classNames = GeneratedClassNames(packageName)
 
-    fun generateFileSpec(): FileSpec {
-        val transactionClientType = buildTransactionClient(
-            clientClass = classNames.entClient,
-            clientScopeClass = classNames.entClientScope,
-            transactionClientClass = classNames.entTransactionClient,
-        )
+  fun generateFileSpec(): FileSpec {
+    val transactionClientType = buildTransactionClient(
+      clientClass = classNames.entClient,
+      clientScopeClass = classNames.entClientScope,
+      transactionClientClass = classNames.entTransactionClient,
+    )
 
-        return kotlinFile(packageName, requireNotNull(transactionClientType.name)) {
-            addAnnotation(entktInternalFileOptIn())
-            addType(transactionClientType)
-        }
+    return kotlinFile(packageName, requireNotNull(transactionClientType.name)) {
+      addAnnotation(entktInternalFileOptIn())
+      addType(transactionClientType)
     }
+  }
 
-    /**
-     * Public transaction-scoped client capability. It delegates every
-     * repository operation to the hidden transaction-bound [EntClient]
-     * while deliberately omitting `withTransaction`, so nested client
-     * transactions fail at compile time rather than at execution.
-     */
-    private fun buildTransactionClient(
-        clientClass: ClassName,
-        clientScopeClass: ClassName,
-        transactionClientClass: ClassName,
-    ): TypeSpec {
-        return classType(transactionClientClass) {
-            primaryConstructor {
-                addAnnotation(ClassName("entkt.query", "EntktInternal"))
-                addModifiers(KModifier.INTERNAL)
-                parameter("client", clientClass)
-            }
-            addSuperinterface(clientScopeClass, "client")
-        }
+  /**
+   * Public transaction-scoped client capability. It delegates every
+   * repository operation to the hidden transaction-bound [EntClient]
+   * while deliberately omitting `withTransaction`, so nested client
+   * transactions fail at compile time rather than at execution.
+   */
+  private fun buildTransactionClient(
+    clientClass: ClassName,
+    clientScopeClass: ClassName,
+    transactionClientClass: ClassName,
+  ): TypeSpec {
+    return classType(transactionClientClass) {
+      primaryConstructor {
+        addAnnotation(ClassName("entkt.query", "EntktInternal"))
+        addModifiers(KModifier.INTERNAL)
+        parameter("client", clientClass)
+      }
+      addSuperinterface(clientScopeClass, "client")
     }
+  }
 }

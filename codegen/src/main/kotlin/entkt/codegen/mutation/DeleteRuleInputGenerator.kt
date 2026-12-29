@@ -14,22 +14,22 @@ import entkt.codegen.metadata.EntityGenerationSpec
  * needs a per-entity alias.
  */
 internal class DeleteRuleInputGenerator(
-    private val packageName: String,
+  private val packageName: String,
 ) {
-    companion object {
-        private val DELETE_RULE_INPUT = ClassName("entkt.runtime.mutation", "DeleteRuleInput")
+  companion object {
+    private val DELETE_RULE_INPUT = ClassName("entkt.runtime.mutation", "DeleteRuleInput")
+  }
+
+  private val classNames = GeneratedClassNames(packageName)
+
+  fun generateFileSpec(entitySpec: EntityGenerationSpec): FileSpec {
+    val entityName = entitySpec.entityName
+    val entity = classNames.entity(entityName)
+    val candidate = classNames.writeCandidate(entityName)
+    val deleteRuleInputName = classNames.deleteRuleInput(entityName).simpleName
+
+    return kotlinFile(packageName, deleteRuleInputName) {
+      typeAlias(deleteRuleInputName, DELETE_RULE_INPUT.parameterizedBy(entity, candidate))
     }
-
-    private val classNames = GeneratedClassNames(packageName)
-
-    fun generateFileSpec(entitySpec: EntityGenerationSpec): FileSpec {
-        val entityName = entitySpec.entityName
-        val entity = classNames.entity(entityName)
-        val candidate = classNames.writeCandidate(entityName)
-        val deleteRuleInputName = classNames.deleteRuleInput(entityName).simpleName
-
-        return kotlinFile(packageName, deleteRuleInputName) {
-            typeAlias(deleteRuleInputName, DELETE_RULE_INPUT.parameterizedBy(entity, candidate))
-        }
-    }
+  }
 }

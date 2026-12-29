@@ -18,8 +18,8 @@ import entkt.schema.EntSchema
  * semantics rather than uniqueness behavior.
  */
 class Memo : EntSchema("memos", clientName = "memos") {
-    override val id = EntId.long()
+  override val id = EntId.long()
 
-    val softDelete = include(::DeletedAt)
-    val body by string("body")
+  val softDelete = include(::DeletedAt)
+  val body by string("body")
 }

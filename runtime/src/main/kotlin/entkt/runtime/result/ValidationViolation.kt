@@ -11,9 +11,9 @@ import entkt.runtime.validation.ValidationDecision
  * them.
  */
 public data class ValidationViolation(
-    val message: String,
-    val field: String? = null,
-    val code: String? = null,
+  val message: String,
+  val field: String? = null,
+  val code: String? = null,
 )
 
 /**
@@ -23,4 +23,4 @@ public data class ValidationViolation(
  * rule-side and the result-side surfaces independently versionable.
  */
 public fun ValidationDecision.Invalid.toValidationViolation(): ValidationViolation =
-    ValidationViolation(message = message, field = field, code = code)
+  ValidationViolation(message = message, field = field, code = code)

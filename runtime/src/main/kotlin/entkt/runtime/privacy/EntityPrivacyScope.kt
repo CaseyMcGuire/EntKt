@@ -7,35 +7,35 @@ import entkt.runtime.rule.EntRuleClient
  * Context-only, scalar, and batch rules share typed rule lists and registration order.
  */
 abstract class EntityPrivacyScope<
-    Viewer : Any,
-    RuleClient : EntRuleClient,
-    LoadItem,
-    CreateItem,
-    UpdateItem,
-    DeleteItem,
+  Viewer : Any,
+  RuleClient : EntRuleClient,
+  LoadItem,
+  CreateItem,
+  UpdateItem,
+  DeleteItem,
 > protected constructor(
-    private val config: EntityPrivacyConfig<Viewer, RuleClient, LoadItem, CreateItem, UpdateItem, DeleteItem>,
+  private val config: EntityPrivacyConfig<Viewer, RuleClient, LoadItem, CreateItem, UpdateItem, DeleteItem>,
 ) {
-    /**
-     * Append context-only, scalar, or batch LOAD rules in order without evaluating them.
-     * A rule receives the original entity, not a copy, and must treat it and all nested values as read-only.
-     */
-    fun load(vararg rules: BatchPrivacyRule<Viewer, RuleClient, LoadItem>) {
-        config.loadRules.addAll(rules)
-    }
+  /**
+   * Append context-only, scalar, or batch LOAD rules in order without evaluating them.
+   * A rule receives the original entity, not a copy, and must treat it and all nested values as read-only.
+   */
+  fun load(vararg rules: BatchPrivacyRule<Viewer, RuleClient, LoadItem>) {
+    config.loadRules.addAll(rules)
+  }
 
-    /** Append context-only, scalar, or batch CREATE rules in order without evaluating them. */
-    fun create(vararg rules: BatchPrivacyRule<Viewer, RuleClient, CreateItem>) {
-        config.createRules.addAll(rules)
-    }
+  /** Append context-only, scalar, or batch CREATE rules in order without evaluating them. */
+  fun create(vararg rules: BatchPrivacyRule<Viewer, RuleClient, CreateItem>) {
+    config.createRules.addAll(rules)
+  }
 
-    /** Append context-only, scalar, or batch UPDATE rules in order without evaluating them. */
-    fun update(vararg rules: BatchPrivacyRule<Viewer, RuleClient, UpdateItem>) {
-        config.updateRules.addAll(rules)
-    }
+  /** Append context-only, scalar, or batch UPDATE rules in order without evaluating them. */
+  fun update(vararg rules: BatchPrivacyRule<Viewer, RuleClient, UpdateItem>) {
+    config.updateRules.addAll(rules)
+  }
 
-    /** Append context-only, scalar, or batch DELETE rules in order without evaluating them. */
-    fun delete(vararg rules: BatchPrivacyRule<Viewer, RuleClient, DeleteItem>) {
-        config.deleteRules.addAll(rules)
-    }
+  /** Append context-only, scalar, or batch DELETE rules in order without evaluating them. */
+  fun delete(vararg rules: BatchPrivacyRule<Viewer, RuleClient, DeleteItem>) {
+    config.deleteRules.addAll(rules)
+  }
 }

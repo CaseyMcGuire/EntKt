@@ -5,36 +5,36 @@ import entkt.runtime.rule.EntRuleClient
 
 /** Mutable privacy registrations for one entity. Generated code binds the viewer, client and item types. */
 class EntityPrivacyConfig<
-    Viewer : Any,
-    RuleClient : EntRuleClient,
-    LoadItem,
-    CreateItem,
-    UpdateItem,
-    DeleteItem,
+  Viewer : Any,
+  RuleClient : EntRuleClient,
+  LoadItem,
+  CreateItem,
+  UpdateItem,
+  DeleteItem,
 > {
-    /** LOAD rules in registration order, including repeated registrations. */
-    val loadRules: MutableList<BatchPrivacyRule<Viewer, RuleClient, LoadItem>> = mutableListOf()
+  /** LOAD rules in registration order, including repeated registrations. */
+  val loadRules: MutableList<BatchPrivacyRule<Viewer, RuleClient, LoadItem>> = mutableListOf()
 
-    /** CREATE rules in registration order, including repeated registrations. */
-    val createRules: MutableList<BatchPrivacyRule<Viewer, RuleClient, CreateItem>> = mutableListOf()
+  /** CREATE rules in registration order, including repeated registrations. */
+  val createRules: MutableList<BatchPrivacyRule<Viewer, RuleClient, CreateItem>> = mutableListOf()
 
-    /** UPDATE rules in registration order, including repeated registrations. */
-    val updateRules: MutableList<BatchPrivacyRule<Viewer, RuleClient, UpdateItem>> = mutableListOf()
+  /** UPDATE rules in registration order, including repeated registrations. */
+  val updateRules: MutableList<BatchPrivacyRule<Viewer, RuleClient, UpdateItem>> = mutableListOf()
 
-    /** DELETE rules in registration order, including repeated registrations. */
-    val deleteRules: MutableList<BatchPrivacyRule<Viewer, RuleClient, DeleteItem>> = mutableListOf()
+  /** DELETE rules in registration order, including repeated registrations. */
+  val deleteRules: MutableList<BatchPrivacyRule<Viewer, RuleClient, DeleteItem>> = mutableListOf()
 
-    /**
-     * Copy the rule lists into a new configuration.
-     * Later registrations on this one do not reach the copy. The rules themselves are shared.
-     */
-    @EntktInternal
-    fun deepCopy(): EntityPrivacyConfig<Viewer, RuleClient, LoadItem, CreateItem, UpdateItem, DeleteItem> {
-        val copy = EntityPrivacyConfig<Viewer, RuleClient, LoadItem, CreateItem, UpdateItem, DeleteItem>()
-        copy.loadRules.addAll(loadRules)
-        copy.createRules.addAll(createRules)
-        copy.updateRules.addAll(updateRules)
-        copy.deleteRules.addAll(deleteRules)
-        return copy
-    }
+  /**
+   * Copy the rule lists into a new configuration.
+   * Later registrations on this one do not reach the copy. The rules themselves are shared.
+   */
+  @EntktInternal
+  fun deepCopy(): EntityPrivacyConfig<Viewer, RuleClient, LoadItem, CreateItem, UpdateItem, DeleteItem> {
+    val copy = EntityPrivacyConfig<Viewer, RuleClient, LoadItem, CreateItem, UpdateItem, DeleteItem>()
+    copy.loadRules.addAll(loadRules)
+    copy.createRules.addAll(createRules)
+    copy.updateRules.addAll(updateRules)
+    copy.deleteRules.addAll(deleteRules)
+    return copy
+  }
 }

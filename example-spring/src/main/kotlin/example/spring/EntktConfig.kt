@@ -17,29 +17,29 @@ import javax.sql.DataSource
 @Configuration
 class EntktConfig {
 
-    @Bean
-    fun driver(dataSource: DataSource): PostgresDriver = PostgresDriver(dataSource)
+  @Bean
+  fun driver(dataSource: DataSource): PostgresDriver = PostgresDriver(dataSource)
 
-    @Bean
-    fun entClient(
-        driver: PostgresDriver,
-        userHooks: UserHooksConfig,
-        postHooks: PostHooksConfig,
-        friendshipHooks: FriendshipHooksConfig,
-    ): EntClient {
-        return EntClient(driver) {
-            policies {
-                users(UserPolicy)
-                posts(PostPolicy)
-                tags(TagPolicy)
-                postTags(PostTagPolicy)
-                friendships(FriendshipPolicy)
-            }
-            hooks {
-                users { userHooks.apply(this) }
-                posts { postHooks.apply(this) }
-                friendships { friendshipHooks.apply(this) }
-            }
-        }
+  @Bean
+  fun entClient(
+    driver: PostgresDriver,
+    userHooks: UserHooksConfig,
+    postHooks: PostHooksConfig,
+    friendshipHooks: FriendshipHooksConfig,
+  ): EntClient {
+    return EntClient(driver) {
+      policies {
+        users(UserPolicy)
+        posts(PostPolicy)
+        tags(TagPolicy)
+        postTags(PostTagPolicy)
+        friendships(FriendshipPolicy)
+      }
+      hooks {
+        users { userHooks.apply(this) }
+        posts { postHooks.apply(this) }
+        friendships { friendshipHooks.apply(this) }
+      }
     }
+  }
 }

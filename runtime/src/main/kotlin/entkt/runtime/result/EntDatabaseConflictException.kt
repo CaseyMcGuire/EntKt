@@ -12,7 +12,7 @@ package entkt.runtime.result
  * [EntMutationDatabaseConflictException] with that boundary's write state.
  */
 class EntDatabaseConflictException(
-    val code: String?,
-    message: String,
-    cause: Exception,
+  val code: String?,
+  message: String,
+  cause: Exception,
 ) : EntException(message, cause), EntConflictFailure

@@ -27,16 +27,16 @@ import entkt.schema.Field
 // ------------------------------------------------------------------
 
 internal const val ANONYMOUS_SCHEMA_ERROR =
-    "Anonymous schema classes cannot be generated: an entity name comes from the " +
-        "concrete schema class, and an anonymous object has none. Declare the schema " +
-        "as a named class."
+  "Anonymous schema classes cannot be generated: an entity name comes from the " +
+    "concrete schema class, and an anonymous object has none. Declare the schema " +
+    "as a named class."
 
 /**
  * The name of the generated entity class, and the prefix of its other
  * generated types (`UserQuery`, `UserRepo`).
  */
 internal val EntSchema.entityName: String
-    get() = this::class.simpleName ?: error(ANONYMOUS_SCHEMA_ERROR)
+  get() = this::class.simpleName ?: error(ANONYMOUS_SCHEMA_ERROR)
 
 /** The database column name for this field. */
 internal val Field.columnName: String get() = name
@@ -50,20 +50,20 @@ internal val Field.columnName: String get() = name
  * here means codegen is reading a schema that was not validated.
  */
 internal val Field.apiName: String
-    get() = declarationName ?: error(
-        "Field '$name' has no declaration name. Schemas must be validated before codegen " +
-            "reads them, and validation rejects unbound declarations.",
-    )
+  get() = declarationName ?: error(
+    "Field '$name' has no declaration name. Schemas must be validated before codegen " +
+      "reads them, and validation rejects unbound declarations.",
+  )
 
 /**
  * The generated API name for this edge: the Kotlin `val` it was
  * declared as, never its storage name or its target type.
  */
 internal val Edge.apiName: String
-    get() = declarationName ?: error(
-        "Edge '$name' has no declaration name. Schemas must be validated before codegen " +
-            "reads them, and validation rejects unbound declarations.",
-    )
+  get() = declarationName ?: error(
+    "Edge '$name' has no declaration name. Schemas must be validated before codegen " +
+      "reads them, and validation rejects unbound declarations.",
+  )
 
 /**
  * A declaration name with only its first character title-cased, for
@@ -87,10 +87,10 @@ internal fun String.stagingFieldName(): String = "_${this}Staging"
  * as a [generatedStem], joined. `(authorId, createdAt)` gives `AuthorIdCreatedAt`.
  */
 internal fun List<IndexColumnGenerationSpec>.stageClassSimpleName(): String =
-    joinToString("") { column -> column.propertyName.generatedStem() }
+  joinToString("") { column -> column.propertyName.generatedStem() }
 
 /** The simple name of the generated range stage class for [rangeColumn] after these columns. */
 internal fun List<IndexColumnGenerationSpec>.rangeStageClassSimpleName(
-    rangeColumn: IndexColumnGenerationSpec,
+  rangeColumn: IndexColumnGenerationSpec,
 ): String =
-    (this + rangeColumn).stageClassSimpleName() + "Range"
+  (this + rangeColumn).stageClassSimpleName() + "Range"

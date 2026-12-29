@@ -9,9 +9,9 @@ internal val ENTITY_HOOKS = ClassName("entkt.runtime.hook", "EntityHooks")
 
 /** The runtime hook registrations with one entity's hook state types bound. */
 internal fun entityHooksType(classNames: GeneratedClassNames, entityName: String): TypeName =
-    ENTITY_HOOKS.parameterizedBy(
-        classNames.beforeSaveState(entityName),
-        classNames.beforeCreateState(entityName),
-        classNames.beforeUpdateState(entityName),
-        classNames.entity(entityName),
-    )
+  ENTITY_HOOKS.parameterizedBy(
+    classNames.beforeSaveState(entityName),
+    classNames.beforeCreateState(entityName),
+    classNames.beforeUpdateState(entityName),
+    classNames.entity(entityName),
+  )

@@ -12,4 +12,4 @@ package entkt.schema
  * `entkt.postgres.vector.PgVector` value type, resolved by codegen.
  */
 class PgVectorFieldBuilder internal constructor(name: String) :
-    FieldBuilder<PgVectorFieldBuilder, FloatArray>(name, FieldType.PGVECTOR)
+  FieldBuilder<PgVectorFieldBuilder, FloatArray>(name, FieldType.PGVECTOR)

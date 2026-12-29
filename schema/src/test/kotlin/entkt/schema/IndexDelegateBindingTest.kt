@@ -8,173 +8,173 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class IndexDelegateBindingTest {
-    @Test
-    fun `by captures the API name without changing the storage definition`() {
-        class Record : EntSchema("records", clientName = "records") {
-            override val id = EntId.long()
-            val tenantId by long("tenant_ref")
-            val position by int("sort_order")
-            val byTenantAndPosition by index("uq_records_tenant_position", tenantId, position).unique()
-        }
-
-        val schema = Record()
-        val index = schema.indexes().single()
-        assertEquals("byTenantAndPosition", index.declarationName)
-        assertEquals("uq_records_tenant_position", index.name)
-        assertEquals(listOf("tenant_ref", "sort_order"), index.fields)
-        assertTrue(index.unique)
-        assertSame(schema.byTenantAndPosition, schema.byTenantAndPosition)
-        assertEquals(emptyList(), schema.findDeclarationProblems())
-        EntSchema.resolveEdges(listOf(schema))
-        assertEquals(index, schema.indexes().single())
+  @Test
+  fun `by captures the API name without changing the storage definition`() {
+    class Record : EntSchema("records", clientName = "records") {
+      override val id = EntId.long()
+      val tenantId by long("tenant_ref")
+      val position by int("sort_order")
+      val byTenantAndPosition by index("uq_records_tenant_position", tenantId, position).unique()
     }
 
-    @Test
-    fun `ordinary indexes remain unnamed including partial indexes`() {
-        class Record : EntSchema("records", clientName = "records") {
-            override val id = EntId.long()
-            val status by string("status")
-            val byStatus = index("idx_status", status)
-            val byActiveStatus = index("idx_active_status", status).where("active = true")
-        }
+    val schema = Record()
+    val index = schema.indexes().single()
+    assertEquals("byTenantAndPosition", index.declarationName)
+    assertEquals("uq_records_tenant_position", index.name)
+    assertEquals(listOf("tenant_ref", "sort_order"), index.fields)
+    assertTrue(index.unique)
+    assertSame(schema.byTenantAndPosition, schema.byTenantAndPosition)
+    assertEquals(emptyList(), schema.findDeclarationProblems())
+    EntSchema.resolveEdges(listOf(schema))
+    assertEquals(index, schema.indexes().single())
+  }
 
-        val schema = Record()
-        EntSchema.resolveEdges(listOf(schema))
-        assertTrue(schema.indexes().all { it.declarationName == null })
-        assertEquals("active = true", schema.byActiveStatus.build().where)
+  @Test
+  fun `ordinary indexes remain unnamed including partial indexes`() {
+    class Record : EntSchema("records", clientName = "records") {
+      override val id = EntId.long()
+      val status by string("status")
+      val byStatus = index("idx_status", status)
+      val byActiveStatus = index("idx_active_status", status).where("active = true")
     }
 
-    @Test
-    fun `named indexes can use implicit FK handles`() {
-        class Parent : EntSchema("parents", clientName = "parents") {
-            override val id = EntId.long()
-        }
-        class Child : EntSchema("children", clientName = "children") {
-            override val id = EntId.long()
-            val parent by belongsTo<Parent>("parent_id")
-            val position by int("position")
-            val byParentAndPosition by index("uq_parent_position", parent.fk, position).unique()
-        }
+    val schema = Record()
+    EntSchema.resolveEdges(listOf(schema))
+    assertTrue(schema.indexes().all { it.declarationName == null })
+    assertEquals("active = true", schema.byActiveStatus.build().where)
+  }
 
-        val child = Child()
-        EntSchema.resolveEdges(listOf(Parent(), child))
-        assertEquals(listOf("parent_id", "position"), child.indexes().single().fields)
-        assertEquals("byParentAndPosition", child.indexes().single().declarationName)
+  @Test
+  fun `named indexes can use implicit FK handles`() {
+    class Parent : EntSchema("parents", clientName = "parents") {
+      override val id = EntId.long()
+    }
+    class Child : EntSchema("children", clientName = "children") {
+      override val id = EntId.long()
+      val parent by belongsTo<Parent>("parent_id")
+      val position by int("position")
+      val byParentAndPosition by index("uq_parent_position", parent.fk, position).unique()
     }
 
-    @Test
-    fun `one index cannot bind two declaration names`() {
-        val error = assertFailsWith<IllegalStateException> {
-            object : EntSchema("records", clientName = "records") {
-                override val id = EntId.long()
-                val code by string("code")
-                val byCode by index("idx_code", code)
-                val alsoByCode by byCode
-            }
-        }
-        assertContains(error.message!!, "already bound to declaration 'byCode'")
-    }
+    val child = Child()
+    EntSchema.resolveEdges(listOf(Parent(), child))
+    assertEquals(listOf("parent_id", "position"), child.indexes().single().fields)
+    assertEquals("byParentAndPosition", child.indexes().single().declarationName)
+  }
 
-    @Test
-    fun `private delegated indexes cannot create public accessors`() {
-        val error = assertFailsWith<IllegalStateException> {
-            object : EntSchema("records", clientName = "records") {
-                override val id = EntId.long()
-                val code by string("code")
-                private val byCode by index("idx_code", code)
-            }
-        }
-        assertContains(error.message!!, "must come from a public `val`")
-    }
-
-    @Test
-    fun `index names use the same API identifier validation as other declarations`() {
-        val error = assertFailsWith<IllegalArgumentException> {
-            object : EntSchema("records", clientName = "records") {
-                override val id = EntId.long()
-                val code by string("code")
-                val `by_code` by index("idx_code", code)
-            }
-        }
-        assertContains(error.message!!, "not a valid generated API name")
-    }
-
-    @Test
-    fun `an unrelated holder cannot name a schema's index`() {
-        class Holder(index: IndexBuilder) {
-            val byCode by index
-        }
-        val error = assertFailsWith<IllegalStateException> {
-            object : EntSchema("records", clientName = "records") {
-                override val id = EntId.long()
-                val code by string("code")
-                val holder = Holder(index("idx_code", code))
-            }
-        }
-        assertContains(error.message!!, "neither the declaring schema nor a mixin it includes")
-    }
-
-    private class Codes(scope: EntMixin.Scope) : EntMixin(scope) {
+  @Test
+  fun `one index cannot bind two declaration names`() {
+    val error = assertFailsWith<IllegalStateException> {
+      object : EntSchema("records", clientName = "records") {
+        override val id = EntId.long()
         val code by string("code")
         val byCode by index("idx_code", code)
+        val alsoByCode by byCode
+      }
     }
+    assertContains(error.message!!, "already bound to declaration 'byCode'")
+  }
 
-    @Test
-    fun `mixins contribute named indexes without a prefix or field-namespace conflicts`() {
-        class Record : EntSchema("records", clientName = "records") {
-            override val id = EntId.long()
-            val codes = include(::Codes)
-            // This unindexed field lives on the entity, not in its indexes namespace.
-            val byCode by string("unrelated_column")
-        }
-
-        val schema = Record()
-        assertEquals(emptyList(), schema.findDeclarationProblems())
-        assertEquals("byCode", schema.indexes().single().declarationName)
-    }
-
-    @Test
-    fun `host and mixin indexes cannot claim the same accessor name`() {
-        class Record : EntSchema("records", clientName = "records") {
-            override val id = EntId.long()
-            val codes = include(::Codes)
-            val title by string("title")
-            val byCode by index("idx_title", title)
-        }
-
-        val problem = Record().findDeclarationProblems().single()
-        assertContains(problem, "index declaration name 'byCode' is claimed by multiple indexes")
-    }
-
-    private open class IndexBase : EntSchema("records", clientName = "records") {
+  @Test
+  fun `private delegated indexes cannot create public accessors`() {
+    val error = assertFailsWith<IllegalStateException> {
+      object : EntSchema("records", clientName = "records") {
         override val id = EntId.long()
-        val codes = include(::Codes)
-        val byUniqueCode by index("uq_code", codes.code).unique()
+        val code by string("code")
+        private val byCode by index("idx_code", code)
+      }
+    }
+    assertContains(error.message!!, "must come from a public `val`")
+  }
+
+  @Test
+  fun `index names use the same API identifier validation as other declarations`() {
+    val error = assertFailsWith<IllegalArgumentException> {
+      object : EntSchema("records", clientName = "records") {
+        override val id = EntId.long()
+        val code by string("code")
+        val `by_code` by index("idx_code", code)
+      }
+    }
+    assertContains(error.message!!, "not a valid generated API name")
+  }
+
+  @Test
+  fun `an unrelated holder cannot name a schema's index`() {
+    class Holder(index: IndexBuilder) {
+      val byCode by index
+    }
+    val error = assertFailsWith<IllegalStateException> {
+      object : EntSchema("records", clientName = "records") {
+        override val id = EntId.long()
+        val code by string("code")
+        val holder = Holder(index("idx_code", code))
+      }
+    }
+    assertContains(error.message!!, "neither the declaring schema nor a mixin it includes")
+  }
+
+  private class Codes(scope: EntMixin.Scope) : EntMixin(scope) {
+    val code by string("code")
+    val byCode by index("idx_code", code)
+  }
+
+  @Test
+  fun `mixins contribute named indexes without a prefix or field-namespace conflicts`() {
+    class Record : EntSchema("records", clientName = "records") {
+      override val id = EntId.long()
+      val codes = include(::Codes)
+      // This unindexed field lives on the entity, not in its indexes namespace.
+      val byCode by string("unrelated_column")
     }
 
-    private class InheritedIndex : IndexBase()
+    val schema = Record()
+    assertEquals(emptyList(), schema.findDeclarationProblems())
+    assertEquals("byCode", schema.indexes().single().declarationName)
+  }
 
-    @Test
-    fun `a named index inherited from a base schema is rejected`() {
-        val problem = InheritedIndex().findDeclarationProblems().single()
-        assertContains(problem, "index declaration 'byUniqueCode' is not declared on 'InheritedIndex'")
+  @Test
+  fun `host and mixin indexes cannot claim the same accessor name`() {
+    class Record : EntSchema("records", clientName = "records") {
+      override val id = EntId.long()
+      val codes = include(::Codes)
+      val title by string("title")
+      val byCode by index("idx_title", title)
     }
 
-    private open class IndexMixinBase(scope: EntMixin.Scope) : EntMixin(scope) {
-        val codes = include(::Codes)
-        val byUniqueCode by index("uq_code", codes.code).unique()
-    }
+    val problem = Record().findDeclarationProblems().single()
+    assertContains(problem, "index declaration name 'byCode' is claimed by multiple indexes")
+  }
 
-    private class InheritedIndexMixin(scope: EntMixin.Scope) : IndexMixinBase(scope)
+  private open class IndexBase : EntSchema("records", clientName = "records") {
+    override val id = EntId.long()
+    val codes = include(::Codes)
+    val byUniqueCode by index("uq_code", codes.code).unique()
+  }
 
-    @Test
-    fun `a named index inherited from a base mixin is rejected`() {
-        val error = assertFailsWith<IllegalStateException> {
-            object : EntSchema("records", clientName = "records") {
-                override val id = EntId.long()
-                val codes = include(::InheritedIndexMixin)
-            }
-        }
-        assertContains(error.message!!, "declaration 'byUniqueCode' is not declared on 'InheritedIndexMixin'")
+  private class InheritedIndex : IndexBase()
+
+  @Test
+  fun `a named index inherited from a base schema is rejected`() {
+    val problem = InheritedIndex().findDeclarationProblems().single()
+    assertContains(problem, "index declaration 'byUniqueCode' is not declared on 'InheritedIndex'")
+  }
+
+  private open class IndexMixinBase(scope: EntMixin.Scope) : EntMixin(scope) {
+    val codes = include(::Codes)
+    val byUniqueCode by index("uq_code", codes.code).unique()
+  }
+
+  private class InheritedIndexMixin(scope: EntMixin.Scope) : IndexMixinBase(scope)
+
+  @Test
+  fun `a named index inherited from a base mixin is rejected`() {
+    val error = assertFailsWith<IllegalStateException> {
+      object : EntSchema("records", clientName = "records") {
+        override val id = EntId.long()
+        val codes = include(::InheritedIndexMixin)
+      }
     }
+    assertContains(error.message!!, "declaration 'byUniqueCode' is not declared on 'InheritedIndexMixin'")
+  }
 }

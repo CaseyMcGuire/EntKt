@@ -12,9 +12,9 @@ import java.util.UUID
 @Component
 @RequestScope
 class AuthContext {
-    var userId: UUID? = null
+  var userId: UUID? = null
 }
 
 /** Capture the authenticated viewer once for an entity operation. */
 fun AuthContext.viewerContext(): ViewerContext<AppViewer> =
-    ViewerContext.AsViewer(AppViewer(userId))
+  ViewerContext.AsViewer(AppViewer(userId))

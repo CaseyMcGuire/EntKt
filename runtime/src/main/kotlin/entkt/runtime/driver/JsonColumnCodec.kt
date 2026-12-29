@@ -16,8 +16,8 @@ import kotlinx.serialization.json.Json
  * the typo'd id, so the register() cross-check fails naming both ids.
  */
 object JsonMapperIds {
-    const val KOTLINX = "kotlinx"
-    const val JACKSON = "jackson"
+  const val KOTLINX = "kotlinx"
+  const val JACKSON = "jackson"
 }
 
 /**
@@ -39,31 +39,31 @@ object JsonMapperIds {
  * detachment requirement explicit for lifecycle-rule snapshots.
  */
 interface JsonColumnCodec {
-    /** Stable codec id, matched against [JsonColumnMetadata.mapperId] at register(). */
-    val id: String
+  /** Stable codec id, matched against [JsonColumnMetadata.mapperId] at register(). */
+  val id: String
 
-    /**
-     * Reject a column this codec cannot round-trip, at `register()` time —
-     * a clear startup failure instead of a late first-read/write failure.
-     * Called only for `FieldType.JSON` columns whose [JsonColumnMetadata.mapperId]
-     * already matched [id].
-     */
-    fun validate(table: String, column: ColumnMetadata)
+  /**
+   * Reject a column this codec cannot round-trip, at `register()` time —
+   * a clear startup failure instead of a late first-read/write failure.
+   * Called only for `FieldType.JSON` columns whose [JsonColumnMetadata.mapperId]
+   * already matched [id].
+   */
+  fun validate(table: String, column: ColumnMetadata)
 
-    /** Encode [value] to JSON text. Failures must name `table.column` and the expected type. */
-    fun encode(table: String, column: ColumnMetadata, value: Any): String
+  /** Encode [value] to JSON text. Failures must name `table.column` and the expected type. */
+  fun encode(table: String, column: ColumnMetadata, value: Any): String
 
-    /** Decode JSON [text] to the column's Kotlin value. Failures must name `table.column` and the expected type. */
-    fun decode(table: String, column: ColumnMetadata, text: String): Any
+  /** Decode JSON [text] to the column's Kotlin value. Failures must name `table.column` and the expected type. */
+  fun decode(table: String, column: ColumnMetadata, text: String): Any
 
-    /**
-     * Return a detached copy of [value] using this codec's exact mapper
-     * configuration. The default encode/decode round trip is correct only when
-     * [decode] honors its fresh-result contract. A codec that interns or caches
-     * decoded objects must override this method and allocate a detached graph.
-     */
-    fun copyValue(table: String, column: ColumnMetadata, value: Any): Any =
-        decode(table, column, encode(table, column, value))
+  /**
+   * Return a detached copy of [value] using this codec's exact mapper
+   * configuration. The default encode/decode round trip is correct only when
+   * [decode] honors its fresh-result contract. A codec that interns or caches
+   * decoded objects must override this method and allocate a detached graph.
+   */
+  fun copyValue(table: String, column: ColumnMetadata, value: Any): Any =
+    decode(table, column, encode(table, column, value))
 }
 
 /**
@@ -75,50 +75,50 @@ interface JsonColumnCodec {
  * makes kotlinx the zero-config default.
  */
 class KotlinxJsonCodec(
-    private val json: Json = Json.Default,
+  private val json: Json = Json.Default,
 ) : JsonColumnCodec {
 
-    override val id: String = JsonMapperIds.KOTLINX
+  override val id: String = JsonMapperIds.KOTLINX
 
-    override fun validate(table: String, column: ColumnMetadata) {
-        // The metadata init invariant ties serializer presence to the kotlinx
-        // mapper id, and register() checks the id before calling validate —
-        // this is a belt-and-braces re-statement with a column-named error.
-        val meta = jsonMeta(table, column)
-        checkNotNull(meta.kotlinxSerializer) {
-            "JSON column '$table.${column.name}' (${meta.kotlinTypeName}) has no kotlinx serializer in its metadata"
-        }
+  override fun validate(table: String, column: ColumnMetadata) {
+    // The metadata init invariant ties serializer presence to the kotlinx
+    // mapper id, and register() checks the id before calling validate —
+    // this is a belt-and-braces re-statement with a column-named error.
+    val meta = jsonMeta(table, column)
+    checkNotNull(meta.kotlinxSerializer) {
+      "JSON column '$table.${column.name}' (${meta.kotlinTypeName}) has no kotlinx serializer in its metadata"
     }
+  }
 
-    override fun encode(table: String, column: ColumnMetadata, value: Any): String {
-        val meta = jsonMeta(table, column)
-        @Suppress("UNCHECKED_CAST")
-        val serializer = meta.kotlinxSerializer as KSerializer<Any>
-        return try {
-            json.encodeToString(serializer, value)
-        } catch (e: Exception) {
-            throw IllegalStateException(
-                "Failed to encode JSON column '$table.${column.name}' as ${meta.kotlinTypeName} " +
-                    "(value is ${value::class.qualifiedName})",
-                e,
-            )
-        }
+  override fun encode(table: String, column: ColumnMetadata, value: Any): String {
+    val meta = jsonMeta(table, column)
+    @Suppress("UNCHECKED_CAST")
+    val serializer = meta.kotlinxSerializer as KSerializer<Any>
+    return try {
+      json.encodeToString(serializer, value)
+    } catch (e: Exception) {
+      throw IllegalStateException(
+        "Failed to encode JSON column '$table.${column.name}' as ${meta.kotlinTypeName} " +
+          "(value is ${value::class.qualifiedName})",
+        e,
+      )
     }
+  }
 
-    override fun decode(table: String, column: ColumnMetadata, text: String): Any {
-        val meta = jsonMeta(table, column)
-        @Suppress("UNCHECKED_CAST")
-        val serializer = meta.kotlinxSerializer as KSerializer<Any>
-        return try {
-            json.decodeFromString(serializer, text)
-        } catch (e: Exception) {
-            throw IllegalStateException(
-                "Failed to decode JSON column '$table.${column.name}' as ${meta.kotlinTypeName}",
-                e,
-            )
-        }
+  override fun decode(table: String, column: ColumnMetadata, text: String): Any {
+    val meta = jsonMeta(table, column)
+    @Suppress("UNCHECKED_CAST")
+    val serializer = meta.kotlinxSerializer as KSerializer<Any>
+    return try {
+      json.decodeFromString(serializer, text)
+    } catch (e: Exception) {
+      throw IllegalStateException(
+        "Failed to decode JSON column '$table.${column.name}' as ${meta.kotlinTypeName}",
+        e,
+      )
     }
+  }
 
-    private fun jsonMeta(table: String, column: ColumnMetadata): JsonColumnMetadata =
-        column.jsonMetadata ?: error("JSON column '$table.${column.name}' has no serializer metadata")
+  private fun jsonMeta(table: String, column: ColumnMetadata): JsonColumnMetadata =
+    column.jsonMetadata ?: error("JSON column '$table.${column.name}' has no serializer metadata")
 }

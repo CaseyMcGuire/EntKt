@@ -7,6 +7,6 @@ import entkt.runtime.entity.EntEntity
 /** Frozen bulk-delete selection resolved and loaded by the runtime operation. */
 @EntktInternal
 data class DeleteSelection<Entity : EntEntity<*>>(
-    val entities: List<Entity>,
-    val effectivePredicates: List<Predicate<Entity>>,
+  val entities: List<Entity>,
+  val effectivePredicates: List<Predicate<Entity>>,
 )

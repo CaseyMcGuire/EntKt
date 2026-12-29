@@ -24,89 +24,89 @@ import kotlin.test.assertEquals
  */
 class EdgeLoadHandleCompileTest {
 
-    private fun generatedSources(): List<SourceFile> {
-        val car = Car()
-        val user = User()
-        EntSchema.resolveEdges(listOf(car, user))
-        return EntGenerator("com.example.ent", TEST_VIEWER_TYPE)
-            .generateFileSpecs(listOf(car, user))
-            .toCompileTestSources()
-    }
+  private fun generatedSources(): List<SourceFile> {
+    val car = Car()
+    val user = User()
+    EntSchema.resolveEdges(listOf(car, user))
+    return EntGenerator("com.example.ent", TEST_VIEWER_TYPE)
+      .generateFileSpecs(listOf(car, user))
+      .toCompileTestSources()
+  }
 
-    @Test
-    fun `loadEdge returns an EdgeLoad handle that may be ignored or chained`() {
-        val result = compileSources(
-            generatedSources() + SourceFile.kotlin(
-                "EdgeLoadSnippet.kt",
-                """
-                package com.example.app
+  @Test
+  fun `loadEdge returns an EdgeLoad handle that may be ignored or chained`() {
+    val result = compileSources(
+      generatedSources() + SourceFile.kotlin(
+        "EdgeLoadSnippet.kt",
+        """
+        package com.example.app
 
-                import com.example.ent.CarQueryScope
-                import com.example.ent.UserQuery
-                import com.example.auth.AppViewer
-                import entkt.runtime.privacy.ViewerContext
-                import entkt.runtime.query.EdgeLoad
+        import com.example.ent.CarQueryScope
+        import com.example.ent.UserQuery
+        import com.example.auth.AppViewer
+        import entkt.runtime.privacy.ViewerContext
+        import entkt.runtime.query.EdgeLoad
 
-                fun strictByDefault(q: CarQueryScope) {
-                    // Ignoring the returned handle compiles: strict edge-load
-                    // privacy needs no acknowledgement from the caller.
-                    q.loadUser()
-                }
+        fun strictByDefault(q: CarQueryScope) {
+            // Ignoring the returned handle compiles: strict edge-load
+            // privacy needs no acknowledgement from the caller.
+            q.loadUser()
+        }
 
-                fun typedHandle(q: CarQueryScope) {
-                    // The handle is the runtime EdgeLoad interface,
-                    // parameterized on the concrete parent configuration scope.
-                    val handle: EdgeLoad<CarQueryScope> = q.loadUser { }
-                    val parent: CarQueryScope = handle.filterVisible()
-                    parent.limit(1)
-                }
+        fun typedHandle(q: CarQueryScope) {
+            // The handle is the runtime EdgeLoad interface,
+            // parameterized on the concrete parent configuration scope.
+            val handle: EdgeLoad<CarQueryScope> = q.loadUser { }
+            val parent: CarQueryScope = handle.filterVisible()
+            parent.limit(1)
+        }
 
-                fun fluentToMany(q: UserQuery, viewerContext: ViewerContext<AppViewer>) {
-                    // filterVisible() on a to-many edge chains the same way.
-                    val parent: UserQuery = q.configure { loadCars { limit(3) }.filterVisible() }
-                    parent.firstOrNull(viewerContext)
-                }
-                """.trimIndent(),
-            ),
-        )
-        assertEquals(
-            KotlinCompilation.ExitCode.OK,
-            result.exitCode,
-            "Expected the EdgeLoad handle snippet to compile, got:\n${result.messages}",
-        )
-    }
+        fun fluentToMany(q: UserQuery, viewerContext: ViewerContext<AppViewer>) {
+            // filterVisible() on a to-many edge chains the same way.
+            val parent: UserQuery = q.configure { loadCars { limit(3) }.filterVisible() }
+            parent.firstOrNull(viewerContext)
+        }
+        """.trimIndent(),
+      ),
+    )
+    assertEquals(
+      KotlinCompilation.ExitCode.OK,
+      result.exitCode,
+      "Expected the EdgeLoad handle snippet to compile, got:\n${result.messages}",
+    )
+  }
 
-    @Test
-    fun `Java callers use the zero-block overload without a default-argument marker`() {
-        val result = compileSources(
-            generatedSources() + SourceFile.java(
-                "EdgeLoadJavaSnippet.java",
-                """
-                package com.example.app;
+  @Test
+  fun `Java callers use the zero-block overload without a default-argument marker`() {
+    val result = compileSources(
+      generatedSources() + SourceFile.java(
+        "EdgeLoadJavaSnippet.java",
+        """
+        package com.example.app;
 
-                import com.example.ent.CarQueryScope;
-                import com.example.ent.UserQueryScope;
-                import entkt.runtime.query.EdgeLoad;
+        import com.example.ent.CarQueryScope;
+        import com.example.ent.UserQueryScope;
+        import entkt.runtime.query.EdgeLoad;
 
-                public class EdgeLoadJavaSnippet {
-                    // The @JvmOverloads zero-arg overload: no Function1 and no
-                    // Kotlin default-argument marker required from Java.
-                    public static CarQueryScope strict(CarQueryScope q) {
-                        EdgeLoad<CarQueryScope> handle = q.loadUser();
-                        return handle.filterVisible();
-                    }
+        public class EdgeLoadJavaSnippet {
+            // The @JvmOverloads zero-arg overload: no Function1 and no
+            // Kotlin default-argument marker required from Java.
+            public static CarQueryScope strict(CarQueryScope q) {
+                EdgeLoad<CarQueryScope> handle = q.loadUser();
+                return handle.filterVisible();
+            }
 
-                    public static void ignoredHandle(UserQueryScope q) {
-                        q.loadCars();
-                    }
-                }
-                """.trimIndent(),
-            ),
-        )
-        assertEquals(
-            KotlinCompilation.ExitCode.OK,
-            result.exitCode,
-            "Expected the Java zero-block overload snippet to compile, got:\n${result.messages}",
-        )
-    }
+            public static void ignoredHandle(UserQueryScope q) {
+                q.loadCars();
+            }
+        }
+        """.trimIndent(),
+      ),
+    )
+    assertEquals(
+      KotlinCompilation.ExitCode.OK,
+      result.exitCode,
+      "Expected the Java zero-block overload snippet to compile, got:\n${result.messages}",
+    )
+  }
 }

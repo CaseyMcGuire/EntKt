@@ -38,109 +38,109 @@ import kotlin.test.assertTrue
  */
 class ReadInterceptorReviewFixesIntegrationTest : PostgresTestBase() {
 
-    private fun freshDriver(): PostgresDriver = resetAndDriver()
+  private fun freshDriver(): PostgresDriver = resetAndDriver()
 
-    // ---------- Limit ops scoped by ReadOperation ----------
+  // ---------- Limit ops scoped by ReadOperation ----------
 
-    @Test
-    fun `rejectIfLimitGreaterThan is a silent no-op for findById`() {
-        val driver = freshDriver()
-        val client = EntClient(driver) {
+  @Test
+  fun `rejectIfLimitGreaterThan is a silent no-op for findById`() {
+    val driver = freshDriver()
+    val client = EntClient(driver) {
 
-            interceptors {
-                global(
-                    GlobalQueryInterceptor { scope, _ ->
-                        scope.rejectIfLimitGreaterThan(10) { "no broad scans" }
-                    },
-                    name = "max-limit",
-                )
-            }
-        }
-        val p = client.posts.create { title = "x" }.saveAndLoad(testViewerContext).getOrThrow()
-        // by-id is intrinsic single-row; the gate should not fire.
-        assertNotNull(client.posts.findById(testViewerContext, p.id).getOrThrow())
-    }
-
-    @Test
-    fun `setDefaultLimitIfAbsent(0) is a silent no-op for firstOrNull`() {
-        val driver = freshDriver()
-        val client = EntClient(driver) {
-
-            interceptors {
-                // Without the P1 fix this would set spec.limit = 0
-                // and firstOrNull's driver fetch would be
-                // `minOf(1, 0) = 0` rows — a caller who set no bound
-                // would silently never see a row.
-                global(
-                    GlobalQueryInterceptor { scope, _ ->
-                        scope.setDefaultLimitIfAbsent(0)
-                    },
-                    name = "default-limit-0",
-                )
-            }
-        }
-        client.posts.create { title = "x" }.saveAndLoad(testViewerContext).getOrThrow()
-        // FIRST is a no-limit-ops shape: only the caller's own bound
-        // may shrink the single-row fetch.
-        assertNotNull(client.posts.query().firstOrNull(testViewerContext).getOrThrow())
-    }
-
-    @Test
-    fun `requireLimitAtMost applies normally for all`() {
-        val driver = freshDriver()
-        val client = EntClient(driver) {
-
-            interceptors {
-                global(
-                    GlobalQueryInterceptor { scope, _ -> scope.requireLimitAtMost(2) },
-                    name = "cap-2",
-                )
-            }
-        }
-        repeat(5) { i -> client.posts.create { title = "p$i" }.saveAndLoad(testViewerContext).getOrThrow() }
-        // ALL is the operation where limit ops apply normally —
-        // here the clamp DOES take effect.
-        assertEquals(2, client.posts.query().all(testViewerContext).getOrThrow().size)
-    }
-
-    @Test
-    fun `findById walks HasEdgeWith predicates added by a by-id interceptor`() {
-        val driver = freshDriver()
-        val ops = mutableListOf<ReadOperation>()
-        val client = EntClient(driver) {
-
-            interceptors {
-                // A by-id User interceptor adds an Edge predicate.
-                // The walker should fire Article's EDGE_PREDICATE
-                // interceptors on the inner.
-                users(
-                    QueryInterceptor { scope, _ ->
-                        scope.addPredicate(
-                            Predicate.HasEdgeWith(
-                                "articles",
-                                Predicate.Leaf("published", Op.EQ, true),
-                            ),
-                        )
-                    },
-                    name = "require-published-article",
-                )
-                articles(
-                    QueryInterceptor { _, ctx -> ops.add(ctx.operation) },
-                    name = "article-observer",
-                )
-            }
-        }
-        val u = client.users.create { name = "A"; email = "a@x" }.saveAndLoad(testViewerContext).getOrThrow()
-        // The user has no published article, so the narrowed by-id read
-        // returns Success(null); the walker still ran.
-        assertNull(client.users.findById(testViewerContext, u.id).getOrThrow())
-
-        // Article observer must have fired with EDGE_PREDICATE
-        // (the walker ran on the by-id User's inner predicate).
-        assertTrue(
-            ops.contains(ReadOperation.EDGE_PREDICATE),
-            "findById should run the edge-predicate walker; expected EDGE_PREDICATE in $ops",
+      interceptors {
+        global(
+          GlobalQueryInterceptor { scope, _ ->
+            scope.rejectIfLimitGreaterThan(10) { "no broad scans" }
+          },
+          name = "max-limit",
         )
+      }
     }
+    val p = client.posts.create { title = "x" }.saveAndLoad(testViewerContext).getOrThrow()
+    // by-id is intrinsic single-row; the gate should not fire.
+    assertNotNull(client.posts.findById(testViewerContext, p.id).getOrThrow())
+  }
+
+  @Test
+  fun `setDefaultLimitIfAbsent(0) is a silent no-op for firstOrNull`() {
+    val driver = freshDriver()
+    val client = EntClient(driver) {
+
+      interceptors {
+        // Without the P1 fix this would set spec.limit = 0
+        // and firstOrNull's driver fetch would be
+        // `minOf(1, 0) = 0` rows — a caller who set no bound
+        // would silently never see a row.
+        global(
+          GlobalQueryInterceptor { scope, _ ->
+            scope.setDefaultLimitIfAbsent(0)
+          },
+          name = "default-limit-0",
+        )
+      }
+    }
+    client.posts.create { title = "x" }.saveAndLoad(testViewerContext).getOrThrow()
+    // FIRST is a no-limit-ops shape: only the caller's own bound
+    // may shrink the single-row fetch.
+    assertNotNull(client.posts.query().firstOrNull(testViewerContext).getOrThrow())
+  }
+
+  @Test
+  fun `requireLimitAtMost applies normally for all`() {
+    val driver = freshDriver()
+    val client = EntClient(driver) {
+
+      interceptors {
+        global(
+          GlobalQueryInterceptor { scope, _ -> scope.requireLimitAtMost(2) },
+          name = "cap-2",
+        )
+      }
+    }
+    repeat(5) { i -> client.posts.create { title = "p$i" }.saveAndLoad(testViewerContext).getOrThrow() }
+    // ALL is the operation where limit ops apply normally —
+    // here the clamp DOES take effect.
+    assertEquals(2, client.posts.query().all(testViewerContext).getOrThrow().size)
+  }
+
+  @Test
+  fun `findById walks HasEdgeWith predicates added by a by-id interceptor`() {
+    val driver = freshDriver()
+    val ops = mutableListOf<ReadOperation>()
+    val client = EntClient(driver) {
+
+      interceptors {
+        // A by-id User interceptor adds an Edge predicate.
+        // The walker should fire Article's EDGE_PREDICATE
+        // interceptors on the inner.
+        users(
+          QueryInterceptor { scope, _ ->
+            scope.addPredicate(
+              Predicate.HasEdgeWith(
+                "articles",
+                Predicate.Leaf("published", Op.EQ, true),
+              ),
+            )
+          },
+          name = "require-published-article",
+        )
+        articles(
+          QueryInterceptor { _, ctx -> ops.add(ctx.operation) },
+          name = "article-observer",
+        )
+      }
+    }
+    val u = client.users.create { name = "A"; email = "a@x" }.saveAndLoad(testViewerContext).getOrThrow()
+    // The user has no published article, so the narrowed by-id read
+    // returns Success(null); the walker still ran.
+    assertNull(client.users.findById(testViewerContext, u.id).getOrThrow())
+
+    // Article observer must have fired with EDGE_PREDICATE
+    // (the walker ran on the by-id User's inner predicate).
+    assertTrue(
+      ops.contains(ReadOperation.EDGE_PREDICATE),
+      "findById should run the edge-predicate walker; expected EDGE_PREDICATE in $ops",
+    )
+  }
 
 }

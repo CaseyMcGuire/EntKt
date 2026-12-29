@@ -7,10 +7,10 @@ package entkt.runtime.driver
  * be created or removed together. It adds no column.
  */
 data class RequiredOneConstraint(
-    val edgeName: String,
-    val targetTableName: String,
-    val targetColumnName: String,
+  val edgeName: String,
+  val targetTableName: String,
+  val targetColumnName: String,
 ) {
-    /** Drivers normalize this name to their identifier length limit. */
-    fun constraintName(tableName: String): String = "required_one_${tableName}_$edgeName"
+  /** Drivers normalize this name to their identifier length limit. */
+  fun constraintName(tableName: String): String = "required_one_${tableName}_$edgeName"
 }

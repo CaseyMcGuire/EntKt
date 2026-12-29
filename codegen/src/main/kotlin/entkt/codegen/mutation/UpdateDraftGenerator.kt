@@ -41,472 +41,472 @@ import entkt.schema.Field
  * properties were assigned.
  */
 internal class UpdateDraftGenerator(
-    private val packageName: String,
+  private val packageName: String,
 ) {
-    companion object {
-        private val ENTKT_DSL = ClassName("entkt.schema", "EntktDsl")
-        private val FIELD_PATCH = ClassName("entkt.runtime.mutation", "FieldPatch")
-        private val UPDATE_MUTATION_DRAFT =
-            ClassName("entkt.runtime.mutation", "UpdateMutationDraft")
-        private val MUTABLE_LIST = ClassName("kotlin.collections", "MutableList")
-        private val ILLEGAL_STATE_EXCEPTION = ClassName("kotlin", "IllegalStateException")
-        private val PENDING_EDGE_OPS = ClassName("entkt.runtime.mutation", "PendingEdgeOps")
-        private val IMMUTABLE_SET_SNAPSHOT =
-            MemberName("entkt.runtime.mutation", "immutableSetSnapshotForInternalUse")
+  companion object {
+    private val ENTKT_DSL = ClassName("entkt.schema", "EntktDsl")
+    private val FIELD_PATCH = ClassName("entkt.runtime.mutation", "FieldPatch")
+    private val UPDATE_MUTATION_DRAFT =
+      ClassName("entkt.runtime.mutation", "UpdateMutationDraft")
+    private val MUTABLE_LIST = ClassName("kotlin.collections", "MutableList")
+    private val ILLEGAL_STATE_EXCEPTION = ClassName("kotlin", "IllegalStateException")
+    private val PENDING_EDGE_OPS = ClassName("entkt.runtime.mutation", "PendingEdgeOps")
+    private val IMMUTABLE_SET_SNAPSHOT =
+      MemberName("entkt.runtime.mutation", "immutableSetSnapshotForInternalUse")
+  }
+
+  private val classNames = GeneratedClassNames(packageName)
+
+  fun generateFileSpec(entitySpec: EntityGenerationSpec): FileSpec {
+    val entityName = entitySpec.entityName
+    val draftClass = classNames.updateDraft(entityName)
+    val className = draftClass.simpleName
+    // Backing FK columns are emitted via `edgeForeignKeys` so they pick up
+    // relationship-FK semantics (non-null type, throw-on-untouched,
+    // setter null-reject). Don't double-emit them as scalar fields.
+    val allFields = entitySpec.nonForeignKeyFields
+    val mutableFields = allFields.filter { !it.immutable }
+    // Immutable FKs are create-only — the update draft must not expose a
+    // write path for them.
+    val edgeForeignKeys = entitySpec.edgeForeignKeys.filter { !it.immutable }
+
+    val entityClass = classNames.entity(entityName)
+
+    // Link-table M2M edges. Each gets a nested mutator
+    // class on the update draft. Before-update hook states expose the
+    // captured operations through their read-only pendingEdges property.
+    val linkTableEdges = entitySpec.linkTableEdges
+
+    val draftType = classType(className) {
+      addAnnotation(annotation(ENTKT_DSL))
+      addSuperinterface(UPDATE_MUTATION_DRAFT.parameterizedBy(entityClass))
+      primaryConstructor {
+        addAnnotation(ENTKT_INTERNAL)
+      }
+      property(
+        "dirtyFields",
+        ClassName("kotlin.collections", "MutableSet").parameterizedBy(STRING),
+      ) {
+        addModifiers(KModifier.PRIVATE)
+        initializer("mutableSetOf()")
+      }
+      mutableFields.filterNot { it.nullable }.forEach { field ->
+        property(field.apiName.stagingFieldName(), field.resolvedTypeName().copy(nullable = true)) {
+          addModifiers(KModifier.PRIVATE)
+          mutable(true)
+          initializer("null")
+        }
+      }
+      addProperties(mutableFields.map { buildProperty(it) })
+      run {
+        for (foreignKey in edgeForeignKeys) {
+          if (foreignKey.required) {
+            addProperty(buildRequiredForeignKeyStagingProperty(foreignKey))
+          }
+        }
+      }
+      addProperties(edgeForeignKeys.map { buildEdgeForeignKeyProperty(it) })
+      run {
+        for (edge in linkTableEdges) {
+          addProperty(buildEdgeMutatorProperty(edge, draftClass))
+        }
+      }
+      addFunction(buildBeforeSaveStateFunction(entityName, mutableFields, edgeForeignKeys))
+      addFunction(buildBuildPendingEdgeOpsFunction(entityName, linkTableEdges))
+      addFunction(buildHasFieldAssignmentsFunction())
+      run {
+        if (linkTableEdges.isNotEmpty()) {
+          addFunction(buildHasPendingLinkTableM2MOpsFunction(linkTableEdges))
+          addFunction(buildHasPendingLinkTableM2MInsertsFunction(linkTableEdges))
+        }
+      }
+      run {
+        for (edge in linkTableEdges) {
+          addType(buildEdgeMutatorType(edge))
+        }
+      }
     }
 
-    private val classNames = GeneratedClassNames(packageName)
+    return kotlinFile(packageName, className) {
+      addAnnotation(entktInternalFileOptIn())
+      addType(draftType)
+    }
+  }
 
-    fun generateFileSpec(entitySpec: EntityGenerationSpec): FileSpec {
-        val entityName = entitySpec.entityName
-        val draftClass = classNames.updateDraft(entityName)
-        val className = draftClass.simpleName
-        // Backing FK columns are emitted via `edgeForeignKeys` so they pick up
-        // relationship-FK semantics (non-null type, throw-on-untouched,
-        // setter null-reject). Don't double-emit them as scalar fields.
-        val allFields = entitySpec.nonForeignKeyFields
-        val mutableFields = allFields.filter { !it.immutable }
-        // Immutable FKs are create-only — the update draft must not expose a
-        // write path for them.
-        val edgeForeignKeys = entitySpec.edgeForeignKeys.filter { !it.immutable }
-
-        val entityClass = classNames.entity(entityName)
-
-        // Link-table M2M edges. Each gets a nested mutator
-        // class on the update draft. Before-update hook states expose the
-        // captured operations through their read-only pendingEdges property.
-        val linkTableEdges = entitySpec.linkTableEdges
-
-        val draftType = classType(className) {
-            addAnnotation(annotation(ENTKT_DSL))
-            addSuperinterface(UPDATE_MUTATION_DRAFT.parameterizedBy(entityClass))
-            primaryConstructor {
-                addAnnotation(ENTKT_INTERNAL)
-            }
-            property(
-                "dirtyFields",
-                ClassName("kotlin.collections", "MutableSet").parameterizedBy(STRING),
-            ) {
-                addModifiers(KModifier.PRIVATE)
-                initializer("mutableSetOf()")
-            }
-            mutableFields.filterNot { it.nullable }.forEach { field ->
-                property(field.apiName.stagingFieldName(), field.resolvedTypeName().copy(nullable = true)) {
-                    addModifiers(KModifier.PRIVATE)
-                    mutable(true)
-                    initializer("null")
-                }
-            }
-            addProperties(mutableFields.map { buildProperty(it) })
-            run {
-                for (foreignKey in edgeForeignKeys) {
-                    if (foreignKey.required) {
-                        addProperty(buildRequiredForeignKeyStagingProperty(foreignKey))
-                    }
-                }
-            }
-            addProperties(edgeForeignKeys.map { buildEdgeForeignKeyProperty(it) })
-            run {
-                for (edge in linkTableEdges) {
-                    addProperty(buildEdgeMutatorProperty(edge, draftClass))
-                }
-            }
-            addFunction(buildBeforeSaveStateFunction(entityName, mutableFields, edgeForeignKeys))
-            addFunction(buildBuildPendingEdgeOpsFunction(entityName, linkTableEdges))
-            addFunction(buildHasFieldAssignmentsFunction())
-            run {
-                if (linkTableEdges.isNotEmpty()) {
-                    addFunction(buildHasPendingLinkTableM2MOpsFunction(linkTableEdges))
-                    addFunction(buildHasPendingLinkTableM2MInsertsFunction(linkTableEdges))
-                }
-            }
-            run {
-                for (edge in linkTableEdges) {
-                    addType(buildEdgeMutatorType(edge))
-                }
-            }
+  private fun buildProperty(field: Field): PropertySpec {
+    val prop = field.apiName
+    val typeName = field.resolvedTypeName().copy(nullable = field.nullable)
+    return property(prop, typeName) {
+      mutable(true)
+      if (field.nullable) {
+        initializer("null")
+      }
+      // Reading an untouched update field must throw (by contract). The
+      // draft has no current-state value before save(); for nullable
+      // fields, a default-null getter would also collapse Unset and
+      // explicit Set(null) into the same observable value. Before hooks
+      // receive immutable states with explicit FieldPatch entries.
+      getter {
+        statement(
+            "if (%S !in dirtyFields) throw IllegalStateException(%S)",
+            prop,
+            "$prop is not set in this update",
+        )
+        if (field.nullable) {
+          statement("return field")
+        } else {
+          statement("return checkNotNull(%L)", prop.stagingFieldName())
         }
+      }
+      setter {
+        parameter("value", typeName)
+        statement("%L = value", if (field.nullable) "field" else prop.stagingFieldName())
+        statement("dirtyFields.add(%S)", prop)
+      }
+      field.comment?.let { addKdoc("%L", it) }
+    }
+  }
 
-        return kotlinFile(packageName, className) {
-            addAnnotation(entktInternalFileOptIn())
-            addType(draftType)
+  private fun buildEdgeForeignKeyProperty(foreignKey: EdgeForeignKey): PropertySpec {
+    if (foreignKey.required) {
+      // Required FKs:
+      //   - public property is non-null typed (by contract "Public Types")
+      //   - private nullable staging field holds the value until assigned
+      //   - getter throws on untouched read (by contract)
+      //   - setter rejects null at entry so Java/platform callers
+      //     can't put the builder into a dirty+null state
+      val nonNullType = foreignKey.idType.toTypeName().copy(nullable = false)
+      val stagingName = foreignKey.propertyName.stagingFieldName()
+      return property(foreignKey.propertyName, nonNullType) {
+        mutable(true)
+        getter {
+          statement(
+              "if (%S !in dirtyFields) throw IllegalStateException(%S)",
+              foreignKey.propertyName,
+              "${foreignKey.propertyName} is not set in this update",
+            )
+          statement(
+              "return %L ?: throw IllegalStateException(%S)",
+              stagingName,
+              "${foreignKey.propertyName} is required",
+            )
         }
+        setter {
+          parameter("value", nonNullType)
+          addAnnotation(annotation(Suppress::class.asClassName()) {
+            addMember("%S", "SENSELESS_COMPARISON")
+          })
+          statement(
+              "requireNotNull(value) { %S }",
+              "${foreignKey.propertyName} is required",
+            )
+          statement("%L = value", stagingName)
+          statement("dirtyFields.add(%S)", foreignKey.propertyName)
+        }
+        foreignKey.comment?.let { addKdoc("%L", it) }
+      }
+    }
+    val typeName = foreignKey.idType.toTypeName().copy(nullable = true)
+    return property(foreignKey.propertyName, typeName) {
+      mutable(true)
+      initializer("null")
+      getter {
+        statement(
+            "if (%S !in dirtyFields) throw IllegalStateException(%S)",
+            foreignKey.propertyName,
+            "${foreignKey.propertyName} is not set in this update",
+          )
+        statement("return field")
+      }
+      setter {
+        parameter("value", typeName)
+        statement("field = value")
+        statement("dirtyFields.add(%S)", foreignKey.propertyName)
+      }
+      foreignKey.comment?.let { addKdoc("%L", it) }
+    }
+  }
+
+  private fun buildRequiredForeignKeyStagingProperty(foreignKey: EdgeForeignKey): PropertySpec {
+    val nullableType = foreignKey.idType.toTypeName().copy(nullable = true)
+    return property(foreignKey.propertyName.stagingFieldName(), nullableType) {
+      addModifiers(KModifier.PRIVATE)
+      mutable(true)
+      initializer("null")
+    }
+  }
+
+  /** Lower the caller's mutable draft into the first immutable hook state. */
+  private fun buildBeforeSaveStateFunction(
+    entityName: String,
+    mutableFields: List<Field>,
+    edgeForeignKeys: List<EdgeForeignKey>,
+  ): FunSpec {
+    val stateClass = classNames.beforeSaveState(entityName)
+    return function("_buildBeforeSaveState", stateClass) {
+      addModifiers(KModifier.INTERNAL)
+      addCode(codeBlock {
+        add("return %T(\n", stateClass)
+        indent()
+        mutableFields.forEach { field ->
+          add(
+            "%L = if (%S in dirtyFields) %T.Set(this.%L) else %T.Unset,\n",
+            field.apiName,
+            field.apiName,
+            FIELD_PATCH,
+            field.apiName,
+            FIELD_PATCH,
+          )
+        }
+        edgeForeignKeys.forEach { foreignKey ->
+          add(
+            "%L = if (%S in dirtyFields) %T.Set(this.%L) else %T.Unset,\n",
+            foreignKey.propertyName,
+            foreignKey.propertyName,
+            FIELD_PATCH,
+            foreignKey.propertyName,
+            FIELD_PATCH,
+          )
+        }
+        unindent()
+        add(")\n")
+      })
+    }
+  }
+
+  /**
+   * Build the public `val ${edge}: ${Edge}EdgeMutator`
+   * property on the update draft. The mutator's constructor is
+   * `internal`, so only this builder instantiates it; the public DSL
+   * surface is `update(id) { tags.add(tagId) }`.
+   */
+  private fun buildEdgeMutatorProperty(
+    edge: LinkTableEdge,
+    updateClass: ClassName,
+  ): PropertySpec {
+    val mutatorClass = updateClass.nestedClass(edge.mutatorClassSimpleName)
+    return property(edge.mutatorPropertyName, mutatorClass) {
+      initializer("%T()", mutatorClass)
+    }
+  }
+
+  /**
+   * Build the nested `${Edge}EdgeMutator` class that
+   * carries the per-edge op log and exposes the public id-only
+   * `add(id)` / `remove(id)` / `set(ids)` mutator surface.
+   *
+   * The op-log fields are `private` so even same-module code can't
+   * bypass the per-call invariants by writing `tags._adds.add(...)`
+   * directly. Downstream codegen consumes the state through three
+   * `internal` accessor methods on the mutator:
+   *
+   *  - `hasOps(): Boolean` — gate for `_hasPendingLinkTableM2MOps` /
+   *    junction-read decision.
+   *  - `snapshotOps(): PendingEdgeOps<ID>` — used by
+   *    `_buildPendingEdgeOps` to materialize the immutable
+   *    aggregator the hook state / privacy / validation surfaces
+   *    consume.
+   *
+   * The constructor is `internal` so callers cannot construct a
+   * standalone mutator outside the builder.
+   *
+   * Two mixed-mode rules fire at the call site:
+   *
+   *  1. **Replacement vs delta** — `set(...)` and `add(...)` /
+   *     `remove(...)` are mutually exclusive within one mutation for
+   *     a given edge.
+   *  2. **Same-id mixed-direction** — within delta mode, an id may
+   *     be the subject of `add(...)` calls *or* `remove(...)` calls,
+   *     but not both. `add(a); remove(a)` and the reverse both
+   *     throw at the second call.
+   *
+   * Both throw `IllegalStateException` with a message naming the
+   * edge and the conflicting operations. The private op-log fields
+   * prevent same-module code from bypassing these call-site checks.
+   */
+  private fun buildEdgeMutatorType(edge: LinkTableEdge): TypeSpec {
+    val idType = edge.targetIdTypeName
+    val listOfId = LIST.parameterizedBy(idType)
+    val mutableListOfId = MUTABLE_LIST.parameterizedBy(idType)
+    val pendingEdgeOpsParamed = PENDING_EDGE_OPS.parameterizedBy(idType)
+    val mixedModeMessage = "edge '${edge.mutatorPropertyName}': cannot mix replacement (set) and " +
+      "delta (add/remove) operations in one mutation"
+    val sameIdAddAfterRemoveMessage = "edge '${edge.mutatorPropertyName}': cannot add(id) after " +
+      "remove(id) for the same id in one mutation"
+    val sameIdRemoveAfterAddMessage = "edge '${edge.mutatorPropertyName}': cannot remove(id) after " +
+      "add(id) for the same id in one mutation"
+
+    return classType(edge.mutatorClassSimpleName) {
+      primaryConstructor { addModifiers(KModifier.INTERNAL) }
+      // Op log — `private`. Same-module application code can't
+      // bypass the per-call invariants by reaching into these
+      // fields. Downstream codegen accesses state through the
+      // internal accessors below.
+      property("_requestedSet", listOfId.copy(nullable = true)) {
+        addModifiers(KModifier.PRIVATE)
+        mutable(true)
+        initializer("null")
+      }
+      property("_adds", mutableListOfId) {
+        addModifiers(KModifier.PRIVATE)
+        initializer("mutableListOf()")
+      }
+      property("_removes", mutableListOfId) {
+        addModifiers(KModifier.PRIVATE)
+        initializer("mutableListOf()")
+      }
+      function("add") {
+        parameter("id", idType)
+        statement(
+            "if (_requestedSet != null) throw %T(%S)",
+            ILLEGAL_STATE_EXCEPTION, mixedModeMessage,
+          )
+        statement(
+            "if (_removes.contains(id)) throw %T(%S)",
+            ILLEGAL_STATE_EXCEPTION, sameIdAddAfterRemoveMessage,
+          )
+        statement("_adds.add(id)")
+      }
+      function("remove") {
+        parameter("id", idType)
+        statement(
+            "if (_requestedSet != null) throw %T(%S)",
+            ILLEGAL_STATE_EXCEPTION, mixedModeMessage,
+          )
+        statement(
+            "if (_adds.contains(id)) throw %T(%S)",
+            ILLEGAL_STATE_EXCEPTION, sameIdRemoveAfterAddMessage,
+          )
+        statement("_removes.add(id)")
+      }
+      function("set") {
+        parameter("ids", listOfId)
+        statement(
+            "if (_adds.isNotEmpty() || _removes.isNotEmpty()) throw %T(%S)",
+            ILLEGAL_STATE_EXCEPTION, mixedModeMessage,
+          )
+          // Defensive copy at entry: store our own immutable
+          // snapshot of the caller's list rather than aliasing
+          // it. Without this, a caller who passes a MutableList
+          // and mutates it between `tags.set(...)` and `save()`
+          // would silently change the persisted relationship —
+          // surprising for a replacement operation and
+          // inconsistent with `add(...)` / `remove(...)`, which
+          // copy by value (Long/UUID id).
+        statement("_requestedSet = ids.toList()")
+      }
+      function("hasOps", BOOLEAN) {
+        addModifiers(KModifier.INTERNAL)
+        statement(
+            "return _requestedSet != null || _adds.isNotEmpty() || _removes.isNotEmpty()",
+          )
+      }
+      // True when this edge has a pending op that can INSERT a junction row.
+      function("hasInserts", BOOLEAN) {
+        addModifiers(KModifier.INTERNAL)
+        statement("return _requestedSet != null || _adds.isNotEmpty()")
+      }
+      // Materialize the immutable PendingEdgeOps snapshot consumed downstream.
+      function("snapshotOps", pendingEdgeOpsParamed) {
+        addModifiers(KModifier.INTERNAL)
+        statement(
+            "return %T(\n" +
+              "  requestedSet = _requestedSet?.let { %M(it) },\n" +
+              "  requestedAdds = %M(_adds),\n" +
+              "  requestedRemoves = %M(_removes),\n" +
+              ")",
+            PENDING_EDGE_OPS,
+            IMMUTABLE_SET_SNAPSHOT,
+            IMMUTABLE_SET_SNAPSHOT,
+            IMMUTABLE_SET_SNAPSHOT,
+        )
+      }
+    }
+  }
+
+  /**
+   * Build `_hasPendingLinkTableM2MOps()`. ORs each
+   * edge mutator's `hasOps()` flag — reported to the
+   * runtime relationship requirements. Generated only when the schema has at
+   * least one link-table M2M edge.
+   */
+  private fun buildHasPendingLinkTableM2MOpsFunction(
+    linkTableEdges: List<LinkTableEdge>,
+  ): FunSpec {
+    // linkTableEdges is non-empty (caller-side guard).
+    val expr = linkTableEdges.joinToString(" || ") { "this.${it.mutatorPropertyName}.hasOps()" }
+    return function("_hasPendingLinkTableM2MOps", BOOLEAN) {
+      addModifiers(KModifier.INTERNAL)
+      statement("return %L", expr)
+    }
+  }
+
+  /**
+   * Build `_hasPendingLinkTableM2MInserts()`. ORs each
+   * edge mutator's `hasInserts()` flag — reported to runtime
+   * so it can enforce `supportsInsertIgnore`. True when any
+   * edge has a pending `add` or `set`; remove-only saves stay false and
+   * do not require that capability (they never call `insertIgnore`).
+   * Generated only when the schema has at least one link-table M2M
+   * edge.
+   */
+  private fun buildHasPendingLinkTableM2MInsertsFunction(
+    linkTableEdges: List<LinkTableEdge>,
+  ): FunSpec {
+    // linkTableEdges is non-empty (caller-side guard).
+    val expr = linkTableEdges.joinToString(" || ") { "this.${it.mutatorPropertyName}.hasInserts()" }
+    return function("_hasPendingLinkTableM2MInserts", BOOLEAN) {
+      addModifiers(KModifier.INTERNAL)
+      statement("return %L", expr)
+    }
+  }
+
+  /**
+   * Build `_buildPendingEdgeOps()`, a private method
+   * that snapshots each per-edge mutator's op log into the per-entity
+   * `${Schema}PendingEdgeOps` aggregator. The result is the read-only
+   * value that hooks see through `state.pendingEdges`.
+   *
+   * Dedup happens inside the mutator's `snapshotOps()` accessor,
+   * which converts the private `_requestedSet: List<ID>?` / `_adds`
+   * / `_removes` lists into the immutable `PendingEdgeOps<ID>`
+   * sets. By the time this generator emits, the op-log fields are
+   * private — the codegen calls `snapshotOps()` rather than reaching
+   * into the fields directly.
+   *
+   * For schemas with no link-table M2M edges the aggregator is
+   * empty (no constructor parameters), so this just returns
+   * `${Schema}PendingEdgeOps()`.
+   */
+  private fun buildBuildPendingEdgeOpsFunction(
+    entityName: String,
+    linkTableEdges: List<LinkTableEdge>,
+  ): FunSpec {
+    val pendingEdgeOpsClass = classNames.pendingEdgeOps(entityName)
+    if (linkTableEdges.isEmpty()) {
+      return function("_buildPendingEdgeOps", pendingEdgeOpsClass) {
+        addModifiers(KModifier.INTERNAL)
+        statement("return %T()", pendingEdgeOpsClass)
+      }
     }
 
-    private fun buildProperty(field: Field): PropertySpec {
-        val prop = field.apiName
-        val typeName = field.resolvedTypeName().copy(nullable = field.nullable)
-        return property(prop, typeName) {
-            mutable(true)
-            if (field.nullable) {
-                initializer("null")
-            }
-            // Reading an untouched update field must throw (by contract). The
-            // draft has no current-state value before save(); for nullable
-            // fields, a default-null getter would also collapse Unset and
-            // explicit Set(null) into the same observable value. Before hooks
-            // receive immutable states with explicit FieldPatch entries.
-            getter {
-                statement(
-                        "if (%S !in dirtyFields) throw IllegalStateException(%S)",
-                        prop,
-                        "$prop is not set in this update",
-                )
-                if (field.nullable) {
-                    statement("return field")
-                } else {
-                    statement("return checkNotNull(%L)", prop.stagingFieldName())
-                }
-            }
-            setter {
-                parameter("value", typeName)
-                statement("%L = value", if (field.nullable) "field" else prop.stagingFieldName())
-                statement("dirtyFields.add(%S)", prop)
-            }
-            field.comment?.let { addKdoc("%L", it) }
-        }
+    val body = codeBlock {
+      add("return %T(\n", pendingEdgeOpsClass)
+      for (edge in linkTableEdges) {
+        val prop = edge.mutatorPropertyName
+        add("  %L = this.%L.snapshotOps(),\n", prop, prop)
+      }
+      add(")\n")
     }
-
-    private fun buildEdgeForeignKeyProperty(foreignKey: EdgeForeignKey): PropertySpec {
-        if (foreignKey.required) {
-            // Required FKs:
-            //   - public property is non-null typed (by contract "Public Types")
-            //   - private nullable staging field holds the value until assigned
-            //   - getter throws on untouched read (by contract)
-            //   - setter rejects null at entry so Java/platform callers
-            //     can't put the builder into a dirty+null state
-            val nonNullType = foreignKey.idType.toTypeName().copy(nullable = false)
-            val stagingName = foreignKey.propertyName.stagingFieldName()
-            return property(foreignKey.propertyName, nonNullType) {
-                mutable(true)
-                getter {
-                    statement(
-                            "if (%S !in dirtyFields) throw IllegalStateException(%S)",
-                            foreignKey.propertyName,
-                            "${foreignKey.propertyName} is not set in this update",
-                        )
-                    statement(
-                            "return %L ?: throw IllegalStateException(%S)",
-                            stagingName,
-                            "${foreignKey.propertyName} is required",
-                        )
-                }
-                setter {
-                    parameter("value", nonNullType)
-                    addAnnotation(annotation(Suppress::class.asClassName()) {
-                        addMember("%S", "SENSELESS_COMPARISON")
-                    })
-                    statement(
-                            "requireNotNull(value) { %S }",
-                            "${foreignKey.propertyName} is required",
-                        )
-                    statement("%L = value", stagingName)
-                    statement("dirtyFields.add(%S)", foreignKey.propertyName)
-                }
-                foreignKey.comment?.let { addKdoc("%L", it) }
-            }
-        }
-        val typeName = foreignKey.idType.toTypeName().copy(nullable = true)
-        return property(foreignKey.propertyName, typeName) {
-            mutable(true)
-            initializer("null")
-            getter {
-                statement(
-                        "if (%S !in dirtyFields) throw IllegalStateException(%S)",
-                        foreignKey.propertyName,
-                        "${foreignKey.propertyName} is not set in this update",
-                    )
-                statement("return field")
-            }
-            setter {
-                parameter("value", typeName)
-                statement("field = value")
-                statement("dirtyFields.add(%S)", foreignKey.propertyName)
-            }
-            foreignKey.comment?.let { addKdoc("%L", it) }
-        }
+    return function("_buildPendingEdgeOps", pendingEdgeOpsClass) {
+      addModifiers(KModifier.INTERNAL)
+      addCode(body)
     }
+  }
 
-    private fun buildRequiredForeignKeyStagingProperty(foreignKey: EdgeForeignKey): PropertySpec {
-        val nullableType = foreignKey.idType.toTypeName().copy(nullable = true)
-        return property(foreignKey.propertyName.stagingFieldName(), nullableType) {
-            addModifiers(KModifier.PRIVATE)
-            mutable(true)
-            initializer("null")
-        }
+  private fun buildHasFieldAssignmentsFunction(): FunSpec =
+    function("_hasFieldAssignments", BOOLEAN) {
+      addModifiers(KModifier.INTERNAL)
+      statement("return dirtyFields.isNotEmpty()")
     }
-
-    /** Lower the caller's mutable draft into the first immutable hook state. */
-    private fun buildBeforeSaveStateFunction(
-        entityName: String,
-        mutableFields: List<Field>,
-        edgeForeignKeys: List<EdgeForeignKey>,
-    ): FunSpec {
-        val stateClass = classNames.beforeSaveState(entityName)
-        return function("_buildBeforeSaveState", stateClass) {
-            addModifiers(KModifier.INTERNAL)
-            addCode(codeBlock {
-                add("return %T(\n", stateClass)
-                indent()
-                mutableFields.forEach { field ->
-                    add(
-                        "%L = if (%S in dirtyFields) %T.Set(this.%L) else %T.Unset,\n",
-                        field.apiName,
-                        field.apiName,
-                        FIELD_PATCH,
-                        field.apiName,
-                        FIELD_PATCH,
-                    )
-                }
-                edgeForeignKeys.forEach { foreignKey ->
-                    add(
-                        "%L = if (%S in dirtyFields) %T.Set(this.%L) else %T.Unset,\n",
-                        foreignKey.propertyName,
-                        foreignKey.propertyName,
-                        FIELD_PATCH,
-                        foreignKey.propertyName,
-                        FIELD_PATCH,
-                    )
-                }
-                unindent()
-                add(")\n")
-            })
-        }
-    }
-
-    /**
-     * Build the public `val ${edge}: ${Edge}EdgeMutator`
-     * property on the update draft. The mutator's constructor is
-     * `internal`, so only this builder instantiates it; the public DSL
-     * surface is `update(id) { tags.add(tagId) }`.
-     */
-    private fun buildEdgeMutatorProperty(
-        edge: LinkTableEdge,
-        updateClass: ClassName,
-    ): PropertySpec {
-        val mutatorClass = updateClass.nestedClass(edge.mutatorClassSimpleName)
-        return property(edge.mutatorPropertyName, mutatorClass) {
-            initializer("%T()", mutatorClass)
-        }
-    }
-
-    /**
-     * Build the nested `${Edge}EdgeMutator` class that
-     * carries the per-edge op log and exposes the public id-only
-     * `add(id)` / `remove(id)` / `set(ids)` mutator surface.
-     *
-     * The op-log fields are `private` so even same-module code can't
-     * bypass the per-call invariants by writing `tags._adds.add(...)`
-     * directly. Downstream codegen consumes the state through three
-     * `internal` accessor methods on the mutator:
-     *
-     *  - `hasOps(): Boolean` — gate for `_hasPendingLinkTableM2MOps` /
-     *    junction-read decision.
-     *  - `snapshotOps(): PendingEdgeOps<ID>` — used by
-     *    `_buildPendingEdgeOps` to materialize the immutable
-     *    aggregator the hook state / privacy / validation surfaces
-     *    consume.
-     *
-     * The constructor is `internal` so callers cannot construct a
-     * standalone mutator outside the builder.
-     *
-     * Two mixed-mode rules fire at the call site:
-     *
-     *  1. **Replacement vs delta** — `set(...)` and `add(...)` /
-     *     `remove(...)` are mutually exclusive within one mutation for
-     *     a given edge.
-     *  2. **Same-id mixed-direction** — within delta mode, an id may
-     *     be the subject of `add(...)` calls *or* `remove(...)` calls,
-     *     but not both. `add(a); remove(a)` and the reverse both
-     *     throw at the second call.
-     *
-     * Both throw `IllegalStateException` with a message naming the
-     * edge and the conflicting operations. The private op-log fields
-     * prevent same-module code from bypassing these call-site checks.
-     */
-    private fun buildEdgeMutatorType(edge: LinkTableEdge): TypeSpec {
-        val idType = edge.targetIdTypeName
-        val listOfId = LIST.parameterizedBy(idType)
-        val mutableListOfId = MUTABLE_LIST.parameterizedBy(idType)
-        val pendingEdgeOpsParamed = PENDING_EDGE_OPS.parameterizedBy(idType)
-        val mixedModeMessage = "edge '${edge.mutatorPropertyName}': cannot mix replacement (set) and " +
-            "delta (add/remove) operations in one mutation"
-        val sameIdAddAfterRemoveMessage = "edge '${edge.mutatorPropertyName}': cannot add(id) after " +
-            "remove(id) for the same id in one mutation"
-        val sameIdRemoveAfterAddMessage = "edge '${edge.mutatorPropertyName}': cannot remove(id) after " +
-            "add(id) for the same id in one mutation"
-
-        return classType(edge.mutatorClassSimpleName) {
-            primaryConstructor { addModifiers(KModifier.INTERNAL) }
-            // Op log — `private`. Same-module application code can't
-            // bypass the per-call invariants by reaching into these
-            // fields. Downstream codegen accesses state through the
-            // internal accessors below.
-            property("_requestedSet", listOfId.copy(nullable = true)) {
-                addModifiers(KModifier.PRIVATE)
-                mutable(true)
-                initializer("null")
-            }
-            property("_adds", mutableListOfId) {
-                addModifiers(KModifier.PRIVATE)
-                initializer("mutableListOf()")
-            }
-            property("_removes", mutableListOfId) {
-                addModifiers(KModifier.PRIVATE)
-                initializer("mutableListOf()")
-            }
-            function("add") {
-                parameter("id", idType)
-                statement(
-                        "if (_requestedSet != null) throw %T(%S)",
-                        ILLEGAL_STATE_EXCEPTION, mixedModeMessage,
-                    )
-                statement(
-                        "if (_removes.contains(id)) throw %T(%S)",
-                        ILLEGAL_STATE_EXCEPTION, sameIdAddAfterRemoveMessage,
-                    )
-                statement("_adds.add(id)")
-            }
-            function("remove") {
-                parameter("id", idType)
-                statement(
-                        "if (_requestedSet != null) throw %T(%S)",
-                        ILLEGAL_STATE_EXCEPTION, mixedModeMessage,
-                    )
-                statement(
-                        "if (_adds.contains(id)) throw %T(%S)",
-                        ILLEGAL_STATE_EXCEPTION, sameIdRemoveAfterAddMessage,
-                    )
-                statement("_removes.add(id)")
-            }
-            function("set") {
-                parameter("ids", listOfId)
-                statement(
-                        "if (_adds.isNotEmpty() || _removes.isNotEmpty()) throw %T(%S)",
-                        ILLEGAL_STATE_EXCEPTION, mixedModeMessage,
-                    )
-                    // Defensive copy at entry: store our own immutable
-                    // snapshot of the caller's list rather than aliasing
-                    // it. Without this, a caller who passes a MutableList
-                    // and mutates it between `tags.set(...)` and `save()`
-                    // would silently change the persisted relationship —
-                    // surprising for a replacement operation and
-                    // inconsistent with `add(...)` / `remove(...)`, which
-                    // copy by value (Long/UUID id).
-                statement("_requestedSet = ids.toList()")
-            }
-            function("hasOps", BOOLEAN) {
-                addModifiers(KModifier.INTERNAL)
-                statement(
-                        "return _requestedSet != null || _adds.isNotEmpty() || _removes.isNotEmpty()",
-                    )
-            }
-            // True when this edge has a pending op that can INSERT a junction row.
-            function("hasInserts", BOOLEAN) {
-                addModifiers(KModifier.INTERNAL)
-                statement("return _requestedSet != null || _adds.isNotEmpty()")
-            }
-            // Materialize the immutable PendingEdgeOps snapshot consumed downstream.
-            function("snapshotOps", pendingEdgeOpsParamed) {
-                addModifiers(KModifier.INTERNAL)
-                statement(
-                        "return %T(\n" +
-                            "  requestedSet = _requestedSet?.let { %M(it) },\n" +
-                            "  requestedAdds = %M(_adds),\n" +
-                            "  requestedRemoves = %M(_removes),\n" +
-                            ")",
-                        PENDING_EDGE_OPS,
-                        IMMUTABLE_SET_SNAPSHOT,
-                        IMMUTABLE_SET_SNAPSHOT,
-                        IMMUTABLE_SET_SNAPSHOT,
-                )
-            }
-        }
-    }
-
-    /**
-     * Build `_hasPendingLinkTableM2MOps()`. ORs each
-     * edge mutator's `hasOps()` flag — reported to the
-     * runtime relationship requirements. Generated only when the schema has at
-     * least one link-table M2M edge.
-     */
-    private fun buildHasPendingLinkTableM2MOpsFunction(
-        linkTableEdges: List<LinkTableEdge>,
-    ): FunSpec {
-        // linkTableEdges is non-empty (caller-side guard).
-        val expr = linkTableEdges.joinToString(" || ") { "this.${it.mutatorPropertyName}.hasOps()" }
-        return function("_hasPendingLinkTableM2MOps", BOOLEAN) {
-            addModifiers(KModifier.INTERNAL)
-            statement("return %L", expr)
-        }
-    }
-
-    /**
-     * Build `_hasPendingLinkTableM2MInserts()`. ORs each
-     * edge mutator's `hasInserts()` flag — reported to runtime
-     * so it can enforce `supportsInsertIgnore`. True when any
-     * edge has a pending `add` or `set`; remove-only saves stay false and
-     * do not require that capability (they never call `insertIgnore`).
-     * Generated only when the schema has at least one link-table M2M
-     * edge.
-     */
-    private fun buildHasPendingLinkTableM2MInsertsFunction(
-        linkTableEdges: List<LinkTableEdge>,
-    ): FunSpec {
-        // linkTableEdges is non-empty (caller-side guard).
-        val expr = linkTableEdges.joinToString(" || ") { "this.${it.mutatorPropertyName}.hasInserts()" }
-        return function("_hasPendingLinkTableM2MInserts", BOOLEAN) {
-            addModifiers(KModifier.INTERNAL)
-            statement("return %L", expr)
-        }
-    }
-
-    /**
-     * Build `_buildPendingEdgeOps()`, a private method
-     * that snapshots each per-edge mutator's op log into the per-entity
-     * `${Schema}PendingEdgeOps` aggregator. The result is the read-only
-     * value that hooks see through `state.pendingEdges`.
-     *
-     * Dedup happens inside the mutator's `snapshotOps()` accessor,
-     * which converts the private `_requestedSet: List<ID>?` / `_adds`
-     * / `_removes` lists into the immutable `PendingEdgeOps<ID>`
-     * sets. By the time this generator emits, the op-log fields are
-     * private — the codegen calls `snapshotOps()` rather than reaching
-     * into the fields directly.
-     *
-     * For schemas with no link-table M2M edges the aggregator is
-     * empty (no constructor parameters), so this just returns
-     * `${Schema}PendingEdgeOps()`.
-     */
-    private fun buildBuildPendingEdgeOpsFunction(
-        entityName: String,
-        linkTableEdges: List<LinkTableEdge>,
-    ): FunSpec {
-        val pendingEdgeOpsClass = classNames.pendingEdgeOps(entityName)
-        if (linkTableEdges.isEmpty()) {
-            return function("_buildPendingEdgeOps", pendingEdgeOpsClass) {
-                addModifiers(KModifier.INTERNAL)
-                statement("return %T()", pendingEdgeOpsClass)
-            }
-        }
-
-        val body = codeBlock {
-            add("return %T(\n", pendingEdgeOpsClass)
-            for (edge in linkTableEdges) {
-                val prop = edge.mutatorPropertyName
-                add("  %L = this.%L.snapshotOps(),\n", prop, prop)
-            }
-            add(")\n")
-        }
-        return function("_buildPendingEdgeOps", pendingEdgeOpsClass) {
-            addModifiers(KModifier.INTERNAL)
-            addCode(body)
-        }
-    }
-
-    private fun buildHasFieldAssignmentsFunction(): FunSpec =
-        function("_hasFieldAssignments", BOOLEAN) {
-            addModifiers(KModifier.INTERNAL)
-            statement("return dirtyFields.isNotEmpty()")
-        }
 }

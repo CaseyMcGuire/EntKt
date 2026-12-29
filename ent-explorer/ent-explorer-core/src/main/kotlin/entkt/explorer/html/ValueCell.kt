@@ -9,18 +9,18 @@ import kotlinx.html.span
 internal const val LIST_CELL_MAX = 120
 
 internal fun FlowContent.valueCell(cell: EntExplorerValue?, truncateAt: Int?) {
-    when {
-        cell == null -> span("muted") { +"-" }
-        cell.redacted -> span("redacted") { +ColumnMetadata.REDACTED_VALUE }
-        cell.isNull -> span("null") { +"null" }
-        else -> {
-            val display = cell.display.orEmpty()
-            if (truncateAt != null && display.length > truncateAt) {
-                +display.take(truncateAt)
-                span("muted") { +"… (${display.length} chars)" }
-            } else {
-                +display
-            }
-        }
+  when {
+    cell == null -> span("muted") { +"-" }
+    cell.redacted -> span("redacted") { +ColumnMetadata.REDACTED_VALUE }
+    cell.isNull -> span("null") { +"null" }
+    else -> {
+      val display = cell.display.orEmpty()
+      if (truncateAt != null && display.length > truncateAt) {
+        +display.take(truncateAt)
+        span("muted") { +"… (${display.length} chars)" }
+      } else {
+        +display
+      }
     }
+  }
 }
