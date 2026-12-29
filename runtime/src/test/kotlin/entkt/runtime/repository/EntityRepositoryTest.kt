@@ -42,7 +42,6 @@ import entkt.runtime.query.EdgeMapping
 import entkt.runtime.query.EntInterceptorsConfig
 import entkt.runtime.query.EntityQuery
 import entkt.runtime.query.EntityQueryBuilder
-import entkt.runtime.query.QuerySource
 import entkt.runtime.query.ReadOperation
 import entkt.runtime.query.execution.ReadQueryExecutionHost
 import entkt.runtime.result.ClientTransactionBinding
