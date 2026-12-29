@@ -111,11 +111,6 @@ internal class RepoGenerator(
       })
       // Rules are given the repo as this interface, which leaves the write methods out.
       addSuperinterface(classNames.readRepo(entityName))
-      // The repo is the entity's read surface: query terminals reach
-      // `evaluateLoadPrivacy(...)` through the
-      // EntReadRuntime contract's `${prop}: ${Entity}ReadSurface`
-      // accessor, which EntClient overrides with this repo.
-      addSuperinterface(classNames.readSurface(entityName))
       primaryConstructor {
         addModifiers(KModifier.INTERNAL)
         parameter("driver", DRIVER)
@@ -163,10 +158,9 @@ internal class RepoGenerator(
       addFunction(buildWithTransaction(repositoryBase, entityName, entitySpec.clientName))
     }
 
-    // The repo class implements the `@EntktInternal`-guarded
-    // `${entityName}ReadSurface`; the file-level OptIn consumes the
-    // requirement at the declaration site without propagating it to
-    // application code using the repo.
+    // The repo calls the `@EntktInternal` constructor of its runtime base;
+    // the file-level OptIn consumes the requirement here without
+    // propagating it to application code using the repo.
     return kotlinFile(packageName, className) {
       addAnnotation(entktInternalFileOptIn())
       addType(typeSpec)

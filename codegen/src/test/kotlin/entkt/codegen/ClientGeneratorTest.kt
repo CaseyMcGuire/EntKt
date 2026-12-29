@@ -172,10 +172,29 @@ class ClientGeneratorTest {
   }
 
   @Test
+  fun `EntClient dispatches LOAD privacy by entity descriptor`() {
+    val output = generateClientFileSpecs(buildSchemas()).toString().replace("\\s+".toRegex(), " ")
+
+    assert(
+      output.contains(
+        "@EntktInternal @Suppress(\"UNCHECKED_CAST\") override fun <Entity : EntEntity<*>> evaluate(",
+      ),
+    ) { output }
+    assert(
+      output.contains(
+        "CarDescriptor -> this.cars.evaluateLoadPrivacy( " +
+          "viewerContext, entities as List<Car>, ) as PrivacyEvaluation<Entity>",
+      ),
+    ) {
+      "recursive targets should retain the evaluator's correlated result\n$output"
+    }
+  }
+
+  @Test
   fun `EntClient is itself the read-only client that rules are given`() {
     val output = generateClientFileSpecs(buildSchemas()).toString().replace("\\s+".toRegex(), " ")
 
-    assert(output.contains(": EntReadRuntime, ReadWriteEntClient {")) { output }
+    assert(output.contains(": ReadQueryExecutionHost<AppViewer>, ReadWriteEntClient {")) { output }
     assert(output.contains("public interface ReadWriteEntClient : ReadOnlyEntClient {")) { output }
     assert(!output.contains("readOnlyClient") && !output.contains("ReadOnlyEntClientImpl")) { output }
     assert(!output.contains("CreateMutationOperation"))

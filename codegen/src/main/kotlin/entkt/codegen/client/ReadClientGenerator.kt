@@ -21,8 +21,8 @@ import entkt.codegen.metadata.EntityGenerationSpec
  * `context.readViewerContext`. The client type intentionally does not enforce
  * that convention because callers may explicitly choose another context.
  *
- * The interface does not extend `EntReadRuntime`; that framework-internal
- * contract stays on `EntClient`.
+ * The interface does not extend the runtime's `ReadQueryExecutionHost`; that
+ * framework-internal contract stays on `EntClient`.
  */
 internal class ReadClientGenerator(
   private val packageName: String,

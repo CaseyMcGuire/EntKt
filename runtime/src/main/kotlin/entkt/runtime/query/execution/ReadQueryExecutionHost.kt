@@ -6,7 +6,7 @@ import entkt.runtime.query.EntInterceptorsConfig
 /**
  * Contextless services a generated query needs when it executes a read.
  *
- * Generated read runtimes implement this contract once and pass themselves to each query builder.
+ * The generated client implements this contract and passes itself to each query builder.
  * The operation's viewer context remains an explicit terminal argument and is never stored here.
  */
 @EntktInternal

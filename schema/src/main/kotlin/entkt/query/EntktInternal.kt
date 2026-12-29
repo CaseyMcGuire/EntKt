@@ -41,9 +41,9 @@ package entkt.query
  *   `seedEdgeTraversal`, `setDeferredSourceStep`): spoofed traversal
  *   context would corrupt the interceptor QueryContext view and the
  *   traversal bridge.
- * - **The read-runtime contract** (`EntReadRuntime`, per-entity
- *   `${Entity}ReadSurface`): the seam between generated queries and
- *   their host clients — implementing or invoking it directly is
+ * - **The read-execution host** (`ReadQueryExecutionHost`, which the
+ *   generated client implements): the seam between generated queries and
+ *   their host client — implementing or invoking it directly is
  *   framework wiring, not application API.
  * - **Interfaces that generated code implements** (the `EntEntity` id
  *   interfaces, `WriteCandidate`, the mutation drafts, the hook state

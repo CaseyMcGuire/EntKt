@@ -32,6 +32,8 @@ internal class QueryGenerator(
     private val ENTITY_QUERY_BUILDER = ClassName("entkt.runtime.query", "EntityQueryBuilder")
     private val ENTITY_QUERY = ClassName("entkt.runtime.query", "EntityQuery")
     private val FOR_UPDATE_QUERY = ClassName("entkt.runtime.query", "ForUpdateQuery")
+    private val READ_QUERY_EXECUTION_HOST =
+      ClassName("entkt.runtime.query.execution", "ReadQueryExecutionHost")
   }
 
   private val classNames = GeneratedClassNames(packageName)
@@ -42,7 +44,7 @@ internal class QueryGenerator(
     val entityDescriptorClass = classNames.descriptor(entityName)
     val queryClass = classNames.query(entityName)
     val scopeClass = classNames.queryScope(entityName)
-    val clientClass = classNames.entReadRuntime.copy(nullable = true)
+    val clientClass = READ_QUERY_EXECUTION_HOST.parameterizedBy(viewer).copy(nullable = true)
     val descriptionType = ENTITY_QUERY.parameterizedBy(entityClass)
     val type = classType(queryClass) {
       addAnnotation(ClassName("entkt.schema", "EntktDsl"))

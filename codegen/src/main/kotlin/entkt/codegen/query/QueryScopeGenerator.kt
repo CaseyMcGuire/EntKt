@@ -21,7 +21,10 @@ import entkt.codegen.metadata.EdgeGenerationSpec
 import entkt.codegen.metadata.EntityGenerationSpec
 
 /** Generates only the schema-specific configuration surface, never query execution. */
-internal class QueryScopeGenerator(private val packageName: String) {
+internal class QueryScopeGenerator(
+  private val packageName: String,
+  private val viewer: ClassName,
+) {
   private val classNames = GeneratedClassNames(packageName)
 
   fun generateFileSpec(entitySpec: EntityGenerationSpec): FileSpec {
@@ -30,7 +33,9 @@ internal class QueryScopeGenerator(private val packageName: String) {
     val entityDescriptorClass = classNames.descriptor(entityName)
     val scopeClass = classNames.queryScope(entityName)
     val driverClass = ClassName("entkt.runtime.driver", "DatabaseDriver")
-    val clientClass = classNames.entReadRuntime.copy(nullable = true)
+    val clientClass = ClassName("entkt.runtime.query.execution", "ReadQueryExecutionHost")
+      .parameterizedBy(viewer)
+      .copy(nullable = true)
     val descriptionClass = ClassName("entkt.runtime.query", "EntityQuery")
     val type = classType(scopeClass) {
       addAnnotation(ClassName("entkt.schema", "EntktDsl"))

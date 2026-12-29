@@ -52,7 +52,7 @@ import entkt.codegen.stageClassSimpleName
  */
 internal class IndexHelperGenerator(
   private val packageName: String,
-  viewer: ClassName,
+  private val viewer: ClassName,
 ) {
   companion object {
     private val DRIVER = ClassName("entkt.runtime.driver", "DatabaseDriver")
@@ -60,6 +60,8 @@ internal class IndexHelperGenerator(
     private val READ_RESULT = ClassName("entkt.runtime.result", "ReadResult")
     private val INDEX_RANGE_BUILDER = ClassName("entkt.query", "IndexRangeBuilder")
     private val LIST = ClassName("kotlin.collections", "List")
+    private val READ_QUERY_EXECUTION_HOST =
+      ClassName("entkt.runtime.query.execution", "ReadQueryExecutionHost")
   }
 
   private val classNames = GeneratedClassNames(packageName)
@@ -73,8 +75,8 @@ internal class IndexHelperGenerator(
     val entityClass = classNames.entity(entityName)
     val queryClass = classNames.query(entityName)
     val indexesClass = classNames.indexes(entityName)
-    // Index stages take the read-runtime contract as their host, as the queries they build do.
-    val clientClass = classNames.entReadRuntime
+    // Index stages take the runtime's read host, as the queries they build do.
+    val clientClass = READ_QUERY_EXECUTION_HOST.parameterizedBy(viewer)
     val emitter = Emitter(entityClass, queryClass, indexesClass, clientClass)
 
     val indexesType = classType(indexesClass) {
@@ -103,7 +105,7 @@ internal class IndexHelperGenerator(
     }
 
     // The stage constructors reference the `@EntktInternal`-guarded
-    // EntReadRuntime; the file-level OptIn consumes the requirement at
+    // ReadQueryExecutionHost; the file-level OptIn consumes the requirement at
     // the declaration sites (query files already carry the same header
     // for their own marked-type usages).
     return kotlinFile(packageName, indexesClass.simpleName) {
@@ -117,7 +119,7 @@ internal class IndexHelperGenerator(
     val entityClass: ClassName,
     val queryClass: ClassName,
     val indexesClass: ClassName,
-    val clientClass: ClassName,
+    val clientClass: TypeName,
   ) {
     private val predicatesType = LIST.parameterizedBy(PREDICATE.parameterizedBy(entityClass))
     private val nullableEntity = entityClass.copy(nullable = true)

@@ -9,7 +9,8 @@ import entkt.schema.EntSchema
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-class ReadRuntimeNameCollisionCompileTest {
+/** The client's LOAD-privacy dispatch still compiles and reaches the right rules when names collide. */
+class LoadPrivacyDispatchCompileTest {
   private class Item : EntSchema("items", clientName = "entities") {
     override val id = EntId.long()
   }
@@ -44,7 +45,7 @@ class ReadRuntimeNameCollisionCompileTest {
       .generateFileSpecs(schemas)
       .toCompileTestSources()
     val probe = SourceFile.kotlin(
-      "ReadRuntimeNameCollisionProbe.kt",
+      "LoadPrivacyDispatchProbe.kt",
       """
       @file:OptIn(entkt.query.EntktInternal::class)
       package com.example.app
@@ -57,7 +58,7 @@ class ReadRuntimeNameCollisionCompileTest {
       import com.example.auth.AppViewer
       import entkt.runtime.privacy.ViewerContext
 
-      object ReadRuntimeNameCollisionProbe {
+      object LoadPrivacyDispatchProbe {
           @JvmStatic
           fun run(): String {
               val viewer = ViewerContext.AsViewer(AppViewer(userId = java.util.UUID(0L, 7L)))
@@ -109,7 +110,7 @@ class ReadRuntimeNameCollisionCompileTest {
     val result = compileSources(generated + probe)
 
     assertEquals(KotlinCompilation.ExitCode.OK, result.exitCode, result.messages)
-    val probeClass = result.classLoader.loadClass("com.example.app.ReadRuntimeNameCollisionProbe")
+    val probeClass = result.classLoader.loadClass("com.example.app.LoadPrivacyDispatchProbe")
     assertEquals("ok", probeClass.getMethod("run").invoke(null))
   }
 }

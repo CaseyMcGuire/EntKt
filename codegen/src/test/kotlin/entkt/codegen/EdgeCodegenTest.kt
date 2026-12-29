@@ -1151,7 +1151,7 @@ class EdgeCodegenTest {
       Triple("Pet", "Owner", "Owner"),
       Triple("Team", "Pet", "Members"),
     )) {
-      val output = QueryScopeGenerator("com.example.ent")
+      val output = QueryScopeGenerator("com.example.ent", TEST_VIEWER)
         .generateFileSpec(EntityGenerationSpec.from(byName[schema]!!)).toString().replace("\\s+".toRegex(), " ")
       assert(output.contains(
         "load$edge(block: ${target}QueryScope.() -> Unit = {}): EdgeLoad<${schema}QueryScope>",

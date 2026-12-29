@@ -39,12 +39,6 @@ class ReadClientGeneratorTest {
     return readClientFiles.joinToString("\n") { file -> file.toString() }
   }
 
-  private fun readRuntimeOutput(): String =
-    generateFiles().first { it.name == "EntReadRuntime" }.toString()
-
-  private fun carReadSurfaceOutput(): String =
-    generateFiles().first { it.name == "CarReadSurface" }.toString()
-
   @Test
   fun `a read repository is an interface adding the query block and index helpers to the runtime's`() {
     val files = generateFiles().associate { it.name to it.toString().replace("\\s+".toRegex(), " ") }
@@ -89,47 +83,5 @@ class ReadClientGeneratorTest {
     assert(!output.contains("EntValidationReadClient"))
     assert(!Regex("\\bEntReadClient\\b").containsMatchIn(output))
     assert(!output.contains(" by delegate"))
-  }
-
-  @Test
-  fun `read surface exposes correlated LOAD evaluation`() {
-    val readSurfaceOutput = carReadSurfaceOutput().replace("\\s+".toRegex(), " ")
-
-    assert(
-      readSurfaceOutput.contains(
-        "public interface CarReadSurface { public fun evaluateLoadPrivacy(viewerContext: ViewerContext<AppViewer>, entities: List<Car>): PrivacyEvaluation<Car>",
-      ),
-    ) {
-      "CarReadSurface should expose the correlated LOAD evaluation contract\n$readSurfaceOutput"
-    }
-    assertFalse(readSurfaceOutput.contains("hasLoadPrivacy"))
-    assertFalse(readRuntimeOutput().contains("hasLoadPrivacy"))
-    assertFalse(readClientFilesOutput().contains("hasLoadPrivacy"))
-  }
-
-  @Test
-  fun `read runtime dispatches recursive LOAD privacy by entity descriptor`() {
-    val output = readRuntimeOutput().replace("\\s+".toRegex(), " ")
-
-    assert(
-      output.contains(
-        "public interface EntReadRuntime : ReadQueryExecutionHost",
-      ),
-    ) {
-      "the runtime host should provide explicit read guards and LOAD evaluation\n$output"
-    }
-    assert(!output.contains("public fun checkReadExecution()")) {
-      "the generated runtime should inherit the reusable execution-host contract\n$output"
-    }
-    assert(!output.contains("currentViewerContext") && !output.contains("ViewerContextProvider"))
-    assertFalse(output.contains("isConfigured"))
-    assert(
-      output.contains(
-        "CarDescriptor -> this.cars.evaluateLoadPrivacy( " +
-          "viewerContext, entities as List<Car>, ) as PrivacyEvaluation<Entity>",
-      ),
-    ) {
-      "recursive targets should retain the evaluator's correlated result\n$output"
-    }
   }
 }

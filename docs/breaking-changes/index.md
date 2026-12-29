@@ -29,6 +29,14 @@ above it.
 
 ## Unreleased
 
+- **Remove the generated read-runtime contract** (`codegen`)
+  The generated `EntReadRuntime` interface and the per-entity
+  `{Entity}ReadSurface` interfaces are removed. `EntClient` implements the
+  runtime's `ReadQueryExecutionHost` itself, and generated queries, query scopes
+  and index helpers take that interface as their host.
+  _Migration:_ regenerate. Both were `@EntktInternal` wiring; code that opted in
+  to name `EntReadRuntime` names `ReadQueryExecutionHost<Viewer>` instead.
+
 - **Rename `EntClientScope` to `ReadWriteEntClient`** (`codegen`)
   The interface shared by the root client and the transaction client, which is
   also the type of a hook state's `client`, is now `ReadWriteEntClient`. It

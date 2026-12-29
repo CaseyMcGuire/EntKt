@@ -12,7 +12,7 @@ import kotlin.test.Test
 class QueryGeneratorTest {
 
   private val generator = QueryGenerator("com.example.ent", TEST_VIEWER)
-  private val scopeGenerator = QueryScopeGenerator("com.example.ent")
+  private val scopeGenerator = QueryScopeGenerator("com.example.ent", TEST_VIEWER)
 
   @Test
   fun `does not generate storage aggregate terminals`() {

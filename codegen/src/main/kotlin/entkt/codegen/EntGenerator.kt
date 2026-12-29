@@ -10,8 +10,6 @@ import entkt.codegen.client.EntClientPoliciesGenerator
 import entkt.codegen.client.EntTransactionClientGenerator
 import entkt.codegen.client.ReadClientGenerator
 import entkt.codegen.client.ReadRepoGenerator
-import entkt.codegen.client.ReadRuntimeGenerator
-import entkt.codegen.client.ReadSurfaceGenerator
 import entkt.codegen.client.ReadWriteEntClientGenerator
 import entkt.codegen.client.RepoGenerator
 import entkt.codegen.entity.EntExplorerRegistryGenerator
@@ -86,9 +84,8 @@ class EntGenerator(
   private val entityDescriptorGenerator = EntityDescriptorGenerator(packageName)
   private val edgeDescriptorGenerator = EdgeDescriptorGenerator(packageName)
   private val queryGenerator = QueryGenerator(packageName, viewer)
-  private val queryScopeGenerator = QueryScopeGenerator(packageName)
+  private val queryScopeGenerator = QueryScopeGenerator(packageName, viewer)
   private val repoGenerator = RepoGenerator(packageName, viewer)
-  private val readSurfaceGenerator = ReadSurfaceGenerator(packageName, viewer)
   private val readRepoGenerator = ReadRepoGenerator(packageName, viewer)
   private val indexHelperGenerator = IndexHelperGenerator(packageName, viewer)
   private val writeCandidateGenerator = WriteCandidateGenerator(packageName)
@@ -100,7 +97,6 @@ class EntGenerator(
   private val validationScopeGenerator = ValidationScopeGenerator(packageName)
   private val updateRuleInputGenerator = UpdateRuleInputGenerator(packageName)
   private val deleteRuleInputGenerator = DeleteRuleInputGenerator(packageName)
-  private val readRuntimeGenerator = ReadRuntimeGenerator(packageName, viewer)
   private val readClientGenerator = ReadClientGenerator(packageName)
   private val entClientHooksGenerator = EntClientHooksGenerator(packageName)
   private val entClientPoliciesGenerator = EntClientPoliciesGenerator(packageName, viewer)
@@ -138,7 +134,6 @@ class EntGenerator(
       add(queryGenerator.generateFileSpec(entitySpec))
       add(queryScopeGenerator.generateFileSpec(entitySpec))
       add(repoGenerator.generateFileSpec(entitySpec))
-      add(readSurfaceGenerator.generateFileSpec(entitySpec))
       add(readRepoGenerator.generateFileSpec(entitySpec))
       // A schema with no eligible index gets no index-helper file.
       indexHelperGenerator.generateFileSpec(entitySpec)?.let { add(it) }
@@ -160,7 +155,6 @@ class EntGenerator(
     val entitySpecsInDependencyOrder = EntityGenerationSpec.sortByDependencies(entitySpecs)
 
     return listOf(
-      readRuntimeGenerator.generateFileSpec(entitySpecsInDependencyOrder),
       readClientGenerator.generateFileSpec(entitySpecsInDependencyOrder),
       entClientHooksGenerator.generateFileSpec(entitySpecs),
       entClientPoliciesGenerator.generateFileSpec(entitySpecs),
@@ -234,7 +228,7 @@ class EntGenerator(
             "  - more than one artifact generates '$name.kt' — a schema name " +
               "collides with a derived artifact name (<Schema>Descriptor/" +
               "<Schema><Edge>EdgeDescriptor/CreateDraft/CreateCallbacks/DeleteCallbacks/UpdateDraft/" +
-              "UpdateCallbacks/Query/QueryScope/Repo/ReadSurface/ReadRepo/" +
+              "UpdateCallbacks/Query/QueryScope/Repo/ReadRepo/" +
               "WriteCandidate/UpdatePatch/PendingEdgeOps/EdgeChangesView/PrivacyScope/PolicyScope/" +
               "ValidationScope/UpdateRuleInput/" +
               "DeleteRuleInput/Indexes/Hooks) or a " +

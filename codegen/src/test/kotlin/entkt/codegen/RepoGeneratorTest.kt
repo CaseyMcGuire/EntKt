@@ -120,7 +120,7 @@ class RepoGeneratorTest {
       assert(output.contains(
         "      defaultUpdateConsistency = client.defaultUpdateConsistency,\n" +
           "      defaultRelationshipLocking = client.defaultRelationshipLocking,\n" +
-          "    ),\n    ${name}ReadRepo,\n    ${name}ReadSurface {",
+          "    ),\n    ${name}ReadRepo {",
       ))
     }
   }
@@ -229,7 +229,7 @@ class RepoGeneratorTest {
     ) {
       "The base should receive its execution dependencies and LOAD rules\n$output"
     }
-    val constructor = output.substringBefore("CarReadSurface {")
+    val constructor = output.substringBefore("CarReadRepo {")
     for (operation in listOf("createOperations", "updateOperation", "deleteOperation", "deleteManyOperation")) {
       assert(constructor.contains("$operation = build")) {
         "Operations should be injected into the superclass constructor\n$output"
@@ -471,13 +471,13 @@ class RepoGeneratorTest {
   }
 
   @Test
-  fun `repo inherits fail-closed LOAD enforcement through its read surface`() {
+  fun `repo inherits fail-closed LOAD enforcement from its runtime base`() {
     val car = Car()
     EntSchema.resolveEdges(listOf(car, User()))
     val output = generator.generateFileSpec(EntityGenerationSpec.from(car)).toString()
       .replace("\\s+".toRegex(), " ")
 
-    assert(output.contains("CarReadSurface"))
+    assert(!output.contains("evaluateLoadPrivacy"))
     assert(output.contains("loadPrivacyRules = configuredPrivacy.loadRules,"))
     for (lifecycle in listOf("Load", "Create", "Update", "Delete")) {
       assert(!output.contains("fun has" + lifecycle + "Privacy(")) {
@@ -649,7 +649,7 @@ class RepoGeneratorTest {
     val output = generator.generateFileSpec(EntityGenerationSpec.from(car)).toString()
       .replace("\\s+".toRegex(), " ")
 
-    assert(output.contains("), CarReadRepo, CarReadSurface {")) { output }
+    assert(output.contains("), CarReadRepo {")) { output }
     assert(output.contains("override fun query(block: CarQueryScope.() -> Unit): CarQuery")) { output }
     assert(output.contains("mutationExecutor = client.mutationExecutor, ruleClient = client,")) { output }
     assert(!output.contains("val ruleClient") && !output.contains("readOnlyClient")) { output }

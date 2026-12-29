@@ -81,14 +81,14 @@ class EntGeneratorTest {
 
     // Per schema: entity, descriptor, one descriptor per edge, three
     // hook-state files, create draft, create/delete callbacks, update draft, update callbacks,
-    // query, query scope, repo, read surface, read repo, write candidate, update patch, pending edge ops,
+    // query, query scope, repo, read repo, write candidate, update patch, pending edge ops,
     // edge changes view, privacy scope, policy scope, validation scope,
     // and same-named compound rule-input files for UPDATE and DELETE.
-    // The schema-set-level files are EntReadRuntime, ReadOnlyEntClient, and the
+    // The schema-set-level files are ReadOnlyEntClient and the
     // public client DSL/facades.
     // User additionally gets an index-helper file; Car has no eligible
     // indexes and therefore has no corresponding file.
-    assertEquals(23 * schemas.size + 9 + 1 + 4, files.size)
+    assertEquals(23 * schemas.size + 8 + 1 + 2, files.size)
     val names = files.map { it.name }.toSet()
     assertEquals(
       setOf(
@@ -98,16 +98,15 @@ class EntGeneratorTest {
         "CarWriteCandidate", "CarUpdatePatch", "CarPendingEdgeOps", "CarEdgeChangesView",
         "CarPrivacyScope", "CarPolicyScope", "CarValidationScope",
         "CarCreateCallbacks", "CarDeleteCallbacks", "CarUpdateCallbacks",
-        "CarUpdateRuleInput", "CarDeleteRuleInput", "CarReadSurface", "CarReadRepo",
+        "CarUpdateRuleInput", "CarDeleteRuleInput", "CarReadRepo",
         "User", "UserDescriptor", "UserCarsEdgeDescriptor",
         "UserBeforeSaveState", "UserBeforeCreateState", "UserBeforeUpdateState",
         "UserCreateDraft", "UserUpdateDraft", "UserQuery", "UserQueryScope", "UserRepo",
         "UserWriteCandidate", "UserUpdatePatch", "UserPendingEdgeOps", "UserEdgeChangesView",
         "UserPrivacyScope", "UserPolicyScope", "UserValidationScope",
         "UserCreateCallbacks", "UserDeleteCallbacks", "UserUpdateCallbacks",
-        "UserUpdateRuleInput", "UserDeleteRuleInput", "UserReadSurface", "UserReadRepo",
+        "UserUpdateRuleInput", "UserDeleteRuleInput", "UserReadRepo",
         "UserIndexes",
-        "EntReadRuntime",
         "ReadOnlyEntClient",
         "EntClientHooks",
         "EntClientPolicies",

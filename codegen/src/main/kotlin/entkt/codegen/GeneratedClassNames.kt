@@ -16,7 +16,6 @@ internal class GeneratedClassNames(private val packageName: String) {
   val entTransactionClient: ClassName = ClassName(packageName, "EntTransactionClient")
   val readOnlyEntClient: ClassName = ClassName(packageName, "ReadOnlyEntClient")
   val readWriteEntClient: ClassName = ClassName(packageName, "ReadWriteEntClient")
-  val entReadRuntime: ClassName = ClassName(packageName, "EntReadRuntime")
   val entExplorerRegistry: ClassName = ClassName(packageName, "GeneratedEntExplorerRegistry")
 
   fun entity(entityName: String): ClassName = ClassName(packageName, entityName)
@@ -34,8 +33,6 @@ internal class GeneratedClassNames(private val packageName: String) {
   fun repo(entityName: String): ClassName = buildEntityClassName(entityName, "Repo")
 
   fun readRepo(entityName: String): ClassName = buildEntityClassName(entityName, "ReadRepo")
-
-  fun readSurface(entityName: String): ClassName = buildEntityClassName(entityName, "ReadSurface")
 
   fun createDraft(entityName: String): ClassName = buildEntityClassName(entityName, "CreateDraft")
 

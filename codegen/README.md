@@ -75,13 +75,11 @@ These types are generated once for the complete schema set:
 | `EntClientPolicies` | Schema-typed `policies { users(UserPolicy) }` registration DSL. |
 | `EntClientInterceptors` | Schema-typed entity and global read-interceptor registration DSL. |
 
-`EntReadRuntime` and the per-entity `{Entity}ReadSurface` interfaces are
-generated framework
-wiring. They may need public or package-visible Kotlin declarations so
-generated files can compose, but application code should not construct or
-implement them. The same applies to internal mappings, mutation specs, and
-adapters declared inside per-entity files. Treat `@EntktInternal` as an
-explicit boundary rather than an invitation to opt in.
+Internal mappings, mutation specs, and adapters declared inside per-entity
+files are generated framework wiring. They may need public or
+package-visible Kotlin declarations so generated files can compose, but
+application code should not construct or implement them. Treat
+`@EntktInternal` as an explicit boundary rather than an invitation to opt in.
 
 ### Optional Ent Explorer types
 
