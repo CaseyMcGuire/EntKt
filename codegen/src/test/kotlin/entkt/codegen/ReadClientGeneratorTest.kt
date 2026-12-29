@@ -8,7 +8,7 @@ import kotlin.test.assertContains
 import kotlin.test.assertFalse
 
 /**
- * Pins the generated shape of the read-client file: `ReadOnlyEntClient` is
+ * Pins the generated shape of the read-client files: `ReadOnlyEntClient` is
  * an interface carrying every read repository, one guarded internal
  * `ReadOnlyEntClientImpl` owns the runtime wiring,
  * and no public generated signature exposes the implementation type.
@@ -31,6 +31,21 @@ class ReadClientGeneratorTest {
     private fun readClientOutput(): String =
         generateFiles().first { it.name == "ReadOnlyEntClient" }.toString()
 
+    private fun readClientImplOutput(): String =
+        generateFiles().first { it.name == "ReadOnlyEntClientImpl" }.toString()
+
+    private fun carReadRepoOutput(): String =
+        generateFiles().first { it.name == "CarReadRepo" }.toString()
+
+    /** The read client, its implementation and every read repository. */
+    private fun readClientFilesOutput(): String {
+        val readClientFiles = generateFiles().filter { file ->
+            file.name.startsWith("ReadOnlyEntClient") || file.name.endsWith("ReadRepo")
+        }
+
+        return readClientFiles.joinToString("\n") { file -> file.toString() }
+    }
+
     private fun readRuntimeOutput(): String =
         generateFiles().first { it.name == "EntReadRuntime" }.toString()
 
@@ -50,7 +65,7 @@ class ReadClientGeneratorTest {
     @Test
     fun `rule repositories and index stages return their own query types`() {
         val files = generateFiles().associate { it.name to it.toString() }
-        val repo = files.getValue("ReadOnlyEntClient")
+        val repo = files.getValue("UserReadRepo")
         assertContains(repo, "fun query(block: UserQueryScope.() -> Unit = {}): UserReadQuery")
         assertContains(repo, "val indexes: UserReadIndexes")
         assertContains(repo, "val query = UserReadQuery(driver, runtime)")
@@ -83,8 +98,7 @@ class ReadClientGeneratorTest {
         assert(!Regex("\\bclass ReadOnlyEntClient\\b").containsMatchIn(output)) {
             "ReadOnlyEntClient must no longer be a class\n$output"
         }
-        // Interface accessors carry no initializer — the newline-anchored
-        // match excludes the impl's `override val ... = ...` lines.
+        // Interface accessors carry no initializer.
         assert(output.contains("public val cars: CarReadRepo\n")) {
             "Interface should declare the cars read repo\n$output"
         }
@@ -95,7 +109,7 @@ class ReadClientGeneratorTest {
 
     @Test
     fun `posture-specific wrappers are absent`() {
-        val output = readClientOutput()
+        val output = readClientFilesOutput()
 
         assert(!output.contains("EntPrivacyReadClient"))
         assert(!output.contains("EntValidationReadClient"))
@@ -105,7 +119,7 @@ class ReadClientGeneratorTest {
 
     @Test
     fun `one internal impl owns repository construction and the runtime contract`() {
-        val output = readClientOutput()
+        val output = readClientImplOutput()
 
         assert(output.contains("@EntktInternal\ninternal class ReadOnlyEntClientImpl(")) {
             "ReadOnlyEntClientImpl should be internal and marked @EntktInternal\n$output"
@@ -117,16 +131,21 @@ class ReadClientGeneratorTest {
             "The impl should own repository construction\n$output"
         }
         // One shared repo type per entity — no posture-specific copies.
-        val carRepos = Regex("public class \\w*CarReadRepo").findAll(output).count()
-        assert(carRepos == 1 && !output.contains("CarValidationReadRepo") && !output.contains("CarPrivacyReadRepo")) {
-            "Exactly one shared CarReadRepo should exist\n$output"
+        val readClientFiles = readClientFilesOutput()
+        val carRepos = Regex("public class \\w*CarReadRepo").findAll(readClientFiles).count()
+        assert(
+            carRepos == 1 &&
+                !readClientFiles.contains("CarValidationReadRepo") &&
+                !readClientFiles.contains("CarPrivacyReadRepo"),
+        ) {
+            "Exactly one shared CarReadRepo should exist\n$readClientFiles"
         }
     }
 
     @Test
     fun `read surface exposes correlated LOAD evaluation and read repo delegates it to its host`() {
         val readSurfaceOutput = carReadSurfaceOutput().replace("\\s+".toRegex(), " ")
-        val clientOutput = readClientOutput().replace("\\s+".toRegex(), " ")
+        val readRepoOutput = carReadRepoOutput().replace("\\s+".toRegex(), " ")
 
         assert(
             readSurfaceOutput.contains(
@@ -136,15 +155,15 @@ class ReadClientGeneratorTest {
             "CarReadSurface should expose the correlated LOAD evaluation contract\n$readSurfaceOutput"
         }
         assert(
-            clientOutput.contains(
+            readRepoOutput.contains(
                 "override fun evaluateLoadPrivacy(viewerContext: ViewerContext<AppViewer>, entities: List<Car>): PrivacyEvaluation<Car> = host.evaluateLoadPrivacy(viewerContext, entities)",
             ),
         ) {
-            "CarReadRepo should delegate the complete LOAD evaluation to its host surface\n$clientOutput"
+            "CarReadRepo should delegate the complete LOAD evaluation to its host surface\n$readRepoOutput"
         }
         assertFalse(readSurfaceOutput.contains("hasLoadPrivacy"))
         assertFalse(readRuntimeOutput().contains("hasLoadPrivacy"))
-        assertFalse(clientOutput.contains("hasLoadPrivacy"))
+        assertFalse(readClientFilesOutput().contains("hasLoadPrivacy"))
     }
 
     @Test
@@ -176,12 +195,10 @@ class ReadClientGeneratorTest {
     @Test
     fun `read repo keeps BY_ID delegation while the writable repo inherits it`() {
         val files = generateFiles()
-        val readClient = files.first { it.name == "ReadOnlyEntClient" }.toString()
+        val carReadRepo = files.first { it.name == "CarReadRepo" }.toString()
         val carRepo = files.first { it.name == "CarRepo" }.toString()
-        val carReadRepoStart = readClient.indexOf("public class CarReadRepo")
-        assert(carReadRepoStart >= 0) { "CarReadRepo not found in\n$readClient" }
 
-        val readSpan = findByIdSpan(readClient.substring(carReadRepoStart))
+        val readSpan = findByIdSpan(carReadRepo)
         assert(!carRepo.contains("fun findById(")) {
             "Writable repos should inherit the runtime implementation\n$carRepo"
         }
@@ -211,7 +228,7 @@ class ReadClientGeneratorTest {
 
     @Test
     fun `no public signature exposes the impl type`() {
-        val output = readClientOutput()
+        val output = readClientFilesOutput()
 
         // The implementation type appears only in its own internal declaration.
         // Any additional occurrence means a generated signature started leaking it.

@@ -29,6 +29,7 @@ examples below call it `AppViewer`. See
 | `UserReadQuery.kt` / `UserReadQuery` | Read-only query type returned by rule-client repositories, without `forUpdate()`. Shares runtime execution with `UserQuery`; refinement and traversal retain the read-only query family. |
 | `UserQueryScope.kt` / `UserQueryScope` | Temporary mutable receiver shared by both query families for configuration blocks. Adds typed eager-edge methods and delegates state management to the runtime; exposes no terminals or traversal methods. |
 | `UserRepo.kt` / `UserRepo` | Entity entry points exposed as `client.users`: `create`, `update`, `query`, `findById`, deletes, and supported bulk operations. `create` and `update` return runtime mutation operations; delete methods execute immediately. |
+| `UserReadRepo.kt` / `UserReadRepo` | Read-only repository exposed as `client.users` on `ReadOnlyEntClient`: `query`, `findById`, and the index helpers, with no write methods. |
 | `UserIndexes.kt` / `UserIndexes` | Generated only when the schema has an eligible index. Exact indexes expose `find(viewerContext)` and `query { ... }`; range-capable indexes also expose a range DSL. Access them through `client.users.indexes`. |
 | `UserReadIndexes.kt` / `UserReadIndexes` | Corresponding index helpers on read-only repositories. All stages return `UserReadQuery` from `query { ... }`. Generated under the same eligibility rules as `UserIndexes`. |
 | `UserPrivacy.kt` | `UserWriteCandidate`, `UserUpdatePatch`, edge-change and pending-edge views, and the privacy/policy configuration scopes. See [Privacy](../docs/06-privacy.md). |
@@ -65,7 +66,7 @@ These types are generated once for the complete schema set:
 | `EntClient` | Long-lived, contextless root client containing one repository per schema. Every entity-operation terminal receives an operation-scoped `ViewerContext`. |
 | `EntClientScope` | Common repository-only interface implemented by root, transaction, and hook client scopes. Accept this type when shared code needs repositories but must not start transactions. |
 | `EntTransactionClient` | Transaction-bound implementation of `EntClientScope` supplied to `withTransaction`. It deliberately has no nested `withTransaction` method. |
-| `ReadOnlyEntClient` | Read-only client available to privacy and validation rules. The same generated file contains one `{Entity}ReadRepo` per schema. Each read terminal still requires an explicit `ViewerContext`. |
+| `ReadOnlyEntClient` | Read-only client available to privacy and validation rules, with one `{Entity}ReadRepo` per schema. Each read terminal still requires an explicit `ViewerContext`. |
 | `EntClientConfig` | Constructor DSL receiver for transaction requirements, update and relationship-locking defaults, hooks, policies, and interceptors. |
 | `EntClientHooks` | Schema-typed `hooks { users { ... } }` registration DSL backed by the runtime `EntityHooks` holder. No per-entity hook-holder class is generated. |
 | `EntClientPolicies` | Schema-typed `policies { users(UserPolicy) }` registration DSL. |

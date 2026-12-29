@@ -13,6 +13,8 @@ import entkt.codegen.client.EntClientScopeGenerator
 import entkt.codegen.client.EntTransactionClientGenerator
 import entkt.codegen.client.HookClientScopeGenerator
 import entkt.codegen.client.ReadClientGenerator
+import entkt.codegen.client.ReadClientImplGenerator
+import entkt.codegen.client.ReadRepoGenerator
 import entkt.codegen.client.ReadRuntimeGenerator
 import entkt.codegen.client.ReadSurfaceGenerator
 import entkt.codegen.client.RepoGenerator
@@ -88,6 +90,7 @@ class EntGenerator(
     private val queryScopeGenerator = QueryScopeGenerator(packageName)
     private val repoGenerator = RepoGenerator(packageName, viewer)
     private val readSurfaceGenerator = ReadSurfaceGenerator(packageName, viewer)
+    private val readRepoGenerator = ReadRepoGenerator(packageName, viewer)
     private val indexHelperGenerator = IndexHelperGenerator(packageName, viewer)
     private val readIndexHelperGenerator = IndexHelperGenerator(packageName, viewer, QuerySurface.ReadOnly)
     private val privacyGenerator = PrivacyGenerator(packageName, viewer)
@@ -95,7 +98,8 @@ class EntGenerator(
     private val updateRuleInputGenerator = UpdateRuleInputGenerator(packageName)
     private val deleteRuleInputGenerator = DeleteRuleInputGenerator(packageName)
     private val readRuntimeGenerator = ReadRuntimeGenerator(packageName, viewer)
-    private val readClientGenerator = ReadClientGenerator(packageName, viewer)
+    private val readClientGenerator = ReadClientGenerator(packageName)
+    private val readClientImplGenerator = ReadClientImplGenerator(packageName, viewer)
     private val entClientHooksGenerator = EntClientHooksGenerator(packageName)
     private val entClientPoliciesGenerator = EntClientPoliciesGenerator(packageName, viewer)
     private val entClientInterceptorsGenerator = EntClientInterceptorsGenerator(packageName, viewer)
@@ -136,6 +140,7 @@ class EntGenerator(
             add(queryScopeGenerator.generateFileSpec(entitySpec))
             add(repoGenerator.generateFileSpec(entitySpec))
             add(readSurfaceGenerator.generateFileSpec(entitySpec))
+            add(readRepoGenerator.generateFileSpec(entitySpec))
             // A schema with no eligible index gets no index-helper files.
             indexHelperGenerator.generateFileSpec(entitySpec)?.let { add(it) }
             readIndexHelperGenerator.generateFileSpec(entitySpec)?.let { add(it) }
@@ -147,13 +152,14 @@ class EntGenerator(
     }
 
     private fun generateClientFileSpecs(entitySpecs: List<EntityGenerationSpec>): List<FileSpec> {
-        // EntClient hands its repositories to ReadOnlyEntClient by position, so the four files that list
+        // EntClient hands its repositories to ReadOnlyEntClientImpl by position, so the five files that list
         // the entities in dependency order are all given this one list.
         val entitySpecsInDependencyOrder = EntityGenerationSpec.sortByDependencies(entitySpecs)
 
         return listOf(
             readRuntimeGenerator.generateFileSpec(entitySpecsInDependencyOrder),
-            readClientGenerator.generateFileSpec(entitySpecs, entitySpecsInDependencyOrder),
+            readClientGenerator.generateFileSpec(entitySpecsInDependencyOrder),
+            readClientImplGenerator.generateFileSpec(entitySpecsInDependencyOrder),
             entClientHooksGenerator.generateFileSpec(entitySpecs),
             entClientPoliciesGenerator.generateFileSpec(entitySpecs),
             entClientInterceptorsGenerator.generateFileSpec(entitySpecs),
@@ -224,7 +230,7 @@ class EntGenerator(
                         "  - more than one artifact generates '$name.kt' — a schema name " +
                             "collides with a derived artifact name (<Schema>Descriptor/" +
                             "<Schema><Edge>EdgeDescriptor/CreateDraft/CreateCallbacks/DeleteCallbacks/UpdateDraft/" +
-                            "UpdateCallbacks/Query/ReadQuery/QueryScope/Repo/ReadSurface/" +
+                            "UpdateCallbacks/Query/ReadQuery/QueryScope/Repo/ReadSurface/ReadRepo/" +
                             "Privacy/Validation/UpdateRuleInput/" +
                             "DeleteRuleInput/Indexes/ReadIndexes/Hooks) or a " +
                             "generated client-support file"
