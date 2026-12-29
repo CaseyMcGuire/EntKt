@@ -50,7 +50,7 @@ class ReadClientGeneratorTest {
       "public interface UserReadRepo : EntityReadRepository<AppViewer, User, UUID, UserQuery> {",
     )
     assertContains(userReadRepo, "public val indexes: UserIndexes")
-    assertContains(userReadRepo, "public fun query(block: UserQueryScope.() -> Unit = {}): UserQuery")
+    assertContains(userReadRepo, "public fun query(block: UserQueryScope.() -> Unit): UserQuery")
     // Car has no eligible index, and findById comes from the runtime interface.
     assertFalse("indexes" in carReadRepo, carReadRepo)
     assertFalse("findById" in userReadRepo, userReadRepo)

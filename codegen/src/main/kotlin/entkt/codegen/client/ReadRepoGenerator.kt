@@ -65,9 +65,7 @@ internal class ReadRepoGenerator(
       }
       function("query", returnType = queryClass) {
         addModifiers(KModifier.ABSTRACT)
-        parameter("block", queryBlock) {
-          defaultValue("{}")
-        }
+        parameter("block", queryBlock)
       }
     }
   }
