@@ -79,7 +79,7 @@ internal class QueryGenerator(
       }
       function("configure", queryClass) {
         parameter("block", LambdaTypeName.get(receiver = scopeClass, returnType = UNIT))
-        statement("return configureQuery(%T(driver, client, entityQuery), block)", scopeClass)
+        statement("return configureQuery(%T(driver, entityQuery), block)", scopeClass)
       }
       function("forUpdate", FOR_UPDATE_QUERY.parameterizedBy(viewer, entityClass)) {
         statement("return %T(entityQuery, readQueryExecutor)", FOR_UPDATE_QUERY)

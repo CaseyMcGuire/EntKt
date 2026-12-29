@@ -84,7 +84,7 @@ class EntGenerator(
   private val entityDescriptorGenerator = EntityDescriptorGenerator(packageName)
   private val edgeDescriptorGenerator = EdgeDescriptorGenerator(packageName)
   private val queryGenerator = QueryGenerator(packageName, viewer)
-  private val queryScopeGenerator = QueryScopeGenerator(packageName, viewer)
+  private val queryScopeGenerator = QueryScopeGenerator(packageName)
   private val repoGenerator = RepoGenerator(packageName, viewer)
   private val readRepoGenerator = ReadRepoGenerator(packageName, viewer)
   private val indexHelperGenerator = IndexHelperGenerator(packageName, viewer)

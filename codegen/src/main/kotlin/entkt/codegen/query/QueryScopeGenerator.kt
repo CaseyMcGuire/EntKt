@@ -21,10 +21,7 @@ import entkt.codegen.metadata.EdgeGenerationSpec
 import entkt.codegen.metadata.EntityGenerationSpec
 
 /** Generates only the schema-specific configuration surface, never query execution. */
-internal class QueryScopeGenerator(
-  private val packageName: String,
-  private val viewer: ClassName,
-) {
+internal class QueryScopeGenerator(private val packageName: String) {
   private val classNames = GeneratedClassNames(packageName)
 
   fun generateFileSpec(entitySpec: EntityGenerationSpec): FileSpec {
@@ -33,9 +30,6 @@ internal class QueryScopeGenerator(
     val entityDescriptorClass = classNames.descriptor(entityName)
     val scopeClass = classNames.queryScope(entityName)
     val driverClass = ClassName("entkt.runtime.driver", "DatabaseDriver")
-    val clientClass = ClassName("entkt.runtime.query.execution", "ReadQueryExecutionHost")
-      .parameterizedBy(viewer)
-      .copy(nullable = true)
     val descriptionClass = ClassName("entkt.runtime.query", "EntityQuery")
     val type = classType(scopeClass) {
       addAnnotation(ClassName("entkt.schema", "EntktDsl"))
@@ -46,7 +40,6 @@ internal class QueryScopeGenerator(
       primaryConstructor {
         addModifiers(KModifier.INTERNAL)
         parameter("driver", driverClass)
-        parameter("client", clientClass) { defaultValue("null") }
         parameter("query", descriptionClass.parameterizedBy(entityClass)) {
           defaultValue("%T(%T)", descriptionClass, entityDescriptorClass)
         }
@@ -54,10 +47,6 @@ internal class QueryScopeGenerator(
       addSuperclassConstructorParameter("driver = driver")
       addSuperclassConstructorParameter("initialQuery = query")
       addSuperclassConstructorParameter("edgeOrder = %T.edgesByStorageName.values", entityDescriptorClass)
-      property("client", clientClass) {
-        addModifiers(KModifier.PRIVATE)
-        initializer("client")
-      }
       property("self", scopeClass) {
         addModifiers(KModifier.PROTECTED, KModifier.OVERRIDE)
         getter { statement("return this") }
@@ -89,7 +78,7 @@ internal class QueryScopeGenerator(
         defaultValue("{}")
       }
       statement(
-        "return loadEdge(%T, %T(driver, client), block)",
+        "return loadEdge(%T, %T(driver), block)",
         edgeDescriptorClass,
         targetScope,
       )

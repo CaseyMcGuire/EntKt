@@ -12,7 +12,7 @@ import kotlin.test.Test
 class QueryGeneratorTest {
 
   private val generator = QueryGenerator("com.example.ent", TEST_VIEWER)
-  private val scopeGenerator = QueryScopeGenerator("com.example.ent", TEST_VIEWER)
+  private val scopeGenerator = QueryScopeGenerator("com.example.ent")
 
   @Test
   fun `does not generate storage aggregate terminals`() {
@@ -159,7 +159,7 @@ class QueryGeneratorTest {
 
     assert(output.contains("EntityQueryScope<User, UserQueryScope>")) { output }
     assert(output.contains("initialQuery = query, edgeOrder = UserDescriptor.edgesByStorageName.values")) { output }
-    assert(output.contains("loadEdge(UserCarsEdgeDescriptor, CarQueryScope(driver, client), block)")) { output }
+    assert(output.contains("loadEdge(UserCarsEdgeDescriptor, CarQueryScope(driver), block)")) { output }
     for (algorithm in listOf("buildList", "EdgeSelection(", "override fun captureEntityQuery", "if (", "try {")) {
       assert(!output.contains(algorithm)) { output }
     }
@@ -228,7 +228,7 @@ class QueryGeneratorTest {
     EntSchema.resolveEdges(listOf(car, User()))
     val query = generator.generateFileSpec(EntityGenerationSpec.from(car)).toString()
     val scope = scopeGenerator.generateFileSpec(EntityGenerationSpec.from(car)).toString()
-    assert(query.contains("configureQuery(CarQueryScope(driver, client, entityQuery), block)")) { query }
+    assert(query.contains("configureQuery(CarQueryScope(driver, entityQuery), block)")) { query }
     for (output in listOf(query, scope)) {
       assert(!output.contains("requireBindCapacity")) { output }
       assert(!output.contains("minimumBindParameters")) { output }

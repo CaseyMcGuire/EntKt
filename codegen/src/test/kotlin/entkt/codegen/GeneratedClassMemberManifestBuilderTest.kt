@@ -109,7 +109,7 @@ class GeneratedClassMemberManifestBuilderTest {
     )
 
     assertEquals(
-      setOf("client", "driver", "self", "where", "orderBy", "limit", "offset",
+      setOf("driver", "self", "where", "orderBy", "limit", "offset",
         "combinedPredicate", "loadEdge", "buildForInternalUse"),
       byClassName["NotebookQueryScope"],
     )

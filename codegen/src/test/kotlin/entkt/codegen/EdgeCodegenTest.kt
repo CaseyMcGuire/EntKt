@@ -1151,13 +1151,13 @@ class EdgeCodegenTest {
       Triple("Pet", "Owner", "Owner"),
       Triple("Team", "Pet", "Members"),
     )) {
-      val output = QueryScopeGenerator("com.example.ent", TEST_VIEWER)
+      val output = QueryScopeGenerator("com.example.ent")
         .generateFileSpec(EntityGenerationSpec.from(byName[schema]!!)).toString().replace("\\s+".toRegex(), " ")
       assert(output.contains(
         "load$edge(block: ${target}QueryScope.() -> Unit = {}): EdgeLoad<${schema}QueryScope>",
       )) { output }
       assert(output.contains(
-        "loadEdge(${schema}${edge}EdgeDescriptor, ${target}QueryScope(driver, client), block)",
+        "loadEdge(${schema}${edge}EdgeDescriptor, ${target}QueryScope(driver), block)",
       )) { output }
       assert(output.contains("@JvmOverloads public fun load$edge(")) { output }
       for (algorithm in listOf("eager", "if (", "try {", "return object", "fun all(", "fun firstOrNull(")) {

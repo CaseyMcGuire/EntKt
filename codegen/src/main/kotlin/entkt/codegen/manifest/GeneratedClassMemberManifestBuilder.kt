@@ -339,7 +339,7 @@ internal object GeneratedClassMemberManifestBuilder {
 
   /** The fixed members of the query configuration scope. */
   private fun buildFixedQueryScopeMembers(scope: String): List<GeneratedClassMember> {
-    val propertyNames = listOf("client", "driver", "self")
+    val propertyNames = listOf("driver", "self")
     val functionNames =
       listOf("where", "orderBy", "limit", "offset", "combinedPredicate", "loadEdge", "buildForInternalUse")
 
