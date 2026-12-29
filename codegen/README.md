@@ -40,7 +40,7 @@ examples below call it `AppViewer`. See
 | `UserPolicyScope.kt` / `UserPolicyScope` | The scope an entity policy is configured in, with a `privacy { }` and a `validation { }` block. |
 | `UserUpdateRuleInput.kt` / `UserUpdateRuleInput` | Update privacy/validation input containing the stored entity, candidate, requested and effective patches, and computed edge changes. |
 | `UserDeleteRuleInput.kt` / `UserDeleteRuleInput` | Alias of the runtime `DeleteRuleInput<User, UserWriteCandidate>`: the delete privacy/validation input containing the entity to delete and its candidate. |
-| `UserValidation.kt` | The validation configuration scope. Validation reuses `UserWriteCandidate` and the rule inputs above. See [Validation](../docs/07-validation.md). |
+| `UserValidationScope.kt` / `UserValidationScope` | The validation configuration scope. Validation reuses `UserWriteCandidate` and the rule inputs above. See [Validation](../docs/07-validation.md). |
 
 Create and update drafts are mutable caller inputs. Before hooks receive
 separate immutable states and return replacements; they cannot execute the

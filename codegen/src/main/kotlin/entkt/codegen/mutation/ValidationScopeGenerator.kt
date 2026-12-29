@@ -15,16 +15,15 @@ import entkt.codegen.metadata.EntityGenerationSpec
 import entkt.codegen.metadata.entityValidationConfigType
 
 /**
- * Emits per-entity validation infrastructure:
- *
- * - `{Entity}ValidationScope` — binds the runtime registration DSL to the entity's client and item types
+ * Generates `${Entity}ValidationScope`, which binds the runtime registration DSL to the entity's client
+ * and item types.
  *
  * Unlike privacy, validation has no LOAD operation and its shared rule context
  * does not carry a [ViewerContext] — validation is viewer-agnostic. The
  * CREATE, UPDATE, and DELETE rules consume the same generated lifecycle input
  * types as privacy rules.
  */
-internal class ValidationGenerator(
+internal class ValidationScopeGenerator(
   private val packageName: String,
 ) {
   companion object {
@@ -50,17 +49,17 @@ internal class ValidationGenerator(
     val updateInput = classNames.updateRuleInput(entityName)
     val deleteInput = classNames.deleteRuleInput(entityName)
 
-    return kotlinFile(packageName, "${entityName}Validation") {
-      addType(
-        buildValidationScope(
-          scopeClass,
-          configType,
-          clientClass,
-          candidateClass,
-          updateInput,
-          deleteInput,
-        ),
-      )
+    val validationScopeType = buildValidationScope(
+      scopeClass,
+      configType,
+      clientClass,
+      candidateClass,
+      updateInput,
+      deleteInput,
+    )
+
+    return kotlinFile(packageName, requireNotNull(validationScopeType.name)) {
+      addType(validationScopeType)
     }
   }
 

@@ -10,7 +10,7 @@ import entkt.codegen.mutation.PendingEdgeOpsGenerator
 import entkt.codegen.mutation.PolicyScopeGenerator
 import entkt.codegen.mutation.PrivacyScopeGenerator
 import entkt.codegen.mutation.UpdatePatchGenerator
-import entkt.codegen.mutation.ValidationGenerator
+import entkt.codegen.mutation.ValidationScopeGenerator
 import entkt.codegen.mutation.WriteCandidateGenerator
 import entkt.schema.EntId
 import entkt.schema.EntSchema
@@ -32,7 +32,7 @@ class PrivacyScopeCompileTest {
       EdgeChangesViewGenerator("com.example.ent").generateFileSpec(entitySpec),
       PrivacyScopeGenerator("com.example.ent", TEST_VIEWER).generateFileSpec(entitySpec),
       PolicyScopeGenerator("com.example.ent", TEST_VIEWER).generateFileSpec(entitySpec),
-      ValidationGenerator("com.example.ent").generateFileSpec(entitySpec),
+      ValidationScopeGenerator("com.example.ent").generateFileSpec(entitySpec),
     ).toCompileTestSources() + SourceFile.kotlin(
       "PrivacyInputs.kt",
       """

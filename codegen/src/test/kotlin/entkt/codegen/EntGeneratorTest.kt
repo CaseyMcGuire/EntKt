@@ -1,5 +1,7 @@
 package entkt.codegen
 
+import com.squareup.kotlinpoet.TypeAliasSpec
+import com.squareup.kotlinpoet.TypeSpec
 import entkt.codegen.fixtures.Car
 import entkt.codegen.fixtures.User
 import entkt.codegen.validation.SchemaValidationResult
@@ -40,8 +42,7 @@ private class M2mMembershipSchema : EntSchema("memberships", clientName = "m2mMe
 // Derived-name collision fixtures. Entity names come from the class, so
 // each class is literally named after the collision it provokes:
 // `Account` + `AccountCreateDraft` collide on the generated AccountCreateDraft.kt
-// file, `Account` + `AccountDescriptor` collide on the generated descriptor,
-// and `Post` + `PostValidationScope` collide on a top-level class declared inside PostValidation.kt.
+// file, and `Account` + `AccountDescriptor` collide on the generated descriptor.
 private class Account : EntSchema("artifact_bases", clientName = "accounts") {
   override val id = EntId.int()
   val name by string("name").uniqueIndex()
@@ -63,16 +64,6 @@ private class AccountReadQuery : EntSchema("artifact_read_queries", clientName =
 
 private class AccountReadIndexes : EntSchema("artifact_read_indexes", clientName = "accountReadIndexes") {
   override val id = EntId.int()
-}
-
-private class Post : EntSchema("collide_posts", clientName = "collidePosts") {
-  override val id = EntId.int()
-  val name by string("name")
-}
-
-private class PostValidationScope : EntSchema("collide_scopes", clientName = "collideScopes") {
-  override val id = EntId.int()
-  val note by string("note")
 }
 
 // Named after a type the generated client declares.
@@ -99,7 +90,7 @@ class EntGeneratorTest {
     // Per schema: entity, descriptor, one descriptor per edge, three
     // hook-state files, create draft, create/delete callbacks, update draft, update callbacks, full/read
     // queries, query scope, repo, read surface, read repo, write candidate, update patch, pending edge ops,
-    // edge changes view, privacy scope, policy scope, validation,
+    // edge changes view, privacy scope, policy scope, validation scope,
     // and same-named compound rule-input files for UPDATE and DELETE.
     // The schema-set-level files are EntReadRuntime, ReadOnlyEntClient, ReadOnlyEntClientImpl, and the
     // public client DSL/facades.
@@ -113,14 +104,14 @@ class EntGeneratorTest {
         "CarBeforeSaveState", "CarBeforeCreateState", "CarBeforeUpdateState",
         "CarCreateDraft", "CarUpdateDraft", "CarQuery", "CarReadQuery", "CarQueryScope", "CarRepo",
         "CarWriteCandidate", "CarUpdatePatch", "CarPendingEdgeOps", "CarEdgeChangesView",
-        "CarPrivacyScope", "CarPolicyScope", "CarValidation",
+        "CarPrivacyScope", "CarPolicyScope", "CarValidationScope",
         "CarCreateCallbacks", "CarDeleteCallbacks", "CarUpdateCallbacks",
         "CarUpdateRuleInput", "CarDeleteRuleInput", "CarReadSurface", "CarReadRepo",
         "User", "UserDescriptor", "UserCarsEdgeDescriptor",
         "UserBeforeSaveState", "UserBeforeCreateState", "UserBeforeUpdateState",
         "UserCreateDraft", "UserUpdateDraft", "UserQuery", "UserReadQuery", "UserQueryScope", "UserRepo",
         "UserWriteCandidate", "UserUpdatePatch", "UserPendingEdgeOps", "UserEdgeChangesView",
-        "UserPrivacyScope", "UserPolicyScope", "UserValidation",
+        "UserPrivacyScope", "UserPolicyScope", "UserValidationScope",
         "UserCreateCallbacks", "UserDeleteCallbacks", "UserUpdateCallbacks",
         "UserUpdateRuleInput", "UserDeleteRuleInput", "UserReadSurface", "UserReadRepo",
         "UserIndexes", "UserReadIndexes",
@@ -206,24 +197,26 @@ class EntGeneratorTest {
   }
 
   @Test
-  fun `schema name colliding with a generated validation scope is rejected`() {
-    val post = Post()
-    val scopeNamedEntity = PostValidationScope()
-    EntSchema.resolveEdges(listOf(post, scopeNamedEntity))
+  fun `every generated file declares one top-level type, named for the file`() {
+    val car = Car()
+    val user = User()
+    EntSchema.resolveEdges(listOf(car, user))
+    val files = EntGenerator("com.example.ent", TEST_VIEWER_TYPE, generateEntExplorer = true)
+      .generateFileSpecs(listOf(car, user))
 
-    val error = assertFailsWith<IllegalStateException> {
-      generator.generateFileSpecs(
-        listOf(
-          post,
-          scopeNamedEntity,
-        ),
-      )
+    for (file in files) {
+      val typeNames = file.members.mapNotNull { member ->
+        when (member) {
+          is TypeSpec -> member.name
+          is TypeAliasSpec -> member.name
+          else -> null
+        }
+      }
+      // The explorer registry is a property, not a type.
+      val expected = if (file.name == "GeneratedEntExplorerRegistry") emptyList() else listOf(file.name)
+
+      assertEquals(expected, typeNames, "${file.name}.kt")
     }
-
-    assertContains(error.message!!, "Generated top-level type collisions")
-    assertContains(error.message!!, "'PostValidationScope'")
-    assertContains(error.message!!, "PostValidation.kt")
-    assertContains(error.message!!, "PostValidationScope.kt")
   }
 
   @Test

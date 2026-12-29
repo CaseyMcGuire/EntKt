@@ -5,7 +5,7 @@ package entkt.codegen
 import com.tschuchort.compiletesting.KotlinCompilation
 import com.tschuchort.compiletesting.SourceFile
 import entkt.codegen.metadata.EntityGenerationSpec
-import entkt.codegen.mutation.ValidationGenerator
+import entkt.codegen.mutation.ValidationScopeGenerator
 import entkt.schema.EntId
 import entkt.schema.EntSchema
 import kotlin.test.Test
@@ -20,7 +20,7 @@ class ValidationScopeCompileTest {
   }
 
   private fun generatedSources(): List<SourceFile> =
-    listOf(ValidationGenerator("com.example.ent").generateFileSpec(EntityGenerationSpec.from(Entity())))
+    listOf(ValidationScopeGenerator("com.example.ent").generateFileSpec(EntityGenerationSpec.from(Entity())))
       .toCompileTestSources() + SourceFile.kotlin(
       "ValidationInputs.kt",
       """

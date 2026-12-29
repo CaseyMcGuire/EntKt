@@ -8,16 +8,16 @@ import com.squareup.kotlinpoet.TypeSpec
 import entkt.codegen.fixtures.Car
 import entkt.codegen.fixtures.User
 import entkt.codegen.metadata.EntityGenerationSpec
-import entkt.codegen.mutation.ValidationGenerator
+import entkt.codegen.mutation.ValidationScopeGenerator
 import entkt.schema.EntSchema
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-class ValidationGeneratorTest {
+class ValidationScopeGeneratorTest {
 
-  private val generator = ValidationGenerator("com.example.ent")
+  private val generator = ValidationScopeGenerator("com.example.ent")
 
   @Test
   fun `generates only the validation scope`() {
