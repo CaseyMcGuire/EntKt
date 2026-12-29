@@ -13,7 +13,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** The full and rule-client query families stay distinct through every composition path. */
+/** The types queries have on the full and rule clients, and where a lock can and cannot be requested. */
 class QuerySurfaceCompileTest {
   private class Group : EntSchema("groups", clientName = "groups") {
     override val id = EntId.long()
@@ -61,25 +61,29 @@ class QuerySurfaceCompileTest {
     )
 
   @Test
-  fun `full and rule clients retain concrete query types without capability generics`() {
+  fun `full and rule clients return the same query, index and locking types`() {
     val result = compile(source("Application", """
         fun use(client: EntClient, rules: ReadOnlyEntClient, ctx: ViewerContext<AppViewer>) {
             val full: UserQuery = client.users.query().where(User.active.eq(true))
                 .orderBy(User.name.asc()).limit(10).offset(2).configure { loadCars() }
-            val read: UserReadQuery = rules.users.query().where(User.active.eq(true))
+            val read: UserQuery = rules.users.query().where(User.active.eq(true))
                 .orderBy(User.name.asc()).limit(10).offset(2).configure { loadCars() }
-            val direct: CarReadQuery = rules.users.query().queryCars { loadUser() }
-            val inverse: UserReadQuery = rules.cars.query().queryUser { loadCars() }
+            val direct: CarQuery = rules.users.query().queryCars { loadUser() }
+            val inverse: UserQuery = rules.cars.query().queryUser { loadCars() }
             val fullManyToMany: UserQuery = client.groups.query().queryMembers()
-            val readManyToMany: UserReadQuery = rules.groups.query().queryMembers()
+            val readManyToMany: UserQuery = rules.groups.query().queryMembers()
+            val readIndexes: UserIndexes = rules.users.indexes
             val fullIndex: UserQuery = client.users.indexes.name("A").email("a@b.c").query()
-            val readIndex: UserReadQuery = rules.users.indexes.name("A").email("a@b.c").query()
+            val readIndex: UserQuery = rules.users.indexes.name("A").email("a@b.c").query()
             val fullRange: UserQuery = client.users.indexes.name("A").email { gte("a") }.query()
-            val readRange: UserReadQuery = rules.users.indexes.name("A").email { gte("a") }.query()
-            val rootRange: UserReadQuery = rules.users.indexes.createdAt { gte(Instant.EPOCH) }.query()
+            val readRange: UserQuery = rules.users.indexes.name("A").email { gte("a") }.query()
+            val rootRange: UserQuery = rules.users.indexes.createdAt { gte(Instant.EPOCH) }.query()
             val fullIndexedTraversal: CarQuery = fullIndex.queryCars()
-            val readIndexedTraversal: CarReadQuery = readIndex.queryCars()
+            val readIndexedTraversal: CarQuery = readIndex.queryCars()
             val locking: ForUpdateQuery<AppViewer, User> = full.forUpdate()
+            val ruleLock: ForUpdateQuery<AppViewer, User> = read.forUpdate()
+            val ruleTraversalLock: ForUpdateQuery<AppViewer, Car> =
+                readIndexedTraversal.forUpdate().skipLocked()
             val indexedLock: ForUpdateQuery<AppViewer, User> = fullRange.forUpdate()
             val traversedLock: ForUpdateQuery<AppViewer, Car> = fullIndexedTraversal.forUpdate()
             val groupLock: ForUpdateQuery<AppViewer, User> = fullManyToMany.forUpdate()
@@ -113,13 +117,15 @@ class QuerySurfaceCompileTest {
         }
 
         val privacy = PrivacyRule<AppViewer, ReadOnlyEntClient, Car> { ctx, _ ->
-            val query: UserReadQuery = ctx.client.cars.query().queryUser()
+            val query: UserQuery = ctx.client.cars.query().queryUser()
             query.firstOrNull(ctx.viewerContext)
+            val locked: ReadResult<User?> = query.forUpdate().firstOrNull(ctx.viewerContext)
             PrivacyDecision.Continue
         }
         val validation = ValidationRule<ReadOnlyEntClient, CarWriteCandidate> { ctx, _ ->
-            val query: CarReadQuery = ctx.client.users.indexes.email("a@b.c").query().queryCars()
+            val query: CarQuery = ctx.client.users.indexes.email("a@b.c").query().queryCars()
             query.all(ctx.readViewerContext)
+            val locked: ReadCollectionResult<Car> = query.forUpdate().all(ctx.readViewerContext)
             ValidationDecision.Valid
         }
     """.trimIndent()))
@@ -148,89 +154,19 @@ class QuerySurfaceCompileTest {
   }
 
   @Test
-  fun `no rule-client composition can return a full-client query`() {
+  fun `locking cannot be configured inside query scopes`() {
     val expressions = mapOf(
-      "Root" to "rules.users.query()",
-      "Block" to "rules.users.query { loadCars() }",
-      "Fluent" to "rules.users.query().where(User.active.eq(true)).orderBy(User.id.asc()).limit(2).offset(1)",
-      "Configured" to "rules.users.query().configure { loadCars() }",
-      "Traversed" to "rules.cars.query().queryUser()",
-      "RoundTrip" to "rules.users.query().queryCars().queryUser()",
-      "ManyToMany" to "rules.groups.query().queryMembers()",
-      "UniqueIndex" to "rules.users.indexes.email(\"a@b.c\").query()",
-      "PrefixIndex" to "rules.users.indexes.name(\"A\").query()",
-      "CompositeIndex" to "rules.users.indexes.name(\"A\").email(\"a@b.c\").query()",
-      "RangeIndex" to "rules.users.indexes.name(\"A\").email { gte(\"a\") }.query()",
-      "RootRangeIndex" to "rules.users.indexes.createdAt { gte(Instant.EPOCH) }.query()",
-      "IndexedTraversal" to "rules.users.indexes.email(\"a@b.c\").query().queryCars().queryUser()",
-    )
-    val probes = expressions.map { (name, expression) ->
-      source(name, "fun misuse$name(rules: ReadOnlyEntClient): UserQuery = $expression")
-    } + listOf(
-      source("Privacy", """
-          val privacy = PrivacyRule<AppViewer, ReadOnlyEntClient, User> { ctx, _ ->
-              val forbidden: UserQuery = ctx.client.users.query()
-              PrivacyDecision.Continue
-          }
-      """.trimIndent()),
-      source("Validation", """
-          val validation = ValidationRule<ReadOnlyEntClient, UserWriteCandidate> { ctx, _ ->
-              val forbidden: UserQuery = ctx.client.users.query()
-              ValidationDecision.Valid
-          }
-      """.trimIndent()),
-    )
-    val result = compile(*probes.toTypedArray())
-    assertEquals(KotlinCompilation.ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
-    for (name in expressions.keys + listOf("Privacy", "Validation")) {
-      assertTrue(
-        result.messages.lineSequence().any {
-          it.contains("$name.kt:") && it.contains("UserReadQuery") && it.contains("UserQuery")
-        },
-        "Expected a read/full query type mismatch in $name, got:\n${result.messages}",
-      )
-    }
-  }
-
-  @Test
-  fun `locking cannot be recovered through rule clients or configured inside query scopes`() {
-    val expressions = mapOf(
-      "RuleRoot" to "rules.users.query().forUpdate()",
-      "RuleFluent" to "rules.users.query().where(User.active.eq(true)).limit(2).forUpdate()",
-      "RuleConfigured" to "rules.users.query().configure { loadCars() }.forUpdate()",
-      "RuleTraversal" to "rules.cars.query().queryUser().forUpdate()",
-      "RuleManyToMany" to "rules.groups.query().queryMembers().forUpdate()",
-      "RuleIndex" to "rules.users.indexes.email(\"a@b.c\").query().forUpdate()",
-      "RulePrefixIndex" to "rules.users.indexes.name(\"A\").query().forUpdate()",
-      "RuleCompositeIndex" to "rules.users.indexes.name(\"A\").email(\"a@b.c\").query().forUpdate()",
-      "RuleRangeIndex" to "rules.users.indexes.createdAt { gte(Instant.EPOCH) }.query().forUpdate()",
-      "RuleIndexedTraversal" to "rules.users.indexes.email(\"a@b.c\").query().queryCars().forUpdate()",
-      "RuleBypass" to "rules.users.query().forUpdate().all(ViewerContext.privacyBypass_DANGEROUS(\"test\"))",
       "SourceScope" to "client.users.query { forUpdate() }",
       "EagerScope" to "client.users.query { loadCars { forUpdate() } }",
       "ConfigureScope" to "client.users.query().configure { forUpdate() }",
       "TraversalScope" to "client.users.query().queryCars { forUpdate() }",
       "IndexScope" to "client.users.indexes.email(\"a@b.c\").query { forUpdate() }",
     )
-    val probes = expressions.map { (name, expression) ->
-      source(name, "fun misuse$name(client: EntClient, rules: ReadOnlyEntClient) { $expression }")
-    } + listOf(
-      source("PrivacyLock", """
-          val privacy = PrivacyRule<AppViewer, ReadOnlyEntClient, User> { ctx, _ ->
-              ctx.client.users.query().forUpdate()
-              PrivacyDecision.Continue
-          }
-      """.trimIndent()),
-      source("ValidationLock", """
-          val validation = ValidationRule<ReadOnlyEntClient, UserWriteCandidate> { ctx, _ ->
-              ctx.client.users.query().forUpdate()
-              ValidationDecision.Valid
-          }
-      """.trimIndent()),
-    )
-    val result = compile(*probes.toTypedArray())
+    val result = compile(*expressions.map { (name, expression) ->
+      source(name, "fun misuse$name(client: EntClient) { $expression }")
+    }.toTypedArray())
     assertEquals(KotlinCompilation.ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
-    for (name in expressions.keys + listOf("PrivacyLock", "ValidationLock")) {
+    for (name in expressions.keys) {
       assertTrue(result.messages.lineSequence().any {
         it.contains("$name.kt:") && it.contains("Unresolved reference") && it.contains("forUpdate")
       }, "Expected forUpdate to be unavailable in $name:\n${result.messages}")
@@ -241,13 +177,12 @@ class QuerySurfaceCompileTest {
   fun `skipLocked is unavailable before forUpdate and inside query configuration scopes`() {
     val expressions = mapOf(
       "FullQuery" to "client.users.query().skipLocked()",
-      "RuleQuery" to "rules.users.query().skipLocked()",
       "SourceScope" to "client.users.query { skipLocked() }",
       "EagerScope" to "client.users.query { loadCars { skipLocked() } }",
       "ConfigureScope" to "client.users.query().configure { skipLocked() }",
     )
     val result = compile(*expressions.map { (name, expression) ->
-      source(name, "fun misuse$name(client: EntClient, rules: ReadOnlyEntClient) { $expression }")
+      source(name, "fun misuse$name(client: EntClient) { $expression }")
     }.toTypedArray())
     assertEquals(KotlinCompilation.ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
     for (name in expressions.keys) {
@@ -294,7 +229,7 @@ class QuerySurfaceCompileTest {
   }
 
   @Test
-  fun `read query objects cannot be cast back to full queries and use the shared read pipeline`() {
+  fun `rule and full queries run through the same read pipeline`() {
     val result = compile(source("Exercise", """
         fun exercise() {
             var calls = 0
@@ -315,12 +250,6 @@ class QuerySurfaceCompileTest {
             val full = client.users.query { where(User.active.eq(true)) }
             val read = rules.users.query { where(User.active.eq(true)) }
             check(full.captureEntityQuery().predicates == read.captureEntityQuery().predicates)
-            check(!UserQuery::class.java.isInstance(read))
-            check(!UserQuery::class.java.isInstance(read.configure { limit(1) }))
-            check(!CarQuery::class.java.isInstance(read.queryCars()))
-            check(!UserIndexes::class.java.isInstance(rules.users.indexes))
-            check(!UserQuery::class.java.isInstance(rules.users.indexes.email("a@b.c").query()))
-            check(!UserQuery::class.java.isInstance(rules.groups.query().queryMembers()))
             check(calls == 0)
 
             val context = ViewerContext.AsViewer(AppViewer(userId = java.util.UUID(0L, 1L)))

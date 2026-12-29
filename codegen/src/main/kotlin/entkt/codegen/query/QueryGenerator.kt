@@ -26,7 +26,6 @@ import entkt.codegen.metadata.EntityGenerationSpec
 internal class QueryGenerator(
   private val packageName: String,
   private val viewer: ClassName,
-  private val surface: QuerySurface = QuerySurface.Full,
 ) {
   companion object {
     private val DRIVER = ClassName("entkt.runtime.driver", "DatabaseDriver")
@@ -41,7 +40,7 @@ internal class QueryGenerator(
     val entityName = entitySpec.entityName
     val entityClass = classNames.entity(entityName)
     val entityDescriptorClass = classNames.descriptor(entityName)
-    val queryClass = classNames.query(entityName, surface)
+    val queryClass = classNames.query(entityName)
     val scopeClass = classNames.queryScope(entityName)
     val clientClass = classNames.entReadRuntime.copy(nullable = true)
     val descriptionType = ENTITY_QUERY.parameterizedBy(entityClass)
@@ -80,10 +79,8 @@ internal class QueryGenerator(
         parameter("block", LambdaTypeName.get(receiver = scopeClass, returnType = UNIT))
         statement("return configureQuery(%T(driver, client, entityQuery), block)", scopeClass)
       }
-      if (surface == QuerySurface.Full) {
-        function("forUpdate", FOR_UPDATE_QUERY.parameterizedBy(viewer, entityClass)) {
-          statement("return %T(entityQuery, readQueryExecutor)", FOR_UPDATE_QUERY)
-        }
+      function("forUpdate", FOR_UPDATE_QUERY.parameterizedBy(viewer, entityClass)) {
+        statement("return %T(entityQuery, readQueryExecutor)", FOR_UPDATE_QUERY)
       }
       for (edge in entitySpec.edges) {
         val traversal = if (edge.isManyToMany) {
@@ -118,7 +115,7 @@ internal class QueryGenerator(
   }
 
   private fun buildTraversalMethod(edge: EdgeGenerationSpec): FunSpec {
-    val targetQueryClass = classNames.query(edge.targetName, surface)
+    val targetQueryClass = classNames.query(edge.targetName)
     val edgeDescriptorClass = classNames.edgeDescriptor(edge)
     val block = LambdaTypeName.get(
       receiver = classNames.queryScope(edge.targetName),

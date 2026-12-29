@@ -33,7 +33,7 @@ import entkt.codegen.rangeStageClassSimpleName
 import entkt.codegen.stageClassSimpleName
 
 /**
- * Emits the full or read-only indexes namespace: the staged, left-prefix
+ * Emits the indexes namespace: the staged, left-prefix
  * index-helper builder reached via `client.<repo>.indexes`.
  *
  * The root class is the empty-prefix node and exposes one method per
@@ -42,7 +42,7 @@ import entkt.codegen.stageClassSimpleName
  * entities can't collide on a stage symbol in the flat generated
  * package — the same nesting precedent as the link-table edge mutators).
  *
- * Every stage delegates to its corresponding generated query family: it seeds
+ * Every stage delegates to the generated query: it seeds
  * the bound prefix predicates with `where(...)` before the caller's own
  * `query { }` block (or before a `first*` terminal), so LOAD privacy,
  * eager-load privacy, and read interceptors all run exactly as they do
@@ -53,7 +53,6 @@ import entkt.codegen.stageClassSimpleName
 internal class IndexHelperGenerator(
   private val packageName: String,
   viewer: ClassName,
-  private val surface: QuerySurface = QuerySurface.Full,
 ) {
   companion object {
     private val DRIVER = ClassName("entkt.runtime.driver", "DatabaseDriver")
@@ -72,8 +71,8 @@ internal class IndexHelperGenerator(
     val namedIndexes = entitySpec.indexesWithHelpers.filter { it.declarationName != null }
 
     val entityClass = classNames.entity(entityName)
-    val queryClass = classNames.query(entityName, surface)
-    val indexesClass = classNames.indexes(entityName, surface)
+    val queryClass = classNames.query(entityName)
+    val indexesClass = classNames.indexes(entityName)
     // Index stages carry the read-runtime contract, not the full EntClient —
     // otherwise the validation read repos could not expose `indexes` without
     // smuggling a full client into validator-reachable objects.

@@ -22,19 +22,17 @@ import entkt.codegen.kotlinpoet.statement
 import entkt.codegen.metadata.EntityGenerationSpec
 import entkt.codegen.metadata.toTypeName
 import entkt.codegen.metadata.viewerContextType
-import entkt.codegen.query.QuerySurface
 
 /**
  * Generates `${Entity}ReadRepo`, an entity's repository on the read-only client that rules receive.
  *
  * Each read repo exposes the read surface only — the byId family, the
- * `query { }` DSL returning `${Entity}ReadQuery`, and the read-only
- * index helpers. Refinement and traversal preserve this separate query
- * family; it is not a narrowed reference to a full-client query object.
+ * `query { }` DSL returning `${Entity}Query`, and the index helpers:
+ * the query and index types the full client's repo returns.
  * The write
  * surface (create / update / save / delete* / edge mutators /
  * `withTransaction` / config setters) simply does not
- * exist on these types, so rule code calling it is a compile error —
+ * exist on a read repo, so rule code calling it is a compile error —
  * the read-only guarantee is structural, not conventional.
  *
  * LOAD-privacy behavior is delegated to the host client's repos (typed as the
@@ -73,8 +71,8 @@ internal class ReadRepoGenerator(
   private fun buildReadRepo(entitySpec: EntityGenerationSpec): TypeSpec {
     val entityName = entitySpec.entityName
     val entityClass = classNames.entity(entityName)
-    val queryClass = classNames.query(entityName, QuerySurface.ReadOnly)
-    val indexesClass = classNames.indexes(entityName, QuerySurface.ReadOnly)
+    val queryClass = classNames.query(entityName)
+    val indexesClass = classNames.indexes(entityName)
     val readSurfaceClass = classNames.readSurface(entityName)
     val idType = entitySpec.schema.id.type.toTypeName()
 
@@ -123,8 +121,6 @@ internal class ReadRepoGenerator(
         statement("return host.evaluateLoadPrivacy(viewerContext, entities)")
       }
       addFunction(buildQueryEntry(classNames.queryScope(entityName), queryClass, clientRef = "runtime"))
-      // Read-only index stages must return read-only queries too, not
-      // recover the full-client query surface through an index helper.
       if (entitySpec.indexHelperTree != null) {
         addProperty(buildIndexesProperty(indexesClass, clientRef = "runtime"))
       }

@@ -73,14 +73,14 @@ class NamedIndexHelperCompileTest {
           fun use(client: EntClient, rules: ReadOnlyEntClient, viewer: ViewerContext<AppViewer>) {
               val full: TestCaseIndexes.ProblemIdPosition =
                   client.testCases.indexes.byProblemAndPosition(problemId = 7L, position = 3)
-              val read: TestCaseReadIndexes.ProblemIdPosition =
+              val read: TestCaseIndexes.ProblemIdPosition =
                   rules.testCases.indexes.byProblemAndPosition(position = 3, problemId = 7L)
               val found: ReadResult<TestCase?> = full.find(viewer)
               val readFound: ReadResult<TestCase?> = read.find(viewer)
               val query: TestCaseQuery = full.query { where(TestCase.status.eq("ready")) }
-              val readQuery: TestCaseReadQuery = read.query()
+              val readQuery: TestCaseQuery = read.query()
               val rows: entkt.runtime.result.ReadCollectionResult<TestCase> = client.testCases.indexes.byStatus("ready").query().all(viewer)
-              val nullable: TestCaseReadQuery = rules.testCases.indexes.byNickname("name").query()
+              val nullable: TestCaseQuery = rules.testCases.indexes.byNickname("name").query()
               val drivers: TestCaseQuery = client.testCases.indexes.byDrivers(driver = 1L, driverValue = 2L).query()
               client.withTransaction { tx ->
                   val txFound: ReadResult<TestCase?> =
@@ -228,7 +228,7 @@ class NamedIndexHelperCompileTest {
   }
 
   @Test
-  fun `named shortcuts require complete correctly typed keys and preserve capability restrictions`() {
+  fun `named shortcuts require complete correctly typed keys`() {
     val invalidCalls = mapOf(
       "MissingKey" to "client.testCases.indexes.byProblemAndPosition(problemId = 7L)",
       "WrongType" to "client.testCases.indexes.byProblemAndPosition(problemId = \"seven\", position = 3)",
@@ -236,7 +236,6 @@ class NamedIndexHelperCompileTest {
       "NonUnique" to "client.testCases.indexes.byStatus(\"ready\").find(viewer)",
       "NullableUnique" to "client.testCases.indexes.byNickname(\"name\").find(viewer)",
       "Unnamed" to "client.testCases.indexes.byPosition(3)",
-      "ReadOnly" to "rules.testCases.indexes.byProblemAndPosition(7L, 3).query().forUpdate()",
     )
     val result = compile(*invalidCalls.map { (name, call) ->
       source(name, """

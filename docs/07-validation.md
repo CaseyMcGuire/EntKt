@@ -573,10 +573,11 @@ passing `context.readViewerContext`.
 exposes `ReadOnlyEntClient`, whose per-entity repos carry
 `findById`, the full `query { }` DSL with `all` / `firstOrNull`, and the
 generated index helpers — and nothing else.
-These return the same read-only query family as privacy rules:
-`{Entity}ReadQuery` and `{Entity}ReadIndexes`, including after refinement and
-traversal. See [Query Types](04-queries.md#full-client-and-rule-client-query-types).
-`forUpdate()` is also unavailable: validation reads cannot request row locks.
+These return the same `{Entity}Query` and `{Entity}Indexes` as the full
+client's; see
+[Queries In Privacy And Validation Rules](04-queries.md#queries-in-privacy-and-validation-rules).
+That includes `forUpdate()`: a validator can lock the rows it checks when its
+operation runs in a transaction.
 `create`, `update`, `save`, the `delete*` family, edge mutators, and
 `withTransaction` do not exist on it, so a validator that tries to
 mutate fails to compile. Validators answer "is this state valid?", not

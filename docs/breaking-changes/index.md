@@ -29,6 +29,15 @@ above it.
 
 ## Unreleased
 
+- **Use one query type and one set of index helpers per entity** (`codegen`)
+  The generated `{Entity}ReadQuery` and `{Entity}ReadIndexes` classes are
+  removed. The repositories of `ReadOnlyEntClient` return `{Entity}Query` and
+  `{Entity}Indexes`, the types the full client's repositories return. A rule
+  query therefore has `forUpdate()`; like every locking read it needs a
+  transaction.
+  _Migration:_ replace `{Entity}ReadQuery` with `{Entity}Query` and
+  `{Entity}ReadIndexes` with `{Entity}Indexes`.
+
 - **Hand hook states the client itself** (`codegen`)
   The generated `_EntHookClientScope` facade and
   `EntClient.hookClientScopeForInternalUse` are removed. A hook state's

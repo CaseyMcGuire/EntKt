@@ -41,7 +41,6 @@ import entkt.codegen.query.EntityDescriptorGenerator
 import entkt.codegen.query.IndexHelperGenerator
 import entkt.codegen.query.QueryGenerator
 import entkt.codegen.query.QueryScopeGenerator
-import entkt.codegen.query.QuerySurface
 import entkt.codegen.validation.NoKotlinTypeAsSchemaClassNameRule
 import entkt.codegen.validation.SchemaValidator
 import entkt.schema.EntSchema
@@ -88,13 +87,11 @@ class EntGenerator(
   private val entityDescriptorGenerator = EntityDescriptorGenerator(packageName)
   private val edgeDescriptorGenerator = EdgeDescriptorGenerator(packageName)
   private val queryGenerator = QueryGenerator(packageName, viewer)
-  private val readQueryGenerator = QueryGenerator(packageName, viewer, QuerySurface.ReadOnly)
   private val queryScopeGenerator = QueryScopeGenerator(packageName)
   private val repoGenerator = RepoGenerator(packageName, viewer)
   private val readSurfaceGenerator = ReadSurfaceGenerator(packageName, viewer)
   private val readRepoGenerator = ReadRepoGenerator(packageName, viewer)
   private val indexHelperGenerator = IndexHelperGenerator(packageName, viewer)
-  private val readIndexHelperGenerator = IndexHelperGenerator(packageName, viewer, QuerySurface.ReadOnly)
   private val writeCandidateGenerator = WriteCandidateGenerator(packageName)
   private val updatePatchGenerator = UpdatePatchGenerator(packageName)
   private val pendingEdgeOpsGenerator = PendingEdgeOpsGenerator(packageName)
@@ -141,14 +138,12 @@ class EntGenerator(
       add(entityDescriptorGenerator.generateFileSpec(entitySpec))
       addAll(edgeDescriptorGenerator.generateFileSpecs(entitySpec))
       add(queryGenerator.generateFileSpec(entitySpec))
-      add(readQueryGenerator.generateFileSpec(entitySpec))
       add(queryScopeGenerator.generateFileSpec(entitySpec))
       add(repoGenerator.generateFileSpec(entitySpec))
       add(readSurfaceGenerator.generateFileSpec(entitySpec))
       add(readRepoGenerator.generateFileSpec(entitySpec))
-      // A schema with no eligible index gets no index-helper files.
+      // A schema with no eligible index gets no index-helper file.
       indexHelperGenerator.generateFileSpec(entitySpec)?.let { add(it) }
-      readIndexHelperGenerator.generateFileSpec(entitySpec)?.let { add(it) }
       add(writeCandidateGenerator.generateFileSpec(entitySpec))
       add(updatePatchGenerator.generateFileSpec(entitySpec))
       add(pendingEdgeOpsGenerator.generateFileSpec(entitySpec))
@@ -242,10 +237,10 @@ class EntGenerator(
             "  - more than one artifact generates '$name.kt' — a schema name " +
               "collides with a derived artifact name (<Schema>Descriptor/" +
               "<Schema><Edge>EdgeDescriptor/CreateDraft/CreateCallbacks/DeleteCallbacks/UpdateDraft/" +
-              "UpdateCallbacks/Query/ReadQuery/QueryScope/Repo/ReadSurface/ReadRepo/" +
+              "UpdateCallbacks/Query/QueryScope/Repo/ReadSurface/ReadRepo/" +
               "WriteCandidate/UpdatePatch/PendingEdgeOps/EdgeChangesView/PrivacyScope/PolicyScope/" +
               "ValidationScope/UpdateRuleInput/" +
-              "DeleteRuleInput/Indexes/ReadIndexes/Hooks) or a " +
+              "DeleteRuleInput/Indexes/Hooks) or a " +
               "generated client-support file"
           },
       )

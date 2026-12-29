@@ -39,6 +39,7 @@ internal object GeneratedClassMemberManifestBuilder {
     "configure",
     "configureQuery",
     "firstOrNull",
+    "forUpdate",
     "limit",
     "offset",
     "orderBy",
@@ -297,29 +298,22 @@ internal object GeneratedClassMemberManifestBuilder {
 
   // ── Query class ──────────────────────────────────────────────────
 
-  /** Reserve names on both immutable query families and their shared mutable configuration scope. */
+  /** Reserve names on the immutable query class and its mutable configuration scope. */
   private fun buildQueryClassMembers(
     entityName: String,
     allEdges: List<entkt.schema.Edge>,
   ): List<GeneratedClassMember> {
-    val queries = listOf(queryClassName(entityName), "${entityName}ReadQuery")
+    val query = queryClassName(entityName)
     val scope = "${entityName}QueryScope"
 
-    val lockingRead = GeneratedClassMember(
-      queryClassName(entityName),
-      "forUpdate",
-      GeneratedClassMemberKind.FUNCTION,
-      "fixed full-client locking read",
-      isFrameworkMember = true,
-    )
-    val fixedQueryMembers = queries.flatMap { query -> buildFixedQueryMembers(query) }
+    val fixedQueryMembers = buildFixedQueryMembers(query)
     val fixedScopeMembers = buildFixedQueryScopeMembers(scope)
-    val edgeMembers = allEdges.flatMap { edge -> buildEdgeQueryMembers(edge, queries, scope) }
+    val edgeMembers = allEdges.flatMap { edge -> buildEdgeQueryMembers(edge, query, scope) }
 
-    return listOf(lockingRead) + fixedQueryMembers + fixedScopeMembers + edgeMembers
+    return fixedQueryMembers + fixedScopeMembers + edgeMembers
   }
 
-  /** The fixed members of one query class. */
+  /** The fixed members of the query class. */
   private fun buildFixedQueryMembers(query: String): List<GeneratedClassMember> {
     val fixedProperties = FIXED_QUERY_PROPERTIES.map { fixed ->
       GeneratedClassMember(
@@ -371,24 +365,22 @@ internal object GeneratedClassMemberManifestBuilder {
     return fixedProperties + fixedFunctions
   }
 
-  /** The traversal each query class declares for [edge], then the load function the scope declares for it. */
+  /** The traversal the query class declares for [edge], then the load function the scope declares for it. */
   private fun buildEdgeQueryMembers(
     edge: entkt.schema.Edge,
-    queries: List<String>,
+    query: String,
     scope: String,
   ): List<GeneratedClassMember> {
     val stem = edge.apiName.generatedStem()
     val identity = "edge declared '${edge.apiName}' (storage '${edge.name}')"
 
-    val traversals = queries.map { query ->
-      GeneratedClassMember(
-        query,
-        "query$stem",
-        GeneratedClassMemberKind.FUNCTION,
-        "traversal for $identity",
-        isFrameworkMember = false,
-      )
-    }
+    val traversal = GeneratedClassMember(
+      query,
+      "query$stem",
+      GeneratedClassMemberKind.FUNCTION,
+      "traversal for $identity",
+      isFrameworkMember = false,
+    )
     val edgeLoad = GeneratedClassMember(
       scope,
       "load$stem",
@@ -397,7 +389,7 @@ internal object GeneratedClassMemberManifestBuilder {
       isFrameworkMember = false,
     )
 
-    return traversals + edgeLoad
+    return listOf(traversal, edgeLoad)
   }
 
   // ── Entity companion ─────────────────────────────────────────────

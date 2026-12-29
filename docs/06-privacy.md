@@ -663,12 +663,10 @@ val author = context.client.users
     .getOrThrow()
 ```
 
-Rule repositories return `{Entity}ReadQuery` and `{Entity}ReadIndexes`.
-Refinement, index helpers, and traversal keep that read-only type family, while
-sharing configuration scopes and runtime execution with full-client queries.
-`forUpdate()` is unavailable on rule queries, including under privacy bypass
-or inside a transaction.
-See [Query Types](04-queries.md#full-client-and-rule-client-query-types).
+Rule repositories return the same `{Entity}Query` and `{Entity}Indexes` as the
+full client's. A rule query can lock rows with `forUpdate()`, which needs a
+transaction as it does everywhere else. See
+[Queries In Privacy And Validation Rules](04-queries.md#queries-in-privacy-and-validation-rules).
 
 Rule reads made with `context.viewerContext` evaluate LOAD privacy like any
 other read: a rule loading a

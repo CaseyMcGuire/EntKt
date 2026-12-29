@@ -4,7 +4,6 @@ import entkt.codegen.client.RepoGenerator
 import entkt.codegen.metadata.EntityGenerationSpec
 import entkt.codegen.metadata.IndexGenerationSpec
 import entkt.codegen.query.IndexHelperGenerator
-import entkt.codegen.query.QuerySurface
 import entkt.codegen.validation.SchemaValidationResult
 import entkt.postgres.vector.VectorMetric
 import entkt.postgres.vector.hnsw
@@ -437,24 +436,22 @@ class IndexHelperGeneratorTest {
   }
 
   @Test
-  fun `named FK composite helpers return existing full-key stages on both read surfaces`() {
+  fun `named FK composite helpers return existing full-key stages`() {
     val problem = Problem()
     val testCase = TestCase()
     EntSchema.resolveEdges(listOf(problem, testCase))
-    for (surface in QuerySurface.entries) {
-      val out = IndexHelperGenerator("com.example.ent", TEST_VIEWER, surface)
-        .generateFileSpec(EntityGenerationSpec.from(testCase))!!.toString().replace("\\s+".toRegex(), " ")
-      assertContains(out, "fun byProblemAndPosition(problemId: Long, position: Int): ProblemIdPosition")
-      assertContains(out, "= this.problemId(problemId).position(position)")
-      assertContains(out, "fun byProblemAndLabel(problemId: Long, label: String): ProblemIdLabel")
-      assertContains(out, "= this.problemId(problemId).label(label)")
-      assertContains(out, "fun problemId(problemId: Long)")
-      assertContains(out, "fun position(position: Int)")
-      assertContains(out, "fun find(viewerContext: ViewerContext<AppViewer>): ReadResult<TestCase?>")
-      assertFalse("fun byLabel(" in out, out)
-      assertFalse("driver.query" in out, out)
-      assertEquals(1, out.split("class ProblemId internal").size - 1, out)
-    }
+    val out = IndexHelperGenerator("com.example.ent", TEST_VIEWER)
+      .generateFileSpec(EntityGenerationSpec.from(testCase))!!.toString().replace("\\s+".toRegex(), " ")
+    assertContains(out, "fun byProblemAndPosition(problemId: Long, position: Int): ProblemIdPosition")
+    assertContains(out, "= this.problemId(problemId).position(position)")
+    assertContains(out, "fun byProblemAndLabel(problemId: Long, label: String): ProblemIdLabel")
+    assertContains(out, "= this.problemId(problemId).label(label)")
+    assertContains(out, "fun problemId(problemId: Long)")
+    assertContains(out, "fun position(position: Int)")
+    assertContains(out, "fun find(viewerContext: ViewerContext<AppViewer>): ReadResult<TestCase?>")
+    assertFalse("fun byLabel(" in out, out)
+    assertFalse("driver.query" in out, out)
+    assertEquals(1, out.split("class ProblemId internal").size - 1, out)
     assertContains(
       IndexGenerationSpec.allOf(testCase)
         .single { index -> index.name == "uq_problem_position" }

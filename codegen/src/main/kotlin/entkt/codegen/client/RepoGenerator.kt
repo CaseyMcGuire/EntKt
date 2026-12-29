@@ -31,7 +31,6 @@ import entkt.codegen.metadata.entityPrivacyConfigType
 import entkt.codegen.metadata.entityValidationConfigType
 import entkt.codegen.metadata.resolvedTypeName
 import entkt.codegen.metadata.toTypeName
-import entkt.codegen.query.QuerySurface
 import entkt.runtime.driver.IdStrategy
 
 /**
@@ -75,8 +74,8 @@ internal class RepoGenerator(
     val createDraftClass = classNames.createDraft(entityName)
     val updateDraftClass = classNames.updateDraft(entityName)
     val entityDescriptorClass = classNames.descriptor(entityName)
-    val queryClass = classNames.query(entityName, QuerySurface.Full)
-    val indexesClass = classNames.indexes(entityName, QuerySurface.Full)
+    val queryClass = classNames.query(entityName)
+    val indexesClass = classNames.indexes(entityName)
     val hooksType = entityHooksType(classNames, entityName)
     val privacyConfigType = entityPrivacyConfigType(classNames, entityName, viewer)
     val validationConfigType = entityValidationConfigType(classNames, entityName)

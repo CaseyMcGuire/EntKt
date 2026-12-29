@@ -63,29 +63,12 @@ class ReadClientGeneratorTest {
   }
 
   @Test
-  fun `rule repositories and index stages return their own query types`() {
-    val files = generateFiles().associate { it.name to it.toString() }
-    val repo = files.getValue("UserReadRepo")
-    assertContains(repo, "fun query(block: UserQueryScope.() -> Unit = {}): UserReadQuery")
-    assertContains(repo, "val indexes: UserReadIndexes")
-    assertContains(repo, "val query = UserReadQuery(driver, runtime)")
+  fun `rule repositories return the full client's query and index types`() {
+    val repo = generateFiles().first { it.name == "UserReadRepo" }.toString()
 
-    val query = files.getValue("UserReadQuery")
-    assertContains(query, "EntityQueryBuilder<AppViewer, User, UserReadQuery>")
-    assertContains(query, "configureQuery(UserQueryScope(driver, client, entityQuery), block)")
-    assertContains(query, "fun queryCars(block: CarQueryScope.() -> Unit = {}): CarReadQuery")
-    assertFalse(Regex("\\b(UserQuery|CarQuery)\\b").containsMatchIn(query), query)
-    assertFalse("forUpdate" in query)
-    // The longer return type makes KotlinPoet wrap the delegation, so compare without line breaks.
-    val writableQuery = files.getValue("UserQuery").replace("\\s+".toRegex(), " ")
-    assertContains(writableQuery, "fun forUpdate(): ForUpdateQuery<AppViewer, User>")
-    assertContains(writableQuery, "ForUpdateQuery(entityQuery, readQueryExecutor)")
-
-    val indexes = files.getValue("UserReadIndexes")
-    assertContains(indexes, "fun query(block: UserQueryScope.() -> Unit = {}): UserReadQuery")
-    assertContains(indexes, "UserReadQuery(driver, client).whereAllForInternalUse(predicates)")
-    assertFalse(Regex("\\bUserQuery\\b").containsMatchIn(indexes), indexes)
-    assertFalse("CarIndexes" in files || "CarReadIndexes" in files)
+    assertContains(repo, "fun query(block: UserQueryScope.() -> Unit = {}): UserQuery")
+    assertContains(repo, "val indexes: UserIndexes")
+    assertContains(repo, "val query = UserQuery(driver, runtime)")
   }
 
   @Test

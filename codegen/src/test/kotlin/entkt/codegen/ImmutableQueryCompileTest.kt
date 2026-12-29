@@ -54,9 +54,9 @@ class ImmutableQueryCompileTest {
           val base: UserQuery = client.users.query { where(User.active.eq(true)); limit(10) }
           val refined: UserQuery = base.configure { offset(5); loadCars { limit(2) }.filterVisible() }
           val page: UserQuery = base.limit(3).offset(1)
-          val readOnly: UserReadQuery = rules.users.query { loadCars { where(Car.year.gte(2020)) } }
+          val readOnly: UserQuery = rules.users.query { loadCars { where(Car.year.gte(2020)) } }
           val indexed: UserQuery = client.users.indexes.email("a@example.com").query { loadCars() }
-          val ruleIndexed: UserReadQuery = rules.users.indexes.email("a@example.com").query { limit(1) }
+          val ruleIndexed: UserQuery = rules.users.indexes.email("a@example.com").query { limit(1) }
           val traversed: CarQuery = base.queryCars { where(Car.year.gte(2020)); loadUser() }
           val predicate: Predicate<User> = User.cars.has { where(Car.year.gte(2020)); where(Car.year.lte(2026)) }
           val rows: entkt.runtime.result.ReadCollectionResult<User> = refined.all(context)

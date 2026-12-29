@@ -20,7 +20,7 @@ import entkt.codegen.kotlinpoet.statement
 // byte-identical modulo that reference.
 // ------------------------------------------------------------------
 
-/** `query(block)` entry point using the caller's query family and the entity's shared scope. */
+/** The `query(block)` entry point: builds the entity's query and configures it with the block. */
 internal fun buildQueryEntry(scopeClass: ClassName, queryClass: ClassName, clientRef: String): FunSpec {
   val queryLambda = LambdaTypeName.get(receiver = scopeClass, returnType = UNIT)
   return function("query", returnType = queryClass) {

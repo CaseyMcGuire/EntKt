@@ -114,8 +114,6 @@ class GeneratedClassMemberManifestBuilderTest {
       byClassName["NotebookQueryScope"],
     )
 
-    assertEquals(byClassName.getValue("NotebookQuery") - "forUpdate", byClassName["NotebookReadQuery"])
-
     // Companion — fixed (fromRow/TABLE/SCHEMA) plus column refs
     // for id + every scalar field.
     assertEquals(

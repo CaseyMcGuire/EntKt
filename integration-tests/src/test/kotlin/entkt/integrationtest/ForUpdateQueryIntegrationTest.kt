@@ -27,6 +27,7 @@ import entkt.runtime.query.ReadOperation
 import entkt.runtime.query.requireLoaded
 import entkt.runtime.result.EntPrivacyDeniedException
 import entkt.runtime.result.LoadDenialOrigin
+import entkt.runtime.result.MutationResult
 import entkt.runtime.result.ReadResult
 import entkt.runtime.result.ReadCollectionResult
 import entkt.runtime.result.deniedAsNull
@@ -34,6 +35,7 @@ import entkt.runtime.result.RootOperationInsideTransactionException
 import entkt.runtime.result.TransactionFailureState
 import entkt.runtime.result.TransactionResult
 import entkt.runtime.result.visibleOrNull
+import entkt.runtime.validation.ValidationDecision
 import entkt.runtime.validation.ValidationRule
 import java.sql.SQLException
 import java.util.concurrent.CompletableFuture
@@ -498,6 +500,42 @@ class ForUpdateQueryIntegrationTest : PostgresTestBase() {
     }.getOrThrow()
     assertEquals(listOf("withTransaction"), recording.calls)
     assertEquals(0, interceptorCalls)
+  }
+
+  @Test
+  fun `a rule's locking read keeps its lock until the operation's transaction ends and fails without one`() {
+    // The rule locks a row the article does not reference, so the insert's own foreign-key lock cannot
+    // stand in for the rule's.
+    val policy = object : EntityPolicy<Article, ArticlePolicyScope> {
+      override fun configure(scope: ArticlePolicyScope) = scope.run {
+        validation {
+          create(ValidationRule { context, _ ->
+            context.client.users.query { where(User.name eq "Reviewer") }
+              .forUpdate().firstOrNull(context.readViewerContext).getOrThrow()
+            ValidationDecision.Valid
+          })
+        }
+      }
+    }
+    val client = EntClient(resetAndDriver()) { policies { articles(policy) } }
+    val author = user(client, "Author")
+    val reviewer = user(client, "Reviewer")
+
+    client.withTransaction { tx ->
+      tx.articles.create {
+        title = "Written in a transaction"
+        authorId = author.id
+      }.saveAndLoad(testViewerContext).orRollback()
+      assertFalse(canLock(User.TABLE, reviewer.id))
+    }.getOrThrow()
+    assertTrue(canLock(User.TABLE, reviewer.id))
+
+    val withoutTransaction = client.articles.create {
+      title = "Written without a transaction"
+      authorId = author.id
+    }.saveAndLoad(testViewerContext)
+    val failure = assertIs<MutationResult.Failed>(withoutTransaction)
+    assertIs<TransactionRequiredException>(failure.exception.cause)
   }
 
   private fun user(client: EntClient, name: String): User = client.users.create {

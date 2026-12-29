@@ -58,14 +58,6 @@ private class AccountDescriptor : EntSchema("artifact_descriptors", clientName =
   val note by string("note")
 }
 
-private class AccountReadQuery : EntSchema("artifact_read_queries", clientName = "accountReadQueries") {
-  override val id = EntId.int()
-}
-
-private class AccountReadIndexes : EntSchema("artifact_read_indexes", clientName = "accountReadIndexes") {
-  override val id = EntId.int()
-}
-
 // Named after a type the generated client declares.
 private class EntClientScope : EntSchema("reserved_scope", clientName = "reservedScopes") {
   override val id = EntId.int()
@@ -88,33 +80,33 @@ class EntGeneratorTest {
     val files = generator.generateFileSpecs(schemas)
 
     // Per schema: entity, descriptor, one descriptor per edge, three
-    // hook-state files, create draft, create/delete callbacks, update draft, update callbacks, full/read
-    // queries, query scope, repo, read surface, read repo, write candidate, update patch, pending edge ops,
+    // hook-state files, create draft, create/delete callbacks, update draft, update callbacks,
+    // query, query scope, repo, read surface, read repo, write candidate, update patch, pending edge ops,
     // edge changes view, privacy scope, policy scope, validation scope,
     // and same-named compound rule-input files for UPDATE and DELETE.
     // The schema-set-level files are EntReadRuntime, ReadOnlyEntClient, ReadOnlyEntClientImpl, and the
     // public client DSL/facades.
-    // User additionally gets full/read index-helper files; Car has no eligible
+    // User additionally gets an index-helper file; Car has no eligible
     // indexes and therefore has no corresponding file.
-    assertEquals(24 * schemas.size + 10 + 2 + 4, files.size)
+    assertEquals(23 * schemas.size + 10 + 1 + 4, files.size)
     val names = files.map { it.name }.toSet()
     assertEquals(
       setOf(
         "Car", "CarDescriptor", "CarUserEdgeDescriptor",
         "CarBeforeSaveState", "CarBeforeCreateState", "CarBeforeUpdateState",
-        "CarCreateDraft", "CarUpdateDraft", "CarQuery", "CarReadQuery", "CarQueryScope", "CarRepo",
+        "CarCreateDraft", "CarUpdateDraft", "CarQuery", "CarQueryScope", "CarRepo",
         "CarWriteCandidate", "CarUpdatePatch", "CarPendingEdgeOps", "CarEdgeChangesView",
         "CarPrivacyScope", "CarPolicyScope", "CarValidationScope",
         "CarCreateCallbacks", "CarDeleteCallbacks", "CarUpdateCallbacks",
         "CarUpdateRuleInput", "CarDeleteRuleInput", "CarReadSurface", "CarReadRepo",
         "User", "UserDescriptor", "UserCarsEdgeDescriptor",
         "UserBeforeSaveState", "UserBeforeCreateState", "UserBeforeUpdateState",
-        "UserCreateDraft", "UserUpdateDraft", "UserQuery", "UserReadQuery", "UserQueryScope", "UserRepo",
+        "UserCreateDraft", "UserUpdateDraft", "UserQuery", "UserQueryScope", "UserRepo",
         "UserWriteCandidate", "UserUpdatePatch", "UserPendingEdgeOps", "UserEdgeChangesView",
         "UserPrivacyScope", "UserPolicyScope", "UserValidationScope",
         "UserCreateCallbacks", "UserDeleteCallbacks", "UserUpdateCallbacks",
         "UserUpdateRuleInput", "UserDeleteRuleInput", "UserReadSurface", "UserReadRepo",
-        "UserIndexes", "UserReadIndexes",
+        "UserIndexes",
         "EntReadRuntime",
         "ReadOnlyEntClient",
         "ReadOnlyEntClientImpl",
@@ -180,20 +172,6 @@ class EntGeneratorTest {
     }
 
     assertContains(error.message!!, "AccountDescriptor.kt")
-  }
-
-  @Test
-  fun `schema names colliding with read-only query artifacts are rejected`() {
-    for (suffixed in listOf(AccountReadQuery(), AccountReadIndexes())) {
-      val base = Account()
-      EntSchema.resolveEdges(listOf(base, suffixed))
-
-      val error = assertFailsWith<IllegalStateException> {
-        generator.generateFileSpecs(listOf(base, suffixed))
-      }
-
-      assertContains(error.message!!, "${suffixed::class.simpleName}.kt")
-    }
   }
 
   @Test

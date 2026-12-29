@@ -129,21 +129,16 @@ block finishes. Invalid bounds and oversized predicate inputs throw during
 construction; execution-time interceptor and driver failures still produce
 `ReadResult.Failed` for singular reads or `ReadCollectionResult.Failed` for collections.
 
-### Full-Client And Rule-Client Query Types
+### Queries In Privacy And Validation Rules
 
-Full-client repositories return `{Entity}Query`. Privacy and validation rules
-receive `ReadOnlyEntClient`, whose repositories return `{Entity}ReadQuery`
-and expose `{Entity}ReadIndexes` instead of `{Entity}Indexes`.
+Privacy and validation rules receive `ReadOnlyEntClient`. Its repositories
+return the same `{Entity}Query` and `{Entity}Indexes` as the full client's, so
+refinement, index helpers, traversal, and the `all` and `firstOrNull` results
+are the same in a rule as anywhere else. A function that takes or returns a
+query works with both clients.
 
-Both query families use the same `{Entity}QueryScope` configuration DSL and
-shared runtime read pipeline. Refinement, index helpers, and traversal preserve
-the originating family: traversing from `UserReadQuery` to posts returns
-`PostReadQuery`, not `PostQuery`. Transaction scope and privacy bypass do not
-change that distinction. The `all` and `firstOrNull` result types are identical
-for both families.
-
-Only the full-client family exposes [`forUpdate()`](#locking-reads). It is
-absent from rule-client queries, even inside a transaction or under privacy bypass.
+That includes [`forUpdate()`](#locking-reads): a rule can lock the rows it
+reads when its operation runs in a transaction.
 
 ## Indexed Query Helpers
 
@@ -982,7 +977,7 @@ open phases).
 
 ## Locking Reads
 
-Call `forUpdate()` on a completed full-client query to lock its root rows
+Call `forUpdate()` on a completed query to lock its root rows
 without updating them or running mutation privacy, validation, or hooks:
 
 ```kotlin
@@ -1010,6 +1005,12 @@ it returns the terminal's `Failed` variant with `TransactionRequiredException` o
 query is not automatically rebound to an active transaction; use the `tx`
 repositories. An escaped transaction-bound locking query cannot execute after
 the transaction ends.
+
+A privacy or validation rule can lock rows the same way, through the queries
+of `context.client`. The requirement is the same: the terminal succeeds when
+the rule's operation runs in a transaction, and the lock then lasts until that
+transaction ends, not until the rule returns. A rule that runs outside a
+transaction gets `Failed(TransactionRequiredException)`.
 
 Read interceptors and LOAD privacy run normally. PostgreSQL acquires locks
 before LOAD evaluation, and keeps them until commit or rollback—even if LOAD
@@ -1055,8 +1056,8 @@ client.withTransaction { tx ->
 
 `skipLocked()` returns a new `ForUpdateQuery`; it performs no I/O and does not
 change the original wrapper's waiting behavior. It is available only on that
-wrapper, not on ordinary queries, rule-client queries, or query configuration
-scopes. A supporting driver and an active transaction are still required.
+wrapper, not on ordinary queries or query configuration scopes. A supporting
+driver and an active transaction are still required.
 Unsupported drivers return the terminal's `Failed(UnsupportedDriverCapabilityException)`
 before interceptors or SQL, never silently falling back to waiting.
 
@@ -1084,7 +1085,6 @@ The following are deliberately unavailable at compile time:
 tx.users.query { forUpdate() }                // source configuration
 tx.posts.query { loadAuthor { forUpdate() } } // eager configuration
 tx.users.query().forUpdate().queryPosts()     // traversal after locking
-context.client.users.query().forUpdate()      // privacy/validation rule client
 ```
 
 There is no `FOR SHARE`, `NOWAIT`, automatic transaction creation, or automatic retry.
