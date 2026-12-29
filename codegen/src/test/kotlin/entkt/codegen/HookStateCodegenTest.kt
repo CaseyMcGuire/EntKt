@@ -9,7 +9,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-class MutationGeneratorTest {
+class HookStateCodegenTest {
   private class Record : EntSchema("records", clientName = "records") {
     override val id = EntId.long()
     val name by string("name")

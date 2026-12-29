@@ -25,7 +25,7 @@ private class LongUpdateAssignmentEntity : EntSchema(
   val allowExternalSources by bool("allow_external_sources")
 }
 
-class UpdateGeneratorTest {
+class UpdateCodegenTest {
 
   private val draftGenerator = UpdateDraftGenerator("com.example.ent")
   private val callbacksGenerator = UpdateCallbacksGenerator("com.example.ent", TEST_VIEWER)
@@ -1604,7 +1604,7 @@ private fun makeMultiEdgeSchemas(): MultiEdgeSchemas {
 
 // Two link-table edges to the *same* junction with the same FK pair.
 // Contrived (a full-codegen run would reject the same-orientation alias), but
-// it lets UpdateGeneratorTest exercise the canonical-lock de-dup:
+// it lets UpdateCodegenTest exercise the canonical-lock de-dup:
 // both edges resolve to one canonical key, so save() must take exactly one
 // relationship lock whose guard ORs both mutators.
 private class DupJunctionDoc : EntSchema("dup_junction_docs", clientName = "dupJunctionDocs") {

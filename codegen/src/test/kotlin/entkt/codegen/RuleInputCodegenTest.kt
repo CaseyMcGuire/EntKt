@@ -12,7 +12,7 @@ import entkt.schema.EntSchema
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-class LifecycleRuleInputGeneratorTest {
+class RuleInputCodegenTest {
   private val updateGenerator = UpdateRuleInputGenerator("com.example.ent")
   private val deleteGenerator = DeleteRuleInputGenerator("com.example.ent")
 

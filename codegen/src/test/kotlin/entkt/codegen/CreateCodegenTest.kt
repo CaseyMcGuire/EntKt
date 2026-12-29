@@ -54,7 +54,7 @@ class ValidatedEntity : EntSchema("validated_entities", clientName = "validatedE
   val code by string("code")
 }
 
-class CreateGeneratorTest {
+class CreateCodegenTest {
   private val draftGenerator = CreateDraftGenerator("com.example.ent")
   private val callbacksGenerator = CreateCallbacksGenerator("com.example.ent", TEST_VIEWER)
 
