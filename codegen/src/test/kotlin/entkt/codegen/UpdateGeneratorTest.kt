@@ -159,7 +159,7 @@ class UpdateGeneratorTest {
     val repo = RepoGenerator("com.example.ent", TEST_VIEWER)
       .generateFileSpec(EntityGenerationSpec.from(user)).toString()
       .replace("\\s+".toRegex(), " ")
-    assert(repo.contains("callbacks = UserUpdateCallbacks(driver, client.hookClientScopeForInternalUse)"))
+    assert(repo.contains("callbacks = UserUpdateCallbacks(driver, client)"))
     assert(
       output.contains(
         "override fun toBeforeUpdateState( viewerContext: ViewerContext<AppViewer>, before: User, pendingEdges: UserPendingEdgeOps, beforeSaveState: UserBeforeSaveState, ): UserBeforeUpdateState = UserBeforeUpdateState(",
@@ -436,7 +436,7 @@ class UpdateGeneratorTest {
   }
 
   @Test
-  fun `callbacks take only the driver and hook client scope`() {
+  fun `callbacks take only the driver and the client scope`() {
     val user = User()
     EntSchema.resolveEdges(listOf(user, Car()))
     val output = generateUpdateDraftAndCallbacksSource(user)
@@ -462,7 +462,7 @@ class UpdateGeneratorTest {
       "Draft construction should not depend on a client\n$output"
     }
     assert(!Regex("\\bEntClient\\b").containsMatchIn(output)) {
-      "The callbacks should retain only the hook client scope, not the full client\n$output"
+      "The callbacks should name only the client scope, not the full client\n$output"
     }
   }
 
@@ -875,7 +875,7 @@ class UpdateGeneratorTest {
     assert(
       output.contains("override fun toBeforeSaveState(") &&
         output.contains("override fun toBeforeUpdateState(") &&
-        repo.contains("callbacks = M2MPostUpdateCallbacks(driver, client.hookClientScopeForInternalUse)"),
+        repo.contains("callbacks = M2MPostUpdateCallbacks(driver, client)"),
     ) {
       "One callbacks class should serve both preparation and hook-state conversion\n$output"
     }
@@ -981,7 +981,7 @@ class UpdateGeneratorTest {
     val repo = RepoGenerator("com.example.ent", TEST_VIEWER)
       .generateFileSpec(EntityGenerationSpec.from(post)).toString()
       .replace("\\s+".toRegex(), " ")
-    assert(repo.contains("callbacks = M2MPostUpdateCallbacks(driver, client.hookClientScopeForInternalUse)")) {
+    assert(repo.contains("callbacks = M2MPostUpdateCallbacks(driver, client)")) {
       "The repository should inject the typed callbacks into the operation\n$repo"
     }
   }

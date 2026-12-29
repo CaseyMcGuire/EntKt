@@ -30,7 +30,7 @@ class MutationCallbacksTest {
 
   @Test
   fun `hook conversion preserves its scope and maps required field-backed relationships`() {
-    val callbacks = NoteCreateCallbacks(NoopDriver, client.hookClientScopeForInternalUse)
+    val callbacks = NoteCreateCallbacks(NoopDriver, client)
     val original = NoteCreateDraft().apply {
       body = "draft"
       writer = 7L
@@ -39,7 +39,7 @@ class MutationCallbacksTest {
     val beforeCreate = callbacks.toBeforeCreateState(viewerContext, original, beforeSave).setWriter(9L)
 
     assertSame(viewerContext, beforeCreate.viewerContext)
-    assertSame(client.hookClientScopeForInternalUse, beforeCreate.client)
+    assertSame(client, beforeCreate.client)
     assertEquals("draft", original.body)
     assertEquals(7L, original.writer)
     assertTrue(callbacks.requiredInputViolations(beforeCreate).isEmpty())
@@ -52,7 +52,7 @@ class MutationCallbacksTest {
 
   @Test
   fun `nullable relationship conversion preserves unset versus explicit null`() {
-    val callbacks = ReminderCreateCallbacks(NoopDriver, client.hookClientScopeForInternalUse)
+    val callbacks = ReminderCreateCallbacks(NoopDriver, client)
     val original = ReminderCreateDraft().apply { body = "reminder" }
     val state = callbacks.toBeforeCreateState(viewerContext, original, callbacks.toBeforeSaveState(original))
 
@@ -73,7 +73,7 @@ class MutationCallbacksTest {
         return value
       }
     }
-    val callbacks = ArticleCreateCallbacks(driver, client.hookClientScopeForInternalUse)
+    val callbacks = ArticleCreateCallbacks(driver, client)
     val bytes = byteArrayOf(1, 2)
     val payload = Bytes.of(bytes)
     val draft = ArticleCreateDraft().apply {

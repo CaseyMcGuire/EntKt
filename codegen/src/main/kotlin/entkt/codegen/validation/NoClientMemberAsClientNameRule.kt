@@ -9,7 +9,7 @@ internal object NoClientMemberAsClientNameRule : SchemaValidationRule.PerSchema 
   private val FIXED_CLIENT_MEMBERS: Set<String> = setOf(
     "SCHEMAS", "checkReadExecution", "config",
     "defaultRelationshipLocking", "defaultUpdateConsistency",
-    "delegate", "driver", "entityInterceptors", "global", "hookClientScopeForInternalUse",
+    "delegate", "driver", "entityInterceptors", "global",
     "hooks", "hooksConfig", "interceptors", "interceptorsConfig", "mutationExecutor", "mutations", "policies",
     "policiesConfig", "readOnlyClient", "transactionBinding", "transactionRequirement",
     "withTransaction",

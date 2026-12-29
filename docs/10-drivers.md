@@ -566,9 +566,8 @@ throws
 The generated `tx` is an `EntTransactionClient`, which has no
 `withTransaction` member, so client-level nesting does not compile.
 Both it and the root `EntClient` implement `EntClientScope`; shared
-repository helpers should accept that interface. Hook contexts also expose
-`EntClientScope`, preventing `ctx.client` from restoring the root-only
-transaction entry point.
+repository helpers should accept that interface. Hook states also expose
+their client as `EntClientScope`, which has no `withTransaction` member.
 Do not capture and use the root `client` inside the block. EntKt rejects
 same-root reads and mutations before privacy-context providers, hooks,
 privacy, validation, interceptors, or database I/O; calling the captured

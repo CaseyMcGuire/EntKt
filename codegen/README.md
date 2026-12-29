@@ -69,7 +69,7 @@ These types are generated once for the complete schema set:
 | Generated type | Purpose |
 |---|---|
 | `EntClient` | Long-lived, contextless root client containing one repository per schema. Every entity-operation terminal receives an operation-scoped `ViewerContext`. |
-| `EntClientScope` | Common repository-only interface implemented by root, transaction, and hook client scopes. Accept this type when shared code needs repositories but must not start transactions. |
+| `EntClientScope` | Common repository-only interface implemented by the root and transaction clients, and the type of a hook state's `client`. Accept this type when shared code needs repositories but must not start transactions. |
 | `EntTransactionClient` | Transaction-bound implementation of `EntClientScope` supplied to `withTransaction`. It deliberately has no nested `withTransaction` method. |
 | `ReadOnlyEntClient` | Read-only client available to privacy and validation rules, with one `{Entity}ReadRepo` per schema. Each read terminal still requires an explicit `ViewerContext`. |
 | `EntClientConfig` | Constructor DSL receiver for transaction requirements, update and relationship-locking defaults, hooks, policies, and interceptors. |
@@ -77,8 +77,8 @@ These types are generated once for the complete schema set:
 | `EntClientPolicies` | Schema-typed `policies { users(UserPolicy) }` registration DSL. |
 | `EntClientInterceptors` | Schema-typed entity and global read-interceptor registration DSL. |
 
-`EntReadRuntime`, the per-entity `{Entity}ReadSurface` interfaces,
-`ReadOnlyEntClientImpl`, and `_EntHookClientScope` are generated framework
+`EntReadRuntime`, the per-entity `{Entity}ReadSurface` interfaces, and
+`ReadOnlyEntClientImpl` are generated framework
 wiring. They may need public or package-visible Kotlin declarations so
 generated files can compose, but application code should not construct or
 implement them. The same applies to internal mappings, mutation specs, and

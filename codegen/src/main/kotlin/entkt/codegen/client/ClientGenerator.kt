@@ -6,7 +6,6 @@ import com.squareup.kotlinpoet.FileSpec
 import com.squareup.kotlinpoet.FunSpec
 import com.squareup.kotlinpoet.KModifier
 import com.squareup.kotlinpoet.LambdaTypeName
-import com.squareup.kotlinpoet.MemberName
 import com.squareup.kotlinpoet.ParameterSpec
 import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
 import com.squareup.kotlinpoet.PropertySpec
@@ -71,7 +70,6 @@ internal class ClientGenerator(
     val clientClass = classNames.entClient
     val clientScopeClass = classNames.entClientScope
     val transactionClientClass = classNames.entTransactionClient
-    val newHookClientScope = MemberName(packageName, "newEntHookClientScopeForInternalUse")
     val configClass = classNames.entClientConfig
     val t = TypeVariableName("T")
     val configLambda = LambdaTypeName.get(
@@ -177,13 +175,6 @@ internal class ClientGenerator(
         addAnnotation(ClassName("entkt.query", "EntktInternal"))
         addModifiers(KModifier.OVERRIDE)
         initializer("configuration.interceptorsConfig.config")
-      }
-        // Hook contexts expose a stable repository capability rather
-        // than this full client. The private facade prevents a cast
-        // from restoring withTransaction or configuration APIs.
-      property("hookClientScopeForInternalUse", clientScopeClass) {
-        addModifiers(KModifier.INTERNAL)
-        initializer("%M(this)", newHookClientScope)
       }
       addProperties(entitySpecsInDependencyOrder.map { buildRepoProperty(it) })
       addProperty(buildReadOnlyClientProperty(entitySpecsInDependencyOrder))

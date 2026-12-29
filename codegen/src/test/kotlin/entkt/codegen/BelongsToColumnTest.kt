@@ -116,7 +116,7 @@ class BelongsToColumnTest {
           val tagsEdge = Record.SCHEMA.edgeNameToEdgeMetadata.getValue("tags") as EdgeMetadata.Junction
           check(tagsEdge.junctionSourceColumnName == "record_ref")
           check(tagsEdge.junctionTargetColumnName == "tag_key")
-          val callbacks = RecordCreateCallbacks(NoopDriver, client.hookClientScopeForInternalUse)
+          val callbacks = RecordCreateCallbacks(NoopDriver, client)
           val draft = RecordCreateDraft().apply {
               ownerId = 1L
               problemLanguageId = 2L

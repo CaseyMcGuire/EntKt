@@ -51,7 +51,7 @@ class CreateCallbacksCompileTest {
           @JvmStatic
           fun run(): String {
               val client = EntClient(NoopDriver)
-              val callbacks = RecordCreateCallbacks(NoopDriver, client.hookClientScopeForInternalUse)
+              val callbacks = RecordCreateCallbacks(NoopDriver, client)
               val viewer = ViewerContext.AsViewer(AppViewer(userId = java.util.UUID(0L, 7L)))
               val fixedTime = Instant.parse("2000-01-01T00:00:00Z")
               val draft = RecordCreateDraft("caller-id").apply {

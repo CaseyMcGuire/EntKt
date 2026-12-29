@@ -26,7 +26,7 @@ class RepoGeneratorTest {
 
     assert(
       output.contains(
-        "buildCreateOperations( entity = RepoBytesRecordDescriptor, callbacks = RepoBytesRecordCreateCallbacks(driver, client.hookClientScopeForInternalUse),",
+        "buildCreateOperations( entity = RepoBytesRecordDescriptor, callbacks = RepoBytesRecordCreateCallbacks(driver, client),",
       ),
     ) {
       "CREATE evaluator construction belongs to the runtime\n$output"
@@ -237,7 +237,7 @@ class RepoGeneratorTest {
     assert(output.contains("defaultUpdateConsistency = client.defaultUpdateConsistency"))
     assert(output.contains("defaultRelationshipLocking = client.defaultRelationshipLocking"))
     assert(output.contains("updateOperation = buildUpdateOperation("))
-    assert(Regex(Regex.escape("CarUpdateCallbacks(driver, client.hookClientScopeForInternalUse)")).findAll(output).count() == 1)
+    assert(Regex(Regex.escape("CarUpdateCallbacks(driver, client)")).findAll(output).count() == 1)
     assert(output.contains("buildUpdateOperation( entity = CarDescriptor, privacy = configuredPrivacy, validation = configuredValidation,"))
     assert(!output.contains("private val updateCallbacks:") && !output.contains("updateCallbacks.updateOperation"))
     assert(!output.contains("fun executeUpdate(") && !output.contains("mutationExecutor.execute(")) {
@@ -286,7 +286,7 @@ class RepoGeneratorTest {
 
     assert(
       output.contains(
-        "callbacks = UserUpdateCallbacks(driver, client.hookClientScopeForInternalUse), beforeSave = configuredHooks.beforeSave.hooks, beforeUpdate = configuredHooks.beforeUpdate.hooks, afterUpdate = configuredHooks.afterUpdate.hooks,",
+        "callbacks = UserUpdateCallbacks(driver, client), beforeSave = configuredHooks.beforeSave.hooks, beforeUpdate = configuredHooks.beforeUpdate.hooks, afterUpdate = configuredHooks.afterUpdate.hooks,",
       ),
     ) {
       "The repository should supply one callbacks object and hook lists to the runtime factory\n$output"
@@ -445,7 +445,7 @@ class RepoGeneratorTest {
     }
     assert(!output.contains("privacyConfig."))
     assert(output.contains("loadPrivacyRules = configuredPrivacy.loadRules"))
-    assert(output.contains("buildCreateOperations( entity = CarDescriptor, callbacks = CarCreateCallbacks(driver, client.hookClientScopeForInternalUse), privacy = configuredPrivacy, validation = configuredValidation,"))
+    assert(output.contains("buildCreateOperations( entity = CarDescriptor, callbacks = CarCreateCallbacks(driver, client), privacy = configuredPrivacy, validation = configuredValidation,"))
     assert(output.contains("buildDeleteMutationOperation( entity = CarDescriptor, callbacks = CarDeleteCallbacks, privacy = configuredPrivacy,"))
   }
 
@@ -583,7 +583,7 @@ class RepoGeneratorTest {
       .replace("\\s+".toRegex(), " ")
 
     assert(output.contains("createOperations = buildCreateOperations("))
-    assert(output.contains("buildCreateOperations( entity = SessionDescriptor, callbacks = SessionCreateCallbacks(driver, client.hookClientScopeForInternalUse),"))
+    assert(output.contains("buildCreateOperations( entity = SessionDescriptor, callbacks = SessionCreateCallbacks(driver, client),"))
     assert(!output.contains("val createManyOperation:") && !output.contains("fun createMany"))
     assert(!output.contains("CreateManyMutationInput") && !output.contains("newDraft ="))
   }
@@ -599,7 +599,7 @@ class RepoGeneratorTest {
       "Validation configuration should only be a constructor input\n$output"
     }
     assert(!output.contains("validationConfig."))
-    assert(output.contains("buildCreateOperations( entity = CarDescriptor, callbacks = CarCreateCallbacks(driver, client.hookClientScopeForInternalUse), privacy = configuredPrivacy, validation = configuredValidation,"))
+    assert(output.contains("buildCreateOperations( entity = CarDescriptor, callbacks = CarCreateCallbacks(driver, client), privacy = configuredPrivacy, validation = configuredValidation,"))
     assert(output.contains("buildDeleteMutationOperation( entity = CarDescriptor, callbacks = CarDeleteCallbacks, privacy = configuredPrivacy, validation = configuredValidation,"))
   }
 

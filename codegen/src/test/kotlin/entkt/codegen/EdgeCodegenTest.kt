@@ -664,7 +664,7 @@ class EdgeCodegenTest {
           "PetBeforeCreateState>",
       ),
     )
-    assert(output.contains("callbacks = PetCreateCallbacks(driver, client.hookClientScopeForInternalUse)")) {
+    assert(output.contains("callbacks = PetCreateCallbacks(driver, client)")) {
       "the repo should construct its schema-specific callbacks\n$output"
     }
     assert(!callbacks.contains("toPreparationDraft") && !callbacks.contains("PetCreateDraft()"))

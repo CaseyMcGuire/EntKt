@@ -95,7 +95,7 @@ class ImmutableBelongsToCompileTest {
           @JvmStatic
           fun run(): String {
               val client = EntClient(NoopDriver)
-              val callbacks = RecordCreateCallbacks(NoopDriver, client.hookClientScopeForInternalUse)
+              val callbacks = RecordCreateCallbacks(NoopDriver, client)
               val viewer = ViewerContext.privacyBypass_DANGEROUS("immutable-belongs-to-test")
               val draft = RecordCreateDraft("record-id").apply {
                   title = "original"

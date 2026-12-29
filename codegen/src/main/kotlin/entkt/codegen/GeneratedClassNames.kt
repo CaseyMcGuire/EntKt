@@ -15,7 +15,6 @@ internal class GeneratedClassNames(private val packageName: String) {
   val entClientInterceptors: ClassName = ClassName(packageName, "EntClientInterceptors")
   val entClientPolicies: ClassName = ClassName(packageName, "EntClientPolicies")
   val entClientScope: ClassName = ClassName(packageName, "EntClientScope")
-  val hookClientScope: ClassName = ClassName(packageName, "_EntHookClientScope")
   val entTransactionClient: ClassName = ClassName(packageName, "EntTransactionClient")
   val readOnlyEntClient: ClassName = ClassName(packageName, "ReadOnlyEntClient")
   val readOnlyEntClientImpl: ClassName = ClassName(packageName, "ReadOnlyEntClientImpl")

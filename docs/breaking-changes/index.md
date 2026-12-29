@@ -29,6 +29,15 @@ above it.
 
 ## Unreleased
 
+- **Hand hook states the client itself** (`codegen`)
+  The generated `_EntHookClientScope` facade and
+  `EntClient.hookClientScopeForInternalUse` are removed. A hook state's
+  `client` is still typed `EntClientScope`, which has no `withTransaction()`;
+  the object behind it is now the client the save runs on, where it was a
+  wrapper that a cast could not turn back into that client.
+  _Migration:_ code that passed `client.hookClientScopeForInternalUse` to a
+  generated callbacks class passes `client`.
+
 - **Rename the mutation converters to callbacks** (`runtime`, `codegen`)
   The object generated code hands the runtime for an operation is now named
   for what it is: the callbacks the runtime invokes during that operation.

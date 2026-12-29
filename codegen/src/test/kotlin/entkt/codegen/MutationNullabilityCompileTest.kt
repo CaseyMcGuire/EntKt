@@ -111,7 +111,7 @@ class MutationNullabilityCompileTest {
       """
       fun verifyDrafts() {
           val client = EntClient(NoopDriver)
-          val callbacks = RecordCreateCallbacks(NoopDriver, client.hookClientScopeForInternalUse)
+          val callbacks = RecordCreateCallbacks(NoopDriver, client)
           val viewer = ViewerContext.privacyBypass_DANGEROUS("nullability test")
           val draft = RecordCreateDraft("record")
           check(!draft.isSet(Record.title) && !draft.isSet(Record.enabled))

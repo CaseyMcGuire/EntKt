@@ -8,7 +8,6 @@ import entkt.codegen.client.EntClientInterceptorsGenerator
 import entkt.codegen.client.EntClientPoliciesGenerator
 import entkt.codegen.client.EntClientScopeGenerator
 import entkt.codegen.client.EntTransactionClientGenerator
-import entkt.codegen.client.HookClientScopeGenerator
 import entkt.codegen.fixtures.Car
 import entkt.codegen.fixtures.User
 import entkt.codegen.metadata.EntityGenerationSpec
@@ -29,7 +28,7 @@ class ClientGeneratorTest {
     )
   }
 
-  /** The eight client files, in the order EntGenerator emits them. */
+  /** The seven client files, in the order EntGenerator emits them. */
   private fun generateClientFileSpecs(schemas: List<EntSchema>): List<FileSpec> {
     val entitySpecs = schemas.map { schema -> EntityGenerationSpec.from(schema) }
     val entitySpecsInDependencyOrder = EntityGenerationSpec.sortByDependencies(entitySpecs)
@@ -40,7 +39,6 @@ class ClientGeneratorTest {
       EntClientInterceptorsGenerator("com.example.ent", TEST_VIEWER).generateFileSpec(entitySpecs),
       EntClientConfigGenerator("com.example.ent").generateFileSpec(),
       EntClientScopeGenerator("com.example.ent").generateFileSpec(entitySpecsInDependencyOrder),
-      HookClientScopeGenerator("com.example.ent").generateFileSpec(),
       EntTransactionClientGenerator("com.example.ent").generateFileSpec(),
       ClientGenerator("com.example.ent", TEST_VIEWER).generateFileSpec(entitySpecsInDependencyOrder),
     )
@@ -61,11 +59,11 @@ class ClientGeneratorTest {
   }
 
   @Test
-  fun `root transaction and hook facades share the narrow client scope`() {
+  fun `root and transaction clients share the narrow client scope`() {
     val output = generateClientFileSpecs(buildSchemas()).toString().replace("\\s+".toRegex(), " ")
 
     val scopeStart = output.indexOf("interface EntClientScope")
-    val scopeEnd = output.indexOf("private class _EntHookClientScope", scopeStart)
+    val scopeEnd = output.indexOf("class EntTransactionClient", scopeStart)
     val scope = output.substring(scopeStart, scopeEnd)
     assert(scope.contains("val cars: CarRepo") && scope.contains("val users: UserRepo") &&
       !scope.contains("ViewerContext")) {
@@ -73,13 +71,6 @@ class ClientGeneratorTest {
     }
     assert(output.contains("class EntTransactionClient") && output.contains(": EntClientScope by client")) {
       "EntTransactionClient should delegate EntClientScope\n$output"
-    }
-    assert(output.contains("internal val hookClientScopeForInternalUse: EntClientScope = newEntHookClientScopeForInternalUse(this)")) {
-      "EntClient should cache a narrow hook facade\n$output"
-    }
-    assert(output.contains("private class _EntHookClientScope") &&
-      Regex(": EntClientScope by client").findAll(output).count() == 2) {
-      "Both narrow facades should delegate EntClientScope\n$output"
     }
   }
 
@@ -245,18 +236,12 @@ class ClientGeneratorTest {
         "EntClientInterceptors",
         "EntClientConfig",
         "EntClientScope",
-        "_EntHookClientScope",
         "EntTransactionClient",
         "EntClient",
       ),
       files.map { it.name }.toSet(),
     )
     assert(!files.single { it.name == "EntClient" }.toString().contains("class CarHooks"))
-    assert(
-      files.single { it.name == "_EntHookClientScope" }
-        .toString()
-        .contains("private class _EntHookClientScope"),
-    )
   }
 
   @Test
