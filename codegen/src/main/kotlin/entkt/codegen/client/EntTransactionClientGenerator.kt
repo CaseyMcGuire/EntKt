@@ -20,7 +20,7 @@ internal class EntTransactionClientGenerator(
   fun generateFileSpec(): FileSpec {
     val transactionClientType = buildTransactionClient(
       clientClass = classNames.entClient,
-      clientScopeClass = classNames.entClientScope,
+      readWriteClientClass = classNames.readWriteEntClient,
       transactionClientClass = classNames.entTransactionClient,
     )
 
@@ -38,7 +38,7 @@ internal class EntTransactionClientGenerator(
    */
   private fun buildTransactionClient(
     clientClass: ClassName,
-    clientScopeClass: ClassName,
+    readWriteClientClass: ClassName,
     transactionClientClass: ClassName,
   ): TypeSpec {
     return classType(transactionClientClass) {
@@ -47,7 +47,7 @@ internal class EntTransactionClientGenerator(
         addModifiers(KModifier.INTERNAL)
         parameter("client", clientClass)
       }
-      addSuperinterface(clientScopeClass, "client")
+      addSuperinterface(readWriteClientClass, "client")
     }
   }
 }

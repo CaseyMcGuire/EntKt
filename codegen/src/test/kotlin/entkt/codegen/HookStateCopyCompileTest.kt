@@ -44,7 +44,7 @@ class HookStateCopyCompileTest {
 
       // Only the schema-specific context types are needed to exercise the generated states.
       data class Record(override val id: Long) : EntEntity.LongId
-      class EntClientScope
+      class ReadWriteEntClient
       class RecordPendingEdgeOps
 
       object HookStateCopyProbe {
@@ -54,7 +54,7 @@ class HookStateCopyCompileTest {
               val description = FieldPatch.Set<String?>("description")
               val ownerId = FieldPatch.Set(1L)
               val createdAt = FieldPatch.Set(Instant.parse("2000-01-01T00:00:00Z"))
-              val client = EntClientScope()
+              val client = ReadWriteEntClient()
               val viewerContext = ViewerContext.AsViewer(AppViewer(userId = java.util.UUID(0L, 7L)))
               val before = Record(1L)
               val pendingEdges = RecordPendingEdgeOps()

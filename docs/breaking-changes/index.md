@@ -29,6 +29,13 @@ above it.
 
 ## Unreleased
 
+- **Rename `EntClientScope` to `ReadWriteEntClient`** (`codegen`)
+  The interface shared by the root client and the transaction client, which is
+  also the type of a hook state's `client`, is now `ReadWriteEntClient`. It
+  sits between `ReadOnlyEntClient` (reads) and `EntClient` (adds
+  `withTransaction` and configuration).
+  _Migration:_ replace `EntClientScope` with `ReadWriteEntClient`.
+
 - **Pass a repository its rule client through the constructor** (`runtime`, `codegen`)
   `EntityRepository`, `GeneratedIdRepository` and `ExplicitIdRepository` take a
   `ruleClient` constructor argument after `mutationExecutor`. The abstract

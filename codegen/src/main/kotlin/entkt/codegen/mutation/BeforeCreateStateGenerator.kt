@@ -32,7 +32,7 @@ internal class BeforeCreateStateGenerator(
       stateClass = classNames.beforeCreateState(entityName),
       marker = BEFORE_CREATE_HOOK_STATE.parameterizedBy(entityClass),
       context = listOf(
-        StateProperty("client", classNames.entClientScope),
+        StateProperty("client", classNames.readWriteEntClient),
         StateProperty("viewerContext", viewerContext),
       ),
       fields = entitySpec.nonForeignKeyFields,

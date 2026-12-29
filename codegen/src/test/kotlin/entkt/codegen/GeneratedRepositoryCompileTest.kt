@@ -50,7 +50,7 @@ class GeneratedRepositoryCompileTest {
   fun `generated repositories preserve concrete inherited APIs on root and transaction clients`() {
     val result = compile(
       """
-      fun useRepositories(client: EntClientScope, viewer: ViewerContext<AppViewer>, predicate: Predicate<Car>) {
+      fun useRepositories(client: ReadWriteEntClient, viewer: ViewerContext<AppViewer>, predicate: Predicate<Car>) {
           val query: CarQuery = client.cars.query { where(predicate) }
           val create: PendingCreateMutation<AppViewer, CarCreateDraft, Car> = client.cars.create { model = "new" }
           val update: PendingUpdateMutation<AppViewer, CarUpdateDraft, Car> = client.cars.update(id = 1) { model = "changed" }

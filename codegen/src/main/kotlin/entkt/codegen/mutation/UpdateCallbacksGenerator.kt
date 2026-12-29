@@ -81,7 +81,7 @@ internal class UpdateCallbacksGenerator(
     val beforeSaveStateClass = classNames.beforeSaveState(entityName)
     val beforeUpdateStateClass = classNames.beforeUpdateState(entityName)
     val ruleInputClass = classNames.updateRuleInput(entityName)
-    val clientScopeClass = classNames.entClientScope
+    val readWriteClientClass = classNames.readWriteEntClient
 
     val linkTableEdges = entitySpec.linkTableEdges
 
@@ -101,13 +101,13 @@ internal class UpdateCallbacksGenerator(
       )
       primaryConstructor {
         parameter("driver", DRIVER)
-        parameter("client", clientScopeClass)
+        parameter("client", readWriteClientClass)
       }
       property("driver", DRIVER) {
         addModifiers(KModifier.PRIVATE)
         initializer("driver")
       }
-      property("client", clientScopeClass) {
+      property("client", readWriteClientClass) {
         addModifiers(KModifier.PRIVATE)
         initializer("client")
       }

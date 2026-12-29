@@ -7,12 +7,12 @@ import entkt.codegen.client.EntClientConfigGenerator
 import entkt.codegen.client.EntClientHooksGenerator
 import entkt.codegen.client.EntClientInterceptorsGenerator
 import entkt.codegen.client.EntClientPoliciesGenerator
-import entkt.codegen.client.EntClientScopeGenerator
 import entkt.codegen.client.EntTransactionClientGenerator
 import entkt.codegen.client.ReadClientGenerator
 import entkt.codegen.client.ReadRepoGenerator
 import entkt.codegen.client.ReadRuntimeGenerator
 import entkt.codegen.client.ReadSurfaceGenerator
+import entkt.codegen.client.ReadWriteEntClientGenerator
 import entkt.codegen.client.RepoGenerator
 import entkt.codegen.entity.EntExplorerRegistryGenerator
 import entkt.codegen.entity.EntityGenerator
@@ -106,7 +106,7 @@ class EntGenerator(
   private val entClientPoliciesGenerator = EntClientPoliciesGenerator(packageName, viewer)
   private val entClientInterceptorsGenerator = EntClientInterceptorsGenerator(packageName, viewer)
   private val entClientConfigGenerator = EntClientConfigGenerator(packageName)
-  private val entClientScopeGenerator = EntClientScopeGenerator(packageName)
+  private val readWriteEntClientGenerator = ReadWriteEntClientGenerator(packageName)
   private val entTransactionClientGenerator = EntTransactionClientGenerator(packageName)
   private val clientGenerator = ClientGenerator(packageName, viewer)
 
@@ -166,7 +166,7 @@ class EntGenerator(
       entClientPoliciesGenerator.generateFileSpec(entitySpecs),
       entClientInterceptorsGenerator.generateFileSpec(entitySpecs),
       entClientConfigGenerator.generateFileSpec(),
-      entClientScopeGenerator.generateFileSpec(entitySpecsInDependencyOrder),
+      readWriteEntClientGenerator.generateFileSpec(entitySpecsInDependencyOrder),
       entTransactionClientGenerator.generateFileSpec(),
       clientGenerator.generateFileSpec(entitySpecsInDependencyOrder),
     )

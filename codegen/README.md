@@ -67,9 +67,9 @@ These types are generated once for the complete schema set:
 | Generated type | Purpose |
 |---|---|
 | `EntClient` | Long-lived, contextless root client containing one repository per schema. Every entity-operation terminal receives an operation-scoped `ViewerContext`. |
-| `EntClientScope` | Common repository-only interface implemented by the root and transaction clients, and the type of a hook state's `client`. Accept this type when shared code needs repositories but must not start transactions. It extends `ReadOnlyEntClient`. |
-| `EntTransactionClient` | Transaction-bound implementation of `EntClientScope` supplied to `withTransaction`. It deliberately has no nested `withTransaction` method. |
-| `ReadOnlyEntClient` | Read-only interface of every client: `EntClientScope` extends it, so the root client, a transaction client and a hook state's `client` are all one. It is the type of the client that privacy and validation rules receive, with one `{Entity}ReadRepo` per schema. Accept this type when shared code only reads. Each read terminal still requires an explicit `ViewerContext`. |
+| `ReadWriteEntClient` | Common repository-only interface implemented by the root and transaction clients, and the type of a hook state's `client`. Accept this type when shared code needs repositories but must not start transactions. It extends `ReadOnlyEntClient`. |
+| `EntTransactionClient` | Transaction-bound implementation of `ReadWriteEntClient` supplied to `withTransaction`. It deliberately has no nested `withTransaction` method. |
+| `ReadOnlyEntClient` | Read-only interface of every client: `ReadWriteEntClient` extends it, so the root client, a transaction client and a hook state's `client` are all one. It is the type of the client that privacy and validation rules receive, with one `{Entity}ReadRepo` per schema. Accept this type when shared code only reads. Each read terminal still requires an explicit `ViewerContext`. |
 | `EntClientConfig` | Constructor DSL receiver for transaction requirements, update and relationship-locking defaults, hooks, policies, and interceptors. |
 | `EntClientHooks` | Schema-typed `hooks { users { ... } }` registration DSL backed by the runtime `EntityHooks` holder. No per-entity hook-holder class is generated. |
 | `EntClientPolicies` | Schema-typed `policies { users(UserPolicy) }` registration DSL. |

@@ -11,18 +11,18 @@ import entkt.codegen.kotlinpoet.kotlinFile
 import entkt.codegen.kotlinpoet.property
 import entkt.codegen.metadata.EntityGenerationSpec
 
-/** Generates `EntClientScope`, the repository capability the root client and the transaction client share. */
-internal class EntClientScopeGenerator(
+/** Generates `ReadWriteEntClient`, the repository capability the root client and the transaction client share. */
+internal class ReadWriteEntClientGenerator(
   private val packageName: String,
 ) {
   private val classNames = GeneratedClassNames(packageName)
 
   fun generateFileSpec(entitySpecsInDependencyOrder: List<EntityGenerationSpec>): FileSpec {
-    val clientScopeType = buildClientScope(classNames.entClientScope, entitySpecsInDependencyOrder)
+    val readWriteClientType = buildReadWriteClient(classNames.readWriteEntClient, entitySpecsInDependencyOrder)
 
-    return kotlinFile(packageName, requireNotNull(clientScopeType.name)) {
+    return kotlinFile(packageName, requireNotNull(readWriteClientType.name)) {
       addAnnotation(entktInternalFileOptIn())
-      addType(clientScopeType)
+      addType(readWriteClientType)
     }
   }
 
@@ -33,11 +33,11 @@ internal class EntClientScopeGenerator(
    * regaining capabilities that are invalid from nested contexts.
    * It extends `ReadOnlyEntClient`, so every client can be given to code that only reads.
    */
-  private fun buildClientScope(
-    clientScopeClass: ClassName,
+  private fun buildReadWriteClient(
+    readWriteClientClass: ClassName,
     entitySpecs: List<EntityGenerationSpec>,
   ): TypeSpec {
-    return interfaceType(clientScopeClass) {
+    return interfaceType(readWriteClientClass) {
       addSuperinterface(classNames.readOnlyEntClient)
       for (entitySpec in entitySpecs) {
         property(entitySpec.clientName, classNames.repo(entitySpec.entityName)) {

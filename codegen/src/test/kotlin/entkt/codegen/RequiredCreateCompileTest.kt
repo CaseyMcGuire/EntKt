@@ -91,7 +91,7 @@ class RequiredCreateCompileTest {
   fun `required parameters and the original DSL coexist on root and transaction clients`() {
     val result = compile(
       """
-      fun use(client: EntClientScope, viewer: ViewerContext<AppViewer>) {
+      fun use(client: ReadWriteEntClient, viewer: ViewerContext<AppViewer>) {
           val pending: PendingCreateMutation<AppViewer, RecordCreateDraft, Record> =
               client.records.create(title = "Typed", ownerId = 7L)
           pending.saveAndLoad(viewer)
@@ -121,7 +121,7 @@ class RequiredCreateCompileTest {
   fun `empty defaulted and explicit ID schemas expose unambiguous conveniences`() {
     val result = compile(
       """
-      fun use(client: EntClientScope) {
+      fun use(client: ReadWriteEntClient) {
           client.owners.create()
           client.owners.create {}
           client.defaults.create()

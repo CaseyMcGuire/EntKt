@@ -68,7 +68,7 @@ internal class ClientGenerator(
    */
   fun generateFileSpec(entitySpecsInDependencyOrder: List<EntityGenerationSpec>): FileSpec {
     val clientClass = classNames.entClient
-    val clientScopeClass = classNames.entClientScope
+    val readWriteClientClass = classNames.readWriteEntClient
     val transactionClientClass = classNames.entTransactionClient
     val configClass = classNames.entClientConfig
     val t = TypeVariableName("T")
@@ -93,7 +93,7 @@ internal class ClientGenerator(
       // existed — the query constructors' `EntReadRuntime?` accepts
       // the full client by upcast.
       addSuperinterface(classNames.entReadRuntime)
-      addSuperinterface(clientScopeClass)
+      addSuperinterface(readWriteClientClass)
       primaryConstructor {
         addModifiers(KModifier.PRIVATE)
         parameter("driver", DRIVER)

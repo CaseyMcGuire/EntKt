@@ -1134,7 +1134,7 @@ still throws `NestedTransactionUnsupportedException` before the nested
 block runs.
 
 `EntClient` and `EntTransactionClient` both implement the generated
-`EntClientScope` interface, which contains repositories but no transaction
+`ReadWriteEntClient` interface, which contains repositories but no transaction
 entry point or configuration APIs. Helpers that should operate with either client can
 accept this interface instead of overloading on the two concrete types.
 `beforeCreate` and `beforeUpdate` hook contexts expose the same narrow type,

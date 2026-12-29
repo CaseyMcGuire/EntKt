@@ -32,7 +32,7 @@ internal class BeforeUpdateStateGenerator(
       stateClass = classNames.beforeUpdateState(entityName),
       marker = BEFORE_UPDATE_HOOK_STATE.parameterizedBy(entityClass),
       context = listOf(
-        StateProperty("client", classNames.entClientScope),
+        StateProperty("client", classNames.readWriteEntClient),
         StateProperty("viewerContext", viewerContext),
         StateProperty("before", entityClass),
         StateProperty("pendingEdges", classNames.pendingEdgeOps(entityName)),

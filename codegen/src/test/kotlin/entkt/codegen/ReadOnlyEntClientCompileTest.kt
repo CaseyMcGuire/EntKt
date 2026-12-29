@@ -35,8 +35,8 @@ class ReadOnlyEntClientCompileTest {
         import com.example.ent.Car
         import com.example.ent.CarWriteCandidate
         import com.example.ent.EntClient
-        import com.example.ent.EntClientScope
         import com.example.ent.ReadOnlyEntClient
+        import com.example.ent.ReadWriteEntClient
         import com.example.auth.AppViewer
         import entkt.runtime.privacy.PrivacyDecision
         import entkt.runtime.privacy.PrivacyRule
@@ -63,7 +63,7 @@ class ReadOnlyEntClientCompileTest {
             client.withTransaction { tx -> anyCarExists(tx, viewerContext) }
 
         // A hook state's client has this type.
-        fun fromHook(client: EntClientScope, viewerContext: ViewerContext<AppViewer>): Boolean =
+        fun fromHook(client: ReadWriteEntClient, viewerContext: ViewerContext<AppViewer>): Boolean =
             anyCarExists(client, viewerContext)
 
         val validation = ValidationRule<ReadOnlyEntClient, CarWriteCandidate> { ctx, _ ->

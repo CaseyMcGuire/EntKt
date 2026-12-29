@@ -128,21 +128,21 @@ Read pending values directly from the state's `FieldPatch` properties.
 
 ## Hook Client Access
 
-`beforeCreate` and `beforeUpdate` states expose `client: EntClientScope`.
+`beforeCreate` and `beforeUpdate` states expose `client: ReadWriteEntClient`.
 This is the generated repository surface shared by `EntClient` and
 `EntTransactionClient`, so helpers accepting it work in either context:
 
 ```kotlin
 fun emailIsTaken(
-    client: EntClientScope,
+    client: ReadWriteEntClient,
     viewerContext: ViewerContext<AppViewer>,
     email: String,
 ): Boolean = client.users.indexes.email(email).find(viewerContext).getOrThrow() != null
 ```
 
-The scope exposes every generated repository. The hook state separately
+The interface exposes every generated repository. The hook state separately
 exposes `viewerContext`, so a nested read uses
-`emailIsTaken(state.client, state.viewerContext, email)`. The scope deliberately
+`emailIsTaken(state.client, state.viewerContext, email)`. The interface deliberately
 does not expose `withTransaction()` or client configuration.
 Consequently, a hook cannot start a transaction that would be independent
 outside a transaction and nested inside one. Repository operations issued
@@ -152,7 +152,7 @@ through `state.client` still use the same driver and transaction as the save.
 
 The `beforeUpdate` hook receives an immutable `{Entity}BeforeUpdateState` with:
 
-- **`client`** — the transaction-safe `EntClientScope` described above.
+- **`client`** — the transaction-safe `ReadWriteEntClient` described above.
 - **`viewerContext`** — the exact context supplied to the update terminal; pass
   it to nested reads or mutations issued through `client`. Hooks also run for a
   privacy bypass, so branch on the context's case before reading a viewer.

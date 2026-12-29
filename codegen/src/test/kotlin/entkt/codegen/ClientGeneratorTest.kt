@@ -6,8 +6,8 @@ import entkt.codegen.client.EntClientConfigGenerator
 import entkt.codegen.client.EntClientHooksGenerator
 import entkt.codegen.client.EntClientInterceptorsGenerator
 import entkt.codegen.client.EntClientPoliciesGenerator
-import entkt.codegen.client.EntClientScopeGenerator
 import entkt.codegen.client.EntTransactionClientGenerator
+import entkt.codegen.client.ReadWriteEntClientGenerator
 import entkt.codegen.fixtures.Car
 import entkt.codegen.fixtures.User
 import entkt.codegen.metadata.EntityGenerationSpec
@@ -38,7 +38,7 @@ class ClientGeneratorTest {
       EntClientPoliciesGenerator("com.example.ent", TEST_VIEWER).generateFileSpec(entitySpecs),
       EntClientInterceptorsGenerator("com.example.ent", TEST_VIEWER).generateFileSpec(entitySpecs),
       EntClientConfigGenerator("com.example.ent").generateFileSpec(),
-      EntClientScopeGenerator("com.example.ent").generateFileSpec(entitySpecsInDependencyOrder),
+      ReadWriteEntClientGenerator("com.example.ent").generateFileSpec(entitySpecsInDependencyOrder),
       EntTransactionClientGenerator("com.example.ent").generateFileSpec(),
       ClientGenerator("com.example.ent", TEST_VIEWER).generateFileSpec(entitySpecsInDependencyOrder),
     )
@@ -53,24 +53,24 @@ class ClientGeneratorTest {
     assert(output.contains("class EntTransactionClient")) {
       "Should generate the transaction-scoped facade\n$output"
     }
-    assert(output.contains("interface EntClientScope")) {
+    assert(output.contains("interface ReadWriteEntClient")) {
       "Should generate the shared repository capability\n$output"
     }
   }
 
   @Test
-  fun `root and transaction clients share the narrow client scope`() {
+  fun `root and transaction clients share the read-write client interface`() {
     val output = generateClientFileSpecs(buildSchemas()).toString().replace("\\s+".toRegex(), " ")
 
-    val scopeStart = output.indexOf("interface EntClientScope")
-    val scopeEnd = output.indexOf("class EntTransactionClient", scopeStart)
-    val scope = output.substring(scopeStart, scopeEnd)
-    assert(scope.contains("val cars: CarRepo") && scope.contains("val users: UserRepo") &&
-      !scope.contains("ViewerContext")) {
-      "EntClientScope should expose repositories without ambient viewer state\n$output"
+    val interfaceStart = output.indexOf("interface ReadWriteEntClient")
+    val interfaceEnd = output.indexOf("class EntTransactionClient", interfaceStart)
+    val readWriteClient = output.substring(interfaceStart, interfaceEnd)
+    assert(readWriteClient.contains("val cars: CarRepo") && readWriteClient.contains("val users: UserRepo") &&
+      !readWriteClient.contains("ViewerContext")) {
+      "ReadWriteEntClient should expose repositories without ambient viewer state\n$output"
     }
-    assert(output.contains("class EntTransactionClient") && output.contains(": EntClientScope by client")) {
-      "EntTransactionClient should delegate EntClientScope\n$output"
+    assert(output.contains("class EntTransactionClient") && output.contains(": ReadWriteEntClient by client")) {
+      "EntTransactionClient should delegate ReadWriteEntClient\n$output"
     }
   }
 
@@ -175,8 +175,8 @@ class ClientGeneratorTest {
   fun `EntClient is itself the read-only client that rules are given`() {
     val output = generateClientFileSpecs(buildSchemas()).toString().replace("\\s+".toRegex(), " ")
 
-    assert(output.contains(": EntReadRuntime, EntClientScope {")) { output }
-    assert(output.contains("public interface EntClientScope : ReadOnlyEntClient {")) { output }
+    assert(output.contains(": EntReadRuntime, ReadWriteEntClient {")) { output }
+    assert(output.contains("public interface ReadWriteEntClient : ReadOnlyEntClient {")) { output }
     assert(!output.contains("readOnlyClient") && !output.contains("ReadOnlyEntClientImpl")) { output }
     assert(!output.contains("CreateMutationOperation"))
     assert(!output.contains("DeleteMutationOperation"))
@@ -235,7 +235,7 @@ class ClientGeneratorTest {
         "EntClientPolicies",
         "EntClientInterceptors",
         "EntClientConfig",
-        "EntClientScope",
+        "ReadWriteEntClient",
         "EntTransactionClient",
         "EntClient",
       ),
@@ -291,7 +291,7 @@ class ClientGeneratorTest {
     assert(start >= 0 && end > start) { "Could not isolate EntTransactionClient\n$output" }
     val transactionClient = output.substring(start, end)
 
-    assert(transactionClient.contains(": EntClientScope by client")) {
+    assert(transactionClient.contains(": ReadWriteEntClient by client")) {
       "Transaction facade should delegate the repository capability\n$transactionClient"
     }
     assert(!transactionClient.contains("override val cars:"))

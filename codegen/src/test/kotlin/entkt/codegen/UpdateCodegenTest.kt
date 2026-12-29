@@ -436,14 +436,19 @@ class UpdateCodegenTest {
   }
 
   @Test
-  fun `callbacks take only the driver and the client scope`() {
+  fun `callbacks take only the driver and the read-write client`() {
     val user = User()
     EntSchema.resolveEdges(listOf(user, Car()))
     val output = generateUpdateDraftAndCallbacksSource(user)
       .replace("\\s+".toRegex(), " ")
 
-    assert(output.contains("internal class UserUpdateCallbacks( private val driver: DatabaseDriver, private val client: EntClientScope, )")) {
-      "The schema callbacks should receive their storage dependency and the scope exposed by hook states\n$output"
+    assert(
+      output.contains(
+        "internal class UserUpdateCallbacks( private val driver: DatabaseDriver, " +
+          "private val client: ReadWriteEntClient, )",
+      ),
+    ) {
+      "The schema callbacks should receive their storage dependency and the client exposed by hook states\n$output"
     }
     assert(!output.contains("configuredPrivacy") && !output.contains("configuredValidation") &&
       !output.contains("HookRunner") && !output.contains("UpdateHookStateConverter")) {
@@ -458,11 +463,11 @@ class UpdateCodegenTest {
     val output = generateUpdateDraftAndCallbacksSource(user)
 
     val draft = output.substringAfter("class UserUpdateDraft").substringBefore("internal class UserUpdateCallbacks")
-    assert(!draft.contains("EntClientScope") && !draft.contains("client:")) {
+    assert(!draft.contains("ReadWriteEntClient") && !draft.contains("client:")) {
       "Draft construction should not depend on a client\n$output"
     }
     assert(!Regex("\\bEntClient\\b").containsMatchIn(output)) {
-      "The callbacks should name only the client scope, not the full client\n$output"
+      "The callbacks should name only the read-write client, not the full client\n$output"
     }
   }
 

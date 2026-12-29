@@ -59,7 +59,7 @@ private class AccountDescriptor : EntSchema("artifact_descriptors", clientName =
 }
 
 // Named after a type the generated client declares.
-private class EntClientScope : EntSchema("reserved_scope", clientName = "reservedScopes") {
+private class ReadWriteEntClient : EntSchema("reserved_scope", clientName = "reservedScopes") {
   override val id = EntId.int()
   val label by string("label")
 }
@@ -113,7 +113,7 @@ class EntGeneratorTest {
         "EntClientPolicies",
         "EntClientInterceptors",
         "EntClientConfig",
-        "EntClientScope",
+        "ReadWriteEntClient",
         "EntTransactionClient",
         "EntClient",
       ),
@@ -242,7 +242,7 @@ class EntGeneratorTest {
   @Test
   fun `generateFileSpecs lists every validation error in one message`() {
     val error = assertFailsWith<IllegalStateException> {
-      generator.generateFileSpecs(listOf(DupClientA(), DupClientB(), EntClientScope()))
+      generator.generateFileSpecs(listOf(DupClientA(), DupClientB(), ReadWriteEntClient()))
     }
 
     assertContains(error.message!!, "Schema validation failed")

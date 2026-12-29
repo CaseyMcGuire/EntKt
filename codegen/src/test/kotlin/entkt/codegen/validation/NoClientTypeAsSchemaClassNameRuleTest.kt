@@ -17,7 +17,7 @@ class NoClientTypeAsSchemaClassNameRuleTest {
     override val id = EntId.int()
   }
 
-  private class EntClientScope : EntSchema("reserved_scopes", clientName = "reservedScopes") {
+  private class ReadWriteEntClient : EntSchema("reserved_scopes", clientName = "reservedScopes") {
     override val id = EntId.int()
   }
 
@@ -41,13 +41,13 @@ class NoClientTypeAsSchemaClassNameRuleTest {
   }
 
   @Test
-  fun `a schema class named EntClientScope is reported`() {
-    val result = NoClientTypeAsSchemaClassNameRule.validate(EntClientScope())
+  fun `a schema class named ReadWriteEntClient is reported`() {
+    val result = NoClientTypeAsSchemaClassNameRule.validate(ReadWriteEntClient())
 
     assertIs<SchemaValidationResult.Invalid>(result)
     assertContains(
       result.reasons.single(),
-      "Schema 'EntClientScope': the schema class name collides with a reserved generated client " +
+      "Schema 'ReadWriteEntClient': the schema class name collides with a reserved generated client " +
         "capability type",
     )
   }

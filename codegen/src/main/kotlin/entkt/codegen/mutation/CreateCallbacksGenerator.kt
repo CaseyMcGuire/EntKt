@@ -51,7 +51,7 @@ internal class CreateCallbacksGenerator(
 
   private val classNames = GeneratedClassNames(packageName)
   private val viewerContext = viewerContextType(viewer)
-  private val clientScopeClass = classNames.entClientScope
+  private val readWriteClientClass = classNames.readWriteEntClient
 
   fun generateFileSpec(entitySpec: EntityGenerationSpec): FileSpec {
     val entityName = entitySpec.entityName
@@ -79,13 +79,13 @@ internal class CreateCallbacksGenerator(
       addSuperinterface(callbacksType)
       primaryConstructor {
         parameter("driver", DRIVER)
-        parameter("client", clientScopeClass)
+        parameter("client", readWriteClientClass)
       }
       property("driver", DRIVER) {
         addModifiers(KModifier.PRIVATE)
         initializer("driver")
       }
-      property("client", clientScopeClass) {
+      property("client", readWriteClientClass) {
         addModifiers(KModifier.PRIVATE)
         initializer("client")
       }

@@ -5,7 +5,7 @@ import entkt.schema.EntSchema
 
 /** The generated client file declares its capability types, so a schema class cannot be named after one. */
 internal object NoClientTypeAsSchemaClassNameRule : SchemaValidationRule.PerSchema {
-  private val RESERVED_CLIENT_TYPE_NAMES = setOf("EntTransactionClient", "EntClientScope")
+  private val RESERVED_CLIENT_TYPE_NAMES = setOf("EntTransactionClient", "ReadWriteEntClient")
 
   override fun validate(schema: EntSchema): SchemaValidationResult {
     if (schema.entityName !in RESERVED_CLIENT_TYPE_NAMES) {

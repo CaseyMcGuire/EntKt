@@ -74,16 +74,16 @@ class TransactionClientCompileTest {
   fun `shared repository helpers accept root and transaction clients`() {
     val result = compile(
       SourceFile.kotlin(
-        "SharedClientScopeSnippet.kt",
+        "SharedReadWriteClientSnippet.kt",
         """
         package com.example.app
 
         import com.example.ent.EntClient
-        import com.example.ent.EntClientScope
+        import com.example.ent.ReadWriteEntClient
         import com.example.auth.AppViewer
         import entkt.runtime.privacy.ViewerContext
 
-        fun sharedHelper(client: EntClientScope, viewerContext: ViewerContext<AppViewer>) {
+        fun sharedHelper(client: ReadWriteEntClient, viewerContext: ViewerContext<AppViewer>) {
             client.cars.query { }.all(viewerContext)
             client.users.create { name = "helper" }.save(viewerContext)
         }
@@ -101,7 +101,7 @@ class TransactionClientCompileTest {
     assertEquals(
       KotlinCompilation.ExitCode.OK,
       result.exitCode,
-      "Expected EntClientScope helpers to accept both client types, got:\n${result.messages}",
+      "Expected ReadWriteEntClient helpers to accept both client types, got:\n${result.messages}",
     )
   }
 
@@ -136,7 +136,7 @@ class TransactionClientCompileTest {
     assertTrue(
       result.messages.contains("withTransaction") &&
         (result.messages.contains("Unresolved reference") || result.messages.contains("unresolved reference")),
-      "Expected withTransaction to be absent from hook client scopes, got:\n${result.messages}",
+      "Expected withTransaction to be absent from hook clients, got:\n${result.messages}",
     )
   }
 
