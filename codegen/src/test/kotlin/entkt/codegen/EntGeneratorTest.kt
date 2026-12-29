@@ -41,7 +41,7 @@ private class M2mMembershipSchema : EntSchema("memberships", clientName = "m2mMe
 // each class is literally named after the collision it provokes:
 // `Account` + `AccountCreateDraft` collide on the generated AccountCreateDraft.kt
 // file, `Account` + `AccountDescriptor` collide on the generated descriptor,
-// and `Post` + `PostWriteCandidate` collide on a top-level class declared inside PostPrivacy.kt.
+// and `Post` + `PostValidationScope` collide on a top-level class declared inside PostValidation.kt.
 private class Account : EntSchema("artifact_bases", clientName = "accounts") {
     override val id = EntId.int()
     val name by string("name").uniqueIndex()
@@ -70,7 +70,7 @@ private class Post : EntSchema("collide_posts", clientName = "collidePosts") {
     val name by string("name")
 }
 
-private class PostWriteCandidate : EntSchema("collide_candidates", clientName = "collideCandidates") {
+private class PostValidationScope : EntSchema("collide_scopes", clientName = "collideScopes") {
     override val id = EntId.int()
     val note by string("note")
 }
@@ -98,24 +98,29 @@ class EntGeneratorTest {
 
         // Per schema: entity, descriptor, one descriptor per edge, three
         // hook-state files, create draft, create/delete callbacks, update draft, update callbacks, full/read
-        // queries, query scope, repo, read surface, read repo, privacy, validation,
+        // queries, query scope, repo, read surface, read repo, write candidate, update patch, pending edge ops,
+        // edge changes view, privacy scope, policy scope, validation,
         // and same-named compound rule-input files for UPDATE and DELETE.
         // The schema-set-level files are EntReadRuntime, ReadOnlyEntClient, ReadOnlyEntClientImpl, and the
         // public client DSL/facades.
         // User additionally gets full/read index-helper files; Car has no eligible
         // indexes and therefore has no corresponding file.
-        assertEquals(19 * schemas.size + 11 + 2 + 4, files.size)
+        assertEquals(24 * schemas.size + 11 + 2 + 4, files.size)
         val names = files.map { it.name }.toSet()
         assertEquals(
             setOf(
                 "Car", "CarDescriptor", "CarUserEdgeDescriptor",
                 "CarBeforeSaveState", "CarBeforeCreateState", "CarBeforeUpdateState",
-                "CarCreateDraft", "CarUpdateDraft", "CarQuery", "CarReadQuery", "CarQueryScope", "CarRepo", "CarPrivacy", "CarValidation",
+                "CarCreateDraft", "CarUpdateDraft", "CarQuery", "CarReadQuery", "CarQueryScope", "CarRepo",
+                "CarWriteCandidate", "CarUpdatePatch", "CarPendingEdgeOps", "CarEdgeChangesView",
+                "CarPrivacyScope", "CarPolicyScope", "CarValidation",
                 "CarCreateCallbacks", "CarDeleteCallbacks", "CarUpdateCallbacks",
                 "CarUpdateRuleInput", "CarDeleteRuleInput", "CarReadSurface", "CarReadRepo",
                 "User", "UserDescriptor", "UserCarsEdgeDescriptor",
                 "UserBeforeSaveState", "UserBeforeCreateState", "UserBeforeUpdateState",
-                "UserCreateDraft", "UserUpdateDraft", "UserQuery", "UserReadQuery", "UserQueryScope", "UserRepo", "UserPrivacy", "UserValidation",
+                "UserCreateDraft", "UserUpdateDraft", "UserQuery", "UserReadQuery", "UserQueryScope", "UserRepo",
+                "UserWriteCandidate", "UserUpdatePatch", "UserPendingEdgeOps", "UserEdgeChangesView",
+                "UserPrivacyScope", "UserPolicyScope", "UserValidation",
                 "UserCreateCallbacks", "UserDeleteCallbacks", "UserUpdateCallbacks",
                 "UserUpdateRuleInput", "UserDeleteRuleInput", "UserReadSurface", "UserReadRepo",
                 "UserIndexes", "UserReadIndexes",
@@ -202,24 +207,24 @@ class EntGeneratorTest {
     }
 
     @Test
-    fun `schema name colliding with a generated write candidate is rejected`() {
+    fun `schema name colliding with a generated validation scope is rejected`() {
         val post = Post()
-        val candidateNamedEntity = PostWriteCandidate()
-        EntSchema.resolveEdges(listOf(post, candidateNamedEntity))
+        val scopeNamedEntity = PostValidationScope()
+        EntSchema.resolveEdges(listOf(post, scopeNamedEntity))
 
         val error = assertFailsWith<IllegalStateException> {
             generator.generateFileSpecs(
                 listOf(
                     post,
-                    candidateNamedEntity,
+                    scopeNamedEntity,
                 ),
             )
         }
 
         assertContains(error.message!!, "Generated top-level type collisions")
-        assertContains(error.message!!, "'PostWriteCandidate'")
-        assertContains(error.message!!, "PostPrivacy.kt")
-        assertContains(error.message!!, "PostWriteCandidate.kt")
+        assertContains(error.message!!, "'PostValidationScope'")
+        assertContains(error.message!!, "PostValidation.kt")
+        assertContains(error.message!!, "PostValidationScope.kt")
     }
 
     @Test
@@ -337,7 +342,7 @@ class EntGeneratorTest {
         assertContains(repository, "import com.acme.identity.Principal")
         assertContains(repository, "GeneratedIdRepository<Principal, User,")
         assertContains(
-            sources.getValue("UserPrivacy"),
+            sources.getValue("UserPrivacyScope"),
             "EntityPrivacyScope<Principal, ReadOnlyEntClient, User,",
         )
         assertContains(sources.getValue("UserBeforeCreateState"), "viewerContext: ViewerContext<Principal>")

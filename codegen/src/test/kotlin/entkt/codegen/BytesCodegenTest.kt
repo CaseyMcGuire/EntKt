@@ -31,18 +31,18 @@ class BytesCodegenTest {
 
         for (name in listOf(
             "BinaryRecord", "BinaryRecordCreateDraft", "BinaryRecordUpdateDraft",
-            "BinaryRecordPrivacy",
+            "BinaryRecordWriteCandidate", "BinaryRecordUpdatePatch",
             "BinaryRecordBeforeSaveState", "BinaryRecordBeforeCreateState", "BinaryRecordBeforeUpdateState",
         )) {
             val source = files.getValue(name)
             assertContains(source, "import entkt.types.Bytes", message = name)
             assertFalse("ByteArray" in source, name)
         }
-        val privacy = files.getValue("BinaryRecordPrivacy")
-        assertContains(privacy, "data class BinaryRecordWriteCandidate")
-        assertContains(privacy, "data class BinaryRecordUpdatePatch")
-        assertContains(privacy, "val payload: FieldPatch<Bytes>")
-        assertContains(privacy, "val thumbnail: FieldPatch<Bytes?>")
+        assertContains(files.getValue("BinaryRecordWriteCandidate"), "data class BinaryRecordWriteCandidate")
+        val updatePatch = files.getValue("BinaryRecordUpdatePatch")
+        assertContains(updatePatch, "data class BinaryRecordUpdatePatch")
+        assertContains(updatePatch, "val payload: FieldPatch<Bytes>")
+        assertContains(updatePatch, "val thumbnail: FieldPatch<Bytes?>")
     }
 
     @Test

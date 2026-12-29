@@ -2,12 +2,13 @@ package entkt.codegen
 
 import com.squareup.kotlinpoet.TypeSpec
 import entkt.codegen.entity.EntityGenerator
-import entkt.codegen.entity.PrivacyGenerator
 import entkt.codegen.metadata.ColumnDescriptor
 import entkt.codegen.metadata.EdgeJoin
 import entkt.codegen.metadata.EntityGenerationSpec
 import entkt.codegen.mutation.CreateCallbacksGenerator
 import entkt.codegen.mutation.CreateDraftGenerator
+import entkt.codegen.mutation.UpdatePatchGenerator
+import entkt.codegen.mutation.WriteCandidateGenerator
 import entkt.codegen.query.QueryGenerator
 import entkt.codegen.query.QueryScopeGenerator
 import entkt.schema.EntId
@@ -577,17 +578,19 @@ class EdgeCodegenTest {
         val child = SensitiveFkChild()
         EntSchema.resolveEdges(listOf(parent, child))
         val entity = EntityGenerator("com.example.ent").generateFileSpec(EntityGenerationSpec.from(child))
-        val privacy = PrivacyGenerator("com.example.ent", TEST_VIEWER)
+        val writeCandidate = WriteCandidateGenerator("com.example.ent")
             .generateFileSpec(EntityGenerationSpec.from(child))
-        val types = (entity.members + privacy.members).filterIsInstance<TypeSpec>().associateBy { it.name }
+        val updatePatch = UpdatePatchGenerator("com.example.ent")
+            .generateFileSpec(EntityGenerationSpec.from(child))
+        val types = (entity.members + writeCandidate.members).filterIsInstance<TypeSpec>().associateBy { it.name }
 
         for (name in listOf("SensitiveFkChild", "SensitiveFkChildWriteCandidate")) {
             val toString = types.getValue(name).funSpecs.single { it.name == "toString" }
             assertContains(toString.body.toString(), "ownerId=<redacted by EntKt>")
         }
-        val privacySource = privacy.toString()
-        assertContains(privacySource, "import entkt.runtime.mutation.toRedactedString")
-        assertContains(privacySource, "ownerId=\${ownerId.toRedactedString()}")
+        val updatePatchSource = updatePatch.toString()
+        assertContains(updatePatchSource, "import entkt.runtime.mutation.toRedactedString")
+        assertContains(updatePatchSource, "ownerId=\${ownerId.toRedactedString()}")
     }
 
     @Test
@@ -631,11 +634,11 @@ class EdgeCodegenTest {
         val child = ImmutableFkChild()
         EntSchema.resolveEdges(listOf(parent, child))
 
-        val privacyOutput = PrivacyGenerator("com.example.ent", TEST_VIEWER)
+        val updatePatchOutput = UpdatePatchGenerator("com.example.ent")
             .generateFileSpec(EntityGenerationSpec.from(child)).toString()
         // UpdatePatch must not carry a slot for the immutable FK.
-        assert(!privacyOutput.contains("ownerId: FieldPatch")) {
-            "UpdatePatch must not include an FK slot for immutable FKs\n$privacyOutput"
+        assert(!updatePatchOutput.contains("ownerId: FieldPatch")) {
+            "UpdatePatch must not include an FK slot for immutable FKs\n$updatePatchOutput"
         }
 
         val stateFiles = generateHookStateFileSpecs(EntityGenerationSpec.from(child)).associateBy { it.name }

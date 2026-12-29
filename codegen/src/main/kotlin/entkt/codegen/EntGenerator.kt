@@ -21,7 +21,6 @@ import entkt.codegen.client.RepoGenerator
 import entkt.codegen.entity.EntExplorerRegistryGenerator
 import entkt.codegen.entity.EntityGenerator
 import entkt.codegen.entity.ExplorerEntityGenerator
-import entkt.codegen.entity.PrivacyGenerator
 import entkt.codegen.metadata.EntityGenerationSpec
 import entkt.codegen.mutation.BeforeCreateStateGenerator
 import entkt.codegen.mutation.BeforeSaveStateGenerator
@@ -30,10 +29,16 @@ import entkt.codegen.mutation.CreateCallbacksGenerator
 import entkt.codegen.mutation.CreateDraftGenerator
 import entkt.codegen.mutation.DeleteCallbacksGenerator
 import entkt.codegen.mutation.DeleteRuleInputGenerator
+import entkt.codegen.mutation.EdgeChangesViewGenerator
+import entkt.codegen.mutation.PendingEdgeOpsGenerator
+import entkt.codegen.mutation.PolicyScopeGenerator
+import entkt.codegen.mutation.PrivacyScopeGenerator
 import entkt.codegen.mutation.UpdateCallbacksGenerator
 import entkt.codegen.mutation.UpdateDraftGenerator
+import entkt.codegen.mutation.UpdatePatchGenerator
 import entkt.codegen.mutation.UpdateRuleInputGenerator
 import entkt.codegen.mutation.ValidationGenerator
+import entkt.codegen.mutation.WriteCandidateGenerator
 import entkt.codegen.query.EdgeDescriptorGenerator
 import entkt.codegen.query.EntityDescriptorGenerator
 import entkt.codegen.query.IndexHelperGenerator
@@ -93,7 +98,12 @@ class EntGenerator(
     private val readRepoGenerator = ReadRepoGenerator(packageName, viewer)
     private val indexHelperGenerator = IndexHelperGenerator(packageName, viewer)
     private val readIndexHelperGenerator = IndexHelperGenerator(packageName, viewer, QuerySurface.ReadOnly)
-    private val privacyGenerator = PrivacyGenerator(packageName, viewer)
+    private val writeCandidateGenerator = WriteCandidateGenerator(packageName)
+    private val updatePatchGenerator = UpdatePatchGenerator(packageName)
+    private val pendingEdgeOpsGenerator = PendingEdgeOpsGenerator(packageName)
+    private val edgeChangesViewGenerator = EdgeChangesViewGenerator(packageName)
+    private val privacyScopeGenerator = PrivacyScopeGenerator(packageName, viewer)
+    private val policyScopeGenerator = PolicyScopeGenerator(packageName, viewer)
     private val validationGenerator = ValidationGenerator(packageName)
     private val updateRuleInputGenerator = UpdateRuleInputGenerator(packageName)
     private val deleteRuleInputGenerator = DeleteRuleInputGenerator(packageName)
@@ -144,7 +154,12 @@ class EntGenerator(
             // A schema with no eligible index gets no index-helper files.
             indexHelperGenerator.generateFileSpec(entitySpec)?.let { add(it) }
             readIndexHelperGenerator.generateFileSpec(entitySpec)?.let { add(it) }
-            add(privacyGenerator.generateFileSpec(entitySpec))
+            add(writeCandidateGenerator.generateFileSpec(entitySpec))
+            add(updatePatchGenerator.generateFileSpec(entitySpec))
+            add(pendingEdgeOpsGenerator.generateFileSpec(entitySpec))
+            add(edgeChangesViewGenerator.generateFileSpec(entitySpec))
+            add(privacyScopeGenerator.generateFileSpec(entitySpec))
+            add(policyScopeGenerator.generateFileSpec(entitySpec))
             add(validationGenerator.generateFileSpec(entitySpec))
             add(updateRuleInputGenerator.generateFileSpec(entitySpec))
             add(deleteRuleInputGenerator.generateFileSpec(entitySpec))
@@ -231,7 +246,8 @@ class EntGenerator(
                             "collides with a derived artifact name (<Schema>Descriptor/" +
                             "<Schema><Edge>EdgeDescriptor/CreateDraft/CreateCallbacks/DeleteCallbacks/UpdateDraft/" +
                             "UpdateCallbacks/Query/ReadQuery/QueryScope/Repo/ReadSurface/ReadRepo/" +
-                            "Privacy/Validation/UpdateRuleInput/" +
+                            "WriteCandidate/UpdatePatch/PendingEdgeOps/EdgeChangesView/PrivacyScope/PolicyScope/" +
+                            "Validation/UpdateRuleInput/" +
                             "DeleteRuleInput/Indexes/ReadIndexes/Hooks) or a " +
                             "generated client-support file"
                     },
@@ -239,7 +255,7 @@ class EntGenerator(
         }
     }
 
-    /** A file can declare a type that is not named after it, such as `PostWriteCandidate` in `PostPrivacy.kt`. */
+    /** A file can declare a type that is not named after it, such as `PostValidationScope` in `PostValidation.kt`. */
     private fun requireUniqueTopLevelTypeNames(fileSpecs: List<FileSpec>) {
         val topLevelTypes = fileSpecs.flatMap { fileSpec ->
             fileSpec.members.mapNotNull { member ->

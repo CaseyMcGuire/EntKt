@@ -32,7 +32,12 @@ examples below call it `AppViewer`. See
 | `UserReadRepo.kt` / `UserReadRepo` | Read-only repository exposed as `client.users` on `ReadOnlyEntClient`: `query`, `findById`, and the index helpers, with no write methods. |
 | `UserIndexes.kt` / `UserIndexes` | Generated only when the schema has an eligible index. Exact indexes expose `find(viewerContext)` and `query { ... }`; range-capable indexes also expose a range DSL. Access them through `client.users.indexes`. |
 | `UserReadIndexes.kt` / `UserReadIndexes` | Corresponding index helpers on read-only repositories. All stages return `UserReadQuery` from `query { ... }`. Generated under the same eligibility rules as `UserIndexes`. |
-| `UserPrivacy.kt` | `UserWriteCandidate`, `UserUpdatePatch`, edge-change and pending-edge views, and the privacy/policy configuration scopes. See [Privacy](../docs/06-privacy.md). |
+| `UserWriteCandidate.kt` / `UserWriteCandidate` | The field values a create, update, or delete is checked against: every schema field except the id. Create rules receive it, and the update and delete rule inputs carry one. |
+| `UserUpdatePatch.kt` / `UserUpdatePatch` | One `FieldPatch` per mutable field, saying which fields an update sets. The update rule input carries the requested and the effective patch. |
+| `UserPendingEdgeOps.kt` / `UserPendingEdgeOps` | The pending many-to-many link changes of an update, read-only in before-update hooks. Empty for a schema with no link-table edge. |
+| `UserEdgeChangesView.kt` / `UserEdgeChangesView` | The computed many-to-many link changes of an update, carried by the update rule input. Empty for a schema with no link-table edge. |
+| `UserPrivacyScope.kt` / `UserPrivacyScope` | The privacy configuration scope. See [Privacy](../docs/06-privacy.md). |
+| `UserPolicyScope.kt` / `UserPolicyScope` | The scope an entity policy is configured in, with a `privacy { }` and a `validation { }` block. |
 | `UserUpdateRuleInput.kt` / `UserUpdateRuleInput` | Update privacy/validation input containing the stored entity, candidate, requested and effective patches, and computed edge changes. |
 | `UserDeleteRuleInput.kt` / `UserDeleteRuleInput` | Alias of the runtime `DeleteRuleInput<User, UserWriteCandidate>`: the delete privacy/validation input containing the entity to delete and its candidate. |
 | `UserValidation.kt` | The validation configuration scope. Validation reuses `UserWriteCandidate` and the rule inputs above. See [Validation](../docs/07-validation.md). |

@@ -1,15 +1,21 @@
 package entkt.codegen
 
 import com.squareup.kotlinpoet.ClassName
+import com.squareup.kotlinpoet.FileSpec
 import com.squareup.kotlinpoet.KModifier
 import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
 import com.squareup.kotlinpoet.TypeAliasSpec
 import com.squareup.kotlinpoet.TypeSpec
 import entkt.codegen.entity.EntityGenerator
-import entkt.codegen.entity.PrivacyGenerator
 import entkt.codegen.fixtures.Car
 import entkt.codegen.fixtures.User
 import entkt.codegen.metadata.EntityGenerationSpec
+import entkt.codegen.mutation.EdgeChangesViewGenerator
+import entkt.codegen.mutation.PendingEdgeOpsGenerator
+import entkt.codegen.mutation.PolicyScopeGenerator
+import entkt.codegen.mutation.PrivacyScopeGenerator
+import entkt.codegen.mutation.UpdatePatchGenerator
+import entkt.codegen.mutation.WriteCandidateGenerator
 import entkt.runtime.driver.JsonMapperIds
 import entkt.runtime.mutation.FieldPatch
 import entkt.schema.EntId
@@ -22,22 +28,37 @@ import kotlin.test.assertTrue
 
 class PrivacyGeneratorTest {
 
-    private val generator = PrivacyGenerator("com.example.ent", TEST_VIEWER)
+    private val writeCandidateGenerator = WriteCandidateGenerator("com.example.ent")
+    private val updatePatchGenerator = UpdatePatchGenerator("com.example.ent")
+    private val pendingEdgeOpsGenerator = PendingEdgeOpsGenerator("com.example.ent")
+    private val edgeChangesViewGenerator = EdgeChangesViewGenerator("com.example.ent")
+    private val privacyScopeGenerator = PrivacyScopeGenerator("com.example.ent", TEST_VIEWER)
+    private val policyScopeGenerator = PolicyScopeGenerator("com.example.ent", TEST_VIEWER)
+
+    /** One file from each of the six generators this class tests. */
+    private fun generateFileSpecs(entitySpec: EntityGenerationSpec): List<FileSpec> = listOf(
+        writeCandidateGenerator.generateFileSpec(entitySpec),
+        updatePatchGenerator.generateFileSpec(entitySpec),
+        pendingEdgeOpsGenerator.generateFileSpec(entitySpec),
+        edgeChangesViewGenerator.generateFileSpec(entitySpec),
+        privacyScopeGenerator.generateFileSpec(entitySpec),
+        policyScopeGenerator.generateFileSpec(entitySpec),
+    )
 
     @Test
     fun `generates no type aliases for rules`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
-        val file = generator.generateFileSpec(EntityGenerationSpec.from(user))
+        val members = generateFileSpecs(EntityGenerationSpec.from(user)).flatMap { file -> file.members }
 
-        assertEquals(emptyList(), file.members.filterIsInstance<TypeAliasSpec>().map { it.name })
+        assertEquals(emptyList(), members.filterIsInstance<TypeAliasSpec>().map { it.name })
     }
 
     @Test
     fun `LOAD rules use the entity directly without a generated wrapper`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
-        val output = generator.generateFileSpec(EntityGenerationSpec.from(user)).toString()
+        val output = generateFileSpecs(EntityGenerationSpec.from(user)).joinToString("\n") { file -> file.toString() }
 
         assertFalse(
             output.contains("LoadPrivacyItem"),
@@ -53,7 +74,7 @@ class PrivacyGeneratorTest {
     fun `generates WriteCandidate with all schema fields except id`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
-        val output = generator.generateFileSpec(EntityGenerationSpec.from(user)).toString()
+        val output = writeCandidateGenerator.generateFileSpec(EntityGenerationSpec.from(user)).toString()
 
         assertContains(output, "data class UserWriteCandidate")
         assertContains(output, ": WriteCandidate<User>")
@@ -75,7 +96,12 @@ class PrivacyGeneratorTest {
         }
         val schema = Credential()
         EntSchema.resolveEdges(listOf(schema))
-        val types = generator.generateFileSpec(EntityGenerationSpec.from(schema)).members
+        val entitySpec = EntityGenerationSpec.from(schema)
+        val files = listOf(
+            writeCandidateGenerator.generateFileSpec(entitySpec),
+            updatePatchGenerator.generateFileSpec(entitySpec),
+        )
+        val types = files.flatMap { file -> file.members }
             .filterIsInstance<TypeSpec>()
             .associateBy { it.name }
 
@@ -95,21 +121,22 @@ class PrivacyGeneratorTest {
         EntSchema.resolveEdges(listOf(schema))
         val entity = EntityGenerator("com.example.ent", jsonMapper = JsonMapperIds.JACKSON)
             .generateFileSpec(EntityGenerationSpec.from(schema))
-        val privacy = generator.generateFileSpec(EntityGenerationSpec.from(schema)).toString()
+        val writeCandidate = writeCandidateGenerator.generateFileSpec(EntityGenerationSpec.from(schema)).toString()
+        val updatePatch = updatePatchGenerator.generateFileSpec(EntityGenerationSpec.from(schema)).toString()
 
         assertContains(entity.toString(), "change=<redacted by EntKt>")
-        assertContains(privacy, "change=<redacted by EntKt>")
-        assertContains(privacy, "change=\${change.toRedactedString()}")
+        assertContains(writeCandidate, "change=<redacted by EntKt>")
+        assertContains(updatePatch, "change=\${change.toRedactedString()}")
     }
 
     @Test
     fun `no per-entity privacy config type is generated`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
-        val file = generator.generateFileSpec(EntityGenerationSpec.from(user))
+        val members = generateFileSpecs(EntityGenerationSpec.from(user)).flatMap { file -> file.members }
 
-        val declaredNames = file.members.filterIsInstance<TypeSpec>().map { it.name } +
-            file.members.filterIsInstance<TypeAliasSpec>().map { it.name }
+        val declaredNames = members.filterIsInstance<TypeSpec>().map { it.name } +
+            members.filterIsInstance<TypeAliasSpec>().map { it.name }
         assertFalse("UserPrivacyConfig" in declaredNames, declaredNames.toString())
     }
 
@@ -117,7 +144,8 @@ class PrivacyGeneratorTest {
     fun `privacy scope only binds the viewer, the client and lifecycle items and passes config to the runtime base`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
-        val scope = generator.generateFileSpec(EntityGenerationSpec.from(user)).members.filterIsInstance<TypeSpec>()
+        val scope = privacyScopeGenerator.generateFileSpec(EntityGenerationSpec.from(user)).members
+            .filterIsInstance<TypeSpec>()
             .single { it.name == "UserPrivacyScope" }
 
         assertEquals(
@@ -157,7 +185,7 @@ class PrivacyGeneratorTest {
         }
         val idOnly = Empty()
         EntSchema.resolveEdges(listOf(idOnly))
-        val output = generator.generateFileSpec(EntityGenerationSpec.from(idOnly)).toString()
+        val output = writeCandidateGenerator.generateFileSpec(EntityGenerationSpec.from(idOnly)).toString()
 
         assertContains(output, "class EmptyWriteCandidate")
         assertContains(output, ": WriteCandidate<Empty>")
@@ -175,7 +203,7 @@ class PrivacyGeneratorTest {
     fun `generates PolicyScope with privacy block`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
-        val output = generator.generateFileSpec(EntityGenerationSpec.from(user)).toString()
+        val output = policyScopeGenerator.generateFileSpec(EntityGenerationSpec.from(user)).toString()
 
         assertContains(output, "class UserPolicyScope")
         assertContains(output, "fun privacy(block: UserPrivacyScope.() -> Unit)")
@@ -185,7 +213,7 @@ class PrivacyGeneratorTest {
     fun `generates PolicyScope with validation block`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
-        val output = generator.generateFileSpec(EntityGenerationSpec.from(user)).toString()
+        val output = policyScopeGenerator.generateFileSpec(EntityGenerationSpec.from(user)).toString()
 
         assertContains(output, "fun validation(block: UserValidationScope.() -> Unit)")
     }
@@ -194,7 +222,7 @@ class PrivacyGeneratorTest {
     fun `PolicyScope constructor takes both privacy and validation config`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
-        val output = generator.generateFileSpec(EntityGenerationSpec.from(user)).toString()
+        val output = policyScopeGenerator.generateFileSpec(EntityGenerationSpec.from(user)).toString()
             .replace("\\s+".toRegex(), " ")
 
         assertContains(
@@ -215,7 +243,7 @@ class PrivacyGeneratorTest {
     fun `emits empty PendingEdgeOps aggregator for schemas without link-table edges`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
-        val output = generator.generateFileSpec(EntityGenerationSpec.from(user)).toString()
+        val output = pendingEdgeOpsGenerator.generateFileSpec(EntityGenerationSpec.from(user)).toString()
             .replace("\\s+".toRegex(), " ")
 
         // Aggregator type exists so the hook context has uniform shape.
@@ -232,7 +260,8 @@ class PrivacyGeneratorTest {
 
     @Test
     fun `emits typed PendingEdgeOps aggregator with one field per link-table edge`() {
-        val output = makeLinkM2MOutput()
+        val output = pendingEdgeOpsGenerator.generateFileSpec(makeLinkM2MEntitySpec()).toString()
+            .replace("\\s+".toRegex(), " ")
 
         // Data class with typed `tags: PendingEdgeOps<UUID>` field
         // defaulting to empty (so callers can construct without args).
@@ -280,7 +309,7 @@ class PrivacyGeneratorTest {
     fun `emits empty EdgeChangesView for schemas without link-table edges`() {
         val user = User()
         EntSchema.resolveEdges(listOf(user, Car()))
-        val output = generator.generateFileSpec(EntityGenerationSpec.from(user)).toString()
+        val output = edgeChangesViewGenerator.generateFileSpec(EntityGenerationSpec.from(user)).toString()
             .replace("\\s+".toRegex(), " ")
 
         // Uniform-shape pattern: plain class with a no-arg constructor
@@ -295,7 +324,8 @@ class PrivacyGeneratorTest {
 
     @Test
     fun `emits typed EdgeChangesView with one EdgeChanges field per link-table edge`() {
-        val output = makeLinkM2MOutput()
+        val output = edgeChangesViewGenerator.generateFileSpec(makeLinkM2MEntitySpec()).toString()
+            .replace("\\s+".toRegex(), " ")
 
         // Data class with typed `tags: EdgeChanges<UUID>` defaulting to
         // empty.
@@ -324,15 +354,13 @@ private class PrivM2MPostTagJunction : EntSchema("m2m_priv_post_tags", clientNam
     val pair = index("idx_m2m_priv_post_tags_pair", post.fk, tag.fk).unique()
 }
 
-private fun makeLinkM2MOutput(): String {
+private fun makeLinkM2MEntitySpec(): EntityGenerationSpec {
     val post = PrivM2MPost()
     val tag = PrivM2MTag()
     val postTag = PrivM2MPostTagJunction()
     EntSchema.resolveEdges(listOf(post, tag, postTag))
-    return PrivacyGenerator("com.example.ent", TEST_VIEWER)
-        .generateFileSpec(EntityGenerationSpec.from(post))
-        .toString()
-        .replace("\\s+".toRegex(), " ")
+
+    return EntityGenerationSpec.from(post)
 }
 
 private fun makeLinkM2MHookStateOutput(): String {

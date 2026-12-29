@@ -4,9 +4,14 @@ package entkt.codegen
 
 import com.tschuchort.compiletesting.KotlinCompilation
 import com.tschuchort.compiletesting.SourceFile
-import entkt.codegen.entity.PrivacyGenerator
 import entkt.codegen.metadata.EntityGenerationSpec
+import entkt.codegen.mutation.EdgeChangesViewGenerator
+import entkt.codegen.mutation.PendingEdgeOpsGenerator
+import entkt.codegen.mutation.PolicyScopeGenerator
+import entkt.codegen.mutation.PrivacyScopeGenerator
+import entkt.codegen.mutation.UpdatePatchGenerator
 import entkt.codegen.mutation.ValidationGenerator
+import entkt.codegen.mutation.WriteCandidateGenerator
 import entkt.schema.EntId
 import entkt.schema.EntSchema
 import kotlin.test.Test
@@ -19,10 +24,15 @@ class PrivacyScopeCompileTest {
     }
 
     private fun generatedSources(): List<SourceFile> {
-        val schema = Entity()
+        val entitySpec = EntityGenerationSpec.from(Entity())
         return listOf(
-            PrivacyGenerator("com.example.ent", TEST_VIEWER).generateFileSpec(EntityGenerationSpec.from(schema)),
-            ValidationGenerator("com.example.ent").generateFileSpec(EntityGenerationSpec.from(schema)),
+            WriteCandidateGenerator("com.example.ent").generateFileSpec(entitySpec),
+            UpdatePatchGenerator("com.example.ent").generateFileSpec(entitySpec),
+            PendingEdgeOpsGenerator("com.example.ent").generateFileSpec(entitySpec),
+            EdgeChangesViewGenerator("com.example.ent").generateFileSpec(entitySpec),
+            PrivacyScopeGenerator("com.example.ent", TEST_VIEWER).generateFileSpec(entitySpec),
+            PolicyScopeGenerator("com.example.ent", TEST_VIEWER).generateFileSpec(entitySpec),
+            ValidationGenerator("com.example.ent").generateFileSpec(entitySpec),
         ).toCompileTestSources() + SourceFile.kotlin(
             "PrivacyInputs.kt",
             """

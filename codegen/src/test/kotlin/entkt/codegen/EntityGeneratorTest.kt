@@ -525,7 +525,7 @@ class EntityGeneratorTest {
         assertContains(entity, "bytes=\${bytes.contentToString()}")
         assertContains(entity, "labels=\${labels.contentToString()}")
 
-        val patch = files.getValue("PacketPrivacy").members
+        val patch = files.getValue("PacketUpdatePatch").members
             .filterIsInstance<TypeSpec>()
             .single { it.name == "PacketUpdatePatch" }
         assertContains(patch.toString(), "bytes=\$bytes")
