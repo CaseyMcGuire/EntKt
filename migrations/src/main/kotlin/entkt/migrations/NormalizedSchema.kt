@@ -1,7 +1,6 @@
 package entkt.migrations
 
 import entkt.runtime.driver.EntitySchema
-import entkt.runtime.driver.IdStrategy
 import entkt.schema.FieldType
 import entkt.schema.OnDelete
 import entkt.schema.OnUpdate
@@ -112,88 +111,6 @@ data class NormalizedSchema(
 
   }
 }
-
-data class NormalizedTable(
-  val name: String,
-  val columns: List<NormalizedColumn>,
-  val indexes: List<NormalizedIndex>,
-  val foreignKeys: List<NormalizedForeignKey>,
-)
-
-data class NormalizedColumn(
-  val name: String,
-  /** Canonical SQL type (e.g. "text", "integer", "serial"). */
-  val sqlType: String,
-  val nullable: Boolean,
-  val primaryKey: Boolean,
-  /**
-   * SQL `DEFAULT` expression for the column, or null when none.
-   *
-   * Entity-derived columns hold the dialect form produced by
-   * [TypeMapper.formatDefault] (e.g. `'ACTIVE'`, `true`, `42`,
-   * `now()`); introspected columns hold the raw `column_default` the
-   * database reports. The two forms are reconciled through
-   * [normalizeDefault] before comparison, so the differ doesn't emit
-   * spurious changes for cosmetic differences (type casts, parens).
-   */
-  val default: String? = null,
-  /** Extension this column's type needs (e.g. `"vector"`), or null. */
-  val requiredExtension: String? = null,
-  /**
-   * Generation expression for an introspected `GENERATED ALWAYS AS
-   * (...) STORED` column, or null for an ordinary writable column.
-   * PostgreSQL forbids supplying a value for a generated column, so
-   * one can never satisfy an entkt field declaration (which always
-   * writes): entity-derived columns are always null here, and a
-   * mismatch must surface as drift, never as a silent match that
-   * fails at the first generated INSERT.
-   */
-  val generatedAs: String? = null,
-)
-
-data class NormalizedIndex(
-  /** Column names — part of semantic identity. */
-  val columns: List<String>,
-  /** Whether this is a UNIQUE index — part of semantic identity. */
-  val unique: Boolean,
-  /** Explicit name override, or null (name is a rendering detail). */
-  val name: String?,
-  /** SQL WHERE clause for partial indexes — part of semantic identity. */
-  val where: String? = null,
-  /** Access method (`"hnsw"` / `"ivfflat"`) — part of semantic identity. Null = btree. */
-  val using: String? = null,
-  /** Per-column operator class (e.g. `["vector_cosine_ops"]`) — part of identity. */
-  val opclasses: List<String>? = null,
-  /** Index storage params rendered `WITH (k = v, …)` — part of identity. */
-  val with: Map<String, String>? = null,
-  /**
-   * False for an introspected index PostgreSQL marks invalid — the
-   * wreck of a failed `CREATE INDEX CONCURRENTLY`. The planner
-   * ignores it and a unique one does not enforce uniqueness, so it
-   * must never satisfy a declaration: part of semantic identity, and
-   * every entity-derived index is valid.
-   */
-  val valid: Boolean = true,
-  /**
-   * True for an introspected `UNIQUE NULLS NOT DISTINCT` index
-   * (PostgreSQL 15+). Part of semantic identity: it permits only one
-   * NULL per key where ordinary uniqueness permits any number, so it
-   * must never satisfy a plain unique declaration — the mismatch
-   * would otherwise surface as a runtime constraint failure on the
-   * second NULL. The DSL cannot declare it, so every entity-derived
-   * index is false here.
-   */
-  val nullsNotDistinct: Boolean = false,
-  /**
-   * Introspected `INCLUDE` (non-key) columns, or null. Deliberately
-   * NOT part of semantic identity: INCLUDE affects storage and
-   * covering, not which rows a key matches, and the DSL cannot
-   * declare it — an adopted covering index would otherwise be
-   * permanent drift with no remediation. Carried so a drop of a
-   * covering twin can say what would be lost.
-   */
-  val include: List<String>? = null,
-)
 
 /**
  * Normalize a SQL WHERE predicate for comparison. PostgreSQL's
@@ -719,18 +636,7 @@ private fun sqlDateLiteral(value: LocalDate): String {
   return sqlStringLiteral(date)
 }
 
-/**
- * SQL referential action as PostgreSQL's catalog reports it. Wider
- * than the DSL's [OnDelete] and [OnUpdate]: hand-written migrations
- * can use an action (`SET DEFAULT`) the DSL never declares, and the
- * differ must see it exactly rather than collapse it into an inferred
- * near-equivalent.
- */
-enum class FkAction { NO_ACTION, RESTRICT, CASCADE, SET_NULL, SET_DEFAULT }
-
-/** SQL `MATCH` type of a foreign key; entkt only ever creates SIMPLE. */
-enum class FkMatchType { SIMPLE, FULL, PARTIAL }
-
+/** PostgreSQL NAMEDATALEN - 1: identifiers beyond this are silently truncated. */
 data class NormalizedForeignKey(
   /**
    * Referencing columns in constraint order. Every FK entkt itself
@@ -778,7 +684,6 @@ data class NormalizedForeignKey(
   }
 }
 
-/** PostgreSQL NAMEDATALEN - 1: identifiers beyond this are silently truncated. */
 private const val MAX_IDENTIFIER_BYTES = 63
 
 /**
