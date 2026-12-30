@@ -165,7 +165,7 @@ internal class UpdateCallbacksGenerator(
   }
 
   /**
-   * Build `_buildEdgeChanges()`, the private method
+   * Build `buildEdgeChanges()`, the private method
    * that reads current junction rows for each link-table edge
    * with pending ops and computes the per-entity `${Schema}EdgeChangesView`
    * sidecar surfaced through update privacy and validation items.
@@ -190,7 +190,7 @@ internal class UpdateCallbacksGenerator(
     val edgeChangesViewClass = classNames.edgeChangesView(entityName)
     val pendingEdgeOpsClass = classNames.pendingEdgeOps(entityName)
     if (linkTableEdges.isEmpty()) {
-      return function("_buildEdgeChanges", edgeChangesViewClass) {
+      return function("buildEdgeChanges", edgeChangesViewClass) {
         addModifiers(KModifier.PRIVATE)
         parameter("id", Any::class.asClassName())
         parameter("pendingEdges", pendingEdgeOpsClass)
@@ -229,7 +229,7 @@ internal class UpdateCallbacksGenerator(
       }
       add(")\n")
     }
-    return function("_buildEdgeChanges", edgeChangesViewClass) {
+    return function("buildEdgeChanges", edgeChangesViewClass) {
       addModifiers(KModifier.PRIVATE)
       parameter("id", Any::class.asClassName())
       parameter("pendingEdges", pendingEdgeOpsClass)
@@ -386,9 +386,9 @@ internal class UpdateCallbacksGenerator(
       }
       statement("val hasFieldAssignments = %L", hasAssignments)
       if (linkTableEdges.isNotEmpty()) {
-        statement("val edgeChanges = scope.driverRead { _buildEdgeChanges(request.id, pendingEdges) }")
+        statement("val edgeChanges = scope.driverRead { buildEdgeChanges(request.id, pendingEdges) }")
       } else {
-        statement("val edgeChanges = _buildEdgeChanges(request.id, pendingEdges)")
+        statement("val edgeChanges = buildEdgeChanges(request.id, pendingEdges)")
       }
 
       val emptyCondition = if (linkTableEdges.isEmpty()) {

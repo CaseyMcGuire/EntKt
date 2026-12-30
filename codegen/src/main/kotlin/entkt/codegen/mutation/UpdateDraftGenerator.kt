@@ -295,7 +295,7 @@ internal class UpdateDraftGenerator(
    * `add(id)` / `remove(id)` / `set(ids)` mutator surface.
    *
    * The op-log fields are `private` so even same-module code can't
-   * bypass the per-call invariants by writing `tags._adds.add(...)`
+   * bypass the per-call invariants by writing `tags.requestedAdds.add(...)`
    * directly. Downstream codegen consumes the state through three
    * `internal` accessor methods on the mutator:
    *
@@ -341,47 +341,47 @@ internal class UpdateDraftGenerator(
       // bypass the per-call invariants by reaching into these
       // fields. Downstream codegen accesses state through the
       // internal accessors below.
-      property("_requestedSet", listOfId.copy(nullable = true)) {
+      property("requestedSet", listOfId.copy(nullable = true)) {
         addModifiers(KModifier.PRIVATE)
         mutable(true)
         initializer("null")
       }
-      property("_adds", mutableListOfId) {
+      property("requestedAdds", mutableListOfId) {
         addModifiers(KModifier.PRIVATE)
         initializer("mutableListOf()")
       }
-      property("_removes", mutableListOfId) {
+      property("requestedRemoves", mutableListOfId) {
         addModifiers(KModifier.PRIVATE)
         initializer("mutableListOf()")
       }
       function("add") {
         parameter("id", idType)
         statement(
-            "if (_requestedSet != null) throw %T(%S)",
+            "if (requestedSet != null) throw %T(%S)",
             ILLEGAL_STATE_EXCEPTION, mixedModeMessage,
           )
         statement(
-            "if (_removes.contains(id)) throw %T(%S)",
+            "if (requestedRemoves.contains(id)) throw %T(%S)",
             ILLEGAL_STATE_EXCEPTION, sameIdAddAfterRemoveMessage,
           )
-        statement("_adds.add(id)")
+        statement("requestedAdds.add(id)")
       }
       function("remove") {
         parameter("id", idType)
         statement(
-            "if (_requestedSet != null) throw %T(%S)",
+            "if (requestedSet != null) throw %T(%S)",
             ILLEGAL_STATE_EXCEPTION, mixedModeMessage,
           )
         statement(
-            "if (_adds.contains(id)) throw %T(%S)",
+            "if (requestedAdds.contains(id)) throw %T(%S)",
             ILLEGAL_STATE_EXCEPTION, sameIdRemoveAfterAddMessage,
           )
-        statement("_removes.add(id)")
+        statement("requestedRemoves.add(id)")
       }
       function("set") {
         parameter("ids", listOfId)
         statement(
-            "if (_adds.isNotEmpty() || _removes.isNotEmpty()) throw %T(%S)",
+            "if (requestedAdds.isNotEmpty() || requestedRemoves.isNotEmpty()) throw %T(%S)",
             ILLEGAL_STATE_EXCEPTION, mixedModeMessage,
           )
           // Defensive copy at entry: store our own immutable
@@ -392,27 +392,27 @@ internal class UpdateDraftGenerator(
           // surprising for a replacement operation and
           // inconsistent with `add(...)` / `remove(...)`, which
           // copy by value (Long/UUID id).
-        statement("_requestedSet = ids.toList()")
+        statement("requestedSet = ids.toList()")
       }
       function("hasOps", BOOLEAN) {
         addModifiers(KModifier.INTERNAL)
         statement(
-            "return _requestedSet != null || _adds.isNotEmpty() || _removes.isNotEmpty()",
+            "return requestedSet != null || requestedAdds.isNotEmpty() || requestedRemoves.isNotEmpty()",
           )
       }
       // True when this edge has a pending op that can INSERT a junction row.
       function("hasInserts", BOOLEAN) {
         addModifiers(KModifier.INTERNAL)
-        statement("return _requestedSet != null || _adds.isNotEmpty()")
+        statement("return requestedSet != null || requestedAdds.isNotEmpty()")
       }
       // Materialize the immutable PendingEdgeOps snapshot consumed downstream.
       function("snapshotOps", pendingEdgeOpsParamed) {
         addModifiers(KModifier.INTERNAL)
         statement(
             "return %T(\n" +
-              "  requestedSet = _requestedSet?.let { %M(it) },\n" +
-              "  requestedAdds = %M(_adds),\n" +
-              "  requestedRemoves = %M(_removes),\n" +
+              "  requestedSet = requestedSet?.let { %M(it) },\n" +
+              "  requestedAdds = %M(requestedAdds),\n" +
+              "  requestedRemoves = %M(requestedRemoves),\n" +
               ")",
             PENDING_EDGE_OPS,
             IMMUTABLE_SET_SNAPSHOT,
@@ -467,8 +467,8 @@ internal class UpdateDraftGenerator(
    * value that hooks see through `state.pendingEdges`.
    *
    * Dedup happens inside the mutator's `snapshotOps()` accessor,
-   * which converts the private `_requestedSet: List<ID>?` / `_adds`
-   * / `_removes` lists into the immutable `PendingEdgeOps<ID>`
+   * which converts the private `requestedSet: List<ID>?` / `requestedAdds`
+   * / `requestedRemoves` lists into the immutable `PendingEdgeOps<ID>`
    * sets. By the time this generator emits, the op-log fields are
    * private — the codegen calls `snapshotOps()` rather than reaching
    * into the fields directly.

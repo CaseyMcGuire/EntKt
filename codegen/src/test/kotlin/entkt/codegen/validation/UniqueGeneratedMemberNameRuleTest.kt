@@ -281,16 +281,14 @@ class UniqueGeneratedMemberNameRuleTest {
   }
 
   // ──────────────────────────────────────────────────────────────
-  // The generated hook-facing adapter factories (`_buildBeforeSaveView`,
-  // `_createMutationView` on Create; `_buildMutationView` and
-  // `_buildEdgeChanges` on Update) all use a leading `_`.
+  // A leading `_` is reserved for the framework. Generated code uses
+  // it for private names derived from a declaration, such as the
+  // holder behind a draft's required property.
   //
-  // Under the declaration-name contract a schema can no longer reach
-  // them: declaration names must be lower-camel identifiers, so `_` is
-  // reserved for the framework and this whole class of collision is
-  // structurally unreachable rather than merely detected. The
-  // manifest still carries these members so a *future generated*
-  // member colliding with them is caught.
+  // Under the declaration-name contract a schema cannot claim such a
+  // name: declaration names must be lower-camel identifiers, so this
+  // whole class of collision is structurally unreachable rather than
+  // merely detected.
   //
   // See `docs/02-schema.md#names`.
   // ──────────────────────────────────────────────────────────────

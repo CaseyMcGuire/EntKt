@@ -303,10 +303,10 @@ class UpdateCodegenTest {
       .replace("\\s+".toRegex(), " ")
 
     val emptyCheck = output.indexOf(
-      "val edgeChanges = _buildEdgeChanges(request.id, pendingEdges) if (!hasFieldAssignments)",
+      "val edgeChanges = buildEdgeChanges(request.id, pendingEdges) if (!hasFieldAssignments)",
     )
     assert(emptyCheck != -1) {
-      "Hook-cleared check must run after _buildRequestedPatch+_buildEdgeChanges and before update defaults\n$output"
+      "Hook-cleared check must run after buildRequestedPatch+buildEdgeChanges and before update defaults\n$output"
     }
 
     val readyPos = output.indexOf("isNoOp = true", emptyCheck)
@@ -349,10 +349,10 @@ class UpdateCodegenTest {
     // The TOP empty-check is at index 0-ish; we want the SECOND occurrence
     // (after the byId load + hook loop) to come before the effective patch
     // construction. Find it via the canonical preceding marker.
-    // _buildEdgeChanges call sits between _buildRequestedPatch
+    // buildEdgeChanges call sits between buildRequestedPatch
     // and the post-hook empty check.
     val postHookEmptyPos = output.indexOf(
-      "val edgeChanges = _buildEdgeChanges(request.id, pendingEdges) if (!hasFieldAssignments)",
+      "val edgeChanges = buildEdgeChanges(request.id, pendingEdges) if (!hasFieldAssignments)",
     )
     assert(postHookEmptyPos != -1) { "Expected post-hook empty check\n$output" }
     assert(postHookEmptyPos < effectivePatchPos) {
@@ -618,14 +618,18 @@ class UpdateCodegenTest {
       .replace("\\s+".toRegex(), " ")
 
     // add() / remove() reject if requestedSet was already populated.
-    assert(output.contains("public fun add(id: UUID) { if (_requestedSet != null) throw IllegalStateException")) {
+    assert(output.contains("public fun add(id: UUID) { if (requestedSet != null) throw IllegalStateException")) {
       "add() should fail-fast when replacement is already staged\n$output"
     }
-    assert(output.contains("public fun remove(id: UUID) { if (_requestedSet != null) throw IllegalStateException")) {
+    assert(output.contains("public fun remove(id: UUID) { if (requestedSet != null) throw IllegalStateException")) {
       "remove() should fail-fast when replacement is already staged\n$output"
     }
     // set() rejects if delta state is already populated.
-    assert(output.contains("if (_adds.isNotEmpty() || _removes.isNotEmpty()) throw IllegalStateException")) {
+    assert(
+      output.contains(
+        "if (requestedAdds.isNotEmpty() || requestedRemoves.isNotEmpty()) throw IllegalStateException",
+      ),
+    ) {
       "set() should fail-fast when delta operations are already staged\n$output"
     }
     // Error message names the edge so the call site can identify it.
@@ -643,11 +647,11 @@ class UpdateCodegenTest {
     // link-table M2M helpers same-id mixed-direction rule: add(x) after remove(x)
     // and the reverse both throw at the second call. The two
     // delta sets stay disjoint by construction.
-    assert(output.contains("if (_removes.contains(id)) throw IllegalStateException")) {
-      "add() should reject when _removes already contains the id\n$output"
+    assert(output.contains("if (requestedRemoves.contains(id)) throw IllegalStateException")) {
+      "add() should reject when requestedRemoves already contains the id\n$output"
     }
-    assert(output.contains("if (_adds.contains(id)) throw IllegalStateException")) {
-      "remove() should reject when _adds already contains the id\n$output"
+    assert(output.contains("if (requestedAdds.contains(id)) throw IllegalStateException")) {
+      "remove() should reject when requestedAdds already contains the id\n$output"
     }
     // Error messages name both the edge and the conflicting direction.
     assert(output.contains("edge 'tags': cannot add(id) after remove(id) for the same id")) {
@@ -660,7 +664,7 @@ class UpdateCodegenTest {
 
   @Test
   fun `set takes a defensive copy so caller-side list mutation cannot change the saved set`() {
-    // Defensive `_requestedSet = ids.toList()` guards against the
+    // Defensive `requestedSet = ids.toList()` guards against the
     // caller passing a MutableList, calling `tags.set(ids)`, then
     // mutating `ids` before save() — which would otherwise
     // silently change the persisted relationship since the
@@ -669,13 +673,13 @@ class UpdateCodegenTest {
     val output = generateUpdateDraftAndCallbacksSource(post)
       .replace("\\s+".toRegex(), " ")
 
-    assert(output.contains("_requestedSet = ids.toList()")) {
+    assert(output.contains("requestedSet = ids.toList()")) {
       "set() must defensively copy the input list, not alias it\n$output"
     }
-    assert(!output.contains("_requestedSet = ids \n") &&
-           !output.contains("_requestedSet = ids }") &&
-           !Regex("""_requestedSet = ids[^.]""").containsMatchIn(output)) {
-      "Direct `_requestedSet = ids` (without .toList()) must be gone\n$output"
+    assert(!output.contains("requestedSet = ids \n") &&
+           !output.contains("requestedSet = ids }") &&
+           !Regex("""requestedSet = ids[^.]""").containsMatchIn(output)) {
+      "Direct `requestedSet = ids` (without .toList()) must be gone\n$output"
     }
   }
 
@@ -683,25 +687,25 @@ class UpdateCodegenTest {
   fun `mutator op log fields are private — downstream codegen consumes them through internal accessors`() {
     // link-table M2M helpers op-log fields locked down to private so
     // same-module application code can't bypass per-call invariants
-    // by writing tags._adds.add(...) directly. Downstream codegen
+    // by writing tags.requestedAdds.add(...) directly. Downstream codegen
     // uses the internal snapshot and pending-operation accessors.
     val post = makeLinkM2MSchemas().post
     val output = generateUpdateDraftAndCallbacksSource(post)
       .replace("\\s+".toRegex(), " ")
 
-    assert(output.contains("private var _requestedSet: List<UUID>?")) {
-      "_requestedSet must be private (not internal) to block same-module bypass\n$output"
+    assert(output.contains("private var requestedSet: List<UUID>?")) {
+      "requestedSet must be private (not internal) to block same-module bypass\n$output"
     }
-    assert(output.contains("private val _adds: MutableList<UUID>")) {
-      "_adds must be private\n$output"
+    assert(output.contains("private val requestedAdds: MutableList<UUID>")) {
+      "requestedAdds must be private\n$output"
     }
-    assert(output.contains("private val _removes: MutableList<UUID>")) {
-      "_removes must be private\n$output"
+    assert(output.contains("private val requestedRemoves: MutableList<UUID>")) {
+      "requestedRemoves must be private\n$output"
     }
-    // No `internal var/val _requestedSet/_adds/_removes` form should leak.
-    assert(!output.contains("internal var _requestedSet") &&
-           !output.contains("internal val _adds") &&
-           !output.contains("internal val _removes")) {
+    // No `internal var/val requestedSet/requestedAdds/requestedRemoves` form should leak.
+    assert(!output.contains("internal var requestedSet") &&
+           !output.contains("internal val requestedAdds") &&
+           !output.contains("internal val requestedRemoves")) {
       "Internal field-visibility form must be gone — the bypass vector\n$output"
     }
     assert(output.contains("internal fun hasOps(): Boolean")) {
@@ -712,9 +716,9 @@ class UpdateCodegenTest {
     }
     assert(
       output.contains(
-        "requestedSet = _requestedSet?.let { immutableSetSnapshotForInternalUse(it) }",
-      ) && output.contains("requestedAdds = immutableSetSnapshotForInternalUse(_adds)") &&
-        output.contains("requestedRemoves = immutableSetSnapshotForInternalUse(_removes)"),
+        "requestedSet = requestedSet?.let { immutableSetSnapshotForInternalUse(it) }",
+      ) && output.contains("requestedAdds = immutableSetSnapshotForInternalUse(requestedAdds)") &&
+        output.contains("requestedRemoves = immutableSetSnapshotForInternalUse(requestedRemoves)"),
     ) {
       "Hook-facing pending edge sets must be detached and JVM-unmodifiable\n$output"
     }
@@ -810,8 +814,8 @@ class UpdateCodegenTest {
   @Test
   fun `update draft emits a _buildPendingEdgeOps that delegates per-edge to snapshotOps`() {
     // with mutator op-log fields private, the aggregator
-    // construction no longer reaches into _requestedSet / _adds /
-    // _removes directly. Each per-edge entry calls the mutator's
+    // construction no longer reaches into requestedSet / requestedAdds /
+    // requestedRemoves directly. Each per-edge entry calls the mutator's
     // internal `snapshotOps()` accessor, which performs the dedup
     // internally and returns the immutable PendingEdgeOps<ID>.
     val (post, _, _) = makeLinkM2MSchemas()
@@ -827,9 +831,9 @@ class UpdateCodegenTest {
     // No direct field accesses survive in the aggregator construction —
     // those would compile-error against private fields now anyway,
     // but pin it via test for clarity.
-    assert(!output.contains("this.tags._requestedSet") &&
-           !output.contains("this.tags._adds") &&
-           !output.contains("this.tags._removes")) {
+    assert(!output.contains("this.tags.requestedSet") &&
+           !output.contains("this.tags.requestedAdds") &&
+           !output.contains("this.tags.requestedRemoves")) {
       "Aggregator construction must not reach into private op-log fields\n$output"
     }
   }
@@ -1051,10 +1055,10 @@ class UpdateCodegenTest {
       .replace("\\s+".toRegex(), " ")
 
     // Anchor on the function name so this can't accidentally match the
-    // hasOps() body (which also starts with `_requestedSet != null ||
-    // _adds.isNotEmpty()` but additionally ORs `_removes`).
-    assert(output.contains("hasInserts(): Boolean = _requestedSet != null || _adds.isNotEmpty()") ||
-           output.contains("hasInserts(): Boolean { return _requestedSet != null || _adds.isNotEmpty() }")) {
+    // hasOps() body (which also starts with `requestedSet != null ||
+    // requestedAdds.isNotEmpty()` but additionally ORs `requestedRemoves`).
+    assert(output.contains("hasInserts(): Boolean = requestedSet != null || requestedAdds.isNotEmpty()") ||
+           output.contains("hasInserts(): Boolean { return requestedSet != null || requestedAdds.isNotEmpty() }")) {
       "hasInserts must be true for a pending set or add and exclude remove-only state\n$output"
     }
   }
@@ -1230,7 +1234,7 @@ class UpdateCodegenTest {
   // ---------- link-table M2M junction reads + EdgeChanges ----------
 
   @Test
-  fun `_buildEdgeChanges reads junction state per edge and delegates to runtime computeEdgeChanges`() {
+  fun `buildEdgeChanges reads junction state per edge and delegates to runtime computeEdgeChanges`() {
     val (post, _, _) = makeLinkM2MSchemas()
     val output = generateUpdateDraftAndCallbacksSource(post)
       .replace("\\s+".toRegex(), " ")
@@ -1238,9 +1242,9 @@ class UpdateCodegenTest {
     // Helper signature: takes the captured pendingEdges snapshot,
     // returns the per-entity EdgeChangesView.
     assert(output.contains(
-      "private fun _buildEdgeChanges(id: Any, pendingEdges: M2MPostPendingEdgeOps): M2MPostEdgeChangesView",
+      "private fun buildEdgeChanges(id: Any, pendingEdges: M2MPostPendingEdgeOps): M2MPostEdgeChangesView",
     )) {
-      "Expected _buildEdgeChanges helper taking pendingEdges and returning the view\n$output"
+      "Expected buildEdgeChanges helper taking pendingEdges and returning the view\n$output"
     }
 
     // Per-edge junction read, guarded by per-mutator hasOps() so we
@@ -1266,18 +1270,18 @@ class UpdateCodegenTest {
   }
 
   @Test
-  fun `_buildEdgeChanges short-circuits to empty view when schema has no link-table edges`() {
+  fun `buildEdgeChanges short-circuits to empty view when schema has no link-table edges`() {
     val user = User()
     EntSchema.resolveEdges(listOf(user, Car()))
     val output = generateUpdateDraftAndCallbacksSource(user)
       .replace("\\s+".toRegex(), " ")
 
     // No junction reads, no computeEdgeChanges calls, just an empty view.
-    assert(output.contains("private fun _buildEdgeChanges(id: Any, pendingEdges: UserPendingEdgeOps): UserEdgeChangesView")) {
+    assert(output.contains("private fun buildEdgeChanges(id: Any, pendingEdges: UserPendingEdgeOps): UserEdgeChangesView")) {
       "Helper must still be emitted for uniform shape\n$output"
     }
     assert(output.contains("return UserEdgeChangesView()") ||
-           output.contains("_buildEdgeChanges(id: Any, pendingEdges: UserPendingEdgeOps): UserEdgeChangesView = UserEdgeChangesView()")) {
+           output.contains("buildEdgeChanges(id: Any, pendingEdges: UserPendingEdgeOps): UserEdgeChangesView = UserEdgeChangesView()")) {
       "Empty path should short-circuit to no-arg view constructor\n$output"
     }
     assert(!output.contains("computeEdgeChanges")) {
@@ -1297,7 +1301,7 @@ class UpdateCodegenTest {
     val patchIdx = output.indexOf("val requestedPatch = buildRequestedPatch(hookState)")
     // The runtime scope provides the driver-read capture boundary.
     val edgeChangesIdx = output.indexOf(
-      "val edgeChanges = scope.driverRead { _buildEdgeChanges(request.id, pendingEdges) }",
+      "val edgeChanges = scope.driverRead { buildEdgeChanges(request.id, pendingEdges) }",
     )
     // gates the empty-branch condition on M2M-pending so
     // M2M-only updates proceed past it.
