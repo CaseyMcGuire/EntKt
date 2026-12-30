@@ -113,7 +113,6 @@ internal class UpdateDraftGenerator(
       }
       addFunction(buildBeforeSaveStateFunction(entityName, mutableFields, edgeForeignKeys))
       addFunction(buildBuildPendingEdgeOpsFunction(entityName, linkTableEdges))
-      addFunction(buildHasFieldAssignmentsFunction())
       run {
         if (linkTableEdges.isNotEmpty()) {
           addFunction(buildHasPendingLinkTableM2MOpsFunction(linkTableEdges))
@@ -503,10 +502,4 @@ internal class UpdateDraftGenerator(
       addCode(body)
     }
   }
-
-  private fun buildHasFieldAssignmentsFunction(): FunSpec =
-    function("_hasFieldAssignments", BOOLEAN) {
-      addModifiers(KModifier.INTERNAL)
-      statement("return dirtyFields.isNotEmpty()")
-    }
 }
