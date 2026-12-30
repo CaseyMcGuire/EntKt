@@ -5,30 +5,26 @@ import entkt.schema.OnDelete
 import entkt.schema.OnUpdate
 
 /**
- * Canonical, driver-agnostic representation of a database schema.
- * Two [DatabaseSchema] values can be diffed regardless of whether they
- * came from entity schemas, live DB introspection, or a committed JSON
- * snapshot.
+ * A database's tables in SQL terms. One is built from entity schemas and one is read from a live
+ * database, and [SchemaDiffer] compares the two.
  */
 data class DatabaseSchema(
   val tables: Map<String, DatabaseTable>,
 ) {
   companion object {
+    /** The longest identifier PostgreSQL keeps, in bytes. */
+    private const val MAX_IDENTIFIER_BYTES = 63
+
     /**
-     * Build a [DatabaseSchema] from the runtime [EntitySchema] list
-     * using a [TypeMapper] for driver-specific SQL type mapping.
-     *
-     * Single-column `ColumnMetadata.hasUniqueIndex = true` is normalized into
-     * [DatabaseIndex] so all uniqueness constraints live in one place.
+     * The tables that [schemas] declare, with SQL types from [typeMapper]. A column marked unique
+     * becomes a [DatabaseIndex], so every uniqueness constraint is an index.
      */
     fun fromEntitySchemas(
       schemas: List<EntitySchema>,
       typeMapper: TypeMapper,
     ): DatabaseSchema {
-      // Backstop for callers that reach normalization without
-      // going through SchemaInspector.validate (the CLI path's
-      // structured check) or the workflow entry preflight.
       requireIdentifiersWithinPostgresLimit(schemas)
+
       // PostgreSQL forbids two constraints with one name on a table.
       for (schema in schemas) {
         val nameClashes = schema.findConstraintNameClashes(typeMapper::normalizeIdentifier)
@@ -105,119 +101,55 @@ data class DatabaseSchema(
       return DatabaseSchema(tables)
     }
 
-  }
-}
-
-/** PostgreSQL NAMEDATALEN - 1: identifiers beyond this are silently truncated. */
-data class DatabaseForeignKey(
-  /**
-   * Referencing columns in constraint order. Every FK entkt itself
-   * declares is single-column; introspection reports composite FKs
-   * faithfully so the differ flags them instead of exploding them
-   * into invented single-column pairings.
-   */
-  val columns: List<String>,
-  val targetTable: String,
-  /** Referenced columns, ordinally paired with [columns]. */
-  val targetColumns: List<String>,
-  /**
-   * The resolved ON DELETE action. Always exact: entity-derived FKs
-   * resolve the DSL default (SET_NULL for nullable columns, NO_ACTION
-   * for required ones) at construction in [DatabaseSchema.fromEntitySchemas];
-   * introspected FKs carry the catalog code verbatim. One
-   * representation means no contradictory declared-vs-exact state
-   * and no inference at comparison time.
-   */
-  val onDelete: ForeignKeyAction,
-  /**
-   * The constraint's name: the actual one for an introspected key, the
-   * declared or derived one for a key built from entity schemas. A
-   * desired key with a name is satisfied only by a live key carrying
-   * it, so the name must fit PostgreSQL's 63 bytes as written. Null
-   * names no requirement and renders as `fk_<table>_<columns>`.
-   */
-  val constraintName: String? = null,
-  /** The resolved ON UPDATE action. NO_ACTION unless the schema declares another. */
-  val onUpdate: ForeignKeyAction = ForeignKeyAction.NO_ACTION,
-  val matchType: ForeignKeyMatchType = ForeignKeyMatchType.SIMPLE,
-  val deferrable: Boolean = false,
-  val initiallyDeferred: Boolean = false,
-  /** False for `NOT VALID` constraints — existing rows were never checked. */
-  val validated: Boolean = true,
-) {
-  init {
-    require(columns.isNotEmpty()) { "foreign key must reference at least one column" }
-    require(columns.size == targetColumns.size) {
-      "foreign key columns ($columns) and target columns ($targetColumns) must pair ordinally"
+    /**
+     * Rejects a table or column name longer than PostgreSQL keeps. A truncated name never reads back
+     * under its declared form, so the differ would report it as a difference forever. Index and
+     * foreign key names are shortened by the renderers and are not checked here.
+     */
+    fun requireIdentifiersWithinPostgresLimit(schemas: List<EntitySchema>) {
+      for (schema in schemas) {
+        requireIdentifierFits("table", schema.tableName)
+        for (col in schema.columns) {
+          requireIdentifierFits("column", "${schema.tableName}.${col.name}", col.name)
+        }
+      }
     }
-    if (constraintName != null) {
-      requireIdentifierFits("foreign key", constraintName)
+
+    /** Rejects [identifier] when it is longer than PostgreSQL keeps. [label] is how the error names it. */
+    internal fun requireIdentifierFits(kind: String, label: String, identifier: String = label) {
+      val bytes = identifier.toByteArray(Charsets.UTF_8).size
+      require(bytes <= MAX_IDENTIFIER_BYTES) {
+        "$kind name '$label' is $bytes bytes, but PostgreSQL silently truncates identifiers " +
+          "longer than $MAX_IDENTIFIER_BYTES bytes (quoted or not). The truncated name would " +
+          "permanently desynchronize the migration differ from the database — shorten the name."
+      }
     }
-  }
-}
 
-private const val MAX_IDENTIFIER_BYTES = 63
+    /**
+     * The action a foreign key gets for a declared [onDelete]: undeclared means SET NULL on a nullable
+     * column and NO ACTION on a required one. SET NULL on a required column is rejected.
+     */
+    private fun resolveDslOnDelete(onDelete: OnDelete?, columnNullable: Boolean): ForeignKeyAction = when (onDelete) {
+      OnDelete.CASCADE -> ForeignKeyAction.CASCADE
+      OnDelete.SET_NULL -> {
+        require(columnNullable) { "ON DELETE SET NULL is invalid on a NOT NULL column" }
+        ForeignKeyAction.SET_NULL
+      }
+      OnDelete.RESTRICT -> ForeignKeyAction.RESTRICT
+      OnDelete.NO_ACTION -> ForeignKeyAction.NO_ACTION
+      null -> if (columnNullable) ForeignKeyAction.SET_NULL else ForeignKeyAction.NO_ACTION
+    }
 
-/**
- * Reject table or column names PostgreSQL would silently truncate.
- * A truncated name never introspects back under its declared form,
- * which wedges the migration differ permanently — so migration entry
- * points call this *before* any database work (the CLI path already
- * rejects through `SchemaInspector.validate`; this covers programmatic
- * `FlywayMigrationWorkflow` callers), and [DatabaseSchema.fromEntitySchemas]
- * applies it again as a backstop. Index and FK-constraint names are
- * exempt: the renderers hash-truncate those to fit.
- */
-fun requireIdentifiersWithinPostgresLimit(schemas: List<EntitySchema>) {
-  for (schema in schemas) {
-    requireIdentifierFits("table", schema.tableName)
-    for (col in schema.columns) {
-      requireIdentifierFits("column", "${schema.tableName}.${col.name}", col.name)
+    /** The action a foreign key gets for a declared [onUpdate]: undeclared means NO ACTION. */
+    private fun resolveDslOnUpdate(onUpdate: OnUpdate?, columnNullable: Boolean): ForeignKeyAction = when (onUpdate) {
+      OnUpdate.CASCADE -> ForeignKeyAction.CASCADE
+      OnUpdate.SET_NULL -> {
+        require(columnNullable) { "ON UPDATE SET NULL is invalid on a NOT NULL column" }
+        ForeignKeyAction.SET_NULL
+      }
+      OnUpdate.RESTRICT -> ForeignKeyAction.RESTRICT
+      OnUpdate.NO_ACTION -> ForeignKeyAction.NO_ACTION
+      null -> ForeignKeyAction.NO_ACTION
     }
   }
-}
-
-private fun requireIdentifierFits(kind: String, label: String, identifier: String = label) {
-  val bytes = identifier.toByteArray(Charsets.UTF_8).size
-  require(bytes <= MAX_IDENTIFIER_BYTES) {
-    "$kind name '$label' is $bytes bytes, but PostgreSQL silently truncates identifiers " +
-      "longer than $MAX_IDENTIFIER_BYTES bytes (quoted or not). The truncated name would " +
-      "permanently desynchronize the migration differ from the database — shorten the name."
-  }
-}
-
-/**
- * Resolve a DSL [OnDelete] (or its absence) into the exact [ForeignKeyAction]
- * the rendered constraint will carry: an undeclared action defaults to
- * SET NULL on nullable columns and NO ACTION on required ones, matching
- * what the DDL renderers emit. SET NULL on a NOT NULL column is
- * rejected here — normalization is where column nullability is last in
- * scope, so the renderer never needs to re-derive it.
- */
-internal fun resolveDslOnDelete(onDelete: OnDelete?, columnNullable: Boolean): ForeignKeyAction = when (onDelete) {
-  OnDelete.CASCADE -> ForeignKeyAction.CASCADE
-  OnDelete.SET_NULL -> {
-    require(columnNullable) { "ON DELETE SET NULL is invalid on a NOT NULL column" }
-    ForeignKeyAction.SET_NULL
-  }
-  OnDelete.RESTRICT -> ForeignKeyAction.RESTRICT
-  OnDelete.NO_ACTION -> ForeignKeyAction.NO_ACTION
-  null -> if (columnNullable) ForeignKeyAction.SET_NULL else ForeignKeyAction.NO_ACTION
-}
-
-/**
- * Resolve a DSL [OnUpdate] (or its absence) into the exact [ForeignKeyAction]
- * the rendered constraint will carry: an undeclared action is NO
- * ACTION. SET NULL on a NOT NULL column is rejected here, as in
- * [resolveDslOnDelete].
- */
-internal fun resolveDslOnUpdate(onUpdate: OnUpdate?, columnNullable: Boolean): ForeignKeyAction = when (onUpdate) {
-  OnUpdate.CASCADE -> ForeignKeyAction.CASCADE
-  OnUpdate.SET_NULL -> {
-    require(columnNullable) { "ON UPDATE SET NULL is invalid on a NOT NULL column" }
-    ForeignKeyAction.SET_NULL
-  }
-  OnUpdate.RESTRICT -> ForeignKeyAction.RESTRICT
-  OnUpdate.NO_ACTION -> ForeignKeyAction.NO_ACTION
-  null -> ForeignKeyAction.NO_ACTION
 }

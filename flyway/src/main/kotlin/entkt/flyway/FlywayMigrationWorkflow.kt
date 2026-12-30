@@ -7,7 +7,6 @@ import entkt.migrations.DatabaseSchema
 import entkt.migrations.SchemaDiffer
 import entkt.migrations.describeOp
 import entkt.migrations.parseVersionNumber
-import entkt.migrations.requireIdentifiersWithinPostgresLimit
 import entkt.postgres.PostgresIntrospector
 import entkt.postgres.PostgresSqlRenderer
 import entkt.postgres.PostgresTypeMapper
@@ -55,7 +54,7 @@ class FlywayMigrationWorkflow(
     // Preflight before any database work: a name PostgreSQL would
     // silently truncate must fail here, not after a shadow
     // container has been started and migrations replayed.
-    requireIdentifiersWithinPostgresLimit(schemas)
+    DatabaseSchema.requireIdentifiersWithinPostgresLimit(schemas)
     rejectUnsupportedMigrations(migrationsDir)
     return withShadowDatabase { dataSource ->
       val diff = diffAgainstShadow(dataSource, schemas, migrationsDir)
@@ -84,7 +83,7 @@ class FlywayMigrationWorkflow(
   ): MigrationGenerationResult {
     // Same preflight as [detectSchemaDrift]: fail on truncatable names
     // before starting the shadow container.
-    requireIdentifiersWithinPostgresLimit(schemas)
+    DatabaseSchema.requireIdentifiersWithinPostgresLimit(schemas)
     rejectUnsupportedMigrations(migrationsDir)
     return withShadowDatabase { dataSource ->
       val typeMapper = PostgresTypeMapper()

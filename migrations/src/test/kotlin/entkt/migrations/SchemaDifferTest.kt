@@ -41,7 +41,7 @@ class SchemaDifferTest {
     columnNullable: Boolean = false,
   ) = DatabaseForeignKey(
     listOf(column), targetTable, listOf(targetColumn),
-    onDelete = resolveDslOnDelete(null, columnNullable),
+    onDelete = if (columnNullable) ForeignKeyAction.SET_NULL else ForeignKeyAction.NO_ACTION,
   )
 
   private fun schema(vararg tables: DatabaseTable) =
