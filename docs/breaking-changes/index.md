@@ -29,6 +29,15 @@ above it.
 
 ## Unreleased
 
+- **Rename the `Normalized…` migration model to `Database…`** (`migrations`)
+  `NormalizedSchema`, `NormalizedTable`, `NormalizedColumn`,
+  `NormalizedIndex` and `NormalizedForeignKey` are now `DatabaseSchema`,
+  `DatabaseTable`, `DatabaseColumn`, `DatabaseIndex` and
+  `DatabaseForeignKey`: a database's tables in SQL terms, whether a schema
+  declares them or a live database reports them. `FkAction` and
+  `FkMatchType` are now `ForeignKeyAction` and `ForeignKeyMatchType`.
+  _Migration:_ replace the names; nothing else changes.
+
 - **Generated `SCHEMA` constants carry declared defaults** (`codegen`)
   `ColumnMetadata.defaultValue` is now set in the generated `SCHEMA` of an
   entity whose field declares `.default(...)` or `.defaultNow()`. It was

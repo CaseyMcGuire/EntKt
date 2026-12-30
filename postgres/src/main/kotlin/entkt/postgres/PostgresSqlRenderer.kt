@@ -1,10 +1,10 @@
 package entkt.postgres
 
-import entkt.migrations.FkAction
+import entkt.migrations.ForeignKeyAction
 import entkt.migrations.MigrationOp
 import entkt.migrations.MigrationSqlRenderer
-import entkt.migrations.NormalizedColumn
-import entkt.migrations.NormalizedTable
+import entkt.migrations.DatabaseColumn
+import entkt.migrations.DatabaseTable
 
 /**
  * Renders [MigrationOp] values to PostgreSQL DDL statements.
@@ -60,14 +60,14 @@ class PostgresSqlRenderer(
   }
 
   /** Emits CREATE TABLE with columns + PK only. No indexes or FKs. */
-  private fun renderCreateTable(table: NormalizedTable): List<String> {
+  private fun renderCreateTable(table: DatabaseTable): List<String> {
     val cols = table.columns.joinToString(",\n  ") { col ->
       renderColumnDdl(col)
     }
     return listOf("CREATE TABLE ${quote(table.name)} (\n  $cols\n)")
   }
 
-  private fun renderColumnDdl(col: NormalizedColumn): String {
+  private fun renderColumnDdl(col: DatabaseColumn): String {
     val parts = buildList {
       add(quote(col.name))
       add(col.sqlType)
@@ -80,7 +80,7 @@ class PostgresSqlRenderer(
     return parts.joinToString(" ")
   }
 
-  private fun renderAddColumn(table: String, column: NormalizedColumn): List<String> {
+  private fun renderAddColumn(table: String, column: DatabaseColumn): List<String> {
     val default = if (column.default != null) " DEFAULT ${column.default}" else ""
     val nullable = if (column.nullable) "" else " NOT NULL"
     return listOf("ALTER TABLE ${quote(table)} ADD COLUMN ${quote(column.name)} ${column.sqlType}$default$nullable")
@@ -88,7 +88,7 @@ class PostgresSqlRenderer(
 
   private fun renderAddIndex(
     table: String,
-    index: entkt.migrations.NormalizedIndex,
+    index: entkt.migrations.DatabaseIndex,
   ): List<String> {
     val name = truncateIdentifier(index.name ?: deriveIndexName(table, index.columns, index.unique, index.where))
     val keyword = if (index.unique) "CREATE UNIQUE INDEX" else "CREATE INDEX"
@@ -109,12 +109,12 @@ class PostgresSqlRenderer(
 
   private fun renderAddForeignKey(
     table: String,
-    fk: entkt.migrations.NormalizedForeignKey,
+    fk: entkt.migrations.DatabaseForeignKey,
   ): List<String> {
     val constraintName = truncateIdentifier(fk.constraintName ?: "fk_${table}_${fk.columns.joinToString("_")}")
     val onDelete = fk.onDelete.toSql()
     // A key with no ON UPDATE clause is NO ACTION.
-    val onUpdate = if (fk.onUpdate == FkAction.NO_ACTION) {
+    val onUpdate = if (fk.onUpdate == ForeignKeyAction.NO_ACTION) {
       ""
     } else {
       " ON UPDATE ${fk.onUpdate.toSql()}"

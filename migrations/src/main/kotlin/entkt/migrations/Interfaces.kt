@@ -41,14 +41,14 @@ interface TypeMapper {
   /**
    * Render a schema-DSL default [value] into a SQL `DEFAULT` expression
    * for this dialect, or null when [value] is null. The result is baked
-   * into [NormalizedColumn.default] and emitted in `CREATE TABLE` /
+   * into [DatabaseColumn.default] and emitted in `CREATE TABLE` /
    * `ADD COLUMN` DDL. Default: [formatSqlDefault] (PostgreSQL form).
    */
   fun formatDefault(fieldType: FieldType, value: Any?): String? = formatSqlDefault(fieldType, value)
 }
 
 /**
- * Introspects a live database to build a [NormalizedSchema] for the
+ * Introspects a live database to build a [DatabaseSchema] for the
  * given managed tables.
  */
 interface DatabaseIntrospector {
@@ -59,7 +59,7 @@ interface DatabaseIntrospector {
    *   visible to the differ as DropTable candidates. Unrelated app tables
    *   in the same database are ignored.
    */
-  fun introspect(managedTableNames: Set<String>): NormalizedSchema
+  fun introspect(managedTableNames: Set<String>): DatabaseSchema
 }
 
 /** Renders [MigrationOp] values to SQL DDL strings. */

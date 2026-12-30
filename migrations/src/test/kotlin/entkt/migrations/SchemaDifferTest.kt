@@ -14,10 +14,10 @@ class SchemaDifferTest {
 
   private fun table(
     name: String,
-    columns: List<NormalizedColumn> = emptyList(),
-    indexes: List<NormalizedIndex> = emptyList(),
-    foreignKeys: List<NormalizedForeignKey> = emptyList(),
-  ) = NormalizedTable(name, columns, indexes, foreignKeys)
+    columns: List<DatabaseColumn> = emptyList(),
+    indexes: List<DatabaseIndex> = emptyList(),
+    foreignKeys: List<DatabaseForeignKey> = emptyList(),
+  ) = DatabaseTable(name, columns, indexes, foreignKeys)
 
   private fun col(
     name: String,
@@ -25,27 +25,27 @@ class SchemaDifferTest {
     nullable: Boolean = false,
     primaryKey: Boolean = false,
     default: String? = null,
-  ) = NormalizedColumn(name, sqlType, nullable, primaryKey, default)
+  ) = DatabaseColumn(name, sqlType, nullable, primaryKey, default)
 
   private fun idx(
     columns: List<String>,
     unique: Boolean = false,
     name: String? = null,
     where: String? = null,
-  ) = NormalizedIndex(columns, unique, name, where)
+  ) = DatabaseIndex(columns, unique, name, where)
 
   private fun fk(
     column: String,
     targetTable: String,
     targetColumn: String = "id",
     columnNullable: Boolean = false,
-  ) = NormalizedForeignKey(
+  ) = DatabaseForeignKey(
     listOf(column), targetTable, listOf(targetColumn),
     onDelete = resolveDslOnDelete(null, columnNullable),
   )
 
-  private fun schema(vararg tables: NormalizedTable) =
-    NormalizedSchema(tables.associateBy { it.name })
+  private fun schema(vararg tables: DatabaseTable) =
+    DatabaseSchema(tables.associateBy { it.name })
 
   // ---- Tests ----
 
@@ -57,7 +57,7 @@ class SchemaDifferTest {
         columns = listOf(col("id", "serial", primaryKey = true), col("name")),
       ),
     )
-    val result = differ.diff(desired, NormalizedSchema(emptyMap()))
+    val result = differ.diff(desired, DatabaseSchema(emptyMap()))
 
     val createOps = result.ops.filterIsInstance<MigrationOp.CreateTable>()
     assertEquals(1, createOps.size)
@@ -460,7 +460,7 @@ class SchemaDifferTest {
     val current = schema(
       table("old_table", columns = listOf(col("id", "serial", primaryKey = true))),
     )
-    val result = differ.diff(NormalizedSchema(emptyMap()), current)
+    val result = differ.diff(DatabaseSchema(emptyMap()), current)
 
     assertTrue(result.ops.isEmpty())
     val drops = result.manual.filterIsInstance<MigrationOp.DropTable>()
@@ -593,7 +593,7 @@ class SchemaDifferTest {
     assertEquals(listOf("author_id"), dropFks[0].columns)
     val addFks = result.ops.filterIsInstance<MigrationOp.AddForeignKey>()
     assertEquals(1, addFks.size)
-    assertEquals(FkAction.NO_ACTION, addFks[0].fk.onDelete)
+    assertEquals(ForeignKeyAction.NO_ACTION, addFks[0].fk.onDelete)
   }
 
   @Test
@@ -659,7 +659,7 @@ class SchemaDifferTest {
         foreignKeys = listOf(fk("name", "other_table")),
       ),
     )
-    val result = differ.diff(desired, NormalizedSchema(emptyMap()))
+    val result = differ.diff(desired, DatabaseSchema(emptyMap()))
 
     val ops = result.ops
     assertTrue(ops.isNotEmpty())
@@ -710,7 +710,7 @@ class SchemaDifferTest {
         foreignKeys = listOf(fk("email", "emails")),
       ),
     )
-    val result = differ.diff(desired, NormalizedSchema(emptyMap()))
+    val result = differ.diff(desired, DatabaseSchema(emptyMap()))
 
     val creates = result.ops.filterIsInstance<MigrationOp.CreateTable>()
     val addIdxs = result.ops.filterIsInstance<MigrationOp.AddIndex>()

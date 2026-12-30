@@ -1,18 +1,18 @@
 package entkt.postgres
 
 import entkt.migrations.DatabaseIntrospector
-import entkt.migrations.FkAction
-import entkt.migrations.FkMatchType
-import entkt.migrations.NormalizedColumn
-import entkt.migrations.NormalizedForeignKey
-import entkt.migrations.NormalizedIndex
-import entkt.migrations.NormalizedSchema
-import entkt.migrations.NormalizedTable
+import entkt.migrations.ForeignKeyAction
+import entkt.migrations.ForeignKeyMatchType
+import entkt.migrations.DatabaseColumn
+import entkt.migrations.DatabaseForeignKey
+import entkt.migrations.DatabaseIndex
+import entkt.migrations.DatabaseSchema
+import entkt.migrations.DatabaseTable
 import entkt.migrations.normalizeWhere
 import javax.sql.DataSource
 
 /**
- * Reads the tables of a live PostgreSQL database into a [NormalizedSchema]: columns, primary keys,
+ * Reads the tables of a live PostgreSQL database into a [DatabaseSchema]: columns, primary keys,
  * indexes and foreign keys, in the form the schema differ compares with the declared schema.
  */
 class PostgresIntrospector(
@@ -20,11 +20,11 @@ class PostgresIntrospector(
   private val typeMapper: PostgresTypeMapper = PostgresTypeMapper(),
 ) : DatabaseIntrospector {
 
-  override fun introspect(managedTableNames: Set<String>): NormalizedSchema {
-    if (managedTableNames.isEmpty()) return NormalizedSchema(emptyMap())
+  override fun introspect(managedTableNames: Set<String>): DatabaseSchema {
+    if (managedTableNames.isEmpty()) return DatabaseSchema(emptyMap())
 
     dataSource.connection.use { conn ->
-      val tables = mutableMapOf<String, NormalizedTable>()
+      val tables = mutableMapOf<String, DatabaseTable>()
 
       // Find which managed tables actually exist
       val existingTables = mutableSetOf<String>()
@@ -44,23 +44,23 @@ class PostgresIntrospector(
         val columns = introspectColumns(conn, tableName)
         val primaryKeys = introspectPrimaryKeys(conn, tableName)
 
-        val normalizedColumns = columns.map { col ->
+        val columnsWithPrimaryKey = columns.map { col ->
           col.copy(primaryKey = col.name in primaryKeys)
         }
 
-        val columnTypes = normalizedColumns.associate { it.name.lowercase() to it.sqlType }
+        val columnTypes = columnsWithPrimaryKey.associate { it.name.lowercase() to it.sqlType }
         val indexes = introspectIndexes(conn, tableName, columnTypes)
         val foreignKeys = introspectForeignKeys(conn, tableName)
 
-        tables[tableName] = NormalizedTable(
+        tables[tableName] = DatabaseTable(
           name = tableName,
-          columns = normalizedColumns,
+          columns = columnsWithPrimaryKey,
           indexes = indexes,
           foreignKeys = foreignKeys,
         )
       }
 
-      return NormalizedSchema(tables)
+      return DatabaseSchema(tables)
     }
   }
 
@@ -68,8 +68,8 @@ class PostgresIntrospector(
     conn: java.sql.Connection,
     tableName: String,
     schemaName: String = "public",
-  ): List<NormalizedColumn> {
-    val columns = mutableListOf<NormalizedColumn>()
+  ): List<DatabaseColumn> {
+    val columns = mutableListOf<DatabaseColumn>()
     conn.prepareStatement(
       // Join pg_attribute for format_type so extension types (e.g. pgvector's
       // `vector(3)`) round-trip with their modifier — information_schema's
@@ -118,7 +118,7 @@ class PostgresIntrospector(
           }
 
           columns.add(
-            NormalizedColumn(
+            DatabaseColumn(
               name = colName,
               sqlType = sqlType,
               nullable = nullable,
@@ -179,7 +179,7 @@ class PostgresIntrospector(
     conn: java.sql.Connection,
     tableName: String,
     columnTypes: Map<String, String>,
-  ): List<NormalizedIndex> {
+  ): List<DatabaseIndex> {
     // Raw rows first; opclasses for non-btree indexes are fetched in a
     // second pass so the main ResultSet is closed before re-querying.
     data class RawIndex(
@@ -269,7 +269,7 @@ class PostgresIntrospector(
       // (which carries no using/opclasses/with). Only non-btree indexes
       // (hnsw/ivfflat) reconstruct the native metadata.
       val isBtree = r.accessMethod == "btree"
-      NormalizedIndex(
+      DatabaseIndex(
         columns = r.columns,
         unique = r.unique,
         name = r.name,
@@ -332,8 +332,8 @@ class PostgresIntrospector(
   private fun introspectForeignKeys(
     conn: java.sql.Connection,
     tableName: String,
-  ): List<NormalizedForeignKey> {
-    val fks = mutableListOf<NormalizedForeignKey>()
+  ): List<DatabaseForeignKey> {
+    val fks = mutableListOf<DatabaseForeignKey>()
     conn.prepareStatement(
       """
       SELECT c.conname AS constraint_name,
@@ -365,7 +365,7 @@ class PostgresIntrospector(
           val fkColumns = (rs.getArray("columns").array as Array<*>).map { it.toString() }
           val targetColumns = (rs.getArray("target_columns").array as Array<*>).map { it.toString() }
           fks.add(
-            NormalizedForeignKey(
+            DatabaseForeignKey(
               columns = fkColumns,
               targetTable = rs.getString("target_table"),
               targetColumns = targetColumns,
@@ -387,21 +387,21 @@ class PostgresIntrospector(
     return fks
   }
 
-  /** Map a `pg_constraint` action code to its [FkAction]. */
-  private fun fkActionFor(code: String?): FkAction = when (code?.firstOrNull()) {
-    'a' -> FkAction.NO_ACTION
-    'r' -> FkAction.RESTRICT
-    'c' -> FkAction.CASCADE
-    'n' -> FkAction.SET_NULL
-    'd' -> FkAction.SET_DEFAULT
+  /** Map a `pg_constraint` action code to its [ForeignKeyAction]. */
+  private fun fkActionFor(code: String?): ForeignKeyAction = when (code?.firstOrNull()) {
+    'a' -> ForeignKeyAction.NO_ACTION
+    'r' -> ForeignKeyAction.RESTRICT
+    'c' -> ForeignKeyAction.CASCADE
+    'n' -> ForeignKeyAction.SET_NULL
+    'd' -> ForeignKeyAction.SET_DEFAULT
     else -> error("Unknown pg_constraint referential action code '$code'")
   }
 
-  /** Map a `pg_constraint.confmatchtype` code to its [FkMatchType]. */
-  private fun matchTypeFor(code: String?): FkMatchType = when (code?.firstOrNull()) {
-    's' -> FkMatchType.SIMPLE
-    'f' -> FkMatchType.FULL
-    'p' -> FkMatchType.PARTIAL
+  /** Map a `pg_constraint.confmatchtype` code to its [ForeignKeyMatchType]. */
+  private fun matchTypeFor(code: String?): ForeignKeyMatchType = when (code?.firstOrNull()) {
+    's' -> ForeignKeyMatchType.SIMPLE
+    'f' -> ForeignKeyMatchType.FULL
+    'p' -> ForeignKeyMatchType.PARTIAL
     else -> error("Unknown pg_constraint match type code '$code'")
   }
 }

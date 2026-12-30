@@ -8,7 +8,7 @@ their deployment system, or another SQL migration runner.
 
 ## Key components
 
-- `NormalizedSchema` — canonical representation of database schema
+- `DatabaseSchema` — canonical representation of database schema
 - `SchemaDiffer` — diffs desired vs current schemas into migration ops
 - `MigrationOp` — sealed class hierarchy of migration operations
 - `ManualMode` — controls behavior when destructive ops are detected

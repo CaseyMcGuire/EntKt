@@ -6,7 +6,7 @@ import entkt.codegen.SchemaCollector
 import entkt.codegen.SchemaInspector
 import entkt.codegen.validation.SchemaValidationResult
 import entkt.migrations.MigrationOp
-import entkt.migrations.NormalizedSchema
+import entkt.migrations.DatabaseSchema
 import entkt.schema.EntSchema
 import java.io.File
 
@@ -106,11 +106,11 @@ private fun renderSql(graph: ExplainedSchemaGraph, schemas: List<EntSchema>, fil
   val entitySchemas = EntitySchemaBuilder.buildEntitySchemas(schemas)
   val typeMapper = PostgresTypeMapper()
   val renderer = PostgresSqlRenderer(typeMapper)
-  val normalized = NormalizedSchema.fromEntitySchemas(entitySchemas, typeMapper)
+  val declaredSchema = DatabaseSchema.fromEntitySchemas(entitySchemas, typeMapper)
 
   val tables = entitySchemas.mapNotNull { es ->
     if (es.tableName !in matchingTables) return@mapNotNull null
-    val table = normalized.tables[es.tableName] ?: return@mapNotNull null
+    val table = declaredSchema.tables[es.tableName] ?: return@mapNotNull null
     val name = graph.schemas.firstOrNull { it.tableName == es.tableName }?.entityName ?: es.tableName
     name to table
   }

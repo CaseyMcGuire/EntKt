@@ -1,7 +1,7 @@
 package entkt.postgres
 
 import entkt.migrations.MigrationOp
-import entkt.migrations.NormalizedSchema
+import entkt.migrations.DatabaseSchema
 import entkt.migrations.SchemaDiffer
 import entkt.runtime.driver.ColumnMetadata
 import entkt.runtime.driver.DatabaseDriver
@@ -90,7 +90,7 @@ class PostgresRequiredOneConstraintTest {
   }
 
   private fun assertNoDrift() {
-    val desired = NormalizedSchema.fromEntitySchemas(schemas, PostgresTypeMapper())
+    val desired = DatabaseSchema.fromEntitySchemas(schemas, PostgresTypeMapper())
     val actual = PostgresIntrospector(dataSource).introspect(schemas.map { it.tableName }.toSet())
     val diff = SchemaDiffer().diff(desired, actual)
     assertTrue(diff.ops.isEmpty(), "unexpected automatic operations: ${diff.ops}")
@@ -106,8 +106,8 @@ class PostgresRequiredOneConstraintTest {
 
   @Test
   fun `migration DDL creates the unique targets before adding reverse constraints`() {
-    val desired = NormalizedSchema.fromEntitySchemas(schemas, PostgresTypeMapper())
-    val operations = SchemaDiffer().diff(desired, NormalizedSchema(emptyMap())).ops
+    val desired = DatabaseSchema.fromEntitySchemas(schemas, PostgresTypeMapper())
+    val operations = SchemaDiffer().diff(desired, DatabaseSchema(emptyMap())).ops
     val firstForeignKey = operations.indexOfFirst { it is MigrationOp.AddForeignKey }
     assertTrue(operations.indexOfLast { it is MigrationOp.AddIndex } < firstForeignKey)
     execute(*operations.flatMap { PostgresSqlRenderer().render(it) }.toTypedArray())

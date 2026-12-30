@@ -1,7 +1,7 @@
 package entkt.postgres.vector
 
 import entkt.codegen.EntitySchemaBuilder
-import entkt.migrations.NormalizedSchema
+import entkt.migrations.DatabaseSchema
 import entkt.migrations.SchemaDiffer
 import entkt.postgres.PostgresIntrospector
 import entkt.postgres.PostgresTables
@@ -57,8 +57,8 @@ class PgVectorIntrospectRoundTripTest {
 
   private val typeMapper = PostgresTypeMapper()
 
-  private fun desiredSchema(vararg schemas: EntSchema): NormalizedSchema =
-    NormalizedSchema.fromEntitySchemas(
+  private fun desiredSchema(vararg schemas: EntSchema): DatabaseSchema =
+    DatabaseSchema.fromEntitySchemas(
       EntitySchemaBuilder.buildEntitySchemas(schemas.toList()),
       typeMapper,
     )

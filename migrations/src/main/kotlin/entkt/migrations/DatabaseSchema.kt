@@ -10,25 +10,25 @@ import java.util.Locale
 
 /**
  * Canonical, driver-agnostic representation of a database schema.
- * Two [NormalizedSchema] values can be diffed regardless of whether they
+ * Two [DatabaseSchema] values can be diffed regardless of whether they
  * came from entity schemas, live DB introspection, or a committed JSON
  * snapshot.
  */
-data class NormalizedSchema(
-  val tables: Map<String, NormalizedTable>,
+data class DatabaseSchema(
+  val tables: Map<String, DatabaseTable>,
 ) {
   companion object {
     /**
-     * Build a [NormalizedSchema] from the runtime [EntitySchema] list
+     * Build a [DatabaseSchema] from the runtime [EntitySchema] list
      * using a [TypeMapper] for driver-specific SQL type mapping.
      *
      * Single-column `ColumnMetadata.hasUniqueIndex = true` is normalized into
-     * [NormalizedIndex] so all uniqueness constraints live in one place.
+     * [DatabaseIndex] so all uniqueness constraints live in one place.
      */
     fun fromEntitySchemas(
       schemas: List<EntitySchema>,
       typeMapper: TypeMapper,
-    ): NormalizedSchema {
+    ): DatabaseSchema {
       // Backstop for callers that reach normalization without
       // going through SchemaInspector.validate (the CLI path's
       // structured check) or the workflow entry preflight.
@@ -40,7 +40,7 @@ data class NormalizedSchema(
       }
       val tables = schemas.associate { schema ->
         val columns = schema.columns.map { col ->
-          NormalizedColumn(
+          DatabaseColumn(
             name = col.name,
             sqlType = typeMapper.sqlTypeFor(col.fieldType, col.isPrimaryKey, schema.idStrategy, col.storage),
             nullable = col.isNullable,
@@ -54,7 +54,7 @@ data class NormalizedSchema(
         val columnUniqueIndexes = schema.columns
           .filter { it.hasUniqueIndex && !it.isPrimaryKey }
           .map { col ->
-            NormalizedIndex(
+            DatabaseIndex(
               columns = listOf(col.name),
               unique = true,
               name = null,
@@ -62,7 +62,7 @@ data class NormalizedSchema(
           }
 
         val compositeIndexes = schema.indexes.map { idx ->
-          NormalizedIndex(
+          DatabaseIndex(
             columns = idx.columnNames,
             unique = idx.isUnique,
             name = typeMapper.normalizeIdentifier(idx.name),
@@ -77,7 +77,7 @@ data class NormalizedSchema(
           .filter { it.foreignKey != null }
           .map { col ->
             val constraintName = col.foreignKey!!.resolveConstraintName(schema.tableName, col.name)
-            NormalizedForeignKey(
+            DatabaseForeignKey(
               columns = listOf(col.name),
               targetTable = col.foreignKey!!.targetTableName,
               targetColumns = listOf(col.foreignKey!!.targetColumnName),
@@ -88,25 +88,25 @@ data class NormalizedSchema(
           }
 
         val requiredOneForeignKeys = schema.requiredOneConstraints.map { constraint ->
-          NormalizedForeignKey(
+          DatabaseForeignKey(
             columns = listOf(schema.idColumnName),
             targetTable = constraint.targetTableName,
             targetColumns = listOf(constraint.targetColumnName),
-            onDelete = FkAction.NO_ACTION,
+            onDelete = ForeignKeyAction.NO_ACTION,
             constraintName = typeMapper.normalizeIdentifier(constraint.constraintName(schema.tableName)),
             deferrable = true,
             initiallyDeferred = true,
           )
         }
 
-        schema.tableName to NormalizedTable(
+        schema.tableName to DatabaseTable(
           name = schema.tableName,
           columns = columns,
           indexes = columnUniqueIndexes + compositeIndexes,
           foreignKeys = foreignKeys + requiredOneForeignKeys,
         )
       }
-      return NormalizedSchema(tables)
+      return DatabaseSchema(tables)
     }
 
   }
@@ -637,7 +637,7 @@ private fun sqlDateLiteral(value: LocalDate): String {
 }
 
 /** PostgreSQL NAMEDATALEN - 1: identifiers beyond this are silently truncated. */
-data class NormalizedForeignKey(
+data class DatabaseForeignKey(
   /**
    * Referencing columns in constraint order. Every FK entkt itself
    * declares is single-column; introspection reports composite FKs
@@ -651,12 +651,12 @@ data class NormalizedForeignKey(
   /**
    * The resolved ON DELETE action. Always exact: entity-derived FKs
    * resolve the DSL default (SET_NULL for nullable columns, NO_ACTION
-   * for required ones) at construction in [NormalizedSchema.fromEntitySchemas];
+   * for required ones) at construction in [DatabaseSchema.fromEntitySchemas];
    * introspected FKs carry the catalog code verbatim. One
    * representation means no contradictory declared-vs-exact state
    * and no inference at comparison time.
    */
-  val onDelete: FkAction,
+  val onDelete: ForeignKeyAction,
   /**
    * The constraint's name: the actual one for an introspected key, the
    * declared or derived one for a key built from entity schemas. A
@@ -666,8 +666,8 @@ data class NormalizedForeignKey(
    */
   val constraintName: String? = null,
   /** The resolved ON UPDATE action. NO_ACTION unless the schema declares another. */
-  val onUpdate: FkAction = FkAction.NO_ACTION,
-  val matchType: FkMatchType = FkMatchType.SIMPLE,
+  val onUpdate: ForeignKeyAction = ForeignKeyAction.NO_ACTION,
+  val matchType: ForeignKeyMatchType = ForeignKeyMatchType.SIMPLE,
   val deferrable: Boolean = false,
   val initiallyDeferred: Boolean = false,
   /** False for `NOT VALID` constraints — existing rows were never checked. */
@@ -692,7 +692,7 @@ private const val MAX_IDENTIFIER_BYTES = 63
  * which wedges the migration differ permanently — so migration entry
  * points call this *before* any database work (the CLI path already
  * rejects through `SchemaInspector.validate`; this covers programmatic
- * `FlywayMigrationWorkflow` callers), and [NormalizedSchema.fromEntitySchemas]
+ * `FlywayMigrationWorkflow` callers), and [DatabaseSchema.fromEntitySchemas]
  * applies it again as a backstop. Index and FK-constraint names are
  * exempt: the renderers hash-truncate those to fit.
  */
@@ -715,37 +715,37 @@ private fun requireIdentifierFits(kind: String, label: String, identifier: Strin
 }
 
 /**
- * Resolve a DSL [OnDelete] (or its absence) into the exact [FkAction]
+ * Resolve a DSL [OnDelete] (or its absence) into the exact [ForeignKeyAction]
  * the rendered constraint will carry: an undeclared action defaults to
  * SET NULL on nullable columns and NO ACTION on required ones, matching
  * what the DDL renderers emit. SET NULL on a NOT NULL column is
  * rejected here — normalization is where column nullability is last in
  * scope, so the renderer never needs to re-derive it.
  */
-internal fun resolveDslOnDelete(onDelete: OnDelete?, columnNullable: Boolean): FkAction = when (onDelete) {
-  OnDelete.CASCADE -> FkAction.CASCADE
+internal fun resolveDslOnDelete(onDelete: OnDelete?, columnNullable: Boolean): ForeignKeyAction = when (onDelete) {
+  OnDelete.CASCADE -> ForeignKeyAction.CASCADE
   OnDelete.SET_NULL -> {
     require(columnNullable) { "ON DELETE SET NULL is invalid on a NOT NULL column" }
-    FkAction.SET_NULL
+    ForeignKeyAction.SET_NULL
   }
-  OnDelete.RESTRICT -> FkAction.RESTRICT
-  OnDelete.NO_ACTION -> FkAction.NO_ACTION
-  null -> if (columnNullable) FkAction.SET_NULL else FkAction.NO_ACTION
+  OnDelete.RESTRICT -> ForeignKeyAction.RESTRICT
+  OnDelete.NO_ACTION -> ForeignKeyAction.NO_ACTION
+  null -> if (columnNullable) ForeignKeyAction.SET_NULL else ForeignKeyAction.NO_ACTION
 }
 
 /**
- * Resolve a DSL [OnUpdate] (or its absence) into the exact [FkAction]
+ * Resolve a DSL [OnUpdate] (or its absence) into the exact [ForeignKeyAction]
  * the rendered constraint will carry: an undeclared action is NO
  * ACTION. SET NULL on a NOT NULL column is rejected here, as in
  * [resolveDslOnDelete].
  */
-internal fun resolveDslOnUpdate(onUpdate: OnUpdate?, columnNullable: Boolean): FkAction = when (onUpdate) {
-  OnUpdate.CASCADE -> FkAction.CASCADE
+internal fun resolveDslOnUpdate(onUpdate: OnUpdate?, columnNullable: Boolean): ForeignKeyAction = when (onUpdate) {
+  OnUpdate.CASCADE -> ForeignKeyAction.CASCADE
   OnUpdate.SET_NULL -> {
     require(columnNullable) { "ON UPDATE SET NULL is invalid on a NOT NULL column" }
-    FkAction.SET_NULL
+    ForeignKeyAction.SET_NULL
   }
-  OnUpdate.RESTRICT -> FkAction.RESTRICT
-  OnUpdate.NO_ACTION -> FkAction.NO_ACTION
-  null -> FkAction.NO_ACTION
+  OnUpdate.RESTRICT -> ForeignKeyAction.RESTRICT
+  OnUpdate.NO_ACTION -> ForeignKeyAction.NO_ACTION
+  null -> ForeignKeyAction.NO_ACTION
 }

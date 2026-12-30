@@ -19,17 +19,17 @@ sealed interface MigrationOp {
   data class CreateExtension(val name: String) : MigrationOp
 
   /** Emits CREATE TABLE with columns + PK only. Indexes and FKs are separate ops. */
-  data class CreateTable(val table: NormalizedTable) : MigrationOp
+  data class CreateTable(val table: DatabaseTable) : MigrationOp
 
-  data class AddColumn(val table: String, val column: NormalizedColumn) : MigrationOp
+  data class AddColumn(val table: String, val column: DatabaseColumn) : MigrationOp
 
-  data class AddIndex(val table: String, val index: NormalizedIndex) : MigrationOp
+  data class AddIndex(val table: String, val index: DatabaseIndex) : MigrationOp
 
   /**
    * Can fail if existing rows violate the constraint. The renderer
    * should emit a comment warning about this for existing tables.
    */
-  data class AddForeignKey(val table: String, val fk: NormalizedForeignKey) : MigrationOp
+  data class AddForeignKey(val table: String, val fk: DatabaseForeignKey) : MigrationOp
 
   /**
    * Set or change a column's `DEFAULT`. Safe metadata-only change in

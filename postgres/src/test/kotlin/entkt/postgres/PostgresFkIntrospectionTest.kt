@@ -1,6 +1,6 @@
 package entkt.postgres
 
-import entkt.migrations.FkAction
+import entkt.migrations.ForeignKeyAction
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -90,14 +90,18 @@ class PostgresFkIntrospectionTest {
     val fks = introspect("fkintro_child").foreignKeys.associateBy { it.constraintName }
 
     val exotic = fks.getValue("fk_exotic")
-    assertEquals(FkAction.SET_DEFAULT, exotic.onDelete, "SET DEFAULT must survive, not map to an inferred action")
-    assertEquals(FkAction.CASCADE, exotic.onUpdate)
+    assertEquals(
+      ForeignKeyAction.SET_DEFAULT,
+      exotic.onDelete,
+      "SET DEFAULT must survive, not map to an inferred action",
+    )
+    assertEquals(ForeignKeyAction.CASCADE, exotic.onUpdate)
     assertTrue(exotic.deferrable)
     assertFalse(exotic.initiallyDeferred)
     assertTrue(exotic.validated)
 
     val notValid = fks.getValue("fk_not_valid")
     assertFalse(notValid.validated, "NOT VALID must be visible to the differ")
-    assertEquals(FkAction.NO_ACTION, notValid.onDelete)
+    assertEquals(ForeignKeyAction.NO_ACTION, notValid.onDelete)
   }
 }

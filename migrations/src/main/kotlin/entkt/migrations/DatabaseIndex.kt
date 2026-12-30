@@ -4,7 +4,7 @@ package entkt.migrations
  * One index of a table, as a schema declares it or as the database reports it. Two indexes are the
  * same when every field but [name] and [include] matches.
  */
-data class NormalizedIndex(
+data class DatabaseIndex(
   val columns: List<String>,
   val unique: Boolean,
   /** The declared or live name, or null when the name is derived. */

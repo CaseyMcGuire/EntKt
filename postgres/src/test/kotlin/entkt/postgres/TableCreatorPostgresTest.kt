@@ -1,6 +1,6 @@
 package entkt.postgres
 
-import entkt.migrations.NormalizedSchema
+import entkt.migrations.DatabaseSchema
 import entkt.migrations.SchemaDiffer
 import entkt.runtime.driver.ColumnMetadata
 import entkt.runtime.driver.EntitySchema
@@ -72,7 +72,7 @@ class TableCreatorPostgresTest {
     PostgresTables.create(dataSource, schemas)
 
     val typeMapper = PostgresTypeMapper()
-    val desired = NormalizedSchema.fromEntitySchemas(schemas, typeMapper)
+    val desired = DatabaseSchema.fromEntitySchemas(schemas, typeMapper)
     val current = PostgresIntrospector(dataSource, typeMapper).introspect(desired.tables.keys)
     val diff = SchemaDiffer().diff(desired, current)
     assertEquals(emptyList(), diff.ops + diff.manual)

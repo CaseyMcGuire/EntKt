@@ -1,7 +1,7 @@
 package entkt.postgres
 
 import entkt.codegen.EntitySchemaBuilder
-import entkt.migrations.NormalizedSchema
+import entkt.migrations.DatabaseSchema
 import entkt.migrations.SchemaDiffer
 import entkt.runtime.driver.EntitySchema
 import entkt.schema.EntId
@@ -46,7 +46,7 @@ class PostgresIdIndexTest {
     EntitySchemaBuilder.buildEntitySchemas(listOf(IdIndexChat(), IdIndexMessage()))
 
   private fun assertNoDriftAgainstLiveDatabase() {
-    val desired = NormalizedSchema.fromEntitySchemas(entitySchemas(), PostgresTypeMapper())
+    val desired = DatabaseSchema.fromEntitySchemas(entitySchemas(), PostgresTypeMapper())
     val current = PostgresIntrospector(dataSource).introspect(tables)
     val diff = SchemaDiffer().diff(desired, current)
     assertTrue(diff.ops.isEmpty(), "expected no auto ops, got: ${diff.ops}")

@@ -17,7 +17,7 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-class NormalizedSchemaTest {
+class DatabaseSchemaTest {
 
   private enum class Color { RED, GREEN }
 
@@ -34,7 +34,7 @@ class NormalizedSchemaTest {
         RequiredOneConstraint("settings", "settings", "owner_ref"),
       ),
     )
-    val table = NormalizedSchema.fromEntitySchemas(listOf(schema), typeMapper).tables.getValue("users")
+    val table = DatabaseSchema.fromEntitySchemas(listOf(schema), typeMapper).tables.getValue("users")
 
     assertEquals(listOf("key"), table.columns.map { it.name })
     assertEquals(2, table.foreignKeys.size)
@@ -44,7 +44,7 @@ class NormalizedSchemaTest {
     )
     for (fk in table.foreignKeys) {
       assertEquals(listOf("key"), fk.columns)
-      assertEquals(FkAction.NO_ACTION, fk.onDelete)
+      assertEquals(ForeignKeyAction.NO_ACTION, fk.onDelete)
       assertTrue(fk.deferrable)
       assertTrue(fk.initiallyDeferred)
     }
@@ -97,7 +97,7 @@ class NormalizedSchemaTest {
       ),
       edgeNameToEdgeMetadata = emptyMap(),
     )
-    val normalized = NormalizedSchema.fromEntitySchemas(listOf(schema), typeMapper)
+    val normalized = DatabaseSchema.fromEntitySchemas(listOf(schema), typeMapper)
     val table = normalized.tables["users"]!!
 
     assertEquals(3, table.columns.size)
@@ -115,10 +115,10 @@ class NormalizedSchemaTest {
       columns = listOf(ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true)),
       edgeNameToEdgeMetadata = emptyMap(),
     )
-    val original = NormalizedSchema.fromEntitySchemas(listOf(schema), typeMapper)
+    val original = DatabaseSchema.fromEntitySchemas(listOf(schema), typeMapper)
 
     for (comment in listOf("User accounts.", "Updated documentation.", "", " \n\t", null)) {
-      val desired = NormalizedSchema.fromEntitySchemas(listOf(schema.copy(comment = comment)), typeMapper)
+      val desired = DatabaseSchema.fromEntitySchemas(listOf(schema.copy(comment = comment)), typeMapper)
       val diff = SchemaDiffer().diff(desired, original)
 
       assertEquals(original, desired)
@@ -139,7 +139,7 @@ class NormalizedSchemaTest {
       ),
       edgeNameToEdgeMetadata = emptyMap(),
     )
-    val normalized = NormalizedSchema.fromEntitySchemas(listOf(schema), typeMapper)
+    val normalized = DatabaseSchema.fromEntitySchemas(listOf(schema), typeMapper)
     val table = normalized.tables["users"]!!
 
     assertEquals(1, table.indexes.size)
@@ -163,7 +163,7 @@ class NormalizedSchemaTest {
         IndexMetadata(listOf("first_name", "last_name"), isUnique = true, name = "idx_full_name"),
       ),
     )
-    val normalized = NormalizedSchema.fromEntitySchemas(listOf(schema), typeMapper)
+    val normalized = DatabaseSchema.fromEntitySchemas(listOf(schema), typeMapper)
     val table = normalized.tables["users"]!!
 
     assertEquals(1, table.indexes.size)
@@ -189,7 +189,7 @@ class NormalizedSchemaTest {
       ),
       edgeNameToEdgeMetadata = emptyMap(),
     )
-    val table = NormalizedSchema.fromEntitySchemas(listOf(schema), typeMapper).tables["items"]!!
+    val table = DatabaseSchema.fromEntitySchemas(listOf(schema), typeMapper).tables["items"]!!
     val byName = table.columns.associateBy { it.name }
 
     assertEquals("'anon'", byName["name"]!!.default)
@@ -316,7 +316,7 @@ class NormalizedSchemaTest {
       edgeNameToEdgeMetadata = emptyMap(),
     )
     val e = assertFailsWith<IllegalArgumentException> {
-      NormalizedSchema.fromEntitySchemas(listOf(longTable), typeMapper)
+      DatabaseSchema.fromEntitySchemas(listOf(longTable), typeMapper)
     }
     assertContains(e.message ?: "", "truncates")
 
@@ -331,7 +331,7 @@ class NormalizedSchemaTest {
       edgeNameToEdgeMetadata = emptyMap(),
     )
     assertFailsWith<IllegalArgumentException> {
-      NormalizedSchema.fromEntitySchemas(listOf(longColumn), typeMapper)
+      DatabaseSchema.fromEntitySchemas(listOf(longColumn), typeMapper)
     }
   }
 
@@ -350,14 +350,14 @@ class NormalizedSchemaTest {
       ),
       edgeNameToEdgeMetadata = emptyMap(),
     )
-    val normalized = NormalizedSchema.fromEntitySchemas(listOf(schema), typeMapper)
+    val normalized = DatabaseSchema.fromEntitySchemas(listOf(schema), typeMapper)
     val table = normalized.tables["posts"]!!
 
     assertEquals(1, table.foreignKeys.size)
     assertEquals(listOf("author_id"), table.foreignKeys[0].columns)
     assertEquals("users", table.foreignKeys[0].targetTable)
     assertEquals(listOf("id"), table.foreignKeys[0].targetColumns)
-    assertEquals(FkAction.NO_ACTION, table.foreignKeys[0].onUpdate)
+    assertEquals(ForeignKeyAction.NO_ACTION, table.foreignKeys[0].onUpdate)
     assertEquals("fk_posts_author_id", table.foreignKeys[0].constraintName)
   }
 
@@ -383,7 +383,7 @@ class NormalizedSchemaTest {
     )
 
     val error = assertFailsWith<IllegalArgumentException> {
-      NormalizedSchema.fromEntitySchemas(listOf(schema), typeMapper)
+      DatabaseSchema.fromEntitySchemas(listOf(schema), typeMapper)
     }
 
     assertEquals(
@@ -410,7 +410,7 @@ class NormalizedSchemaTest {
     )
 
     val error = assertFailsWith<IllegalArgumentException> {
-      NormalizedSchema.fromEntitySchemas(listOf(schema), typeMapper)
+      DatabaseSchema.fromEntitySchemas(listOf(schema), typeMapper)
     }
 
     assertContains(error.message!!, "the primary key and the foreign key on author_id")
@@ -420,11 +420,11 @@ class NormalizedSchemaTest {
   fun `a foreign key name over 63 bytes is rejected`() {
     // The differ compares this name with the one the database reports, which is never longer.
     val error = assertFailsWith<IllegalArgumentException> {
-      NormalizedForeignKey(
+      DatabaseForeignKey(
         columns = listOf("author_id"),
         targetTable = "users",
         targetColumns = listOf("id"),
-        onDelete = FkAction.NO_ACTION,
+        onDelete = ForeignKeyAction.NO_ACTION,
         constraintName = "fk_" + "a".repeat(75),
       )
     }
@@ -447,7 +447,7 @@ class NormalizedSchemaTest {
       ),
       edgeNameToEdgeMetadata = emptyMap(),
     )
-    val table = NormalizedSchema.fromEntitySchemas(listOf(schema), typeMapper).tables.getValue("posts")
+    val table = DatabaseSchema.fromEntitySchemas(listOf(schema), typeMapper).tables.getValue("posts")
 
     assertEquals("fk_post_author", table.foreignKeys.single().constraintName)
   }
@@ -470,14 +470,14 @@ class NormalizedSchemaTest {
   @Test
   fun `a declared ON UPDATE action is carried into the foreign key`() {
     val expectedActions = mapOf(
-      OnUpdate.CASCADE to FkAction.CASCADE,
-      OnUpdate.SET_NULL to FkAction.SET_NULL,
-      OnUpdate.RESTRICT to FkAction.RESTRICT,
-      OnUpdate.NO_ACTION to FkAction.NO_ACTION,
+      OnUpdate.CASCADE to ForeignKeyAction.CASCADE,
+      OnUpdate.SET_NULL to ForeignKeyAction.SET_NULL,
+      OnUpdate.RESTRICT to ForeignKeyAction.RESTRICT,
+      OnUpdate.NO_ACTION to ForeignKeyAction.NO_ACTION,
     )
     for ((onUpdate, expectedAction) in expectedActions) {
       val schema = postsWithOnUpdate(onUpdate, nullable = true)
-      val table = NormalizedSchema.fromEntitySchemas(listOf(schema), typeMapper).tables.getValue("posts")
+      val table = DatabaseSchema.fromEntitySchemas(listOf(schema), typeMapper).tables.getValue("posts")
       assertEquals(expectedAction, table.foreignKeys.single().onUpdate, "action for $onUpdate")
     }
   }
@@ -487,7 +487,7 @@ class NormalizedSchemaTest {
     val schema = postsWithOnUpdate(OnUpdate.SET_NULL, nullable = false)
 
     val error = assertFailsWith<IllegalArgumentException> {
-      NormalizedSchema.fromEntitySchemas(listOf(schema), typeMapper)
+      DatabaseSchema.fromEntitySchemas(listOf(schema), typeMapper)
     }
     assertEquals("ON UPDATE SET NULL is invalid on a NOT NULL column", error.message)
   }

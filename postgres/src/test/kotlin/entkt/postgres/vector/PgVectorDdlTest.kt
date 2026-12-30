@@ -2,7 +2,7 @@ package entkt.postgres.vector
 
 import entkt.codegen.EntitySchemaBuilder
 import entkt.migrations.MigrationOp
-import entkt.migrations.NormalizedSchema
+import entkt.migrations.DatabaseSchema
 import entkt.migrations.SchemaDiffer
 import entkt.postgres.PostgresSqlRenderer
 import entkt.postgres.PostgresTypeMapper
@@ -31,8 +31,8 @@ class PgVectorDdlTest {
   private val renderer = PostgresSqlRenderer()
   private val differ = SchemaDiffer()
 
-  private fun normalized(vararg schemas: EntSchema): NormalizedSchema =
-    NormalizedSchema.fromEntitySchemas(
+  private fun normalized(vararg schemas: EntSchema): DatabaseSchema =
+    DatabaseSchema.fromEntitySchemas(
       EntitySchemaBuilder.buildEntitySchemas(schemas.toList()),
       typeMapper,
     )
@@ -61,7 +61,7 @@ class PgVectorDdlTest {
 
   @Test
   fun `differ emits CreateExtension first for a new vector table`() {
-    val result = differ.diff(normalized(VecDdlArticle()), NormalizedSchema(emptyMap()))
+    val result = differ.diff(normalized(VecDdlArticle()), DatabaseSchema(emptyMap()))
     assertEquals(MigrationOp.CreateExtension("vector"), result.ops.first())
     val extIdx = result.ops.indexOfFirst { it is MigrationOp.CreateExtension }
     val tableIdx = result.ops.indexOfFirst { it is MigrationOp.CreateTable }

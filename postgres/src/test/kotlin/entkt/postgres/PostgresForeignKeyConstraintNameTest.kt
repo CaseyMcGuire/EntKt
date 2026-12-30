@@ -2,7 +2,7 @@ package entkt.postgres
 
 import entkt.migrations.DiffResult
 import entkt.migrations.MigrationOp
-import entkt.migrations.NormalizedSchema
+import entkt.migrations.DatabaseSchema
 import entkt.migrations.SchemaDiffer
 import entkt.runtime.driver.ColumnMetadata
 import entkt.runtime.driver.EntitySchema
@@ -192,7 +192,7 @@ class PostgresForeignKeyConstraintNameTest {
 
   /** Diffs the schemas, with the child declaring [constraintName], against the tables in the database. */
   private fun diffAgainstDatabase(constraintName: String?): DiffResult {
-    val desired = NormalizedSchema.fromEntitySchemas(listOf(parent, child(constraintName)), PostgresTypeMapper())
+    val desired = DatabaseSchema.fromEntitySchemas(listOf(parent, child(constraintName)), PostgresTypeMapper())
     val current = PostgresIntrospector(dataSource).introspect(tableNames)
     return SchemaDiffer().diff(desired, current)
   }

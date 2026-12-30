@@ -3,7 +3,7 @@ package entkt.flyway
 import entkt.migrations.MANUAL_STEPS_MARKER
 import entkt.migrations.ManualMigrationRequiredException
 import entkt.migrations.ManualMode
-import entkt.migrations.NormalizedSchema
+import entkt.migrations.DatabaseSchema
 import entkt.migrations.SchemaDiffer
 import entkt.migrations.describeOp
 import entkt.migrations.parseVersionNumber
@@ -172,7 +172,7 @@ class FlywayMigrationWorkflow(
     migrationsDir: Path,
   ): entkt.migrations.DiffResult {
     val typeMapper = PostgresTypeMapper()
-    val fullDesired = NormalizedSchema.fromEntitySchemas(schemas, typeMapper)
+    val fullDesired = DatabaseSchema.fromEntitySchemas(schemas, typeMapper)
     val desired = filterManagedSchema(fullDesired)
 
     // Preflight before migrating: the shadow image must be able to create
@@ -199,7 +199,7 @@ class FlywayMigrationWorkflow(
    * image can't apply the migration — fail with an actionable message rather
    * than letting Flyway surface an opaque `CREATE EXTENSION` failure.
    */
-  private fun requireExtensionsAvailable(dataSource: DataSource, desired: NormalizedSchema) {
+  private fun requireExtensionsAvailable(dataSource: DataSource, desired: DatabaseSchema) {
     val needed = desired.tables.values
       .flatMap { it.columns }
       .mapNotNull { it.requiredExtension }
@@ -229,9 +229,9 @@ class FlywayMigrationWorkflow(
    * Apply [excludeTables] filter to the desired schema so that
    * excluded tables are invisible to the differ on both sides.
    */
-  private fun filterManagedSchema(schema: NormalizedSchema): NormalizedSchema {
+  private fun filterManagedSchema(schema: DatabaseSchema): DatabaseSchema {
     if (excludeTables.isEmpty()) return schema
-    return NormalizedSchema(schema.tables.filterKeys { it !in excludeTables })
+    return DatabaseSchema(schema.tables.filterKeys { it !in excludeTables })
   }
 
   /**

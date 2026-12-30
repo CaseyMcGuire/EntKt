@@ -2,7 +2,7 @@ package entkt.postgres
 
 import entkt.migrations.DiffResult
 import entkt.migrations.MigrationOp
-import entkt.migrations.NormalizedSchema
+import entkt.migrations.DatabaseSchema
 import entkt.migrations.SchemaDiffer
 import entkt.runtime.driver.ColumnMetadata
 import entkt.runtime.driver.EntitySchema
@@ -130,7 +130,7 @@ class PostgresForeignKeyOnUpdateTest {
 
   /** Diffs the schemas, with the child declaring [onUpdate], against the tables in the database. */
   private fun diffAgainstDatabase(onUpdate: OnUpdate): DiffResult {
-    val desired = NormalizedSchema.fromEntitySchemas(listOf(parent, child(onUpdate)), PostgresTypeMapper())
+    val desired = DatabaseSchema.fromEntitySchemas(listOf(parent, child(onUpdate)), PostgresTypeMapper())
     val current = PostgresIntrospector(dataSource).introspect(tableNames)
     return SchemaDiffer().diff(desired, current)
   }

@@ -2,7 +2,7 @@ package entkt.postgres.json
 
 import entkt.codegen.EntitySchemaBuilder
 import entkt.migrations.MigrationOp
-import entkt.migrations.NormalizedSchema
+import entkt.migrations.DatabaseSchema
 import entkt.migrations.SchemaDiffer
 import entkt.postgres.PostgresSqlRenderer
 import entkt.postgres.PostgresTypeMapper
@@ -27,8 +27,8 @@ class JsonDdlTest {
   private val renderer = PostgresSqlRenderer()
   private val differ = SchemaDiffer()
 
-  private fun normalized(vararg schemas: EntSchema): NormalizedSchema =
-    NormalizedSchema.fromEntitySchemas(
+  private fun normalized(vararg schemas: EntSchema): DatabaseSchema =
+    DatabaseSchema.fromEntitySchemas(
       EntitySchemaBuilder.buildEntitySchemas(schemas.toList()),
       typeMapper,
     )

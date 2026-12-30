@@ -3,7 +3,7 @@ package entkt.migrations
 import entkt.schema.OnDelete
 
 /**
- * Pure function that diffs two [NormalizedSchema] values and returns a
+ * Pure function that diffs two [DatabaseSchema] values and returns a
  * [DiffResult] containing additive (auto) ops and destructive (manual) ops.
  *
  * The algorithm:
@@ -18,7 +18,7 @@ class SchemaDiffer {
     val manualOps: List<MigrationOp>,
   )
 
-  fun diff(desired: NormalizedSchema, current: NormalizedSchema): DiffResult {
+  fun diff(desired: DatabaseSchema, current: DatabaseSchema): DiffResult {
     val autoOps = mutableListOf<MigrationOp>()
     val manualOps = mutableListOf<MigrationOp>()
 
@@ -111,13 +111,13 @@ class SchemaDiffer {
     val nullsNotDistinct: Boolean,
   )
 
-  private fun indexKey(idx: NormalizedIndex, columnTypes: Map<String, String>): IndexKey =
+  private fun indexKey(idx: DatabaseIndex, columnTypes: Map<String, String>): IndexKey =
     IndexKey(
       idx.columns, idx.unique, normalizeWhere(idx.where, columnTypes),
       idx.using, idx.opclasses, idx.with, idx.valid, idx.nullsNotDistinct,
     )
 
-  private fun indexKey(table: NormalizedTable, idx: NormalizedIndex): IndexKey =
+  private fun indexKey(table: DatabaseTable, idx: DatabaseIndex): IndexKey =
     indexKey(idx, table.columns.associate { it.name.lowercase() to it.sqlType })
 
   /**
@@ -126,7 +126,7 @@ class SchemaDiffer {
    * [MigrationOp.DropIndex.reason] so the manual-op checklist doesn't
    * read as differ confusion.
    */
-  private fun dropReason(idx: NormalizedIndex): String? = when {
+  private fun dropReason(idx: DatabaseIndex): String? = when {
     !idx.valid ->
       "index is INVALID (failed CREATE INDEX CONCURRENTLY leftover); " +
         "the planner ignores it and a unique one enforces nothing"
@@ -138,7 +138,7 @@ class SchemaDiffer {
     else -> null
   }
 
-  private fun diffTable(table: String, desired: NormalizedTable, current: NormalizedTable): TableDiff {
+  private fun diffTable(table: String, desired: DatabaseTable, current: DatabaseTable): TableDiff {
     val columnDiff = diffColumns(table, desired, current)
     val indexDiff = diffIndexes(table, desired, current)
     val foreignKeyDiff = diffForeignKeys(table, desired, current)
@@ -149,7 +149,7 @@ class SchemaDiffer {
     )
   }
 
-  private fun diffColumns(table: String, desired: NormalizedTable, current: NormalizedTable): TableDiff {
+  private fun diffColumns(table: String, desired: DatabaseTable, current: DatabaseTable): TableDiff {
     val autoOps = mutableListOf<MigrationOp>()
     val manualOps = mutableListOf<MigrationOp>()
     val currentCols = current.columns.associateBy { it.name }
@@ -224,7 +224,7 @@ class SchemaDiffer {
     return TableDiff(autoOps, manualOps)
   }
 
-  private fun diffIndexes(table: String, desired: NormalizedTable, current: NormalizedTable): TableDiff {
+  private fun diffIndexes(table: String, desired: DatabaseTable, current: DatabaseTable): TableDiff {
     val autoOps = mutableListOf<MigrationOp>()
     val manualOps = mutableListOf<MigrationOp>()
 
@@ -272,7 +272,7 @@ class SchemaDiffer {
     val newDefaultedColumns = newColumns.filter { it.default != null }.mapTo(mutableSetOf()) { it.name }
     val newNullableNoDefaultColumns =
       newColumns.filter { it.nullable && it.default == null }.mapTo(mutableSetOf()) { it.name }
-    fun isUnsafeNewUniqueIndex(idx: NormalizedIndex): Boolean =
+    fun isUnsafeNewUniqueIndex(idx: DatabaseIndex): Boolean =
       idx.unique &&
         idx.columns.any { it in newDefaultedColumns } &&
         idx.columns.none { it in newNullableNoDefaultColumns }
@@ -340,7 +340,7 @@ class SchemaDiffer {
     return TableDiff(autoOps, manualOps)
   }
 
-  private fun diffForeignKeys(table: String, desired: NormalizedTable, current: NormalizedTable): TableDiff {
+  private fun diffForeignKeys(table: String, desired: DatabaseTable, current: DatabaseTable): TableDiff {
     val autoOps = mutableListOf<MigrationOp>()
     val manualOps = mutableListOf<MigrationOp>()
 
@@ -403,7 +403,7 @@ class SchemaDiffer {
    * and `NOT VALID` — must equal what entkt would create. A twin
    * that differs in one of them enforces rules nobody declared.
    */
-  private fun fkSemanticsMatch(desired: NormalizedForeignKey, current: NormalizedForeignKey): Boolean =
+  private fun fkSemanticsMatch(desired: DatabaseForeignKey, current: DatabaseForeignKey): Boolean =
     desired.onDelete == current.onDelete &&
       desired.onUpdate == current.onUpdate &&
       desired.matchType == current.matchType &&
@@ -412,7 +412,7 @@ class SchemaDiffer {
       desired.validated == current.validated
 
   /** A desired key that names its constraint is satisfied only by a live key with that name. */
-  private fun carriesDesiredName(desired: NormalizedForeignKey, current: NormalizedForeignKey): Boolean {
+  private fun carriesDesiredName(desired: DatabaseForeignKey, current: DatabaseForeignKey): Boolean {
     val desiredName = desired.constraintName ?: return true
     return desiredName == current.constraintName
   }

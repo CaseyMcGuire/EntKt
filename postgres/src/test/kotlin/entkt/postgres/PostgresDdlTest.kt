@@ -2,8 +2,8 @@ package entkt.postgres
 
 import entkt.codegen.EntitySchemaBuilder
 import entkt.migrations.MigrationOp
-import entkt.migrations.NormalizedColumn
-import entkt.migrations.NormalizedSchema
+import entkt.migrations.DatabaseColumn
+import entkt.migrations.DatabaseSchema
 import entkt.schema.EntId
 import entkt.schema.EntSchema
 import entkt.schema.OnDelete
@@ -94,7 +94,7 @@ private class M2mBiMembership : EntSchema("m2m_bi_memberships", clientName = "m2
 }
 
 /**
- * End-to-end DDL tests: [EntSchema] → EntitySchema → NormalizedSchema → rendered SQL.
+ * End-to-end DDL tests: [EntSchema] → EntitySchema → DatabaseSchema → rendered SQL.
  *
  * These verify that the full pipeline from schema declarations to PostgreSQL DDL
  * produces the expected CREATE TABLE, CREATE INDEX, and ALTER TABLE statements.
@@ -110,7 +110,7 @@ class PostgresDdlTest {
   /** Build EntitySchemas from EntSchema declarations, normalize, and render all DDL. */
   private fun renderDdl(vararg schemas: EntSchema): List<String> {
     val entitySchemas = EntitySchemaBuilder.buildEntitySchemas(schemas.toList())
-    val normalized = NormalizedSchema.fromEntitySchemas(entitySchemas, typeMapper)
+    val normalized = DatabaseSchema.fromEntitySchemas(entitySchemas, typeMapper)
     return entitySchemas.flatMap { es ->
       val table = normalized.tables[es.tableName]!!
       val createTable = renderer.render(MigrationOp.CreateTable(table))
@@ -334,7 +334,7 @@ class PostgresDdlTest {
 
   @Test
   fun `ADD COLUMN emits DEFAULT before NOT NULL`() {
-    val col = NormalizedColumn("status", "text", nullable = false, primaryKey = false, default = "'active'")
+    val col = DatabaseColumn("status", "text", nullable = false, primaryKey = false, default = "'active'")
     assertEquals(
       listOf("""ALTER TABLE "users" ADD COLUMN "status" text DEFAULT 'active' NOT NULL"""),
       renderer.render(MigrationOp.AddColumn("users", col)),
@@ -343,7 +343,7 @@ class PostgresDdlTest {
 
   @Test
   fun `nullable ADD COLUMN emits DEFAULT without NOT NULL`() {
-    val col = NormalizedColumn("note", "text", nullable = true, primaryKey = false, default = "'n/a'")
+    val col = DatabaseColumn("note", "text", nullable = true, primaryKey = false, default = "'n/a'")
     assertEquals(
       listOf("""ALTER TABLE "users" ADD COLUMN "note" text DEFAULT 'n/a'"""),
       renderer.render(MigrationOp.AddColumn("users", col)),

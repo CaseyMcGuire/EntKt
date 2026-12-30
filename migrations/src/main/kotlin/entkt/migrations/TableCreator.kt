@@ -19,7 +19,7 @@ class TableCreator(
    * it creates nothing.
    */
   fun createTables(schemas: List<EntitySchema>) {
-    val desired = NormalizedSchema.fromEntitySchemas(schemas, typeMapper)
+    val desired = DatabaseSchema.fromEntitySchemas(schemas, typeMapper)
     val current = introspector.introspect(desired.tables.keys)
     val diff = SchemaDiffer().diff(desired, current)
 

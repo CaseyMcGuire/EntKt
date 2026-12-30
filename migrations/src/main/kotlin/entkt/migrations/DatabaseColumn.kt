@@ -1,7 +1,7 @@
 package entkt.migrations
 
 /** One column of a table, as a schema declares it or as the database reports it. */
-data class NormalizedColumn(
+data class DatabaseColumn(
   val name: String,
   /** Canonical SQL type, such as `text`, `integer` or `serial`. */
   val sqlType: String,

@@ -1,7 +1,7 @@
 package entkt.postgres
 
 import entkt.codegen.EntitySchemaBuilder
-import entkt.migrations.NormalizedSchema
+import entkt.migrations.DatabaseSchema
 import entkt.migrations.SchemaDiffer
 import entkt.schema.EntId
 import entkt.schema.EntSchema
@@ -27,8 +27,8 @@ class DatePostgresDriverTest {
 
   private fun fresh(date: LocalDate): PostgresDriver {
     val schema = schema(date)
-    val desired = NormalizedSchema.fromEntitySchemas(listOf(schema), PostgresTypeMapper())
-    val creation = SchemaDiffer().diff(desired, NormalizedSchema(emptyMap()))
+    val desired = DatabaseSchema.fromEntitySchemas(listOf(schema), PostgresTypeMapper())
+    val creation = SchemaDiffer().diff(desired, DatabaseSchema(emptyMap()))
     val statements = creation.ops.flatMap(PostgresSqlRenderer()::render)
     dataSource.connection.use { connection ->
       connection.createStatement().use { statement ->
@@ -61,7 +61,7 @@ class DatePostgresDriverTest {
         assertEquals(row, driver.byId("date_default_records", row.getValue("id")!!))
       }
 
-      val desired = NormalizedSchema.fromEntitySchemas(listOf(schema(date)), PostgresTypeMapper())
+      val desired = DatabaseSchema.fromEntitySchemas(listOf(schema(date)), PostgresTypeMapper())
       val current = PostgresIntrospector(dataSource).introspect(setOf("date_default_records"))
       val column = current.tables.getValue("date_default_records").columns.single { it.name == "required_on" }
       assertEquals("date", column.sqlType)

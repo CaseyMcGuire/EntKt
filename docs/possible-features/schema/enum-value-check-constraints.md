@@ -95,8 +95,8 @@ The enum value set must reach the migration layer, which today only sees
    migration-build path (`buildEntitySchema`) exactly as `default` is today.
    (As with `default`, the generated runtime `SCHEMA` literal may omit it —
    it is consumed only by the migration pipeline.)
-4. **Normalized carrier.** Add `check: String? = null` to `NormalizedColumn`
-   (`migrations/NormalizedSchema.kt`) holding the canonical membership
+4. **Normalized carrier.** Add `check: String? = null` to `DatabaseColumn`
+   (`migrations/DatabaseSchema.kt`) holding the canonical membership
    expression, produced from `checkValues` by a `TypeMapper` method
    (`formatEnumCheck(column, values)`), e.g. `"col" IN ('LOW','MEDIUM','HIGH')`.
    Introspected columns hold the database-reported constraint definition.
@@ -233,7 +233,7 @@ data class ColumnMetadata(
 )
 
 // migrations
-data class NormalizedColumn(
+data class DatabaseColumn(
     // ...
     val check: String? = null,               // canonical membership expression
 )

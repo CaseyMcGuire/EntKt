@@ -16,33 +16,33 @@ class FkSemanticsDiffTest {
 
   private val differ = SchemaDiffer()
 
-  private fun postsTable(fk: NormalizedForeignKey) = NormalizedTable(
+  private fun postsTable(fk: DatabaseForeignKey) = DatabaseTable(
     name = "posts",
     columns = listOf(
-      NormalizedColumn("id", "serial", nullable = false, primaryKey = true),
-      NormalizedColumn("author_id", "integer", nullable = false, primaryKey = false),
+      DatabaseColumn("id", "serial", nullable = false, primaryKey = true),
+      DatabaseColumn("author_id", "integer", nullable = false, primaryKey = false),
     ),
     indexes = emptyList(),
     foreignKeys = listOf(fk),
   )
 
-  private val desiredFk = NormalizedForeignKey(
+  private val desiredFk = DatabaseForeignKey(
     columns = listOf("author_id"),
     targetTable = "users",
     targetColumns = listOf("id"),
-    onDelete = FkAction.NO_ACTION,
+    onDelete = ForeignKeyAction.NO_ACTION,
   )
 
   private fun introspectedFk(
-    onDelete: FkAction = FkAction.NO_ACTION,
-    onUpdate: FkAction = FkAction.NO_ACTION,
-    matchType: FkMatchType = FkMatchType.SIMPLE,
+    onDelete: ForeignKeyAction = ForeignKeyAction.NO_ACTION,
+    onUpdate: ForeignKeyAction = ForeignKeyAction.NO_ACTION,
+    matchType: ForeignKeyMatchType = ForeignKeyMatchType.SIMPLE,
     deferrable: Boolean = false,
     initiallyDeferred: Boolean = false,
     validated: Boolean = true,
     columns: List<String> = listOf("author_id"),
     targetColumns: List<String> = listOf("id"),
-  ) = NormalizedForeignKey(
+  ) = DatabaseForeignKey(
     columns = columns,
     targetTable = "users",
     targetColumns = targetColumns,
@@ -55,9 +55,9 @@ class FkSemanticsDiffTest {
     validated = validated,
   )
 
-  private fun diff(current: NormalizedForeignKey): DiffResult = differ.diff(
-    NormalizedSchema(mapOf("posts" to postsTable(desiredFk))),
-    NormalizedSchema(mapOf("posts" to postsTable(current))),
+  private fun diff(current: DatabaseForeignKey): DiffResult = differ.diff(
+    DatabaseSchema(mapOf("posts" to postsTable(desiredFk))),
+    DatabaseSchema(mapOf("posts" to postsTable(current))),
   )
 
   private fun assertDropAndReAdd(result: DiffResult) {
@@ -72,26 +72,26 @@ class FkSemanticsDiffTest {
 
   @Test
   fun `matching immediate constraint reports no drift`() {
-    assertNoDrift(diff(introspectedFk(onDelete = FkAction.NO_ACTION)))
+    assertNoDrift(diff(introspectedFk(onDelete = ForeignKeyAction.NO_ACTION)))
   }
 
   @Test
   fun `RESTRICT is drift against the NO ACTION entkt renders`() {
-    assertDropAndReAdd(diff(introspectedFk(onDelete = FkAction.RESTRICT)))
+    assertDropAndReAdd(diff(introspectedFk(onDelete = ForeignKeyAction.RESTRICT)))
   }
 
   @Test
   fun `NO ACTION is drift against a declared RESTRICT`() {
-    val declaredRestrict = desiredFk.copy(onDelete = FkAction.RESTRICT)
+    val declaredRestrict = desiredFk.copy(onDelete = ForeignKeyAction.RESTRICT)
     assertDropAndReAdd(differ.diff(
-      NormalizedSchema(mapOf("posts" to postsTable(declaredRestrict))),
-      NormalizedSchema(mapOf("posts" to postsTable(introspectedFk(onDelete = FkAction.NO_ACTION)))),
+      DatabaseSchema(mapOf("posts" to postsTable(declaredRestrict))),
+      DatabaseSchema(mapOf("posts" to postsTable(introspectedFk(onDelete = ForeignKeyAction.NO_ACTION)))),
     ))
   }
 
   @Test
   fun `ON UPDATE RESTRICT is drift`() {
-    assertDropAndReAdd(diff(introspectedFk(onUpdate = FkAction.RESTRICT)))
+    assertDropAndReAdd(diff(introspectedFk(onUpdate = ForeignKeyAction.RESTRICT)))
   }
 
   @Test
@@ -101,37 +101,37 @@ class FkSemanticsDiffTest {
 
   @Test
   fun `ON UPDATE CASCADE is drift`() {
-    assertDropAndReAdd(diff(introspectedFk(onUpdate = FkAction.CASCADE)))
+    assertDropAndReAdd(diff(introspectedFk(onUpdate = ForeignKeyAction.CASCADE)))
   }
 
   @Test
   fun `a declared ON UPDATE action matches the same action in the database`() {
-    val declaredCascade = desiredFk.copy(onUpdate = FkAction.CASCADE)
+    val declaredCascade = desiredFk.copy(onUpdate = ForeignKeyAction.CASCADE)
     assertNoDrift(differ.diff(
-      NormalizedSchema(mapOf("posts" to postsTable(declaredCascade))),
-      NormalizedSchema(mapOf("posts" to postsTable(introspectedFk(onUpdate = FkAction.CASCADE)))),
+      DatabaseSchema(mapOf("posts" to postsTable(declaredCascade))),
+      DatabaseSchema(mapOf("posts" to postsTable(introspectedFk(onUpdate = ForeignKeyAction.CASCADE)))),
     ))
   }
 
   @Test
   fun `ON UPDATE NO ACTION is drift against a declared ON UPDATE action`() {
-    val declaredCascade = desiredFk.copy(onUpdate = FkAction.CASCADE)
+    val declaredCascade = desiredFk.copy(onUpdate = ForeignKeyAction.CASCADE)
     val result = differ.diff(
-      NormalizedSchema(mapOf("posts" to postsTable(declaredCascade))),
-      NormalizedSchema(mapOf("posts" to postsTable(introspectedFk(onUpdate = FkAction.NO_ACTION)))),
+      DatabaseSchema(mapOf("posts" to postsTable(declaredCascade))),
+      DatabaseSchema(mapOf("posts" to postsTable(introspectedFk(onUpdate = ForeignKeyAction.NO_ACTION)))),
     )
 
     assertDropAndReAdd(result)
     val added = result.ops.filterIsInstance<MigrationOp.AddForeignKey>().single()
-    assertEquals(FkAction.CASCADE, added.fk.onUpdate)
+    assertEquals(ForeignKeyAction.CASCADE, added.fk.onUpdate)
   }
 
   @Test
   fun `a named key matches a live key with that name`() {
     val named = desiredFk.copy(constraintName = "fk_posts_author_id")
     assertNoDrift(differ.diff(
-      NormalizedSchema(mapOf("posts" to postsTable(named))),
-      NormalizedSchema(mapOf("posts" to postsTable(introspectedFk()))),
+      DatabaseSchema(mapOf("posts" to postsTable(named))),
+      DatabaseSchema(mapOf("posts" to postsTable(introspectedFk()))),
     ))
   }
 
@@ -139,8 +139,8 @@ class FkSemanticsDiffTest {
   fun `a named key is drift against the same key under another name`() {
     val named = desiredFk.copy(constraintName = "fk_post_author")
     val result = differ.diff(
-      NormalizedSchema(mapOf("posts" to postsTable(named))),
-      NormalizedSchema(mapOf("posts" to postsTable(introspectedFk()))),
+      DatabaseSchema(mapOf("posts" to postsTable(named))),
+      DatabaseSchema(mapOf("posts" to postsTable(introspectedFk()))),
     )
 
     assertDropAndReAdd(result)
@@ -163,8 +163,8 @@ class FkSemanticsDiffTest {
 
     for (liveKeys in listOf(listOf(named, twin), listOf(twin, named))) {
       val result = differ.diff(
-        NormalizedSchema(mapOf("posts" to postsTable(desired))),
-        NormalizedSchema(mapOf("posts" to postsTable(named).copy(foreignKeys = liveKeys))),
+        DatabaseSchema(mapOf("posts" to postsTable(desired))),
+        DatabaseSchema(mapOf("posts" to postsTable(named).copy(foreignKeys = liveKeys))),
       )
       assertTrue(result.ops.isEmpty(), "the named key should not be re-added; got ${result.ops}")
       val drops = result.manual.filterIsInstance<MigrationOp.DropForeignKey>()
@@ -174,7 +174,7 @@ class FkSemanticsDiffTest {
 
   @Test
   fun `MATCH FULL is drift`() {
-    assertDropAndReAdd(diff(introspectedFk(matchType = FkMatchType.FULL)))
+    assertDropAndReAdd(diff(introspectedFk(matchType = ForeignKeyMatchType.FULL)))
   }
 
   @Test
@@ -184,29 +184,29 @@ class FkSemanticsDiffTest {
 
   @Test
   fun `deferred NO ACTION cannot be replaced by RESTRICT`() {
-    val desired = desiredFk.copy(onDelete = FkAction.NO_ACTION, deferrable = true, initiallyDeferred = true)
+    val desired = desiredFk.copy(onDelete = ForeignKeyAction.NO_ACTION, deferrable = true, initiallyDeferred = true)
     for (current in listOf(
-      desired.copy(onDelete = FkAction.RESTRICT),
-      desired.copy(onUpdate = FkAction.RESTRICT),
+      desired.copy(onDelete = ForeignKeyAction.RESTRICT),
+      desired.copy(onUpdate = ForeignKeyAction.RESTRICT),
       desired.copy(initiallyDeferred = false),
       desired.copy(deferrable = false, initiallyDeferred = false),
     )) {
       assertDropAndReAdd(differ.diff(
-        NormalizedSchema(mapOf("posts" to postsTable(desired))),
-        NormalizedSchema(mapOf("posts" to postsTable(current))),
+        DatabaseSchema(mapOf("posts" to postsTable(desired))),
+        DatabaseSchema(mapOf("posts" to postsTable(current))),
       ))
     }
     assertNoDrift(differ.diff(
-      NormalizedSchema(mapOf("posts" to postsTable(desired))),
-      NormalizedSchema(mapOf("posts" to postsTable(desired.copy(constraintName = "custom_name")))),
+      DatabaseSchema(mapOf("posts" to postsTable(desired))),
+      DatabaseSchema(mapOf("posts" to postsTable(desired.copy(constraintName = "custom_name")))),
     ))
   }
 
   @Test
   fun `making one required relationship optional drops only its constraint`() {
-    val profile = NormalizedForeignKey(
+    val profile = DatabaseForeignKey(
       columns = listOf("id"), targetTable = "profiles", targetColumns = listOf("user_id"),
-      onDelete = FkAction.NO_ACTION, constraintName = "required_one_users_profile",
+      onDelete = ForeignKeyAction.NO_ACTION, constraintName = "required_one_users_profile",
       deferrable = true, initiallyDeferred = true,
     )
     val settings = profile.copy(targetTable = "settings", constraintName = "required_one_users_settings")
@@ -214,8 +214,8 @@ class FkSemanticsDiffTest {
     val desired = current.copy(foreignKeys = listOf(settings))
 
     val result = differ.diff(
-      NormalizedSchema(mapOf("users" to desired)),
-      NormalizedSchema(mapOf("users" to current)),
+      DatabaseSchema(mapOf("users" to desired)),
+      DatabaseSchema(mapOf("users" to current)),
     )
     assertTrue(result.ops.isEmpty())
     assertEquals(
@@ -229,11 +229,11 @@ class FkSemanticsDiffTest {
     // A nullable FK's DSL default resolves to SET NULL. Before
     // the exact-action model, SET DEFAULT introspected to null and
     // nullability inference made the two compare equal.
-    val desired = desiredFk.copy(onDelete = FkAction.SET_NULL)
-    val current = introspectedFk(onDelete = FkAction.SET_DEFAULT)
+    val desired = desiredFk.copy(onDelete = ForeignKeyAction.SET_NULL)
+    val current = introspectedFk(onDelete = ForeignKeyAction.SET_DEFAULT)
     val result = differ.diff(
-      NormalizedSchema(mapOf("posts" to postsTable(desired))),
-      NormalizedSchema(mapOf("posts" to postsTable(current))),
+      DatabaseSchema(mapOf("posts" to postsTable(desired))),
+      DatabaseSchema(mapOf("posts" to postsTable(current))),
     )
     assertDropAndReAdd(result)
   }
@@ -255,9 +255,9 @@ class FkSemanticsDiffTest {
     assertEquals(listOf("author_id", "org_id"), drops[0].columns)
   }
 
-  private fun diffAgainstTwins(vararg current: NormalizedForeignKey): DiffResult = differ.diff(
-    NormalizedSchema(mapOf("posts" to postsTable(desiredFk))),
-    NormalizedSchema(
+  private fun diffAgainstTwins(vararg current: DatabaseForeignKey): DiffResult = differ.diff(
+    DatabaseSchema(mapOf("posts" to postsTable(desiredFk))),
+    DatabaseSchema(
       mapOf("posts" to postsTable(current[0]).copy(foreignKeys = current.toList())),
     ),
   )
@@ -267,8 +267,8 @@ class FkSemanticsDiffTest {
     // Postgres allows several live FKs on identical endpoints; all
     // are enforced. A matching constraint must not hide a CASCADE
     // twin nobody declared, whichever order introspection returns.
-    val matching = introspectedFk(onDelete = FkAction.NO_ACTION)
-    val cascadeTwin = introspectedFk(onDelete = FkAction.CASCADE)
+    val matching = introspectedFk(onDelete = ForeignKeyAction.NO_ACTION)
+    val cascadeTwin = introspectedFk(onDelete = ForeignKeyAction.CASCADE)
       .copy(constraintName = "zz_extra_cascade")
 
     for (result in listOf(diffAgainstTwins(matching, cascadeTwin), diffAgainstTwins(cascadeTwin, matching))) {
@@ -281,7 +281,7 @@ class FkSemanticsDiffTest {
 
   @Test
   fun `twin constraints with no match are all dropped before the re-add`() {
-    val cascade = introspectedFk(onDelete = FkAction.CASCADE)
+    val cascade = introspectedFk(onDelete = ForeignKeyAction.CASCADE)
     val notValid = introspectedFk(validated = false).copy(constraintName = "zz_not_valid")
     val result = diffAgainstTwins(cascade, notValid)
 
