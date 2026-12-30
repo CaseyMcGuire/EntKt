@@ -1,6 +1,5 @@
 package entkt.explorer.html
 
-import entkt.explorer.EntExplorerEntity
 import entkt.explorer.EntExplorerResponse
 import kotlinx.html.a
 import kotlinx.html.h1
@@ -12,15 +11,6 @@ import kotlinx.html.td
 import kotlinx.html.th
 import kotlinx.html.thead
 import kotlinx.html.tr
-
-/**
- * One schema-index row: the entity plus which of its members (columns,
- * edges) matched the search, when the hit wasn't on the name itself.
- */
-internal data class SchemaMatch(
-  val entity: EntExplorerEntity<*, *>,
-  val matchedMembers: List<String>,
-)
 
 /** Searchable schema list; each row drills down to `/schema/{type}`. */
 internal fun schemaIndexPage(

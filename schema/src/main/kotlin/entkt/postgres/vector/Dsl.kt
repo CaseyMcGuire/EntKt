@@ -20,16 +20,6 @@ inline fun EntSchema.postgresVector(name: String, dimensions: Int): PgVectorFiel
   registerPostgresVector(name, dimensions)
 
 /**
- * Distance metric for a `pgvector` index / nearest-neighbor ordering. Each
- * maps to a pgvector operator class (and, in Phase 6, the matching operator).
- */
-enum class VectorMetric(val opclass: String) {
-  Cosine("vector_cosine_ops"),
-  L2("vector_l2_ops"),
-  InnerProduct("vector_ip_ops"),
-}
-
-/**
  * Declare a `pgvector` index on [field]. Spell out the access method + metric
  * explicitly via `.hnsw(...)` / `.ivfflat(...)` — vector indexes are not btree.
  * Import-gated and registered through the same `@PublishedApi internal` bridge
