@@ -1,4 +1,4 @@
-h@file:JvmName("MigrationsKt")
+@file:JvmName("MigrationsKt")
 
 package entkt.migrations
 
