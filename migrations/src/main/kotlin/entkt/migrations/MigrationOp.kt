@@ -133,14 +133,3 @@ sealed interface MigrationOp {
 
   data class DropForeignKey(val table: String, val columns: List<String>, val constraintName: String?) : MigrationOp
 }
-
-/**
- * Result of [SchemaDiffer.diff]: additive ops safe to generate, plus
- * destructive ops that require manual migration.
- */
-data class DiffResult(
-  /** Additive ops safe to generate, in dependency order. */
-  val ops: List<MigrationOp>,
-  /** Destructive ops requiring manual migration. */
-  val manual: List<MigrationOp>,
-)
