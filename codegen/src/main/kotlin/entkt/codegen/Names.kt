@@ -78,9 +78,9 @@ internal fun String.generatedStem(): String = replaceFirstChar { it.uppercase() 
 /**
  * The name of the private nullable field in which a draft holds a required value until the
  * property's non-null getter is read, for the generated property with this name. The leading
- * underscore and `Staging` suffix keep it apart from any user-declared property.
+ * underscore keeps it apart from any user-declared property.
  */
-internal fun String.stagingFieldName(): String = "_${this}Staging"
+internal fun String.stagingFieldName(): String = "_$this"
 
 /**
  * The simple name of the generated index stage class reached by these columns: each property name

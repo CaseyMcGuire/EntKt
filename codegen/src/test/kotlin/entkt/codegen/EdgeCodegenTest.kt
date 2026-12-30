@@ -485,7 +485,7 @@ class EdgeCodegenTest {
     assert(output.contains("var ownerId: Long ")) {
       "Required create-draft FKs use non-null public types\n$output"
     }
-    assert(output.contains("checkNotNull(_ownerIdStaging) { \"ownerId is not set in this create\" }")) { output }
+    assert(output.contains("checkNotNull(_ownerId) { \"ownerId is not set in this create\" }")) { output }
   }
 
   @Test
@@ -612,7 +612,7 @@ class EdgeCodegenTest {
     assert(!updateOutput.contains("override var ownerId")) {
       "Update must not expose an ownerId setter for an immutable FK\n$updateOutput"
     }
-    assert(!updateOutput.contains("_ownerIdStaging")) {
+    assert(!updateOutput.contains("_ownerId")) {
       "Update must not declare a staging field for an immutable FK\n$updateOutput"
     }
     assert(!updateOutput.contains("dirtyFields.add(\"ownerId\")")) {
@@ -769,7 +769,7 @@ class EdgeCodegenTest {
     assert(output.contains("var teamId: Int ")) {
       "Field-backed required FK should be non-null typed on Update builder\n$output"
     }
-    assert(output.contains("private var _teamIdStaging: Int?")) {
+    assert(output.contains("private var _teamId: Int?")) {
       "Field-backed required FK should have a private staging field on Update\n$output"
     }
     assert(output.contains("requireNotNull(value) { \"teamId is required\" }")) {
@@ -815,7 +815,7 @@ class EdgeCodegenTest {
     assert(output.contains("var ownerId: Long\n")) {
       "Required Update FK property should be non-null typed (Long, not Long?)\n$output"
     }
-    assert(output.contains("private var _ownerIdStaging: Long?")) {
+    assert(output.contains("private var _ownerId: Long?")) {
       "Required Update FK should have a private nullable staging field\n$output"
     }
   }

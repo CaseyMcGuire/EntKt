@@ -197,7 +197,7 @@ class UpdateCodegenTest {
     // should read pending state from `ctx.patch` instead.
     assert(
       output.contains(
-        "get() { if (\"name\" !in dirtyFields) throw IllegalStateException(\"name is not set in this update\") return checkNotNull(_nameStaging) }",
+        "get() { if (\"name\" !in dirtyFields) throw IllegalStateException(\"name is not set in this update\") return checkNotNull(_name) }",
       ),
     ) {
       "Mutable field getter must throw when the property is not in dirtyFields\n$output"

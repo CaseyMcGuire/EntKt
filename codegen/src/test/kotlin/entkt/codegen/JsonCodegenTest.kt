@@ -86,7 +86,7 @@ class JsonCodegenTest {
     for (draft in listOf("JsonMixinArticleCreateDraft", "JsonMixinArticleUpdateDraft")) {
       assertContains(generated.getValue(draft), "input: Meta?")
       assertContains(generated.getValue(draft), "var items: List<Meta> ")
-      assertContains(generated.getValue(draft), "_itemsStaging: List<Meta>? = null")
+      assertContains(generated.getValue(draft), "_items: List<Meta>? = null")
     }
   }
 
