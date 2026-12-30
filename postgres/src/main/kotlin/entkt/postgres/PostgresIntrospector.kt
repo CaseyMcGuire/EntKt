@@ -412,7 +412,7 @@ class PostgresIntrospector(
    * The full attribute set (exact ON DELETE including `SET DEFAULT`,
    * ON UPDATE, MATCH, deferrability, `NOT VALID`) is read so the
    * differ can hold hand-written migrations to the same standard the
-   * auto-DDL guard applies (`PostgresDriver.createOrVerifyForeignKey`).
+   * auto-DDL guard applies (`PostgresAutoDdl.createOrVerifyForeignKey`).
    */
   private fun introspectForeignKeys(
     conn: java.sql.Connection,

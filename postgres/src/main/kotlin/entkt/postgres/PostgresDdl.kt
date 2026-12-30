@@ -37,7 +37,7 @@ internal data class ForeignKeyDdl(
   val constraintName: String,
   /**
    * Plain `ALTER TABLE ... ADD CONSTRAINT`. Applying this idempotently
-   * is the driver's job — see `PostgresDriver.createOrVerifyForeignKey`, which
+   * is auto-DDL's job — see `PostgresAutoDdl.createOrVerifyForeignKey`, which
    * reconciles against the catalog first because `ADD CONSTRAINT` has
    * no `IF NOT EXISTS` form.
    */
@@ -50,7 +50,7 @@ internal data class ForeignKeyDdl(
  * One index the schema declares, in both structured and executable
  * form. The structured fields exist for reconciliation:
  * `CREATE INDEX IF NOT EXISTS` skips on a name match without comparing
- * definitions, so `PostgresDriver.createOrVerifyIndex` compares these against
+ * definitions, so `PostgresAutoDdl.createOrVerifyIndex` compares these against
  * `pg_index` before trusting the name — the index-side analogue of
  * [ForeignKeyDdl]'s `pg_constraint` fields.
  */
@@ -132,7 +132,7 @@ internal class PostgresDdl {
    *
    * The rendered statement is a plain `ADD CONSTRAINT`, which is not
    * idempotent — registration is routinely replayed across driver
-   * instances and test runs, so `PostgresDriver.createOrVerifyForeignKey`
+   * instances and test runs, so `PostgresAutoDdl.createOrVerifyForeignKey`
    * reconciles against `pg_constraint` before running it. The
    * structured fields here are what that comparison needs.
    */
@@ -216,7 +216,7 @@ internal class PostgresDdl {
    * Each entry carries the declared attributes alongside the
    * executable [IndexDdl.sql], because `IF NOT EXISTS` alone is not a
    * safe idempotent apply: Postgres skips on a *name* match without
-   * comparing the definition. `PostgresDriver.createOrVerifyIndex` uses the
+   * comparing the definition. `PostgresAutoDdl.createOrVerifyIndex` uses the
    * structured fields to reconcile against `pg_index` — the same
    * arrangement [foreignKeysFor] has with `pg_constraint`.
    */
