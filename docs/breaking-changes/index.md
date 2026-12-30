@@ -29,7 +29,7 @@ above it.
 
 ## Unreleased
 
-d- **Rename `TypeMapper` to `DatabaseDialect`** (`migrations`, `postgres`)
+- **Rename `TypeMapper` to `DatabaseDialect`** (`migrations`, `postgres`)
   The interface also shortens names, checks their length and writes default
   expressions, so it is named for what it is: one database's rules for
   turning a schema into SQL. `PostgresTypeMapper` is now `PostgresDialect`.
