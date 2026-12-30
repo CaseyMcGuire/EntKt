@@ -23,6 +23,8 @@ dependencies {
   requiredOneCodegenRunner(project(path = ":integration-tests:schema", configuration = "requiredOneSchemas"))
   requiredOneCodegenRunner(project(":codegen"))
 
+  // The schema builder of the migration path, to compare with the generated SCHEMAS.
+  testImplementation(project(":codegen"))
   testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")
   testImplementation(libs.junit.jupiter.engine)
   testImplementation(libs.testcontainers.postgresql)

@@ -29,6 +29,15 @@ above it.
 
 ## Unreleased
 
+- **Generated `SCHEMA` constants carry declared defaults** (`codegen`)
+  `ColumnMetadata.defaultValue` is now set in the generated `SCHEMA` of an
+  entity whose field declares `.default(...)` or `.defaultNow()`. It was
+  left null there and filled only for the migration path, so tables created
+  from `EntClient.SCHEMAS` lacked the `DEFAULT` clauses a migration writes.
+  Drivers still do not apply the value; generated creates do.
+  _Migration:_ regenerate. A test database created from the old `SCHEMAS`
+  now differs from the schema; drop and recreate it.
+
 - **Remove `autoDdl` from `PostgresDriver`** (`postgres`, `migrations`)
   `PostgresDriver` no longer takes `autoDdl`, and registration never
   changes the database. The option was a second DDL renderer beside the

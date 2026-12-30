@@ -10,6 +10,7 @@ import entkt.runtime.entity.EntEntity
 import entkt.schema.EntId
 import entkt.schema.EntSchema
 import entkt.schema.FieldType
+import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -50,6 +51,23 @@ private class CommentAuthorSchema : EntSchema("authors", clientName = "commentAu
   override val id = EntId.int()
   val name by string("name")
   val posts by hasMany<CommentPostSchema>().comment("All posts authored by this user")
+}
+
+private enum class DefaultedTier { FREE, PRO }
+
+private class DefaultedSchema : EntSchema("defaulted", clientName = "defaultedSchemas") {
+  override val id = EntId.long()
+  val label by string("label").default("it's")
+  val enabled by bool("enabled").default(true)
+  val retries by int("retries").default(3)
+  val total by long("total").default(100L)
+  val ratio by double("ratio").default(1.5)
+  val weight by float("weight").default(2.5f)
+  val tier by enum<DefaultedTier>("tier").default(DefaultedTier.PRO)
+  val createdAt by instant("created_at").defaultNow()
+  val startsOn by date("starts_on").default(LocalDate.of(2026, 1, 31))
+  val endsOn by date("ends_on").default(LocalDate.MAX)
+  val note by string("note")
 }
 
 private class BlobSchema : EntSchema("blobs", clientName = "blobSchemas") {
@@ -319,6 +337,30 @@ class EntityGeneratorTest {
     assert(output.contains("val cars: EdgeRef<User, Car, CarQueryScope> = EdgeRef(\"cars\") { CarQueryScope(NoopDriver) }")) {
       "Should emit a typed EdgeRef<Source, Target, Q> for the cars edge wired to NoopDriver\n$output"
     }
+  }
+
+  @Test
+  fun `generated SCHEMA carries each declared default as a literal`() {
+    val output = generator.generateFileSpec(EntityGenerationSpec.from(DefaultedSchema())).toString()
+      .replace("\\s+".toRegex(), " ")
+
+    val expectedLiterals = mapOf(
+      "label" to "\"it's\"",
+      "enabled" to "true",
+      "retries" to "3",
+      "total" to "100L",
+      "ratio" to "1.5",
+      "weight" to "2.5f",
+      "tier" to "DefaultedTier.PRO",
+      "created_at" to "\"now\"",
+      "starts_on" to "LocalDate.of(2026, 1, 31)",
+      "ends_on" to "LocalDate.MAX",
+    )
+    val columnLiterals = output.split("ColumnMetadata(").associateBy { it.substringAfter("name = \"").substringBefore("\"") }
+    for ((columnName, literal) in expectedLiterals) {
+      assertContains(columnLiterals.getValue(columnName), "defaultValue = $literal", message = columnName)
+    }
+    assert("defaultValue" !in columnLiterals.getValue("note")) { columnLiterals.getValue("note") }
   }
 
   @Test

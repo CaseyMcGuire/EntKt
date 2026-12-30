@@ -46,6 +46,7 @@ import entkt.schema.EntSchema
 import entkt.schema.Field
 import entkt.schema.FieldType
 import entkt.schema.Index
+import java.time.LocalDate
 import kotlin.reflect.KClass
 import kotlin.reflect.KType
 
@@ -542,11 +543,7 @@ internal class EntityGenerator(
     }
   }
 
-  /**
-   * Builds one `ColumnMetadata(...)` literal. It leaves out `defaultValue`: only the migration path
-   * reads that, from the `ColumnMetadata` that `buildEntitySchemas` builds, and the generated
-   * `create()` applies defaults from the field itself.
-   */
+  /** Builds one `ColumnMetadata(...)` literal. */
   private fun buildColumnMetadataCodeBlock(column: ColumnDescriptor): CodeBlock {
     val references = column.references
     val storage = column.storage
@@ -573,9 +570,29 @@ internal class EntityGenerator(
       if (jsonType != null) {
         add(", jsonMetadata = %L", buildJsonColumnMetadataCodeBlock(column.name, jsonType))
       }
+      if (column.default != null) {
+        add(", defaultValue = %L", buildDefaultValueCodeBlock(column.default))
+      }
       add(")")
     }
   }
+
+  /** Builds the Kotlin literal of a field's declared default, the value that `buildEntitySchemas` carries. */
+  private fun buildDefaultValueCodeBlock(defaultValue: Any): CodeBlock =
+    when (defaultValue) {
+      is String -> CodeBlock.of("%S", defaultValue)
+      is Boolean, is Int, is Double -> CodeBlock.of("%L", defaultValue)
+      is Long -> CodeBlock.of("%LL", defaultValue)
+      is Float -> CodeBlock.of("%Lf", defaultValue)
+      is Enum<*> -> CodeBlock.of("%T.%L", defaultValue.declaringJavaClass.asClassName(), defaultValue.name)
+      LocalDate.MIN -> CodeBlock.of("%T.MIN", LocalDate::class)
+      LocalDate.MAX -> CodeBlock.of("%T.MAX", LocalDate::class)
+      is LocalDate -> CodeBlock.of(
+        "%T.of(%L, %L, %L)",
+        LocalDate::class, defaultValue.year.toString(), defaultValue.monthValue, defaultValue.dayOfMonth,
+      )
+      else -> error("A default of type ${defaultValue::class.qualifiedName} has no generated literal")
+    }
 
   /** Builds the `ForeignKeyRef(...)` literal of a column that references another table. */
   private fun buildForeignKeyRefCodeBlock(column: ColumnDescriptor, references: Pair<String, String>): CodeBlock {

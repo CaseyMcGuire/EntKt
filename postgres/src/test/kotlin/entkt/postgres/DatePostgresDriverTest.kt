@@ -30,7 +30,6 @@ class DatePostgresDriverTest {
     val desired = NormalizedSchema.fromEntitySchemas(listOf(schema), PostgresTypeMapper())
     val creation = SchemaDiffer().diff(desired, NormalizedSchema(emptyMap()))
     val statements = creation.ops.flatMap(PostgresSqlRenderer()::render)
-    // SQL defaults are migration metadata; the runtime schema carries none.
     dataSource.connection.use { connection ->
       connection.createStatement().use { statement ->
         statement.execute("DROP TABLE IF EXISTS date_default_records")

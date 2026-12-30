@@ -33,9 +33,7 @@ internal data class ColumnDescriptor(
   val sensitive: Boolean = false,
   /**
    * Raw default value from the field's `.default(...)` / `.defaultNow()`
-   * modifier, or null. Carried through to
-   * [entkt.runtime.driver.ColumnMetadata.defaultValue] on the migration path so the
-   * differ can emit `DEFAULT` clauses.
+   * modifier, or null. It becomes [entkt.runtime.driver.ColumnMetadata.defaultValue].
    */
   val default: Any? = null,
   /** Native storage metadata (pgvector, etc.) from `Field.storage`, or null. */

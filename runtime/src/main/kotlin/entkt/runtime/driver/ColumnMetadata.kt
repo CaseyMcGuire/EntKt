@@ -38,12 +38,8 @@ data class ColumnMetadata(
    * [entkt.migrations.TypeMapper] converts into a SQL `DEFAULT`
    * expression for its dialect.
    *
-   * Consumed only on the migration path: [DatabaseDriver]s never apply column
-   * defaults at runtime (the generated `create()` bakes them in from
-   * `Field.default` directly), so the generated `SCHEMA` literal leaves
-   * this null. The migration builder
-   * (`entkt.codegen.EntitySchemaBuilder.buildEntitySchemas`) populates it so
-   * `NormalizedSchema.fromEntitySchemas` can emit `DEFAULT` clauses.
+   * Drivers never apply it: the generated `create()` applies a declared default itself. It is
+   * here so that the migration path can write the column's `DEFAULT` clause.
    */
   val defaultValue: Any? = null,
   /**
