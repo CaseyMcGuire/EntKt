@@ -191,7 +191,9 @@ class QueryLockingPostgresTest {
         it.execute("DROP TABLE IF EXISTS query_lock_items, query_lock_parents, query_lock_missing")
       }
     }
-    return PostgresDriver(SharedPostgres.dataSource, autoDdl = true).apply {
+    PostgresTables.create(SharedPostgres.dataSource, listOf(parents, items))
+
+    return PostgresDriver(SharedPostgres.dataSource).apply {
       registerAll(listOf(parents, items))
     }
   }

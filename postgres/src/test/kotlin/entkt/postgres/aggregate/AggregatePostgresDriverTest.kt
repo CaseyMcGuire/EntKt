@@ -1,6 +1,7 @@
 package entkt.postgres.aggregate
 
 import entkt.postgres.PostgresDriver
+import entkt.postgres.PostgresTables
 import entkt.query.Op
 import entkt.query.Predicate
 import entkt.runtime.query.AggregateFunction
@@ -61,7 +62,8 @@ class AggregatePostgresDriverTest {
   private val t0 = Instant.parse("2024-01-01T00:00:00Z")
 
   private fun fresh(): PostgresDriver {
-    val driver = PostgresDriver(dataSource, autoDdl = true)
+    PostgresTables.create(dataSource, listOf(schema))
+    val driver = PostgresDriver(dataSource)
     driver.register(schema)
     dataSource.connection.use { conn ->
       conn.createStatement().use { it.execute("TRUNCATE TABLE \"stats\" RESTART IDENTITY") }

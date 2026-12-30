@@ -3,8 +3,8 @@ package entkt.postgres.vector
 import entkt.codegen.EntitySchemaBuilder
 import entkt.migrations.NormalizedSchema
 import entkt.migrations.SchemaDiffer
-import entkt.postgres.PostgresDriver
 import entkt.postgres.PostgresIntrospector
+import entkt.postgres.PostgresTables
 import entkt.postgres.PostgresTypeMapper
 import entkt.schema.EntId
 import entkt.schema.EntSchema
@@ -77,8 +77,7 @@ class PgVectorIntrospectRoundTripTest {
     val runtimeSchemas = EntitySchemaBuilder.buildEntitySchemas(
       listOf(RtArticle(), RtIvf()),
     )
-    val driver = PostgresDriver(dataSource, autoDdl = true)
-    runtimeSchemas.forEach { driver.register(it) }
+    PostgresTables.create(dataSource, runtimeSchemas)
 
     val current = PostgresIntrospector(dataSource).introspect(tables)
 

@@ -1,6 +1,7 @@
 package entkt.postgres.json
 
 import entkt.postgres.PostgresDriver
+import entkt.postgres.PostgresTables
 import entkt.runtime.driver.ColumnMetadata
 import entkt.runtime.driver.DatabaseDriver
 import entkt.runtime.driver.EntitySchema
@@ -85,7 +86,8 @@ class JsonPostgresDriverTest {
   )
 
   private fun fresh(json: Json = Json.Default): PostgresDriver {
-    val driver = PostgresDriver(dataSource, autoDdl = true, jsonCodec = KotlinxJsonCodec(json))
+    PostgresTables.create(dataSource, listOf(jsonSchema))
+    val driver = PostgresDriver(dataSource, jsonCodec = KotlinxJsonCodec(json))
     driver.register(jsonSchema)
     dataSource.connection.use { conn ->
       conn.createStatement().use { it.execute("TRUNCATE TABLE \"json_items\" RESTART IDENTITY") }
@@ -252,7 +254,7 @@ class JsonPostgresDriverTest {
   fun `configured Json (ignoreUnknownKeys) decodes documents with extra keys`() {
     // Default Json rejects the extra key; a configured driver accepts it.
     dataSource.connection.use { conn ->
-      PostgresDriver(dataSource, autoDdl = true).register(jsonSchema)
+      PostgresTables.create(dataSource, listOf(jsonSchema))
       conn.createStatement().use {
         it.execute("TRUNCATE TABLE \"json_items\" RESTART IDENTITY")
         it.execute(

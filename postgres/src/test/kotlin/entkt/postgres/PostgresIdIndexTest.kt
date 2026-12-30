@@ -66,9 +66,8 @@ class PostgresIdIndexTest {
   }
 
   @Test
-  fun `auto-DDL creates the index and it round-trips with no drift`() {
-    val driver = PostgresDriver(dataSource, autoDdl = true)
-    entitySchemas().forEach { driver.register(it) }
+  fun `the created index round-trips with no drift`() {
+    PostgresTables.create(dataSource, entitySchemas())
 
     val live = PostgresIntrospector(dataSource).introspect(tables).tables.getValue("idindex_messages")
     val index = live.indexes.single { it.name == "idindex_messages_chat_id_id_idx" }

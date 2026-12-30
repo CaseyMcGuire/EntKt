@@ -200,7 +200,8 @@ class PostgresDriverTest {
   }
 
   private fun fresh(): PostgresDriver {
-    val driver = PostgresDriver(dataSource, autoDdl = true)
+    PostgresTables.create(dataSource, listOf(USER_SCHEMA, POST_SCHEMA))
+    val driver = PostgresDriver(dataSource)
     driver.register(USER_SCHEMA)
     driver.register(POST_SCHEMA)
     dataSource.connection.use { conn ->
@@ -561,7 +562,8 @@ class PostgresDriverTest {
       edgeNameToEdgeMetadata = emptyMap(),
     )
 
-    val driver = PostgresDriver(dataSource, autoDdl = true)
+    PostgresTables.create(dataSource, listOf(schema))
+    val driver = PostgresDriver(dataSource)
     driver.register(schema)
     dataSource.connection.use { conn ->
       conn.createStatement().use {
@@ -595,7 +597,7 @@ class PostgresDriverTest {
 
   @Test
   fun `unregistered table is rejected loudly`() {
-    val driver = PostgresDriver(dataSource, autoDdl = true)
+    val driver = PostgresDriver(dataSource)
     assertFailsWith<IllegalStateException> {
       driver.insert("nope", emptyMap())
     }
@@ -905,7 +907,8 @@ class PostgresDriverTest {
       ),
       edgeNameToEdgeMetadata = emptyMap(),
     )
-    val driver = PostgresDriver(dataSource, autoDdl = true)
+    PostgresTables.create(dataSource, listOf(schema))
+    val driver = PostgresDriver(dataSource)
     driver.register(schema)
     dataSource.connection.use { conn ->
       conn.createStatement().use {
@@ -936,7 +939,8 @@ class PostgresDriverTest {
         IndexMetadata(columnNames = listOf("user_id", "group_id"), isUnique = true, name = "idx_user_group"),
       ),
     )
-    val driver = PostgresDriver(dataSource, autoDdl = true)
+    PostgresTables.create(dataSource, listOf(schema))
+    val driver = PostgresDriver(dataSource)
     driver.register(schema)
     dataSource.connection.use { conn ->
       conn.createStatement().use {
@@ -969,10 +973,9 @@ class PostgresDriverTest {
         IndexMetadata(columnNames = listOf("category", "priority"), name = "idx_category_priority"),
       ),
     )
-    val driver = PostgresDriver(dataSource, autoDdl = true)
     // Should not throw — idempotent index creation.
-    driver.register(schema)
-    driver.register(schema)
+    PostgresTables.create(dataSource, listOf(schema))
+    PostgresTables.create(dataSource, listOf(schema))
   }
 
   // ---------- Foreign key constraints ----------
@@ -1002,7 +1005,8 @@ class PostgresDriverTest {
       ),
       edgeNameToEdgeMetadata = emptyMap(),
     )
-    val driver = PostgresDriver(dataSource, autoDdl = true)
+    PostgresTables.create(dataSource, listOf(parentSchema, childSchema))
+    val driver = PostgresDriver(dataSource)
     driver.register(parentSchema)
     driver.register(childSchema)
     dataSource.connection.use { conn ->
@@ -1050,7 +1054,8 @@ class PostgresDriverTest {
       ),
       edgeNameToEdgeMetadata = emptyMap(),
     )
-    val driver = PostgresDriver(dataSource, autoDdl = true)
+    PostgresTables.create(dataSource, listOf(parentSchema, childSchema))
+    val driver = PostgresDriver(dataSource)
     driver.register(parentSchema)
     driver.register(childSchema)
     dataSource.connection.use { conn ->
@@ -1109,7 +1114,8 @@ class PostgresDriverTest {
   // ---------- M2M edge predicates ----------
 
   private fun freshM2M(): PostgresDriver {
-    val driver = PostgresDriver(dataSource, autoDdl = true)
+    PostgresTables.create(dataSource, listOf(M2M_USER_SCHEMA, M2M_GROUP_SCHEMA, M2M_USER_GROUP_SCHEMA))
+    val driver = PostgresDriver(dataSource)
     driver.register(M2M_USER_SCHEMA)
     driver.register(M2M_GROUP_SCHEMA)
     driver.register(M2M_USER_GROUP_SCHEMA)
@@ -1492,7 +1498,8 @@ class PostgresDriverTest {
 
   @Test
   fun `insertMany never wraps exhausted auto-int sequence ids`() {
-    val driver = PostgresDriver(dataSource, autoDdl = true)
+    PostgresTables.create(dataSource, listOf(AUTO_INT_ITEM_SCHEMA))
+    val driver = PostgresDriver(dataSource)
     driver.register(AUTO_INT_ITEM_SCHEMA)
     dataSource.connection.use { conn ->
       conn.createStatement().use { statement ->
@@ -1766,7 +1773,8 @@ class PostgresDriverTest {
   )
 
   private fun freshCascade(childSchema: EntitySchema): PostgresDriver {
-    val driver = PostgresDriver(dataSource, autoDdl = true)
+    PostgresTables.create(dataSource, listOf(CASCADE_PARENT_SCHEMA, CASCADE_CHILD_SCHEMA, SET_NULL_CHILD_SCHEMA, RESTRICT_CHILD_SCHEMA))
+    val driver = PostgresDriver(dataSource)
     // Register all child schemas so their tables exist, then truncate everything
     driver.register(CASCADE_PARENT_SCHEMA)
     driver.register(CASCADE_CHILD_SCHEMA)

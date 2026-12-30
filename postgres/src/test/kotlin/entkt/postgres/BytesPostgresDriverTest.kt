@@ -26,7 +26,9 @@ class BytesPostgresDriverTest {
       }
     }
     val schema = EntitySchemaBuilder.buildEntitySchemas(listOf(BinaryValueRecord())).single()
-    return PostgresDriver(dataSource, autoDdl = true).apply { register(schema) }
+    PostgresTables.create(dataSource, listOf(schema))
+
+    return PostgresDriver(dataSource).apply { register(schema) }
   }
 
   @Test

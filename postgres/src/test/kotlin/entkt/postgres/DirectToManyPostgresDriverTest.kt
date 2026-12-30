@@ -118,11 +118,10 @@ class DirectToManyPostgresDriverTest {
         }
       }
     }
-    PostgresDriver(SharedPostgres.dataSource, autoDdl = true).also {
-      it.registerAll(
-        listOf(D2M_AUTHOR_SCHEMA, D2M_POST_SCHEMA, D2M_COLLIDER_SCHEMA) + D2M_KEYED_SCHEMAS,
-      )
-    }
+    val schemas = listOf(D2M_AUTHOR_SCHEMA, D2M_POST_SCHEMA, D2M_COLLIDER_SCHEMA) + D2M_KEYED_SCHEMAS
+    PostgresTables.create(SharedPostgres.dataSource, schemas)
+
+    PostgresDriver(SharedPostgres.dataSource).also { it.registerAll(schemas) }
   }
 
   private val effectiveOrder = listOf(

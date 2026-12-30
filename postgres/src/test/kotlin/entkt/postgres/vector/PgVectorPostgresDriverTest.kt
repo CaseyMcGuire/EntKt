@@ -1,6 +1,7 @@
 package entkt.postgres.vector
 
 import entkt.postgres.PostgresDriver
+import entkt.postgres.PostgresTables
 import entkt.query.Column
 import entkt.query.Op
 import entkt.query.Predicate
@@ -72,7 +73,8 @@ class PgVectorPostgresDriverTest {
     dataSource.connection.use { conn ->
       conn.createStatement().use { it.execute("CREATE EXTENSION IF NOT EXISTS vector") }
     }
-    val driver = PostgresDriver(dataSource, autoDdl = true)
+    PostgresTables.create(dataSource, listOf(vecSchema))
+    val driver = PostgresDriver(dataSource)
     driver.register(vecSchema)
     dataSource.connection.use { conn ->
       conn.createStatement().use { it.execute("TRUNCATE TABLE \"vec_items\" RESTART IDENTITY") }
@@ -277,12 +279,11 @@ class PgVectorPostgresDriverTest {
         ),
       ),
     )
-    // Start clean so autoDdl runs the full CREATE EXTENSION + CREATE TABLE + index path.
+    // Start clean so the full CREATE EXTENSION + CREATE TABLE + index path runs.
     dataSource.connection.use { conn ->
       conn.createStatement().use { it.execute("DROP TABLE IF EXISTS \"vec_indexed\"") }
     }
-    // A fresh driver (no in-memory cache) so register() runs autoDdl.
-    PostgresDriver(dataSource, autoDdl = true).register(schema)
+    PostgresTables.create(dataSource, listOf(schema))
 
     val indexDef = dataSource.connection.use { conn ->
       conn.prepareStatement("SELECT indexdef FROM pg_indexes WHERE indexname = 'idx_vec_indexed_hnsw'").use { st ->

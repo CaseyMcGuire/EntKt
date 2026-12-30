@@ -274,7 +274,9 @@ class PostgresTransactionIsolationTest {
     SharedPostgres.dataSource.connection.use { connection ->
       connection.createStatement().use { it.execute("DROP TABLE IF EXISTS tx_isolation_rows") }
     }
-    return PostgresDriver(SharedPostgres.dataSource, autoDdl = true).also {
+    PostgresTables.create(SharedPostgres.dataSource, listOf(rows))
+
+    return PostgresDriver(SharedPostgres.dataSource).also {
       it.register(rows)
       it.insert(rows.tableName, mapOf("name" to "initial"))
     }

@@ -74,7 +74,9 @@ class PostgresTransactionCleanupTest {
     realDataSource.connection.use { conn ->
       conn.createStatement().use { it.execute("DROP TABLE IF EXISTS tx_ledger") }
     }
-    return PostgresDriver(realDataSource, autoDdl = true).also { it.register(LEDGER) }
+    PostgresTables.create(realDataSource, listOf(LEDGER))
+
+    return PostgresDriver(realDataSource).also { it.register(LEDGER) }
   }
 
   private fun memos(): List<String> =
