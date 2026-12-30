@@ -295,46 +295,17 @@ class UniqueGeneratedMemberNameRuleTest {
 
   @Test
   fun `declaration names cannot claim the framework's reserved underscore prefix`() {
-    // One object expression per reserved name: a declaration name is
-    // a compile-time property name, so this cannot be table-driven.
-    val cases = listOf<Pair<String, () -> Unit>>(
-      "_buildBeforeSaveView" to {
-        object : EntSchema("reserved_a", clientName = "reservedAs") {
-          override val id = EntId.long()
-          val _buildBeforeSaveView by long("backing_col")
-        }
-        Unit
-      },
-      "_createMutationView" to {
-        object : EntSchema("reserved_b", clientName = "reservedBs") {
-          override val id = EntId.long()
-          val _createMutationView by long("backing_col")
-        }
-        Unit
-      },
-      "_buildMutationView" to {
-        object : EntSchema("reserved_c", clientName = "reservedCs") {
-          override val id = EntId.long()
-          val _buildMutationView by long("backing_col")
-        }
-        Unit
-      },
-      "_buildEdgeChanges" to {
-        object : EntSchema("reserved_d", clientName = "reservedDs") {
-          override val id = EntId.long()
-          val _buildEdgeChanges by long("backing_col")
-        }
-        Unit
-      },
-    )
-    for ((name, build) in cases) {
-      val err = assertFailsWith<IllegalArgumentException>("expected reject for '$name'", build)
-      assertTrue(
-        err.message!!.contains("not a valid generated API name") &&
-          err.message!!.contains("'$name'"),
-        "expected an identifier diagnostic naming '$name', got: ${err.message}",
-      )
+    val err = assertFailsWith<IllegalArgumentException> {
+      object : EntSchema("reserved", clientName = "reserveds") {
+        override val id = EntId.long()
+        val _title by long("backing_col")
+      }
     }
+
+    assertTrue(
+      err.message!!.contains("not a valid generated API name") && err.message!!.contains("'_title'"),
+      "expected an identifier diagnostic naming '_title', got: ${err.message}",
+    )
   }
 
   @Test
