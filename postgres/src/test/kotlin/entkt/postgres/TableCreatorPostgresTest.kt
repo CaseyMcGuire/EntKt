@@ -8,11 +8,13 @@ import entkt.runtime.driver.ForeignKeyRef
 import entkt.runtime.driver.IdStrategy
 import entkt.schema.FieldType
 import entkt.schema.OnDelete
+import org.postgresql.util.PSQLException
 import javax.sql.DataSource
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 
 // Two tables that reference each other, so neither can be created with its foreign key inline.
@@ -80,6 +82,26 @@ class TableCreatorPostgresTest {
     val user = driver.insert("creator_users", mapOf("email" to "a@example.com"))
     val post = driver.insert("creator_posts", mapOf("author_id" to user["id"]))
     assertNotNull(post["id"])
+  }
+
+  @Test
+  fun `a failing statement leaves no table behind`() {
+    dropTables()
+
+    // creator_posts references creator_users, which is not in the list.
+    assertFailsWith<PSQLException> {
+      PostgresTables.create(dataSource, listOf(CREATOR_POSTS))
+    }
+
+    val created = dataSource.connection.use { connection ->
+      connection.createStatement().use { statement ->
+        statement.executeQuery("SELECT to_regclass('creator_posts') IS NOT NULL").use { rows ->
+          rows.next()
+          rows.getBoolean(1)
+        }
+      }
+    }
+    assertFalse(created)
   }
 
   @Test

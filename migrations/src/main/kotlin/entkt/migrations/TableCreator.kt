@@ -15,7 +15,8 @@ class TableCreator(
 ) {
   /**
    * Creates the tables, indexes and foreign keys that [schemas] declare and the database lacks.
-   * Fails when a table that already exists differs from its schema in any other way.
+   * Fails when a table that already exists differs from its schema in any other way. When it fails,
+   * it creates nothing.
    */
   fun createTables(schemas: List<EntitySchema>) {
     val desired = NormalizedSchema.fromEntitySchemas(schemas, typeMapper)
@@ -29,13 +30,28 @@ class TableCreator(
         "\nTableCreator only creates what is missing. Drop the table(s) or apply a migration."
     }
 
+    if (diff.ops.isEmpty()) {
+      return
+    }
+
+    // One transaction, so a statement that fails leaves none of the tables behind.
     dataSource.connection.use { connection ->
-      connection.createStatement().use { statement ->
-        for (op in diff.ops) {
-          for (sql in renderer.render(op)) {
-            statement.execute(sql)
+      val wasAutoCommit = connection.autoCommit
+      connection.autoCommit = false
+      try {
+        connection.createStatement().use { statement ->
+          for (op in diff.ops) {
+            for (sql in renderer.render(op)) {
+              statement.execute(sql)
+            }
           }
         }
+        connection.commit()
+      } catch (failure: Exception) {
+        connection.rollback()
+        throw failure
+      } finally {
+        connection.autoCommit = wasAutoCommit
       }
     }
   }
