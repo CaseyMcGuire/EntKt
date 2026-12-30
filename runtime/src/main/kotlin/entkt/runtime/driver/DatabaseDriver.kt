@@ -446,51 +446,30 @@ interface DatabaseDriver {
   }
 
   /**
-   * Run [block] inside a transaction and report the outcome
-   * structurally. The block receives a transaction-scoped [DatabaseDriver]
-   * that uses a single underlying connection for the transaction.
+   * Runs [block] inside a transaction and reports the outcome. The block receives a driver bound
+   * to the transaction's single connection; that driver throws once the block has returned.
+   * Calling this on a driver that is already transactional throws
+   * [entkt.runtime.result.NestedTransactionUnsupportedException] before any transaction I/O.
    *
-   * A null [isolation] preserves the connection's configured isolation level;
-   * it does not select a framework default. An explicit level must be applied
-   * before entering [block] or executing application queries. Unsupported
-   * levels throw [UnsupportedDriverCapabilityException] before the block or
-   * any transaction I/O; drivers must never silently ignore or substitute a
-   * requested level. Decorators must forward [isolation] unchanged.
+   * A null [isolation] keeps the connection's configured level. An explicit level must be applied
+   * before the block runs. A level the driver does not support throws
+   * [UnsupportedDriverCapabilityException] before any transaction I/O; a driver must not ignore or
+   * substitute a level, and a decorator must forward it unchanged. A connection setting changed
+   * for the transaction must be restored before the connection is reused, and a connection that
+   * cannot be restored must not be reused with those settings.
    *
-   * Any connection setting changed for the transaction must be restored
-   * before that connection is returned for reuse. A connection whose state
-   * cannot be restored must not be reused with those settings. Isolation
-   * does not enable nested transactions, savepoints, or automatic retries.
-   *
-   * Write-certainty contract:
-   * - [DriverTransactionResult.Success] is returned only after
-   *   commit is confirmed.
-   * - If the block throws an ordinary [Exception] and rollback is
-   *   confirmed, return `Failed(exception, NotCommitted)`; if the
-   *   rollback itself fails, return `Failed(exception, OutcomeUnknown)`
-   *   with the rollback failure suppressed on the exception.
-   * - A recognized definitive database rejection of commit returns
-   *   `Failed(exception, NotCommitted)`, even if subsequent cleanup fails.
-   * - A commit failure without definitive rejection returns
-   *   `Failed(exception, OutcomeUnknown)`, even when a later rollback
-   *   succeeds — the failed commit may already have taken effect.
-   * - Cleanup failures after a confirmed commit must never turn a
-   *   successful commit into a failed or unknown outcome.
-   * - A `CancellationException` before commit is rethrown only after
-   *   rollback is confirmed. Commit-time cancellation, or cancellation
-   *   followed by an unconfirmed rollback, returns
-   *   `Failed(cancellation, OutcomeUnknown)`.
-   * - JVM `Error`s are rolled back and rethrown because `Failed`
-   *   stores only [Exception] values.
-   *
-   * Calling [withTransaction] on an already-transactional driver
-   * throws [entkt.runtime.result.NestedTransactionUnsupportedException]
-   * before entering the block or performing any transaction I/O.
-   * Savepoint and reuse options belong to a separate
-   * transaction-client design.
-   *
-   * The driver passed to [block] is only valid for the duration of
-   * the block — using it after the block returns will throw.
+   * The outcome:
+   * - [DriverTransactionResult.Success] only after the commit is confirmed. A cleanup failure
+   *   after that must not change the outcome.
+   * - The block throws an [Exception]: `Failed(exception, NotCommitted)` when the rollback is
+   *   confirmed, `Failed(exception, OutcomeUnknown)` when the rollback fails, with that failure
+   *   suppressed on the exception.
+   * - The commit fails: `NotCommitted` when the database definitively rejected it, even if cleanup
+   *   then fails; otherwise `OutcomeUnknown`, even if a later rollback succeeds, because the commit
+   *   may already have taken effect.
+   * - A `CancellationException` before commit is rethrown only after the rollback is confirmed. At
+   *   commit, or with an unconfirmed rollback, it is `Failed(cancellation, OutcomeUnknown)`.
+   * - A JVM `Error` is rolled back and rethrown: `Failed` holds only [Exception]s.
    */
   fun <T> withTransaction(
     isolation: IsolationLevel? = null,
