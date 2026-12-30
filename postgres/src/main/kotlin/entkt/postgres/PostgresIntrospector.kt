@@ -12,18 +12,8 @@ import entkt.migrations.normalizeWhere
 import javax.sql.DataSource
 
 /**
- * Introspects a live PostgreSQL database to build a [NormalizedSchema]
- * for the given managed table names.
- *
- * Queries `information_schema` plus the `pg_catalog` tables (`pg_attribute`,
- * `pg_am`, `pg_opclass`) to discover columns, primary keys, unique
- * constraints, indexes, and foreign keys.
- *
- * Serial columns (identified by a `nextval(...)` default) are mapped
- * to `serial`/`bigserial` types. Extension column types (e.g. pgvector's
- * `vector(n)`) are reconstructed via `format_type`, and non-btree indexes
- * (hnsw/ivfflat) carry their access method, operator classes, and storage
- * params — so a native-type schema round-trips without spurious drift.
+ * Reads the tables of a live PostgreSQL database into a [NormalizedSchema]: columns, primary keys,
+ * indexes and foreign keys, in the form the schema differ compares with the declared schema.
  */
 class PostgresIntrospector(
   private val dataSource: DataSource,
@@ -75,14 +65,9 @@ class PostgresIntrospector(
   }
 
   /**
-   * Table-body-only introspection: columns and primary keys, with
-   * indexes and foreign keys left empty. Auto-DDL's pre-existing-table
-   * guard compares only the body (its index / FK reconciliation runs
-   * separately with its own guards), and it runs on every registration
-   * of a not-yet-cached schema set, so skipping the index and FK
-   * catalog queries halves its per-table cost. Not part of the
-   * [DatabaseIntrospector] contract — migration flows need the full
-   * [introspect].
+   * Columns and primary keys only, with indexes and foreign keys left empty. Auto-DDL checks table
+   * bodies on every first registration and verifies indexes and foreign keys itself, so it skips
+   * those catalog queries.
    */
   internal fun introspectTableBodies(managedTableNames: Set<String>): NormalizedSchema {
     if (managedTableNames.isEmpty()) return NormalizedSchema(emptyMap())
@@ -90,12 +75,8 @@ class PostgresIntrospector(
     dataSource.connection.use { conn ->
       val tables = mutableMapOf<String, NormalizedTable>()
       for (tableName in managedTableNames) {
-        // Resolve the table the way the driver's unqualified DDL
-        // and DML statements do — through the connection's
-        // search_path via to_regclass — rather than assuming the
-        // 'public' schema. A DataSource configured with
-        // currentSchema=app must have its app.<table> compared,
-        // not a same-named table (or nothing) in public.
+        // Resolve the table through the search path, as the driver's unqualified statements do,
+        // not in `public`: with currentSchema=app it is app.<table> that must be compared.
         var resolvedSchema: String? = null
         conn.prepareStatement(
           """
@@ -158,12 +139,8 @@ class PostgresIntrospector(
           val nullable = rs.getString("is_nullable") == "YES"
           val default = rs.getString("column_default")
 
-          // Detect serial columns by nextval default. GENERATED
-          // AS IDENTITY columns (column_default is null, sequence
-          // internal) normalize to the same serial types: both
-          // are "integer id the database assigns", and treating
-          // them as distinct would demand an ALTER between
-          // serial and identity that no migration can express.
+          // An identity column normalizes to the same serial type as a nextval default: no
+          // migration can express a change between the two.
           val isSerial = (default != null && default.startsWith("nextval(")) ||
             rs.getString("is_identity") == "YES"
           // Extension/user-defined types (vector, etc.) carry their full
@@ -177,14 +154,8 @@ class PostgresIntrospector(
               else -> typeMapper.canonicalize(rawType)
             }
             isUserDefined -> formatted.lowercase()
-            // Ordinary columns canonicalize format_type, not
-            // data_type: data_type drops length/precision
-            // modifiers, so a varchar(5) column would read as
-            // unconstrained text and a write longer than 5
-            // would fail at runtime under a schema the differ
-            // called in-sync. Modifier-less spellings still
-            // fold ("character varying" → text); a modifier
-            // survives verbatim and surfaces as drift.
+            // format_type, not data_type, which drops length and precision: a varchar(5) column
+            // would read as plain text and the differ would call it in sync.
             else -> typeMapper.canonicalize(formatted)
           }
 
@@ -312,11 +283,8 @@ class PostgresIntrospector(
             (rs.getArray("include_columns")?.array as? Array<*>)?.map { it.toString() }
           val predicate = rs.getString("predicate")
 
-          // Expression key slots (indkey entry 0) resolve no
-          // pg_attribute row. Pad them so a mixed index like
-          // UNIQUE (a, lower(c)) can never collapse onto the
-          // plain-column subset a schema might declare — the
-          // mixed index does NOT enforce uniqueness on `a`.
+          // An expression column has no attribute row. Pad it, so that UNIQUE (a, lower(c)) cannot
+          // pass for UNIQUE (a).
           val columns = keyColumns +
             List((keyAttCount - keyColumns.size).coerceAtLeast(0)) { "<expression>" }
 
@@ -399,20 +367,10 @@ class PostgresIntrospector(
   }
 
   /**
-   * Read this table's FOREIGN KEY constraints from `pg_constraint`
-   * rather than the `information_schema` views. The views join by
-   * constraint *name*, which PostgreSQL only makes unique per table —
-   * a same-named constraint on another table in the schema
-   * contaminated results — and `constraint_column_usage` has no
-   * ordinal column, so a composite FK exploded into an m×n cross
-   * product of invented single-column FKs. `conkey`/`confkey` carry
-   * the exact ordinal pairing and `conrelid` anchors the lookup to
-   * this table.
-   *
-   * The full attribute set (exact ON DELETE including `SET DEFAULT`,
-   * ON UPDATE, MATCH, deferrability, `NOT VALID`) is read so the
-   * differ can hold hand-written migrations to the same standard the
-   * auto-DDL guard applies (`PostgresAutoDdl.createOrVerifyForeignKey`).
+   * This table's foreign keys, read from `pg_constraint`. The `information_schema` views join by
+   * constraint name, which is unique only per table, and cannot pair the columns of a composite
+   * key. Every attribute is read, so the differ holds a migration to the standard that auto-DDL
+   * applies.
    */
   private fun introspectForeignKeys(
     conn: java.sql.Connection,

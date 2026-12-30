@@ -5,13 +5,8 @@ import entkt.runtime.driver.EntitySchema
 import entkt.runtime.driver.IdStrategy
 
 /**
- * The DDL for one foreign key constraint, produced by
- * [PostgresDdl.foreignKeysFor].
- *
- * Carries [table] / [column] / [targetTable] alongside the statement so
- * a failure can name what it was trying to link. See
- * [PostgresDdl.foreignKeysFor] for why FKs are split out of
- * `CREATE TABLE` at all.
+ * One foreign key that a schema declares: the statement that adds it, and the fields that
+ * [PostgresAutoDdl] compares with the catalog.
  */
 internal data class ForeignKeyDdl(
   /** Table the constraint is added to. */
@@ -36,10 +31,8 @@ internal data class ForeignKeyDdl(
   /** The name the key must have: declared or derived for a column FK, derived for a required inverse. */
   val constraintName: String,
   /**
-   * Plain `ALTER TABLE ... ADD CONSTRAINT`. Applying this idempotently
-   * is auto-DDL's job — see `PostgresAutoDdl.createOrVerifyForeignKey`, which
-   * reconciles against the catalog first because `ADD CONSTRAINT` has
-   * no `IF NOT EXISTS` form.
+   * The `ALTER TABLE ... ADD CONSTRAINT` statement. It has no `IF NOT EXISTS` form, so
+   * [PostgresAutoDdl] checks the catalog before running it.
    */
   val sql: String,
   val deferrable: Boolean = false,
@@ -47,12 +40,8 @@ internal data class ForeignKeyDdl(
 )
 
 /**
- * One index the schema declares, in both structured and executable
- * form. The structured fields exist for reconciliation:
- * `CREATE INDEX IF NOT EXISTS` skips on a name match without comparing
- * definitions, so `PostgresAutoDdl.createOrVerifyIndex` compares these against
- * `pg_index` before trusting the name — the index-side analogue of
- * [ForeignKeyDdl]'s `pg_constraint` fields.
+ * One index that a schema declares: the statement that creates it, and the fields that
+ * [PostgresAutoDdl] compares with the catalog.
  */
 internal data class IndexDdl(
   /** Table the index is created on. */
@@ -73,22 +62,16 @@ internal data class IndexDdl(
   /** The `CREATE [UNIQUE] INDEX IF NOT EXISTS` statement. */
   val sql: String,
   /**
-   * Lowercased column name → declared SQL type for the whole table,
-   * so predicate reconciliation can tell a deparser-added textual
-   * promotion from a semantic cast (citext) — see
-   * [entkt.migrations.normalizeWhere].
+   * Lowercased column name to declared SQL type, for the whole table. [entkt.migrations.normalizeWhere]
+   * needs it to compare a declared predicate with the catalog's.
    */
   val columnTypes: Map<String, String> = emptyMap(),
 )
 
 /**
- * Renders `register(autoDdl = true)`'s DDL from a registered
- * [EntitySchema]: the `CREATE TABLE IF NOT EXISTS` statement, the
- * `CREATE [UNIQUE] INDEX IF NOT EXISTS` statements, and the
- * [ForeignKeyDdl]s carrying its foreign key constraints. Distinct from
- * [PostgresSqlRenderer], which renders migration-path [entkt.migrations.MigrationOp]s
- * from a normalized schema diff — this class renders directly from runtime
- * entity metadata for the auto-DDL convenience path.
+ * Renders the statements that auto-DDL runs for an [EntitySchema]: `CREATE TABLE`, the indexes and
+ * the foreign keys. [PostgresSqlRenderer] is the migration path's renderer and works from a schema
+ * diff instead.
  */
 internal class PostgresDdl {
 
@@ -114,27 +97,10 @@ internal class PostgresDdl {
   }
 
   /**
-   * Build one [ForeignKeyDdl] per FK column or required inverse on [schema], as a
-   * standalone `ALTER TABLE ... ADD CONSTRAINT` rather than an inline
-   * `REFERENCES` in [createTableSql].
-   *
-   * **Why not inline.** An inline `REFERENCES` requires the target
-   * table to already exist. For mutually-referencing entities
-   * (`user.pinned_post_id → posts`, `post.author_id → users`) no
-   * creation order satisfies both: codegen's topological sort breaks
-   * the cycle arbitrarily, and whichever table lands first fails with
-   * `42P01 undefined_table`. Separating these from [createTableSql]
-   * lets `PostgresDriver.registerAll` create every table in a batch
-   * and its unique indexes before adding any constraint, at which point ordering is
-   * irrelevant. This also matches [PostgresSqlRenderer], which has
-   * always emitted FKs as separate `ALTER TABLE` statements on the
-   * migration path.
-   *
-   * The rendered statement is a plain `ADD CONSTRAINT`, which is not
-   * idempotent — registration is routinely replayed across driver
-   * instances and test runs, so `PostgresAutoDdl.createOrVerifyForeignKey`
-   * reconciles against `pg_constraint` before running it. The
-   * structured fields here are what that comparison needs.
+   * One [ForeignKeyDdl] per foreign key column and per required inverse on [schema]. Each is a
+   * separate `ALTER TABLE ... ADD CONSTRAINT`, not an inline `REFERENCES`, so that tables which
+   * reference each other can all be created before any key is added. Fails when two constraints
+   * on the table would share a name.
    */
   fun foreignKeysFor(schema: EntitySchema): List<ForeignKeyDdl> {
     // PostgreSQL forbids two constraints with one name on a table.
@@ -191,11 +157,7 @@ internal class PostgresDdl {
       )
     }
 
-  /**
-   * Map a referential action to the code Postgres stores for it in
-   * `pg_constraint.confdeltype` and `confupdtype`, so a rendered
-   * constraint can be compared against one already in the catalog.
-   */
+  /** The code `pg_constraint` stores for a referential action, so a rendered key can be compared with the catalog. */
   private fun catalogActionCodeFor(action: String): Char = when (action) {
     "CASCADE" -> 'c'
     "SET NULL" -> 'n'
@@ -206,19 +168,9 @@ internal class PostgresDdl {
   }
 
   /**
-   * Build structured `CREATE [UNIQUE] INDEX IF NOT EXISTS` DDL for
-   * both composite indexes declared via [EntitySchema.indexes] and
-   * single-column unique constraints from [ColumnMetadata.hasUniqueIndex].
-   * Using standalone index DDL (rather than inline `UNIQUE` in
-   * `CREATE TABLE`) ensures the constraint is applied even when the
-   * table already exists.
-   *
-   * Each entry carries the declared attributes alongside the
-   * executable [IndexDdl.sql], because `IF NOT EXISTS` alone is not a
-   * safe idempotent apply: Postgres skips on a *name* match without
-   * comparing the definition. `PostgresAutoDdl.createOrVerifyIndex` uses the
-   * structured fields to reconcile against `pg_index` — the same
-   * arrangement [foreignKeysFor] has with `pg_constraint`.
+   * One [IndexDdl] per index that [schema] declares and per unique column. Unique columns get a
+   * standalone index, not an inline `UNIQUE`, so that the constraint is also applied to a table
+   * that already exists.
    */
   fun indexesFor(schema: EntitySchema): List<IndexDdl> {
     val columnTypes = schema.columns.associate { it.name.lowercase() to sqlTypeFor(schema, it) }

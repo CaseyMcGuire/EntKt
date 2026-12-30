@@ -9,7 +9,6 @@ import entkt.runtime.query.AggregateResultRow
 import entkt.runtime.query.QueryLockMode
 import entkt.runtime.driver.DatabaseDriver
 import entkt.runtime.driver.DriverTransactionResult
-import entkt.runtime.driver.EdgeMetadata
 import entkt.runtime.driver.EntitySchema
 import entkt.runtime.driver.IsolationLevel
 import entkt.runtime.driver.JsonColumnCodec
@@ -20,46 +19,20 @@ import java.util.concurrent.ConcurrentHashMap
 import javax.sql.DataSource
 
 /**
- * A [DatabaseDriver] backed by a JDBC [DataSource] talking to PostgreSQL.
+ * A [DatabaseDriver] for PostgreSQL over a JDBC [DataSource]. Each operation borrows one pooled
+ * connection, runs one statement through [PostgresOperations] and returns the connection.
+ * [withTransaction] pins one connection to a [PostgresTransactionalDriver] instead; while it runs,
+ * calls through this root driver on the same thread are rejected.
  *
- * Each call borrows one connection from the pool and runs a single
- * statement. The driver does no caching beyond the per-table
- * [EntitySchema] registry — every [insert]/[update]/[query] hits the
- * database.
- *
- * The schema registry is populated by [registerAll]. By default this is
- * metadata-only: it caches the [EntitySchema]s needed for query lowering
- * and persistence, but does not mutate the database. When [autoDdl] is
- * true, it also issues `CREATE TABLE IF NOT EXISTS`, index DDL, and
- * foreign key DDL derived from the schemas (run by [PostgresAutoDdl]).
- * Foreign keys go in as separate `ALTER TABLE ... ADD CONSTRAINT`
- * statements after every table in the batch exists, so ordering — and
- * therefore FK cycles — can't break auto-DDL.
- *
- * Predicate lowering ([PredicateSqlBuilder]) produces parameterized SQL:
- * leaves become `"col" op ?`, edge predicates become `EXISTS (... )`
- * subqueries walking the registered [EdgeMetadata]. No string
- * concatenation of user values ever happens — only of column and table
- * identifiers (which originate in generated code, never user input).
- *
- * This class is a facade: every operation is implemented once in
- * [PostgresOperations] as a function of an explicit connection, with
- * value conversion in [PostgresValueCodec]. [withTransaction] hands the
- * same operation core to a [PostgresTransactionalDriver] pinned to one
- * connection. An execution-local guard rejects calls through this root
- * driver while that transaction is active on the current thread; callers
- * must use the driver supplied to the block.
+ * [registerAll] only records the schemas unless [autoDdl] is true; then [PostgresAutoDdl] also
+ * creates the tables, indexes and foreign keys.
  */
 class PostgresDriver(
   private val dataSource: DataSource,
   private val autoDdl: Boolean = false,
   /**
-   * Codec used for all typed JSON encode/decode. Defaults to
-   * kotlinx.serialization with `Json.Default`; pass e.g.
-   * `KotlinxJsonCodec(Json { ignoreUnknownKeys = true })` to configure
-   * kotlinx behavior, or a different codec (e.g. `io.entkt:jackson`'s
-   * `JacksonJsonCodec`) to switch mappers — the codec's id must match the
-   * `jsonMapper` the schema code was generated with, checked at [register].
+   * The codec for typed JSON columns. Its id must match the `jsonMapper` the schema code was
+   * generated with; [register] checks that.
    */
   private val jsonCodec: JsonColumnCodec = KotlinxJsonCodec(),
 ) : DatabaseDriver {
@@ -69,12 +42,7 @@ class PostgresDriver(
   private val ops = PostgresOperations(schemas, PostgresValueCodec(jsonCodec))
   private val transactionExecutionGuard = TransactionExecutionGuard()
 
-  /**
-   * Serializes the mutating part of [registerAll] — validation, DDL,
-   * and caching — so concurrent batches can't both decide the same
-   * tables are missing and race to create them. The already-registered
-   * fast path runs outside it.
-   */
+  /** Held while [registerAll] validates, runs DDL and caches, so two batches cannot create one table twice. */
   private val registrationLock = Any()
 
   override fun registeredIdColumn(table: String): String =
@@ -84,27 +52,11 @@ class PostgresDriver(
     ops.copyJsonValue(table, column, value)
 
   /**
-   * Borrow a pooled connection, run [block], and release it without
-   * letting the release change what the caller observes.
-   *
-   * Deliberately not `dataSource.connection.use { ... }`: `use` calls
-   * `close()` bare on the success path, so a close failure propagates.
-   * Since every operation here runs in autocommit, the write is already
-   * durable by then — reporting failure would invite a retry wrapper to
-   * apply it a second time. See [closeAttributingFailure], and
-   * [useQuietClose] for the same rule applied to statements and result
-   * sets.
-   *
-   * That durability premise is checked, not assumed: a pool configured
-   * with `autoCommit = false` would let every statement here run in an
-   * implicit transaction nobody commits — the caller sees the write
-   * succeed (RETURNING works inside the open transaction) and the
-   * pool's release path rolls it back. Rejecting the connection up
-   * front turns that silent data loss into a configuration error.
-   * `getAutoCommit()` is client-side JDBC state, so the check costs no
-   * round trip. [withTransaction] borrows its own connection and is
-   * exempt: it disables autocommit itself and commits explicitly, so
-   * the pool's setting doesn't affect its outcome.
+   * Borrows a pooled connection for [block] and releases it without letting a release failure
+   * replace the outcome. `use { }` would not do: it throws when `close()` fails, after an
+   * autocommit write is already durable, and a caller that retried would apply the write twice.
+   * A connection that arrives with `autoCommit = false` is rejected, because nothing would commit
+   * its writes.
    */
   private inline fun <T> withConnection(block: (java.sql.Connection) -> T): T {
     transactionExecutionGuard.checkClientOperation(null)
@@ -130,76 +82,27 @@ class PostgresDriver(
   }
 
   /**
-   * Register one schema. Delegates to [registerAll] so both paths
-   * share one implementation.
-   *
-   * A lone registration can only resolve foreign keys whose target
-   * table already exists; for anything cyclic, pass the whole set to
-   * [registerAll] instead. The error raised on an unresolved target
-   * says so.
+   * Registers one schema. Under auto-DDL its foreign keys resolve only when their target tables
+   * already exist; register schemas that reference each other together, through [registerAll].
    */
   override fun register(schema: EntitySchema) = registerAll(listOf(schema))
 
   /**
-   * Register a batch of schemas, materializing them under [autoDdl] in
-   * two passes: every table first, then every foreign key.
-   *
-   * The two passes are the whole point. `CREATE TABLE` with an inline
-   * `REFERENCES` requires its target to already exist, which is
-   * unsatisfiable for mutually-referencing entities — codegen's
-   * topological sort has to break such a cycle somewhere, and whichever
-   * table lands first would reference one that doesn't exist yet. Once
-   * every table is created before any constraint is added, registration
-   * order stops mattering entirely and no constraint has to be deferred
-   * or remembered.
-   *
-   * The sequence is:
-   *
-   *  1. compare each incoming schema against the in-memory registry
-   *  2. return immediately if none are new — **no connection, no
-   *     catalog lookup, no DDL**
-   *  3. validate every new schema before mutating anything
-   *  4. create all tables (and extensions, and indexes)
-   *  5. add all foreign keys
-   *  6. cache the new schemas only once all of that succeeded
-   *
-   * Step 2 is load-bearing, not an optimization. `withTransaction`
-   * constructs a generated client *inside* the open transaction, so
-   * this method also runs on a fully-registered driver; touching the database
-   * there would put DDL inside every user transaction. It is also the
-   * only part that runs unsynchronized — steps 3 through 6 hold
-   * [registrationLock], since the DDL precedes the cache write and
-   * concurrent batches would otherwise both find the same tables
-   * missing.
-   *
-   * Step 6 leaves a failed batch retryable: nothing is cached, and the
-   * DDL is idempotent, so the next attempt re-runs cleanly.
+   * Registers a batch of schemas. Returns at once, without touching the database or the lock, when
+   * every schema is already registered: a generated client registers its schemas each time it is
+   * built, including inside an open transaction. Otherwise it validates every new schema, runs
+   * auto-DDL when [autoDdl] is set, and caches the schemas only after all of that succeeded, so a
+   * failed batch can be retried.
    */
   override fun registerAll(schemas: List<EntitySchema>) {
-    // (1, 2) Hot path, deliberately outside the lock: when every
-    // incoming schema is already registered and matches, there is
-    // nothing to serialize. Registration re-runs on every generated
-    // client construction, so this must stay free of both I/O and
-    // lock contention.
+    // Outside the lock and without I/O: this runs every time a generated client is built.
     if (schemas.all { alreadyRegistered(it) }) return
     transactionExecutionGuard.checkClientOperation(null)
 
-    // Everything past here mutates the database, so it runs one
-    // batch at a time. A CAS on the schema cache can't stand in for
-    // this: the cache write happens *after* the DDL, so two threads
-    // would both classify the same tables as new and both execute
-    // DDL before either reached the cache. Concurrent identical
-    // `CREATE TABLE IF NOT EXISTS` can fail outright in Postgres
-    // (duplicate key on pg_type_typname_nsp_index), and a batch that
-    // loses a metadata conflict would already have written to the
-    // database by the time it found out.
-    //
-    // Scope: one driver instance. Two drivers over the same database
-    // — or two processes — still race, which is inherent to
-    // convenience DDL and one more reason it isn't the migration path.
+    // One batch at a time from here. The DDL runs before the cache write, so two batches could
+    // otherwise both find a table missing and both create it. The lock covers this driver only.
     synchronized(registrationLock) {
-      // Re-derive inside the lock: a batch that ran while this one
-      // waited may have registered some or all of these.
+      // A batch that ran while this one waited may have registered some of these.
       val fresh = LinkedHashMap<String, EntitySchema>()
       for (schema in schemas) {
         val existing = this.schemas[schema.tableName] ?: fresh[schema.tableName]
@@ -207,25 +110,23 @@ class PostgresDriver(
       }
       if (fresh.isEmpty()) return
 
-      // (3) Validate everything before creating anything, so a bad
-      // schema late in the batch doesn't leave half a set materialized.
+      // Before anything is created, so a bad schema late in the batch leaves nothing half done.
       for (schema in fresh.values) validateSchema(schema)
 
       if (autoDdl) {
         // Rendering rejects an invalid action, so it comes before any table is created.
         val foreignKeysPerSchema = postgresAutoDdl.renderForeignKeys(fresh.values)
 
-        // (3.5) A pre-existing table that differs from its schema fails here.
+        // A pre-existing table that differs from its schema fails here.
         postgresAutoDdl.checkExistingTableBodies(fresh.values)
 
-        // (4, 5) Every table first, then the foreign keys between them.
+        // Every table first, then the foreign keys between them.
         withConnection { conn ->
           postgresAutoDdl.createTablesThenForeignKeys(conn, fresh.values, foreignKeysPerSchema)
         }
       }
 
-      // (6) Cache only after the DDL succeeded, so a failed batch
-      // stays retryable.
+      // Only after the DDL succeeded, so a failed batch can be retried.
       for (schema in fresh.values) this.schemas[schema.tableName] = schema
     }
   }
@@ -240,22 +141,13 @@ class PostgresDriver(
     return true
   }
 
-  /**
-   * Reject anything this driver can't actually serve, before it
-   * materializes or caches the schema.
-   */
+  /** Rejects a schema this driver cannot serve, before anything is created or cached. */
   private fun validateSchema(schema: EntitySchema) {
-    // Reject native-storage columns whose codec this driver can't handle
-    // (Postgres supports postgres.vector; everything else fails here).
     checkNativeStorageSupported(schema)
     checkRequiredOneConstraintsSupported(schema)
-    // Reject typed JSON only if unsupported (Postgres supports it).
     checkTypedJsonSupported(schema)
-    // Cross-check every JSON column against the configured codec: the
-    // metadata records which mapper the code was GENERATED for; a
-    // mismatch (regenerated with one mapper, driver configured with
-    // another) must fail at startup, not at first read. Then let the
-    // codec preflight anything it can't round-trip.
+
+    // A column generated for another JSON mapper than the configured codec fails here, not at first read.
     for (col in schema.columns) {
       val meta = col.jsonMetadata ?: continue
       check(meta.mapperId == jsonCodec.id) {
@@ -268,11 +160,8 @@ class PostgresDriver(
   }
 
   /**
-   * Fail when [incoming] claims a table name already held by a
-   * different [EntitySchema]. [EntitySchema] is a data class, so this
-   * is a structural comparison — re-registering an equal-but-distinct
-   * instance (two generated clients built from the same schema set)
-   * passes.
+   * Fails when [incoming] claims a table name that a different schema already holds. The comparison
+   * is structural, so two generated clients built from the same schema set both register.
    */
   private fun checkSchemaMatches(existing: EntitySchema, incoming: EntitySchema) {
     check(existing == incoming) {
@@ -369,41 +258,14 @@ class PostgresDriver(
   // ---------- Transactions ----------
 
   /**
-   * Run [block] against a connection-pinned driver inside one
-   * transaction, reporting the outcome structurally per the
-   * [DatabaseDriver.withTransaction] write-certainty contract: `Success`
-   * only after a confirmed commit; an ordinary block failure with a
-   * confirmed rollback is `Failed(exception, NotCommitted)`; a
-   * failed rollback or an unconfirmed commit outcome is
-   * `Failed(exception, OutcomeUnknown)`. A server-confirmed
-   * serialization or deadlock rejection at commit is `NotCommitted`;
-   * otherwise a later successful rollback cannot prove that the
-   * failed COMMIT did not already take effect.
-   * A `CancellationException` is rethrown only when rollback is
-   * confirmed before commit; commit-time cancellation or an
-   * unconfirmed rollback is `Failed(exception, OutcomeUnknown)`.
-   * JVM `Error`s roll back and rethrow because the result algebra
-   * stores only `Exception`s.
+   * Runs [block] against a driver pinned to one connection, inside one transaction, and reports the
+   * outcome as the [DatabaseDriver.withTransaction] contract defines it. A commit that the server
+   * rejects with a conflict or a constraint error is `NotCommitted`; any other commit failure is
+   * `OutcomeUnknown`, even when the rollback that follows succeeds.
    *
-   * **Cleanup never changes the observed outcome.** Three separate
-   * failures can happen while unwinding — `rollback()`, restoring
-   * `autoCommit`, and `close()` — and none of them may replace the
-   * result the caller would otherwise see:
-   *
-   *  - A `rollback()` failure is attached to the outcome's stored
-   *    (or propagating) exception via `addSuppressed` rather than
-   *    reported in its place. It makes a block failure's outcome
-   *    unknown, but cannot erase a server-confirmed commit rejection.
-   *  - Connection-release failures after a **successful commit** are
-   *    swallowed. Surfacing them would report failure for durably
-   *    committed work, and any retry wrapper would then re-apply an
-   *    already-applied transaction.
-   *  - Connection-release failures on a failure path are attached to
-   *    the stored (or propagating) exception as suppressed.
-   *
-   * `close()` runs even when restoring `autoCommit` throws — the two
-   * are released independently so a failed restore can't leak the
-   * pooled connection.
+   * A failure while cleaning up (rollback, restoring `autoCommit`, `close()`) never replaces that
+   * outcome. It is attached to the outcome's exception as suppressed, or dropped after a commit
+   * that succeeded, where reporting it would invite a retry of work already applied.
    */
   override fun <T> withTransaction(
     isolation: IsolationLevel?,
@@ -422,13 +284,9 @@ class PostgresDriver(
     block: (DatabaseDriver) -> T,
   ): DriverTransactionResult<T> {
     val conn = dataSource.connection
-    // The exception the caller will observe — thrown (cancellation
-    // / JVM errors / setup failures) or stored in Failed. Cleanup
-    // failures attach here rather than supplanting the outcome.
+    // The exception the caller will observe. Cleanup failures are attached to it.
     var attachTo: Throwable? = null
-    // Whether commit or rollback completed on the connection. A rejected
-    // commit still needs cleanup before restoring autocommit — see
-    // [releaseConnection].
+    // Whether commit or rollback completed on the connection; see [releaseConnection].
     var resolved = false
     try {
       conn.autoCommit = false
@@ -456,12 +314,8 @@ class PostgresDriver(
       } finally {
         txDriver.closed = true
       }
-      // A block that swallowed a failed statement's error and
-      // completed anyway cannot commit: the transaction is in
-      // PostgreSQL's aborted state and pgjdbc would silently
-      // turn the COMMIT into a ROLLBACK — success reported,
-      // nothing persisted. Roll back and report the aborted
-      // state as a failure instead.
+      // A block that swallowed a failed statement's error leaves the transaction aborted, and its
+      // COMMIT would roll back while reporting success. Report the aborted state as a failure.
       val aborted = try {
         transactionAborted(conn)
       } catch (inspectionFailure: Throwable) {
@@ -509,10 +363,8 @@ class PostgresDriver(
           commitFailure.serverErrorMessage != null &&
           (conflict != null || commitFailure.sqlState?.startsWith("23") == true)
 
-        // A recognized server rejection proves no commit occurred,
-        // including integrity failures from deferred required-hasOne FKs.
-        // Other failures (including cancellation) remain uncertain,
-        // even if the subsequent connection-hygiene rollback succeeds.
+        // A recognized server rejection proves that nothing was committed. Any other failure leaves
+        // the outcome unknown, even when this rollback succeeds.
         resolved = rollbackAttributingFailure(conn, reported)
         DriverTransactionResult.Failed(
           reported,
@@ -531,10 +383,8 @@ class PostgresDriver(
   }
 
   /**
-   * Apply before the transaction client or any application query is created.
-   * SET TRANSACTION is transaction-local: commit/rollback clears it without
-   * changing the pooled session's default or JDBC isolation setting.
-   * Null deliberately issues no SQL and preserves the configured default.
+   * Sets the isolation level for this transaction only; the pooled session's default is untouched.
+   * It must run before the transaction's first query. Null leaves the configured default.
    */
   private fun applyTransactionIsolation(conn: java.sql.Connection, isolation: IsolationLevel?) {
     if (isolation == null) return
@@ -548,51 +398,30 @@ class PostgresDriver(
     }
   }
 
-  /**
-   * Release [conn], routing any failure into [propagating] as a
-   * suppressed exception instead of throwing. See [withTransaction] for
-   * why cleanup must never be the thing the caller observes, and
-   * [restoreAutoCommit] for why the restore is conditional.
-   */
+  /** Releases [conn]. A failure is attached to [propagating] as suppressed, never thrown; see [withTransaction]. */
   private fun releaseConnection(
     conn: java.sql.Connection,
     propagating: Throwable?,
     transactionResolved: Boolean,
   ) {
     restoreAutoCommit(conn, propagating, transactionResolved)
-    // Deliberately a separate statement, not chained to the call
-    // above: a failed autoCommit restore must not skip close() and
-    // leak the connection.
+    // A separate statement: a failed restore must not skip close() and leak the connection.
     closeAttributingFailure(conn, propagating)
   }
 
-  // ---------- Locking capabilities (transaction locking) ----------
+  // ---------- Locking capabilities ----------
   //
-  // The root (non-transactional) driver advertises both row-lock
-  // capabilities so the generated capability-preflight at save-start
-  // accepts saves that need them — but the methods themselves only
-  // do useful work inside a transaction (a `SELECT ... FOR UPDATE`
-  // in auto-commit immediately releases the lock when the statement
-  // completes, defeating the purpose). Callers must reach the
-  // locking methods through the [PostgresTransactionalDriver]
-  // returned inside [withTransaction]; the root driver enforces the
-  // contract via the shared `requireTransactionForLocking` helper.
+  // The root driver advertises the lock capabilities but rejects the calls: a lock taken in
+  // autocommit is released when its statement ends. Callers lock through the driver that
+  // [withTransaction] hands to its block.
 
   override val supportsReadRowForUpdate: Boolean
     get() = true
 
   override fun readRowForUpdate(table: String, id: Any): Map<String, Any?>? {
-    // Uniform contract enforcement (transaction locking): the
-    // `DatabaseDriver.readRowForUpdate` interface contract requires
-    // implementations to reject non-transactional callers. The
-    // helper throws IllegalStateException when `inTransaction`
-    // is false, which on the root driver is always.
+    // Always throws here: the root driver is never in a transaction.
     requireTransactionForLocking("readRowForUpdate")
-    // Unreachable — the helper above always throws on the root
-    // because root.inTransaction == false. The explicit error
-    // here is defensive: if a future subclass overrides
-    // `inTransaction` to return true on a root-class instance,
-    // this still surfaces the impossible call site.
+    // Unreachable unless a subclass reports inTransaction = true on a root driver.
     error(
       "PostgresDriver.readRowForUpdate reached the root-class body despite passing the " +
         "transaction check — root must not advertise inTransaction = true.",
@@ -610,25 +439,18 @@ class PostgresDriver(
     )
   }
 
-  // Postgres expresses targeted upsert-skip via `ON CONFLICT DO NOTHING`,
-  // so insertIgnore is supported on the root (auto-commit) driver too —
-  // it's a single idempotent statement, not a multi-step lock.
+  // One `ON CONFLICT DO NOTHING` statement, so it works in autocommit too.
   override val supportsInsertIgnore: Boolean
     get() = true
 
-  // Phase 1 supports the Postgres pgvector codec; other native codecs are
-  // not understood (a schema using one is rejected at register).
+  // The only native codec so far; a schema that uses another is rejected at registration.
   override fun supportsNativeStorage(codec: String): Boolean = codec == "postgres.vector"
 
   override fun supportsTypedJson(): Boolean = true
 
   override fun supportsAggregates(): Boolean = true
 
-  // Like the other lock primitives, the relationship lock only does
-  // useful work inside a transaction (an advisory lock taken in
-  // auto-commit releases immediately), so the root driver advertises the
-  // capability but rejects the call; callers reach it via the
-  // transaction-scoped driver.
+  // Advertised but rejected on the root driver, like the row locks above.
   override val supportsRelationshipSerialization: Boolean
     get() = true
 
@@ -662,31 +484,12 @@ class PostgresDriver(
   }
 
   /**
-   * Classify a [PSQLException] thrown by one of this driver's
-   * mutation statement executions into a state-bearing typed
-   * exception. SQLSTATE classes covered:
-   *
-   *  - `23xxx` (integrity constraint violation): UNIQUE (`23505`),
-   *    FOREIGN KEY (`23503`), CHECK (`23514`), NOT NULL (`23502`),
-   *    EXCLUSION (`23P01`) — a typed
-   *    [entkt.runtime.result.EntConstraintViolationException]
-   *    (which hardcodes `NotPersisted`; the failed statement's
-   *    effect did not persist) with the SQLSTATE preserved as
-   *    `driverCode` and the original exception as the cause. When
-   *    the server attached `ServerErrorMessage` metadata (typical
-   *    for constraint errors), `constraint` and `field` are
-   *    populated from it; otherwise they're `null`.
-   *  - `40001` (serialization failure) / `40P01` (deadlock
-   *    detected): a typed
-   *    [entkt.runtime.result.EntConflictException] (also
-   *    `NotPersisted`). Statement-level only: these classifications
-   *    describe a failed *statement*, whose effect did not persist.
-   *    Read and commit paths use [classifyConflictException] instead;
-   *    transaction completion determines its final outcome separately.
-   *
-   * Anything unrecognized returns `null`; the generated terminal
-   * then stores the original exception with its phase-derived
-   * state. Read execution never calls this method.
+   * Turns the [PSQLException] of a failed mutation statement into a typed exception: an integrity
+   * violation (SQLSTATE class `23`) into [entkt.runtime.result.EntConstraintViolationException],
+   * with the constraint and column when the server reported them, and a serialization failure or
+   * deadlock into [entkt.runtime.result.EntConflictException]. Anything else is null. Both describe
+   * a statement whose effect did not persist; the outcome of a commit is decided in
+   * [withTransaction].
    */
   override fun classifyMutationException(
     exception: Exception,
