@@ -9,7 +9,7 @@ import kotlin.test.assertNull
 
 /**
  * `.onUpdate(...)` declared on a schema class reaches the generated schema
- * and, through auto-DDL, the foreign key in the database.
+ * and the foreign key in the database.
  *
  * `Reminder.assignee` declares `OnUpdate.CASCADE`; `Article.author` declares
  * no update action.
@@ -45,7 +45,7 @@ class ForeignKeyOnUpdateIntegrationTest : PostgresTestBase() {
   }
 
   @Test
-  fun `a declared onUpdate reaches the foreign key that auto-DDL creates`() {
+  fun `a declared onUpdate reaches the foreign key in the database`() {
     newDriver()
 
     // pg_constraint stores CASCADE as 'c' and NO ACTION as 'a'.

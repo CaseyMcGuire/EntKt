@@ -4,7 +4,6 @@ import entkt.runtime.driver.ColumnMetadata
 import entkt.runtime.driver.EntitySchema
 import entkt.runtime.driver.ForeignKeyRef
 import entkt.runtime.driver.IdStrategy
-import entkt.runtime.driver.IndexMetadata
 import entkt.schema.FieldType
 import entkt.schema.OnDelete
 import java.sql.SQLException
@@ -12,7 +11,6 @@ import javax.sql.DataSource
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -30,10 +28,6 @@ import kotlin.test.assertTrue
  *  - An INVALID index (failed `CREATE INDEX CONCURRENTLY`) is ignored
  *    by the planner and enforces nothing; it must never satisfy a
  *    declaration.
- *  - `NO ACTION` and `RESTRICT` are different actions: auto-DDL must
- *    accept a plain hand-written `REFERENCES` for an edge that
- *    resolves to `NO ACTION`, and reject either action in place of
- *    the other like the differ does.
  */
 class PostgresIntrospectionFidelityTest {
 
@@ -71,31 +65,6 @@ class PostgresIntrospectionFidelityTest {
     // as text, so it still folds.
     assertEquals("text", columns.getValue("uncapped").sqlType)
     assertEquals("text", columns.getValue("plain").sqlType)
-  }
-
-  @Test
-  fun `auto-DDL rejects a pre-existing varchar-capped column for a text schema`() {
-    exec(
-      "CREATE TABLE fidelity_varchar (id bigserial PRIMARY KEY, capped varchar(5) NOT NULL)",
-    )
-    val schema = EntitySchema(
-      tableName = "fidelity_varchar",
-      idColumnName = "id",
-      idStrategy = IdStrategy.AUTO_LONG,
-      columns = listOf(
-        ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
-        ColumnMetadata("capped", FieldType.STRING, isNullable = false),
-      ),
-      edgeNameToEdgeMetadata = emptyMap(),
-    )
-
-    val error = assertFailsWith<IllegalStateException> {
-      PostgresDriver(dataSource, autoDdl = true).register(schema)
-    }
-    assertTrue(
-      "character varying(5)" in error.message.orEmpty(),
-      "drift message should name the live capped type: ${error.message}",
-    )
   }
 
   @Test
@@ -193,96 +162,7 @@ class PostgresIntrospectionFidelityTest {
     assertFalse(index.valid, "failed concurrent build must not read as a live index")
   }
 
-  @Test
-  fun `auto-DDL refuses to accept an invalid index as the declared one`() {
-    leaveInvalidIndexBehind()
-    val schema = EntitySchema(
-      tableName = "fidelity_invalid",
-      idColumnName = "id",
-      idStrategy = IdStrategy.AUTO_LONG,
-      columns = listOf(
-        ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
-        ColumnMetadata("email", FieldType.STRING, isNullable = false, hasUniqueIndex = true),
-      ),
-      edgeNameToEdgeMetadata = emptyMap(),
-    )
-
-    val error = assertFailsWith<IllegalStateException> {
-      PostgresDriver(dataSource, autoDdl = true).register(schema)
-    }
-    assertTrue(
-      "INVALID" in error.message.orEmpty(),
-      "failure should name the invalid index: ${error.message}",
-    )
-  }
-
   // ---------- NO ACTION vs RESTRICT ----------
-
-  /** Creates the parent and child tables with [onDeleteClause] appended to the child's FK. */
-  private fun createForeignKeyTables(onDeleteClause: String) = exec(
-    "CREATE TABLE fidelity_fk_parent (id bigserial PRIMARY KEY)",
-    "CREATE TABLE fidelity_fk_child (id bigserial PRIMARY KEY, " +
-      "parent_id bigint NOT NULL, " +
-      "CONSTRAINT fk_fidelity_fk_child_parent_id FOREIGN KEY (parent_id) " +
-      "REFERENCES fidelity_fk_parent (id)$onDeleteClause)",
-  )
-
-  /** The parent and child schemas, with the child's required FK declaring [onDelete]. */
-  private fun foreignKeySchemas(onDelete: OnDelete?): List<EntitySchema> {
-    val parent = EntitySchema(
-      tableName = "fidelity_fk_parent",
-      idColumnName = "id",
-      idStrategy = IdStrategy.AUTO_LONG,
-      columns = listOf(ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true)),
-      edgeNameToEdgeMetadata = emptyMap(),
-    )
-    val child = EntitySchema(
-      tableName = "fidelity_fk_child",
-      idColumnName = "id",
-      idStrategy = IdStrategy.AUTO_LONG,
-      columns = listOf(
-        ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
-        ColumnMetadata(
-          "parent_id",
-          FieldType.LONG,
-          isNullable = false,
-          foreignKey = ForeignKeyRef("fidelity_fk_parent", "id", onDelete),
-        ),
-      ),
-      edgeNameToEdgeMetadata = emptyMap(),
-    )
-    return listOf(parent, child)
-  }
-
-  @Test
-  fun `auto-DDL accepts a plain hand-written REFERENCES for a required edge with no declared action`() {
-    // Plain REFERENCES is ON DELETE NO ACTION, which is what the edge resolves to.
-    createForeignKeyTables(onDeleteClause = "")
-
-    PostgresDriver(dataSource, autoDdl = true).registerAll(foreignKeySchemas(onDelete = null))
-  }
-
-  @Test
-  fun `auto-DDL rejects a RESTRICT FK for an edge that resolves to NO ACTION`() {
-    createForeignKeyTables(onDeleteClause = " ON DELETE RESTRICT")
-
-    val error = assertFailsWith<IllegalStateException> {
-      PostgresDriver(dataSource, autoDdl = true).registerAll(foreignKeySchemas(onDelete = null))
-    }
-    assertTrue(error.message!!.contains("NO ACTION"), "states the wanted action; got: ${error.message}")
-    assertTrue(error.message!!.contains("RESTRICT"), "states the existing action; got: ${error.message}")
-  }
-
-  @Test
-  fun `auto-DDL rejects a NO ACTION FK for an edge that declares RESTRICT`() {
-    createForeignKeyTables(onDeleteClause = "")
-
-    val error = assertFailsWith<IllegalStateException> {
-      PostgresDriver(dataSource, autoDdl = true).registerAll(foreignKeySchemas(onDelete = OnDelete.RESTRICT))
-    }
-    assertTrue(error.message!!.contains("RESTRICT"), "states the wanted action; got: ${error.message}")
-    assertTrue(error.message!!.contains("NO ACTION"), "states the existing action; got: ${error.message}")
-  }
 
   // ---------- UNIQUE NULLS NOT DISTINCT fidelity ----------
 

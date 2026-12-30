@@ -32,7 +32,7 @@ private class RtIvf : EntSchema("rt_ivf", clientName = "rtIvfs") {
 
 /**
  * Proves a pgvector schema round-trips through live introspection: after
- * autoDdl applies the vector column + hnsw/ivfflat indexes, re-introspecting
+ * table creation applies the vector column + hnsw/ivfflat indexes, re-introspecting
  * and diffing against the desired schema must yield zero ops — no spurious
  * AlterColumnType (vector(3) vs USER-DEFINED) and no DropIndex/AddIndex churn.
  * This is the regression guard for the deferred-read-back drift (Fix C).
@@ -66,7 +66,7 @@ class PgVectorIntrospectRoundTripTest {
   @Test
   fun `a pgvector schema round-trips through introspection with no drift`() {
     val tables = setOf("rt_articles", "rt_ivf")
-    // Clean slate, then apply the schema via autoDdl (extension + tables +
+    // Clean slate, then create the tables (extension + tables +
     // vector columns + hnsw/ivfflat indexes).
     dataSource.connection.use { conn ->
       conn.createStatement().use { st ->

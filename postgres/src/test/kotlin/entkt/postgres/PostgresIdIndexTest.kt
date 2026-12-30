@@ -26,7 +26,7 @@ private class IdIndexMessage : EntSchema("idindex_messages", clientName = "idInd
  * An index that includes the id column is declared with the schema's `id`.
  * These tests pin, against a real server, that the declaration matches a
  * live index: one written by hand, as in a database adopted from another
- * tool, and one created by auto-DDL.
+ * tool, and one created from the schema.
  */
 class PostgresIdIndexTest {
 

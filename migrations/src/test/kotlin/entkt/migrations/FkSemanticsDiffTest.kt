@@ -5,8 +5,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * The differ must hold introspected FKs to the same standard the
- * auto-DDL guard applies: a hand-written constraint with NOT VALID,
+ * The differ must hold introspected FKs to the declaration: a
+ * hand-written constraint with NOT VALID,
  * DEFERRABLE, MATCH FULL, or an ON UPDATE or ON DELETE action the
  * schema did not declare is not the FK entkt would create, and
  * comparing it equal would let `migrate validate` report no drift for

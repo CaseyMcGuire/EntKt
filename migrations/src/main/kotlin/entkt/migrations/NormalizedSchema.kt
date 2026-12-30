@@ -245,7 +245,7 @@ fun normalizeWhere(predicate: String?, columnTypes: Map<String, String> = emptyM
   // different row sets — running the cast and whitespace rewrites
   // over literal bytes made `'foo::text'` compare equal to `'foo'`
   // and `'in  progress'` equal to `'in progress'`, which let
-  // migration validation and auto-DDL index reconciliation accept a
+  // migration validation accept a
   // partial index whose predicate covers the wrong rows. Same rule
   // [normalizeDefault] applies to DEFAULT expressions. Doubled ''
   // escapes are part of one literal, and masking also keeps quoted

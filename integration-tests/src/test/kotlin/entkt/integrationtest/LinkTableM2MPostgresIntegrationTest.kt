@@ -122,7 +122,7 @@ class LinkTableM2MPostgresIntegrationTest {
     // `OnDelete.CASCADE` on both junction belongsTo edges, which
     // PostgresDriver lowers to `REFERENCES posts(id) ON DELETE
     // CASCADE` and `REFERENCES tags(id) ON DELETE CASCADE`
-    // during autoDdl. The FK is what enforces target existence
+    // when the tables are created. The FK is what enforces target existence
     // on INSERT — without the matching `tag_id` in `tags`,
     // PostgreSQL raises a 23503 (foreign_key_violation).
     val client = freshClient()
@@ -150,7 +150,7 @@ class LinkTableM2MPostgresIntegrationTest {
     val cause = assertIs<PSQLException>(constraint.cause)
     assertEquals("23503", cause.sqlState)
     // The error references the junction table's FK constraint
-    // (autoDdl synthesizes the constraint name from the column).
+    // (the constraint name is derived from the column).
     assertTrue(
       cause.message!!.contains("post_tags") && cause.message!!.contains("tag_id"),
       "FK violation message should reference the junction table and tag_id column; got: ${cause.message}",

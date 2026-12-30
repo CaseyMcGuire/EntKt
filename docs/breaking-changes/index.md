@@ -29,6 +29,18 @@ above it.
 
 ## Unreleased
 
+- **Remove `autoDdl` from `PostgresDriver`** (`postgres`, `migrations`)
+  `PostgresDriver` no longer takes `autoDdl`, and registration never
+  changes the database. The option was a second DDL renderer beside the
+  migration path's, with its own checks of pre-existing tables.
+  `PostgresTables.create(dataSource, schemas)` creates the tables of a
+  schema set through the migration engine, for tests and throwaway
+  databases. It fails when an existing table differs from its schema in
+  any way, column defaults included.
+  _Migration:_ replace `PostgresDriver(dataSource, autoDdl = true)` with
+  `PostgresTables.create(dataSource, EntClient.SCHEMAS)` followed by
+  `PostgresDriver(dataSource)`; drop `autoDdl = false`.
+
 - **Remove the generated read-runtime contract** (`codegen`)
   The generated `EntReadRuntime` interface and the per-entity
   `{Entity}ReadSurface` interfaces are removed. `EntClient` implements the

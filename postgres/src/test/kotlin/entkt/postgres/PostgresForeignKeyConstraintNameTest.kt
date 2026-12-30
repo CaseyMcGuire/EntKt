@@ -18,8 +18,8 @@ import kotlin.test.assertTrue
 
 /**
  * The schema is the source of truth for a foreign key's name: the declared
- * one, or the derived default. Auto-DDL and generated migrations create the
- * key under that name, and both require a live key to carry it.
+ * one, or the derived default. A generated migration creates the key under
+ * that name and requires a live key to carry it.
  */
 class PostgresForeignKeyConstraintNameTest {
 
@@ -61,8 +61,8 @@ class PostgresForeignKeyConstraintNameTest {
     edgeNameToEdgeMetadata = emptyMap(),
   )
 
-  private fun register(constraintName: String?) =
-    PostgresDriver(dataSource, autoDdl = true).registerAll(listOf(parent, child(constraintName)))
+  private fun createTables(constraintName: String?) =
+    PostgresTables.create(dataSource, listOf(parent, child(constraintName)))
 
   /** Creates both tables by hand, with the child's key named [constraintName]. */
   private fun createTablesByHand(constraintName: String) = exec(
@@ -88,18 +88,18 @@ class PostgresForeignKeyConstraintNameTest {
       }
     }
 
-  // ---------- auto-DDL ----------
+  // ---------- created tables ----------
 
   @Test
-  fun `auto-DDL creates the key under the declared name`() {
-    register(constraintName = "fk_child_to_parent")
+  fun `the key is created under the declared name`() {
+    createTables(constraintName = "fk_child_to_parent")
 
     assertEquals(listOf("fk_child_to_parent"), foreignKeyNames())
   }
 
   @Test
-  fun `auto-DDL derives the name when none is declared`() {
-    register(constraintName = null)
+  fun `the name is derived when none is declared`() {
+    createTables(constraintName = null)
 
     assertEquals(listOf("fk_fkname_child_parent_id"), foreignKeyNames())
   }
@@ -108,72 +108,11 @@ class PostgresForeignKeyConstraintNameTest {
   fun `a name that is not a plain identifier is created and matched exactly`() {
     val unusualName = "Wiki \"Users\" key__1"
 
-    register(constraintName = unusualName)
-    register(constraintName = unusualName)
+    createTables(constraintName = unusualName)
+    createTables(constraintName = unusualName)
 
     assertEquals(listOf(unusualName), foreignKeyNames())
     assertNoDrift(diffAgainstDatabase(constraintName = unusualName))
-  }
-
-  @Test
-  fun `registering again with the same declared name is a no-op`() {
-    register(constraintName = "fk_child_to_parent")
-    register(constraintName = "fk_child_to_parent")
-
-    assertEquals(listOf("fk_child_to_parent"), foreignKeyNames())
-  }
-
-  @Test
-  fun `auto-DDL accepts a hand-written key that carries the declared name`() {
-    createTablesByHand(constraintName = "fk_child_to_parent")
-
-    register(constraintName = "fk_child_to_parent")
-
-    // The hand-written key satisfies the declaration, so no second key is added.
-    assertEquals(listOf("fk_child_to_parent"), foreignKeyNames())
-  }
-
-  @Test
-  fun `auto-DDL rejects the same key under another name than the declared one`() {
-    createTablesByHand(constraintName = "legacy_parent_key")
-
-    val error = assertFailsWith<IllegalStateException> { register(constraintName = "fk_child_to_parent") }
-
-    assertTrue(error.message!!.contains("legacy_parent_key"), "names the live key; got: ${error.message}")
-    assertTrue(error.message!!.contains("fk_child_to_parent"), "names the declared key; got: ${error.message}")
-    assertTrue(
-      error.message!!.contains(
-        "ALTER TABLE \"fkname_child\" RENAME CONSTRAINT \"legacy_parent_key\" TO \"fk_child_to_parent\"",
-      ),
-      "gives the rename to run; got: ${error.message}",
-    )
-    assertEquals(listOf("legacy_parent_key"), foreignKeyNames(), "the live key must be left alone")
-  }
-
-  @Test
-  fun `the rename the error suggests makes registration succeed`() {
-    createTablesByHand(constraintName = "legacy_parent_key")
-    exec("ALTER TABLE \"fkname_child\" RENAME CONSTRAINT \"legacy_parent_key\" TO \"fk_child_to_parent\"")
-
-    register(constraintName = "fk_child_to_parent")
-
-    assertEquals(listOf("fk_child_to_parent"), foreignKeyNames())
-  }
-
-  @Test
-  fun `auto-DDL rejects the same key under another name than the derived one`() {
-    createTablesByHand(constraintName = "legacy_parent_key")
-
-    val error = assertFailsWith<IllegalStateException> { register(constraintName = null) }
-
-    assertTrue(
-      error.message!!.contains(
-        "ALTER TABLE \"fkname_child\" RENAME CONSTRAINT \"legacy_parent_key\" " +
-          "TO \"fk_fkname_child_parent_id\"",
-      ),
-      "gives the rename to the derived name; got: ${error.message}",
-    )
-    assertEquals(listOf("legacy_parent_key"), foreignKeyNames(), "the live key must be left alone")
   }
 
   /** Adds a second, identical key to the child table under [constraintName]. */
@@ -181,24 +120,6 @@ class PostgresForeignKeyConstraintNameTest {
     "ALTER TABLE fkname_child ADD CONSTRAINT $constraintName " +
       "FOREIGN KEY (parent_id) REFERENCES fkname_parent (id)",
   )
-
-  @Test
-  fun `auto-DDL rejects a second copy of the key under another name`() {
-    createTablesByHand(constraintName = "fk_fkname_child_parent_id")
-    addSecondCopyOfTheKey(constraintName = "legacy_parent_key")
-
-    val error = assertFailsWith<IllegalStateException> { register(constraintName = null) }
-
-    assertTrue(
-      error.message!!.contains("ALTER TABLE \"fkname_child\" DROP CONSTRAINT \"legacy_parent_key\""),
-      "gives the drop to run; got: ${error.message}",
-    )
-    assertEquals(
-      listOf("fk_fkname_child_parent_id", "legacy_parent_key"),
-      foreignKeyNames(),
-      "both keys must be left alone",
-    )
-  }
 
   /** Which of the two tables exist in the database. */
   private fun existingTableNames(): List<String> =
@@ -246,7 +167,7 @@ class PostgresForeignKeyConstraintNameTest {
     )
 
     val error = assertFailsWith<IllegalArgumentException> {
-      PostgresDriver(dataSource, autoDdl = true).registerAll(listOf(parent, clashingChild))
+      PostgresTables.create(dataSource, listOf(parent, clashingChild))
     }
 
     assertTrue(
@@ -258,46 +179,13 @@ class PostgresForeignKeyConstraintNameTest {
 
   @Test
   fun `a key named like the primary key is rejected before any table is created`() {
-    val error = assertFailsWith<IllegalArgumentException> { register(constraintName = "fkname_child_pkey") }
+    val error = assertFailsWith<IllegalArgumentException> { createTables(constraintName = "fkname_child_pkey") }
 
     assertTrue(
       error.message!!.contains("the primary key and the foreign key on parent_id"),
       "names both holders of the name; got: ${error.message}",
     )
     assertEquals(emptyList(), existingTableNames(), "the rejected batch must not have created its tables")
-  }
-
-  @Test
-  fun `auto-DDL does not suggest dropping a non-foreign-key constraint that holds the name`() {
-    // The primary key was named by hand, so the name check before any DDL cannot know it.
-    exec(
-      "CREATE TABLE fkname_parent (id bigserial PRIMARY KEY)",
-      "CREATE TABLE fkname_child (id bigserial CONSTRAINT child_main_key PRIMARY KEY, " +
-        "parent_id bigint NOT NULL)",
-    )
-
-    val error = assertFailsWith<IllegalStateException> { register(constraintName = "child_main_key") }
-
-    assertTrue(
-      error.message!!.contains("for a constraint that is not a foreign key, such as its primary key"),
-      "says what holds the name; got: ${error.message}",
-    )
-    assertTrue(!error.message!!.contains("drop it"), "must not suggest dropping it; got: ${error.message}")
-    assertEquals(emptyList(), foreignKeyNames(), "no key may be created")
-  }
-
-  @Test
-  fun `registration succeeds once the key gets a name the primary key does not hold`() {
-    exec(
-      "CREATE TABLE fkname_parent (id bigserial PRIMARY KEY)",
-      "CREATE TABLE fkname_child (id bigserial CONSTRAINT child_main_key PRIMARY KEY, " +
-        "parent_id bigint NOT NULL)",
-    )
-    assertFailsWith<IllegalStateException> { register(constraintName = "child_main_key") }
-
-    register(constraintName = "fk_child_to_parent")
-
-    assertEquals(listOf("fk_child_to_parent"), foreignKeyNames())
   }
 
   // ---------- generated migrations ----------
@@ -363,7 +251,7 @@ class PostgresForeignKeyConstraintNameTest {
   }
 
   @Test
-  fun `the drift check flags the same second copy that auto-DDL rejects`() {
+  fun `the drift check flags a second copy of the key under another name`() {
     createTablesByHand(constraintName = "fk_fkname_child_parent_id")
     addSecondCopyOfTheKey(constraintName = "legacy_parent_key")
 

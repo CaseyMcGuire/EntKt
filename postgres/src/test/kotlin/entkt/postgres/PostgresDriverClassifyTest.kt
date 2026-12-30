@@ -36,7 +36,6 @@ class PostgresDriverClassifyTest {
   private val driver = PostgresDriver(
     // The classifier doesn't touch the DataSource; pass a dummy.
     dataSource = NullDataSource,
-    autoDdl = false,
   )
 
   /**

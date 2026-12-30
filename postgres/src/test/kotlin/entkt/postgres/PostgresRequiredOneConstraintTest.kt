@@ -16,7 +16,6 @@ import entkt.schema.OnDelete
 import org.postgresql.util.PSQLException
 import kotlin.test.BeforeTest
 import kotlin.test.Test
-import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
@@ -66,8 +65,11 @@ class PostgresRequiredOneConstraintTest {
     execute("DROP TABLE IF EXISTS required_profiles, required_settings, required_users CASCADE")
   }
 
-  private fun registeredDriver(): PostgresDriver =
-    PostgresDriver(dataSource, autoDdl = true).also { it.registerAll(schemas) }
+  private fun registeredDriver(): PostgresDriver {
+    PostgresTables.create(dataSource, schemas)
+
+    return PostgresDriver(dataSource).also { it.registerAll(schemas) }
+  }
 
   private fun createUser(driver: DatabaseDriver, id: Long = 1L) {
     assertIs<DriverTransactionResult.Success<*>>(driver.withTransaction { tx ->
@@ -96,9 +98,9 @@ class PostgresRequiredOneConstraintTest {
   }
 
   @Test
-  fun `multiple required relationships register idempotently in either table order`() {
-    registeredDriver()
-    PostgresDriver(dataSource, autoDdl = true).registerAll(schemas.reversed())
+  fun `multiple required relationships are created once, in either table order`() {
+    PostgresTables.create(dataSource, schemas)
+    PostgresTables.create(dataSource, schemas.reversed())
     assertNoDrift()
   }
 
@@ -111,7 +113,6 @@ class PostgresRequiredOneConstraintTest {
     execute(*operations.flatMap { PostgresSqlRenderer().render(it) }.toTypedArray())
 
     assertNoDrift()
-    // The migration and auto-DDL paths must recognize each other's constraints.
     createUser(registeredDriver())
   }
 
@@ -190,45 +191,4 @@ class PostgresRequiredOneConstraintTest {
     assertNull(driver.byId(settings.tableName, 1L))
   }
 
-  @Test
-  fun `an equivalent constraint under another name fails with the rename to run`() {
-    registeredDriver()
-    execute(
-      "ALTER TABLE required_users RENAME CONSTRAINT required_one_required_users_profile TO custom_required_profile",
-    )
-
-    val error = assertFailsWith<IllegalStateException> { registeredDriver() }
-
-    assertContains(
-      error.message!!,
-      "ALTER TABLE \"required_users\" RENAME CONSTRAINT \"custom_required_profile\" " +
-        "TO \"required_one_required_users_profile\"",
-    )
-  }
-
-  @Test
-  fun `deferred RESTRICT is not accepted in place of deferred NO ACTION`() {
-    registeredDriver()
-    execute(
-      "ALTER TABLE required_users DROP CONSTRAINT required_one_required_users_profile",
-      "ALTER TABLE required_users ADD CONSTRAINT required_one_required_users_profile " +
-        "FOREIGN KEY (id) REFERENCES required_profiles(owner_id) ON DELETE RESTRICT " +
-        "DEFERRABLE INITIALLY DEFERRED",
-    )
-    val error = assertFailsWith<IllegalStateException> { registeredDriver() }
-    assertContains(error.message!!, "ON DELETE RESTRICT")
-    assertContains(error.message!!, "ON DELETE NO ACTION")
-  }
-
-  @Test
-  fun `an immediate constraint under another name cannot mask the deferred requirement`() {
-    registeredDriver()
-    execute(
-      "ALTER TABLE required_users DROP CONSTRAINT required_one_required_users_profile",
-      "ALTER TABLE required_users ADD CONSTRAINT custom_required_profile " +
-        "FOREIGN KEY (id) REFERENCES required_profiles(owner_id) ON DELETE NO ACTION",
-    )
-    val error = assertFailsWith<IllegalStateException> { registeredDriver() }
-    assertContains(error.message!!, "DEFERRABLE INITIALLY DEFERRED")
-  }
 }

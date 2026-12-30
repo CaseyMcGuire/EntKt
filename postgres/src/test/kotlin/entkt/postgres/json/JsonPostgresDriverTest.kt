@@ -164,7 +164,7 @@ class JsonPostgresDriverTest {
   }
 
   @Test
-  fun `autoDdl creates a jsonb column`() {
+  fun `a typed JSON field becomes a jsonb column`() {
     fresh()
     val sqlType = dataSource.connection.use { conn ->
       conn.prepareStatement(
@@ -235,7 +235,7 @@ class JsonPostgresDriverTest {
 
   @Test
   fun `a json schema round-trips through introspection with no drift`() {
-    fresh() // autoDdl creates the jsonb table
+    fresh() // creates the jsonb table
     val typeMapper = entkt.postgres.PostgresTypeMapper()
     val desired = entkt.migrations.NormalizedSchema.fromEntitySchemas(listOf(jsonSchema), typeMapper)
     val current = entkt.postgres.PostgresIntrospector(dataSource).introspect(setOf("json_items"))

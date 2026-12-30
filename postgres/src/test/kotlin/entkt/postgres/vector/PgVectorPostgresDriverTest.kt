@@ -69,7 +69,7 @@ class PgVectorPostgresDriverTest {
 
   private fun fresh(): PostgresDriver {
     // Phase 5 emits CREATE EXTENSION automatically; here we install it
-    // manually before autoDdl creates the vector(3) column.
+    // manually before the vector(3) column is created.
     dataSource.connection.use { conn ->
       conn.createStatement().use { it.execute("CREATE EXTENSION IF NOT EXISTS vector") }
     }
@@ -259,7 +259,7 @@ class PgVectorPostgresDriverTest {
   }
 
   @Test
-  fun `autoDdl creates the extension, vector column, and a real hnsw index`() {
+  fun `table creation makes the extension, vector column, and a real hnsw index`() {
     val schema = EntitySchema(
       tableName = "vec_indexed",
       idColumnName = "id",
@@ -290,7 +290,7 @@ class PgVectorPostgresDriverTest {
         st.executeQuery().use { rs -> if (rs.next()) rs.getString(1) else null }
       }
     }
-    assertTrue(indexDef != null, "autoDdl must have created the hnsw index")
+    assertTrue(indexDef != null, "the hnsw index must have been created")
     assertTrue("hnsw" in indexDef!!, indexDef)
     assertTrue("vector_cosine_ops" in indexDef, indexDef)
   }

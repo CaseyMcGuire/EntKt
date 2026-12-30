@@ -19,9 +19,8 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 /**
- * A declared `ON UPDATE` action reaches the database through auto-DDL and
- * through generated migrations, and both compare it with the key that is
- * already there.
+ * A declared `ON UPDATE` action reaches the database, and a generated
+ * migration compares it with the key that is already there.
  */
 class PostgresForeignKeyOnUpdateTest {
 
@@ -77,8 +76,8 @@ class PostgresForeignKeyOnUpdateTest {
     edgeNameToEdgeMetadata = emptyMap(),
   )
 
-  private fun register(onUpdate: OnUpdate?) =
-    PostgresDriver(dataSource, autoDdl = true).registerAll(listOf(parent, child(onUpdate)))
+  private fun createTables(onUpdate: OnUpdate?) =
+    PostgresTables.create(dataSource, listOf(parent, child(onUpdate)))
 
   /** Creates both tables by hand, with [onUpdateClause] appended to the child's key. */
   private fun createTablesByHand(onUpdateClause: String) = exec(
@@ -94,18 +93,18 @@ class PostgresForeignKeyOnUpdateTest {
       "WHERE conrelid = to_regclass('onupdate_child') AND contype = 'f'",
   )
 
-  // ---------- auto-DDL ----------
+  // ---------- created tables ----------
 
   @Test
-  fun `auto-DDL creates the declared ON UPDATE action`() {
-    register(OnUpdate.CASCADE)
+  fun `the declared ON UPDATE action is created`() {
+    createTables(OnUpdate.CASCADE)
 
     assertEquals(listOf("c"), updateActionCodes())
   }
 
   @Test
   fun `a parent key change cascades to the child when CASCADE is declared`() {
-    register(OnUpdate.CASCADE)
+    createTables(OnUpdate.CASCADE)
     exec(
       "INSERT INTO onupdate_parent (id) VALUES (1)",
       "INSERT INTO onupdate_child (id, parent_id) VALUES (10, 1)",
@@ -117,7 +116,7 @@ class PostgresForeignKeyOnUpdateTest {
 
   @Test
   fun `a parent key change is blocked when no action is declared`() {
-    register(onUpdate = null)
+    createTables(onUpdate = null)
     exec(
       "INSERT INTO onupdate_parent (id) VALUES (1)",
       "INSERT INTO onupdate_child (id, parent_id) VALUES (10, 1)",
@@ -125,40 +124,6 @@ class PostgresForeignKeyOnUpdateTest {
 
     val error = assertFailsWith<SQLException> { exec("UPDATE onupdate_parent SET id = 2 WHERE id = 1") }
     assertEquals("23503", error.sqlState)
-  }
-
-  @Test
-  fun `registering again with the same ON UPDATE action is a no-op`() {
-    register(OnUpdate.CASCADE)
-    register(OnUpdate.CASCADE)
-
-    assertEquals(listOf("c"), updateActionCodes())
-  }
-
-  @Test
-  fun `auto-DDL accepts a hand-written key that has the declared ON UPDATE action`() {
-    createTablesByHand(onUpdateClause = " ON UPDATE CASCADE")
-
-    register(OnUpdate.CASCADE)
-
-    // The hand-written key satisfies the declaration, so no second key is added.
-    assertEquals(listOf("c"), updateActionCodes())
-  }
-
-  @Test
-  fun `auto-DDL rejects a key that lacks the declared ON UPDATE action`() {
-    createTablesByHand(onUpdateClause = "")
-
-    val error = assertFailsWith<IllegalStateException> { register(OnUpdate.CASCADE) }
-    assertTrue(error.message!!.contains("ON UPDATE CASCADE"), "states the wanted action; got: ${error.message}")
-  }
-
-  @Test
-  fun `auto-DDL rejects an ON UPDATE NO ACTION key for a declared RESTRICT`() {
-    createTablesByHand(onUpdateClause = "")
-
-    val error = assertFailsWith<IllegalStateException> { register(OnUpdate.RESTRICT) }
-    assertTrue(error.message!!.contains("ON UPDATE RESTRICT"), "states the wanted action; got: ${error.message}")
   }
 
   // ---------- generated migrations ----------

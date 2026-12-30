@@ -24,12 +24,10 @@ import javax.sql.DataSource
  * [withTransaction] pins one connection to a [PostgresTransactionalDriver] instead; while it runs,
  * calls through this root driver on the same thread are rejected.
  *
- * [registerAll] only records the schemas unless [autoDdl] is true; then [PostgresAutoDdl] also
- * creates the tables, indexes and foreign keys.
+ * [registerAll] records the schemas and never changes the database; tables come from migrations.
  */
 class PostgresDriver(
   private val dataSource: DataSource,
-  private val autoDdl: Boolean = false,
   /**
    * The codec for typed JSON columns. Its id must match the `jsonMapper` the schema code was
    * generated with; [register] checks that.
@@ -38,11 +36,10 @@ class PostgresDriver(
 ) : DatabaseDriver {
 
   private val schemas: MutableMap<String, EntitySchema> = ConcurrentHashMap()
-  private val postgresAutoDdl = PostgresAutoDdl(dataSource)
   private val ops = PostgresOperations(schemas, PostgresValueCodec(jsonCodec))
   private val transactionExecutionGuard = TransactionExecutionGuard()
 
-  /** Held while [registerAll] validates, runs DDL and caches, so two batches cannot create one table twice. */
+  /** Held while [registerAll] validates and caches, so two batches cannot register one table differently. */
   private val registrationLock = Any()
 
   override fun registeredIdColumn(table: String): String =
@@ -81,26 +78,20 @@ class PostgresDriver(
     }
   }
 
-  /**
-   * Registers one schema. Under auto-DDL its foreign keys resolve only when their target tables
-   * already exist; register schemas that reference each other together, through [registerAll].
-   */
   override fun register(schema: EntitySchema) = registerAll(listOf(schema))
 
   /**
    * Registers a batch of schemas. Returns at once, without touching the database or the lock, when
    * every schema is already registered: a generated client registers its schemas each time it is
-   * built, including inside an open transaction. Otherwise it validates every new schema, runs
-   * auto-DDL when [autoDdl] is set, and caches the schemas only after all of that succeeded, so a
-   * failed batch can be retried.
+   * built, including inside an open transaction. Otherwise it validates every new schema and
+   * caches the batch only when all of it is valid.
    */
   override fun registerAll(schemas: List<EntitySchema>) {
     // Outside the lock and without I/O: this runs every time a generated client is built.
     if (schemas.all { alreadyRegistered(it) }) return
     transactionExecutionGuard.checkClientOperation(null)
 
-    // One batch at a time from here. The DDL runs before the cache write, so two batches could
-    // otherwise both find a table missing and both create it. The lock covers this driver only.
+    // One batch at a time from here, so two batches cannot both claim one table name.
     synchronized(registrationLock) {
       // A batch that ran while this one waited may have registered some of these.
       val fresh = LinkedHashMap<String, EntitySchema>()
@@ -110,23 +101,9 @@ class PostgresDriver(
       }
       if (fresh.isEmpty()) return
 
-      // Before anything is created, so a bad schema late in the batch leaves nothing half done.
+      // Before anything is cached, so a bad schema late in the batch registers nothing.
       for (schema in fresh.values) validateSchema(schema)
 
-      if (autoDdl) {
-        // Rendering rejects an invalid action, so it comes before any table is created.
-        val foreignKeysPerSchema = postgresAutoDdl.renderForeignKeys(fresh.values)
-
-        // A pre-existing table that differs from its schema fails here.
-        postgresAutoDdl.checkExistingTableBodies(fresh.values)
-
-        // Every table first, then the foreign keys between them.
-        withConnection { conn ->
-          postgresAutoDdl.createTablesThenForeignKeys(conn, fresh.values, foreignKeysPerSchema)
-        }
-      }
-
-      // Only after the DDL succeeded, so a failed batch can be retried.
       for (schema in fresh.values) this.schemas[schema.tableName] = schema
     }
   }

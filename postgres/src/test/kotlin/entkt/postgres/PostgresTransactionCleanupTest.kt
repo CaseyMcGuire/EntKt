@@ -107,7 +107,7 @@ class PostgresTransactionCleanupTest {
         ) as Connection
       }
     }
-    val driver = PostgresDriver(failing, autoDdl = false).also { it.register(LEDGER) }
+    val driver = PostgresDriver(failing).also { it.register(LEDGER) }
     return driver to recorder
   }
 
@@ -124,7 +124,7 @@ class PostgresTransactionCleanupTest {
         ) as Connection
       }
     }
-    val driver = PostgresDriver(failing, autoDdl = false).also { it.register(LEDGER) }
+    val driver = PostgresDriver(failing).also { it.register(LEDGER) }
     return driver to recorder
   }
 
@@ -143,7 +143,7 @@ class PostgresTransactionCleanupTest {
         ) as Connection
       }
     }
-    val driver = PostgresDriver(failing, autoDdl = false).also { it.register(LEDGER) }
+    val driver = PostgresDriver(failing).also { it.register(LEDGER) }
     return driver to recorder
   }
 
@@ -370,7 +370,7 @@ class PostgresTransactionCleanupTest {
     val first = freshLedger()
     val firstId = first.insert("tx_ledger", mapOf("memo" to "first")).getValue("id")!!
     val secondId = first.insert("tx_ledger", mapOf("memo" to "second")).getValue("id")!!
-    val second = PostgresDriver(realDataSource, autoDdl = false).also { it.register(LEDGER) }
+    val second = PostgresDriver(realDataSource).also { it.register(LEDGER) }
     var firstAttempts = 0
     var secondAttempts = 0
     var firstBlockCompleted = false
@@ -495,7 +495,7 @@ class PostgresTransactionCleanupTest {
         ) as Connection
       }
     }
-    val driver = PostgresDriver(failing, autoDdl = false).also { it.register(LEDGER) }
+    val driver = PostgresDriver(failing).also { it.register(LEDGER) }
 
     val thrown = assertFailsWith<CommitError> {
       driver.withTransaction { tx ->
@@ -838,7 +838,7 @@ class PostgresTransactionCleanupTest {
         ) as Connection
       }
     }
-    return PostgresDriver(failing, autoDdl = false).also { it.register(LEDGER) }
+    return PostgresDriver(failing).also { it.register(LEDGER) }
   }
 
   @Test

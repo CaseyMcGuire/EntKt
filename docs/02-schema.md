@@ -263,8 +263,7 @@ ordering, `.uniqueIndex()`, and indexed query helpers. They also work in `EntMix
 that value; explicit null stays null on a nullable field and fails validation
 on a required field, even if it has a default. Updates do not reapply create
 defaults. Migrations emit the corresponding SQL default, while generated
-creates apply the value themselves. `autoDdl` does not install field defaults;
-see [Driver DDL](10-drivers.md#ddl).
+creates apply the value themselves.
 
 Date fields expose neither `.defaultNow()` nor `.updateDefaultNow()`.
 `.default(LocalDate.now())` would capture the date during schema construction,
@@ -460,8 +459,8 @@ class Pet : EntSchema("pets", clientName = "pets") {
 
 The generated update API never changes a row's id, so these actions only
 apply to SQL run outside entkt. Declare one when the database already has
-a key with that action: migrations and `autoDdl` compare the action
-exactly, and report a key whose action differs from the schema.
+a key with that action: migrations compare the action exactly, and
+report a key whose action differs from the schema.
 
 The generated DDL adds `ON UPDATE ...` to the constraint only when the
 action is not `NO_ACTION`. The migration system detects changes to
@@ -494,8 +493,7 @@ is shortened with a hash suffix, as an index name is.
 
 The schema is the source of truth for the name. When the database has the
 same key under another name, generated migrations report drift and replace
-the key, and `autoDdl` stops and prints the `ALTER TABLE ... RENAME
-CONSTRAINT` to run. To keep a name the database already uses, declare it
+the key. To keep a name the database already uses, declare it
 with `constraintName`. The reverse key of a required `hasOne` takes no
 name: one under another name has to be renamed.
 

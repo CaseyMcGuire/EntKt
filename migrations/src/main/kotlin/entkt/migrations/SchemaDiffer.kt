@@ -400,11 +400,8 @@ class SchemaDiffer {
    * Whether the desired and current FK agree on every semantic
    * attribute beyond their (already matched) endpoints. Everything
    * the catalog reports — both actions, MATCH type, deferrability,
-   * and `NOT VALID` — must equal what entkt would create: the
-   * auto-DDL guard ([entkt.postgres] `createOrVerifyForeignKey`) rejects
-   * those same twins as constraints "enforcing rules nobody
-   * declared", and the migration validator must not be blinder than
-   * the driver.
+   * and `NOT VALID` — must equal what entkt would create. A twin
+   * that differs in one of them enforces rules nobody declared.
    */
   private fun fkSemanticsMatch(desired: NormalizedForeignKey, current: NormalizedForeignKey): Boolean =
     desired.onDelete == current.onDelete &&

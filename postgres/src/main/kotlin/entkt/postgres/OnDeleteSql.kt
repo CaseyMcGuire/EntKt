@@ -1,25 +1,6 @@
 package entkt.postgres
 
 import entkt.migrations.FkAction
-import entkt.schema.OnDelete
-
-/**
- * Map an [OnDelete] action (or null) to its SQL `ON DELETE` clause value.
- * When the action is null, the default is inferred from column nullability:
- * `SET NULL` for nullable FKs, `NO ACTION` for required ones.
- */
-internal fun OnDelete?.toSql(columnNullable: Boolean = false): String = when (this) {
-  OnDelete.CASCADE -> "CASCADE"
-  OnDelete.SET_NULL -> {
-    require(columnNullable) {
-      "ON DELETE SET NULL is invalid on a NOT NULL column"
-    }
-    "SET NULL"
-  }
-  OnDelete.RESTRICT -> "RESTRICT"
-  OnDelete.NO_ACTION -> "NO ACTION"
-  null -> if (columnNullable) "SET NULL" else "NO ACTION"
-}
 
 /**
  * Map a resolved [FkAction] to its SQL `ON DELETE` or `ON UPDATE` clause

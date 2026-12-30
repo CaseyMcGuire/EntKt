@@ -1087,30 +1087,6 @@ class PostgresDriverTest {
     }
   }
 
-  @Test
-  fun `register inside transaction delegates to root driver`() {
-    val driver = PostgresDriver(dataSource, autoDdl = true)
-    // register() inside withTransaction should run DDL outside
-    // the transaction — the table should exist even if we roll back.
-    val result = driver.withTransaction<Unit> { tx ->
-      tx.register(USER_SCHEMA)
-      error("rollback")
-    }
-    val failed = assertIs<DriverTransactionResult.Failed>(result)
-    assertEquals(TransactionFailureState.NotCommitted, failed.transactionState)
-    // Table should still exist despite rollback.
-    driver.register(USER_SCHEMA)  // idempotent, no error
-    // Verify by inserting outside the transaction.
-    val row = driver.insert("users", mapOf<String, Any?>("name" to "After rollback"))
-    assertNotNull(row["id"])
-    // Clean up
-    dataSource.connection.use { conn ->
-      conn.createStatement().use {
-        it.execute("TRUNCATE TABLE \"users\" RESTART IDENTITY")
-      }
-    }
-  }
-
   // ---------- M2M edge predicates ----------
 
   private fun freshM2M(): PostgresDriver {
@@ -1830,7 +1806,7 @@ class PostgresDriverTest {
   }
 
   @Test
-  fun `SET_NULL on non-nullable column rejects at DDL render time`() {
+  fun `SET_NULL on a non-nullable column is rejected when tables are created`() {
     val badSchema = EntitySchema(
       tableName = "bad_setnull",
       idColumnName = "id",
@@ -1844,10 +1820,8 @@ class PostgresDriverTest {
       ),
       edgeNameToEdgeMetadata = emptyMap(),
     )
-    val pgDriver = PostgresDriver(dataSource, autoDdl = true)
     assertFailsWith<IllegalArgumentException> {
-      pgDriver.register(badSchema)
+      PostgresTables.create(dataSource, listOf(badSchema))
     }
   }
-
 }

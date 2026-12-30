@@ -18,7 +18,7 @@ import kotlin.test.assertTrue
  * Now a genuine conflict fails loudly and a replay of the same schema
  * stays a no-op.
  *
- * No Testcontainers: `autoDdl = false` never touches the DataSource.
+ * No Testcontainers: registration never touches the DataSource.
  */
 class PostgresRegisterConflictTest {
 
@@ -32,7 +32,7 @@ class PostgresRegisterConflictTest {
 
   private val idColumn = ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true)
 
-  private fun driver() = PostgresDriver(dataSource = NoDdlDataSource, autoDdl = false)
+  private fun driver() = PostgresDriver(dataSource = NoDdlDataSource)
 
   @Test
   fun `re-registering the same schema is a no-op`() {
@@ -89,7 +89,7 @@ class PostgresRegisterConflictTest {
   }
 
   private object NoDdlDataSource : javax.sql.DataSource {
-    override fun getConnection() = error("test fixture: autoDdl = false must not open a connection")
+    override fun getConnection() = error("test fixture: registration must not open a connection")
     override fun getConnection(username: String?, password: String?) = getConnection()
     override fun getLogWriter() = error("not used")
     override fun setLogWriter(out: java.io.PrintWriter?) {}

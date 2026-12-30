@@ -8,7 +8,7 @@ import kotlin.test.assertNull
 
 /**
  * A `constraintName` passed to `belongsTo` on a schema class reaches the
- * generated schema and, through auto-DDL, the foreign key in the database.
+ * generated schema and the foreign key in the database.
  *
  * `Note.author` declares `fk_note_writer`; `Article.author` declares no name.
  */
@@ -49,7 +49,7 @@ class ForeignKeyConstraintNameIntegrationTest : PostgresTestBase() {
   }
 
   @Test
-  fun `auto-DDL creates the key under the declared name, and under the default otherwise`() {
+  fun `the key is created under the declared name, and under the default otherwise`() {
     newDriver()
 
     assertEquals(listOf("fk_note_writer"), storedConstraintNames("notes", "author_id"))

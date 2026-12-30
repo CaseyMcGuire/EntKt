@@ -53,9 +53,7 @@ class PostgresAutoCommitGuardTest {
 
   @Test
   fun `root operations reject a connection with autocommit disabled`() {
-    // Materialize the table with a healthy pool so registration on
-    // the broken one stays metadata-only (no connection borrowed).
-    PostgresDriver(SharedPostgres.dataSource, autoDdl = true).register(items)
+    PostgresTables.create(SharedPostgres.dataSource, listOf(items))
 
     val broken = PostgresDriver(NoAutoCommitDataSource(SharedPostgres.dataSource))
     broken.register(items)
@@ -71,19 +69,9 @@ class PostgresAutoCommitGuardTest {
   }
 
   @Test
-  fun `auto-DDL rejects a connection with autocommit disabled instead of registering rolled-back tables`() {
-    val broken = PostgresDriver(NoAutoCommitDataSource(SharedPostgres.dataSource), autoDdl = true)
-
-    assertFailsWith<IllegalStateException> { broken.register(items) }
-
-    // The failed registration must stay retryable: nothing cached,
-    // so a healthy driver can still materialize the table.
-    PostgresDriver(SharedPostgres.dataSource, autoDdl = true).register(items)
-  }
-
-  @Test
   fun `withTransaction still works on an autocommit=false pool`() {
-    val good = PostgresDriver(SharedPostgres.dataSource, autoDdl = true).also { it.register(items) }
+    PostgresTables.create(SharedPostgres.dataSource, listOf(items))
+    val good = PostgresDriver(SharedPostgres.dataSource).also { it.register(items) }
 
     val broken = PostgresDriver(NoAutoCommitDataSource(SharedPostgres.dataSource))
     broken.register(items)

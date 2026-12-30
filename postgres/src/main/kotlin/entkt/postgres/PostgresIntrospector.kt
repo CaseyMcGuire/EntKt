@@ -64,48 +64,6 @@ class PostgresIntrospector(
     }
   }
 
-  /**
-   * Columns and primary keys only, with indexes and foreign keys left empty. Auto-DDL checks table
-   * bodies on every first registration and verifies indexes and foreign keys itself, so it skips
-   * those catalog queries.
-   */
-  internal fun introspectTableBodies(managedTableNames: Set<String>): NormalizedSchema {
-    if (managedTableNames.isEmpty()) return NormalizedSchema(emptyMap())
-
-    dataSource.connection.use { conn ->
-      val tables = mutableMapOf<String, NormalizedTable>()
-      for (tableName in managedTableNames) {
-        // Resolve the table through the search path, as the driver's unqualified statements do,
-        // not in `public`: with currentSchema=app it is app.<table> that must be compared.
-        var resolvedSchema: String? = null
-        conn.prepareStatement(
-          """
-          SELECT n.nspname
-          FROM pg_class c
-          JOIN pg_namespace n ON n.oid = c.relnamespace
-          WHERE c.oid = to_regclass(?) AND c.relkind IN ('r', 'p')
-          """.trimIndent(),
-        ).use { stmt ->
-          stmt.setString(1, "\"" + tableName.replace("\"", "\"\"") + "\"")
-          stmt.executeQuery().use { rs ->
-            if (rs.next()) resolvedSchema = rs.getString("nspname")
-          }
-        }
-        val schemaName = resolvedSchema ?: continue
-
-        val columns = introspectColumns(conn, tableName, schemaName)
-        val primaryKeys = introspectPrimaryKeys(conn, tableName, schemaName)
-        tables[tableName] = NormalizedTable(
-          name = tableName,
-          columns = columns.map { it.copy(primaryKey = it.name in primaryKeys) },
-          indexes = emptyList(),
-          foreignKeys = emptyList(),
-        )
-      }
-      return NormalizedSchema(tables)
-    }
-  }
-
   private fun introspectColumns(
     conn: java.sql.Connection,
     tableName: String,
@@ -369,8 +327,7 @@ class PostgresIntrospector(
   /**
    * This table's foreign keys, read from `pg_constraint`. The `information_schema` views join by
    * constraint name, which is unique only per table, and cannot pair the columns of a composite
-   * key. Every attribute is read, so the differ holds a migration to the standard that auto-DDL
-   * applies.
+   * key. Every attribute is read, so the differ can compare each one with the declaration.
    */
   private fun introspectForeignKeys(
     conn: java.sql.Connection,

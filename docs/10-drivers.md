@@ -290,97 +290,46 @@ val dataSource = PGSimpleDataSource().apply {
 val client = EntClient(PostgresDriver(dataSource))
 ```
 
-### DDL
+### Tables
 
-By default, `register()` is metadata-only. It caches the schema needed
-for persistence and query lowering, but does not mutate the database.
+`register()` is metadata-only. It caches the schema needed for persistence
+and query lowering, and never changes the database. An application's tables
+come from the [migration path](09-migrations.md).
 
-When you explicitly opt in with `PostgresDriver(dataSource, autoDdl = true)`,
-`register()` issues `CREATE TABLE IF NOT EXISTS` with:
-
-- Column definitions with appropriate Postgres types
-- `PRIMARY KEY` on the ID column
-- `NOT NULL` constraints on required columns
-- `CREATE UNIQUE INDEX` for `uniqueIndex()` columns
-- `CREATE INDEX` / `CREATE UNIQUE INDEX` for composite indexes
-
-Schema field defaults are **not** installed by `autoDdl`. Generated creates
-apply their declared defaults before persistence; SQL defaults for raw SQL or
-raw driver inserts must be installed through the [migration path](09-migrations.md).
-
-Foreign keys are then added as separate
-`ALTER TABLE ... ADD CONSTRAINT fk_<table>_<column> FOREIGN KEY ...
-ON DELETE ...` statements (action from schema metadata, or inferred from
-nullability), matching the naming the migration path uses. An edge that
-declares `constraintName` uses that name instead. A key already in the
-database must carry the schema's name.
-
-They are split out of `CREATE TABLE` so that ordering within a batch
-doesn't matter. An inline `REFERENCES` requires the target table to
-already exist, which is impossible to arrange for mutually-referencing
-entities:
+For tests and throwaway databases, `PostgresTables.create` creates the
+tables of a schema set with the statements a generated migration would
+contain:
 
 ```kotlin
-class User : EntSchema("users", clientName = "users") {
-    override val id = EntId.long()
-    val pinnedPost by belongsTo<Post>("pinned_post").nullable()
-}
-
-class Post : EntSchema("posts", clientName = "posts") {
-    override val id = EntId.long()
-    val author by belongsTo<User>("author")
-}
+PostgresTables.create(dataSource, EntClient.SCHEMAS)
+val client = EntClient(PostgresDriver(dataSource))
 ```
 
-Whichever table is created first would reference one that doesn't exist
-yet. Instead, `registerAll()` runs two passes over the batch: every
-table, then every constraint.
-
-**Pre-existing tables are reconciled, not trusted.** `CREATE TABLE IF
-NOT EXISTS` is a silent no-op on an existing table whatever its shape,
-so before creating anything auto-DDL introspects the tables that
-already exist (resolved through the connection's `search_path`, the
-same way the DDL itself resolves names) and compares their body —
-columns, types, nullability, primary key — against the requested
-schema, using the same normalizer and differ the migration engine
-uses. `GENERATED AS IDENTITY` id columns count as equivalent to the
-`serial`/`bigserial` the schema declares. Present and equivalent →
-no-op; present and different → registration fails naming the drift,
-with nothing cached (the batch stays retryable). Auto-DDL never alters
-an existing table — reconciling drift is a migration's job. Column
-`DEFAULT`s are not compared: the runtime schema carries no default
-expressions, so a live default (including one the migration path
-itself created) is not drift. Indexes and foreign keys are reconciled
-separately by their derived names, each with absent → create /
-present-and-different → fail semantics; constraints under other names
-are not examined.
+It creates the tables, indexes and foreign keys that are missing, and
+fails when a table that already exists differs from its schema. It never
+alters or drops anything.
 
 ### Registration
 
 `DatabaseDriver.registerAll(schemas)` is the entry point. The generated
 `EntClient` calls it once with the complete `SCHEMAS` set while
-initializing its driver property — before any repo is constructed — so a
-driver that materializes storage always sees the whole set at once:
+initializing its driver property, before any repo is constructed:
 
 ```kotlin
-val client = EntClient(PostgresDriver(dataSource, autoDdl = true))
+val client = EntClient(PostgresDriver(dataSource))
 // registerAll(EntClient.SCHEMAS) has already run by the time this returns
 ```
 
 Registering by hand works the same way:
 
 ```kotlin
-PostgresDriver(dataSource, autoDdl = true).registerAll(EntClient.SCHEMAS)
+PostgresDriver(dataSource).registerAll(EntClient.SCHEMAS)
 ```
 
 `register(schema)` handles a single entity and is equivalent to
-`registerAll(listOf(schema))`. It can only resolve foreign keys whose
-target table already exists; a cyclic or otherwise unresolved target
-fails with an error naming the constraint, the missing table, and
-`registerAll` as the fix. Nothing is ever skipped silently.
+`registerAll(listOf(schema))`.
 
-Re-registering an unchanged set is free — no connection, no catalog lookup,
-no DDL. That matters because `withTransaction` builds a client *inside* the
+Re-registering an unchanged set is free, with no connection borrowed. That matters because `withTransaction` builds a client *inside* the
 open transaction and registers the same schemas there.
 
 Registering a *different* schema for a table already registered is an
@@ -512,7 +461,7 @@ ORDER BY t1."created_at" DESC, t1."id" ASC
 ```
 
 Both select lists enumerate the registered columns rather than using
-`t0.*`: registration is metadata-only under `autoDdl = false`, so a
+`t0.*`: registration is metadata-only, so a
 hand-managed table may carry unregistered physical columns, and the
 explicit lists keep them out of the derived table where one could
 otherwise make the ranking alias ambiguous.

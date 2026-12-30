@@ -434,8 +434,8 @@ internal class PostgresOperations(
       )
       // Both select lists enumerate the REGISTERED columns.
       // `t0.*` would also drag unregistered physical columns
-      // into the derived table (registration is metadata-only
-      // under autoDdl = false), and a hand-managed column that
+      // into the derived table (registration is metadata-only),
+      // and a hand-managed column that
       // happened to share the rank alias's name would make the
       // outer rank reference ambiguous — with the explicit
       // list, probing the alias against registered names is

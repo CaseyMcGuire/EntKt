@@ -1,43 +1,20 @@
 # :postgres
 
-JDBC driver for PostgreSQL with DDL emission, predicate-to-SQL lowering,
-introspection, and migration rendering.
+JDBC driver for PostgreSQL with predicate-to-SQL lowering, introspection,
+and migration rendering.
 
-## DDL
+## Tables
 
-By default, `register()` is metadata-only. When you explicitly opt in
-with `PostgresDriver(dataSource, autoDdl = true)`, it issues
-`CREATE TABLE IF NOT EXISTS` from `EntitySchema.columns`. Type mapping:
-`STRING`/`ENUM` -> `text`,
-`BOOL` -> `boolean`, `INT` -> `integer`, `LONG` -> `bigint`, `FLOAT` -> `real`,
-`DOUBLE` -> `double precision`, `INSTANT` -> `timestamptz`, `DATE` -> `date`,
-`UUID` -> `uuid`, `BYTES` -> `bytea`. Primary keys for `AUTO_INT`/`AUTO_LONG` become
-`serial`/`bigserial`. Unique fields and composite indexes emit
-`CREATE INDEX` / `CREATE UNIQUE INDEX` statements.
-Partial indexes append `WHERE predicate` when declared via `.where()`.
-
-Schema field defaults are emitted by the migration path, not by `autoDdl`.
-Generated creates apply declared defaults themselves. Raw SQL and raw driver
-inserts rely on defaults installed in the database by migrations.
-
-Edge FK columns emit a separate
-`ALTER TABLE ... ADD CONSTRAINT fk_<table>_<column> FOREIGN KEY ...
-ON DELETE ...` (CASCADE, SET_NULL, RESTRICT, or NO_ACTION — defaults inferred from
-nullability) rather than an inline `REFERENCES`. An edge that declares
-`.onUpdate(...)` with CASCADE, SET_NULL, or RESTRICT adds `ON UPDATE ...` to
-the same statement; NO_ACTION adds nothing. An edge that declares
-`constraintName` uses that name in place of `fk_<table>_<column>`, and a
-key already in the database must carry the schema's name. An inline constraint
-would require the target table to already exist, which is unsatisfiable
-for mutually-referencing entities, so `registerAll()` runs two passes
-over the batch: every table, then every constraint. Ordering within the
-batch is therefore irrelevant.
+`register()` is metadata-only and never changes the database; an
+application's tables come from migrations. For tests and throwaway
+databases, `PostgresTables.create(dataSource, schemas)` creates the missing
+tables, indexes and foreign keys with the statements a generated migration
+would contain. See the [driver guide](../docs/10-drivers.md#tables).
 
 `registerAll(schemas)` is the entry point; the generated `EntClient`
 calls it with the complete `SCHEMAS` set before constructing any repo.
 Re-registering an unchanged set does no I/O at all. `register(schema)`
-is the single-entity form and fails with an actionable error if a
-foreign key target is neither registered nor already in the database.
+is the single-entity form.
 
 ## Insert / update
 
