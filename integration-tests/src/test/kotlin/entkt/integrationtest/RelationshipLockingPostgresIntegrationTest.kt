@@ -2,6 +2,7 @@ package entkt.integrationtest
 
 import entkt.integrationtest.ent.EntClient
 import entkt.postgres.PostgresDriver
+import entkt.postgres.PostgresTables
 import entkt.runtime.driver.DatabaseDriver
 import entkt.runtime.driver.DriverTransactionResult
 import entkt.runtime.mutation.RelationshipLockKey
@@ -106,7 +107,8 @@ class RelationshipLockingPostgresIntegrationTest {
   }
 
   private fun setupDb() {
-    val driver = PostgresDriver(dataSource, autoDdl = true)
+    PostgresTables.create(dataSource, EntClient.SCHEMAS)
+    val driver = PostgresDriver(dataSource)
     driver.registerAll(EntClient.SCHEMAS)
     val tables = EntClient.SCHEMAS.joinToString(", ") { "\"${it.tableName}\"" }
     dataSource.connection.use { conn ->

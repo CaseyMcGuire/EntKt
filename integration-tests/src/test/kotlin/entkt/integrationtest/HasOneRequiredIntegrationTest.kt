@@ -7,6 +7,7 @@ import entkt.integrationtest.required.ent.User
 import entkt.integrationtest.required.ent.UserPolicyScope
 import entkt.integrationtest.support.PostgresTestBase
 import entkt.postgres.PostgresDriver
+import entkt.postgres.PostgresTables
 import entkt.runtime.privacy.EntityPolicy
 import entkt.runtime.privacy.PrivacyDecision
 import entkt.runtime.privacy.PrivacyRule
@@ -34,7 +35,8 @@ import kotlin.test.assertTrue
 /** Uses its own generated client; the shared fixtures keep their optional hasOne. */
 class HasOneRequiredIntegrationTest : PostgresTestBase() {
   private fun requiredDriver(): PostgresDriver {
-    val driver = PostgresDriver(dataSource, autoDdl = true)
+    PostgresTables.create(dataSource, EntClient.SCHEMAS)
+    val driver = PostgresDriver(dataSource)
     driver.registerAll(EntClient.SCHEMAS)
     val tables = EntClient.SCHEMAS.joinToString(", ") { "\"${it.tableName}\"" }
     dataSource.connection.use { connection ->

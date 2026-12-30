@@ -2,6 +2,7 @@ package entkt.integrationtest.support
 
 import entkt.integrationtest.ent.EntClient
 import entkt.postgres.PostgresDriver
+import entkt.postgres.PostgresTables
 import org.postgresql.ds.PGSimpleDataSource
 import org.testcontainers.junit.jupiter.Container
 import org.testcontainers.junit.jupiter.Testcontainers
@@ -11,7 +12,7 @@ import javax.sql.DataSource
 /**
  * Base class for Postgres-backed integration tests. Provisions one
  * Testcontainers `postgres:16-alpine` container per concrete test
- * class, registers `EntClient.SCHEMAS` via `autoDdl`, and truncates
+ * class, creates the tables of `EntClient.SCHEMAS`, and truncates
  * every managed table between tests.
  *
  * Subclasses build their own `EntClient` via [newDriver] or
@@ -37,14 +38,11 @@ abstract class PostgresTestBase {
   }
 
   /**
-   * Register schemas (idempotent, autoDdl creates tables on first
-   * call) and return a non-DDL driver bound to the same data source.
+   * Creates the tables on the first call and returns a driver with the schemas registered.
    * Callers truncate before each test via [resetAndDriver].
    */
   protected fun newDriver(): PostgresDriver {
-    PostgresDriver(dataSource, autoDdl = true).also { ddl ->
-      ddl.registerAll(EntClient.SCHEMAS)
-    }
+    PostgresTables.create(dataSource, EntClient.SCHEMAS)
     return PostgresDriver(dataSource).also { driver ->
       driver.registerAll(EntClient.SCHEMAS)
     }

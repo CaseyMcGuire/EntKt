@@ -2,6 +2,7 @@ package entkt.jackson
 
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import entkt.postgres.PostgresDriver
+import entkt.postgres.PostgresTables
 import entkt.runtime.driver.ColumnMetadata
 import entkt.runtime.driver.EntitySchema
 import entkt.runtime.driver.IdStrategy
@@ -72,7 +73,8 @@ class JacksonPostgresIntegrationTest {
   )
 
   private fun fresh(): PostgresDriver {
-    val driver = PostgresDriver(dataSource, autoDdl = true, jsonCodec = JacksonJsonCodec(jacksonObjectMapper()))
+    PostgresTables.create(dataSource, listOf(jacksonSchema))
+    val driver = PostgresDriver(dataSource, jsonCodec = JacksonJsonCodec(jacksonObjectMapper()))
     driver.register(jacksonSchema)
     dataSource.connection.use { conn ->
       conn.createStatement().use { it.execute("TRUNCATE TABLE \"jackson_docs\" RESTART IDENTITY") }

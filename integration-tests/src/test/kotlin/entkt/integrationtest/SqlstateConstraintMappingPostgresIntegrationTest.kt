@@ -6,6 +6,7 @@ import entkt.integrationtest.ent.EntClient
 import entkt.integrationtest.ent.User
 import entkt.integrationtest.ent.UserPolicyScope
 import entkt.postgres.PostgresDriver
+import entkt.postgres.PostgresTables
 import entkt.runtime.privacy.EntityPolicy
 import entkt.runtime.privacy.PrivacyDecision
 import entkt.runtime.privacy.PrivacyRule
@@ -63,8 +64,7 @@ class SqlstateConstraintMappingPostgresIntegrationTest {
   }
 
   private fun seedSchemas() {
-    val driver = PostgresDriver(dataSource, autoDdl = true)
-    driver.registerAll(EntClient.SCHEMAS)
+    PostgresTables.create(dataSource, EntClient.SCHEMAS)
   }
 
   private object AllowAllArticles : EntityPolicy<Article, ArticlePolicyScope> {

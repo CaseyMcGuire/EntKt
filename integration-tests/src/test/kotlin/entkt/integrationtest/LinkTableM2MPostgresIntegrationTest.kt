@@ -4,6 +4,7 @@ import entkt.integrationtest.ent.EntClient
 import entkt.integrationtest.ent.Post
 import entkt.integrationtest.ent.PostPolicyScope
 import entkt.postgres.PostgresDriver
+import entkt.postgres.PostgresTables
 import entkt.runtime.mutation.EdgeChanges
 import entkt.runtime.privacy.EntityPolicy
 import entkt.runtime.privacy.PrivacyRule
@@ -71,8 +72,7 @@ class LinkTableM2MPostgresIntegrationTest {
   }
 
   private fun seedSchemas() {
-    val driver = PostgresDriver(dataSource, autoDdl = true)
-    driver.registerAll(EntClient.SCHEMAS)
+    PostgresTables.create(dataSource, EntClient.SCHEMAS)
   }
 
   private fun freshClient(): EntClient {

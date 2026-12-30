@@ -2,6 +2,7 @@ package entkt.integrationtest
 
 import entkt.integrationtest.ent.EntClient
 import entkt.postgres.PostgresDriver
+import entkt.postgres.PostgresTables
 import org.postgresql.ds.PGSimpleDataSource
 import org.testcontainers.junit.jupiter.Container
 import org.testcontainers.junit.jupiter.Testcontainers
@@ -43,7 +44,8 @@ class SymmetricLinkTableM2MPostgresIntegrationTest {
   }
 
   private fun freshClient(): EntClient {
-    val driver = PostgresDriver(dataSource, autoDdl = true)
+    PostgresTables.create(dataSource, EntClient.SCHEMAS)
+    val driver = PostgresDriver(dataSource)
     driver.registerAll(EntClient.SCHEMAS)
 
     val tables = EntClient.SCHEMAS.joinToString(", ") { "\"${it.tableName}\"" }

@@ -10,6 +10,7 @@ import entkt.integrationtest.ent.ReadOnlyEntClient
 import entkt.integrationtest.ent.User
 import entkt.integrationtest.ent.UserPolicyScope
 import entkt.postgres.PostgresDriver
+import entkt.postgres.PostgresTables
 import entkt.runtime.query.requireLoaded
 import entkt.runtime.privacy.PrivacyRule
 import entkt.runtime.privacy.allowAll
@@ -160,8 +161,7 @@ class PrivacyIntegrationTest {
   }
 
   private fun seedSchemas() {
-    val driver = PostgresDriver(dataSource, autoDdl = true)
-    driver.registerAll(EntClient.SCHEMAS)
+    PostgresTables.create(dataSource, EntClient.SCHEMAS)
   }
 
   /** Create a fresh driver with migrated tables, truncate between tests. */

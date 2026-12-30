@@ -10,6 +10,7 @@ import entkt.integrationtest.ent.ReadOnlyEntClient
 import entkt.integrationtest.ent.User
 import entkt.integrationtest.ent.UserPolicyScope
 import entkt.postgres.PostgresDriver
+import entkt.postgres.PostgresTables
 import entkt.runtime.mutation.FieldPatch
 import entkt.runtime.privacy.EntityPolicy
 import entkt.runtime.privacy.PrivacyRule
@@ -279,8 +280,7 @@ class ValidationIntegrationTest {
   }
 
   private fun seedSchemas() {
-    val driver = PostgresDriver(dataSource, autoDdl = true)
-    driver.registerAll(EntClient.SCHEMAS)
+    PostgresTables.create(dataSource, EntClient.SCHEMAS)
   }
 
   private fun freshClient(

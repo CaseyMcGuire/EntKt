@@ -66,10 +66,8 @@ class TableCreatorPostgresTest {
   @Test
   fun `creates tables that match the schemas, and a second call changes nothing`() {
     dropTables()
-    val creator = PostgresTableCreatorFactory.create(dataSource)
-
-    creator.createTables(schemas)
-    creator.createTables(schemas)
+    PostgresTables.create(dataSource, schemas)
+    PostgresTables.create(dataSource, schemas)
 
     val typeMapper = PostgresTypeMapper()
     val desired = NormalizedSchema.fromEntitySchemas(schemas, typeMapper)
@@ -90,7 +88,7 @@ class TableCreatorPostgresTest {
     execute("CREATE TABLE creator_users (id bigserial PRIMARY KEY)")
 
     val error = assertFailsWith<IllegalStateException> {
-      PostgresTableCreatorFactory.create(dataSource).createTables(schemas)
+      PostgresTables.create(dataSource, schemas)
     }
 
     assertContains(error.message!!, "creator_users.email")
