@@ -8,6 +8,49 @@ package entkt.migrations
  * themselves.
  */
 sealed interface MigrationOp {
+  /** A one-line description of the change, for people. */
+  fun describe(): String = when (this) {
+    is MigrationOp.CreateExtension -> "CreateExtension: ${name}"
+    is MigrationOp.CreateTable -> "CreateTable: ${table.name}"
+    is MigrationOp.AddColumn -> {
+      val notNull = if (column.nullable) "" else " NOT NULL"
+      "AddColumn: ${table}.${column.name} (${column.sqlType}$notNull)"
+    }
+    is MigrationOp.AddIndex -> {
+      val cols = index.columns.joinToString(", ")
+      val u = if (index.unique) " unique" else ""
+      val w = if (index.where != null) " WHERE ${index.where}" else ""
+      "AddIndex: ${table} ($cols)$u$w"
+    }
+    is MigrationOp.AddForeignKey ->
+      "AddForeignKey: ${table}.${fk.columns.joinToString(", ")} -> " +
+        "${fk.targetTable}.${fk.targetColumns.joinToString(", ")}"
+    is MigrationOp.SetColumnDefault -> "SetColumnDefault: ${table}.${columnName} DEFAULT ${default}"
+    is MigrationOp.DropColumnDefault -> "DropColumnDefault: ${table}.${columnName}"
+    is MigrationOp.DropTable -> "DropTable: ${tableName}"
+    is MigrationOp.DropColumn -> "DropColumn: ${table}.${columnName}"
+    is MigrationOp.AlterColumnType -> "AlterColumnType: ${table}.${columnName} (${oldType} -> ${newType})"
+    is MigrationOp.SetColumnNotNull -> "SetColumnNotNull: ${table}.${columnName}"
+    is MigrationOp.DropColumnNotNull -> "DropColumnNotNull: ${table}.${columnName}"
+    is MigrationOp.DropColumnExpression ->
+      "DropColumnExpression: ${table}.${columnName} is GENERATED ALWAYS AS " +
+        "(${expression}) STORED but the declaration expects a writable column"
+    is MigrationOp.AlterPrimaryKey -> {
+      val action = if (added) "add to" else "remove from"
+      "AlterPrimaryKey: $action ${table}.${columnName} (requires DROP CONSTRAINT + ADD PRIMARY KEY)"
+    }
+    is MigrationOp.DropIndex -> {
+      val cols = columns.joinToString(", ")
+      val u = if (unique) " unique" else ""
+      val name = if (name != null) " [${name}]" else ""
+      val reason = if (reason != null) " — ${reason}" else ""
+      "DropIndex: ${table} ($cols)$u$name$reason"
+    }
+    is MigrationOp.DropForeignKey -> {
+      val name = if (constraintName != null) " [${constraintName}]" else ""
+      "DropForeignKey: ${table}.${columns.joinToString(", ")}$name"
+    }
+  }
 
   // ---- Auto-generated in v1 ----
 

@@ -29,6 +29,12 @@ above it.
 
 ## Unreleased
 
+- **`describeOp`, `parseVersionNumber` and `MANUAL_STEPS_MARKER` are no longer top-level** (`migrations`, `flyway`)
+  `describeOp(op)` is now `op.describe()` on `MigrationOp`.
+  `parseVersionNumber` and `MANUAL_STEPS_MARKER` were used only by the
+  Flyway workflow and are now internal to it.
+  _Migration:_ replace `describeOp(op)` with `op.describe()`.
+
 - **The identifier length limit belongs to `TypeMapper`** (`migrations`, `postgres`)
   `TypeMapper` gains `requireIdentifierFits(kind, label, identifier)`, which
   accepts every name by default; `PostgresTypeMapper` rejects one over 63

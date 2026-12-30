@@ -748,34 +748,34 @@ class SchemaDifferTest {
     assertTrue(result.manual.isEmpty())
   }
 
-  // ---- describeOp tests ----
+  // ---- describe tests ----
 
   @Test
-  fun `describeOp for AlterPrimaryKey`() {
-    val addPk = describeOp(MigrationOp.AlterPrimaryKey("users", "email", added = true))
+  fun `describe for AlterPrimaryKey`() {
+    val addPk = MigrationOp.AlterPrimaryKey("users", "email", added = true).describe()
     assertTrue(addPk.contains("add to"), "Should say 'add to' for added=true")
     assertTrue(addPk.contains("users.email"))
 
-    val removePk = describeOp(MigrationOp.AlterPrimaryKey("users", "email", added = false))
+    val removePk = MigrationOp.AlterPrimaryKey("users", "email", added = false).describe()
     assertTrue(removePk.contains("remove from"), "Should say 'remove from' for added=false")
   }
 
   @Test
-  fun `describeOp for DropIndex with name`() {
-    val withKey = describeOp(MigrationOp.DropIndex("users", listOf("email"), unique = true, name = "legacy_idx"))
+  fun `describe for DropIndex with name`() {
+    val withKey = MigrationOp.DropIndex("users", listOf("email"), unique = true, name = "legacy_idx").describe()
     assertTrue(withKey.contains("[legacy_idx]"), "Should include name in brackets")
     assertTrue(withKey.contains("email"))
 
-    val withoutKey = describeOp(MigrationOp.DropIndex("users", listOf("email"), unique = true, name = null))
+    val withoutKey = MigrationOp.DropIndex("users", listOf("email"), unique = true, name = null).describe()
     assertFalse(withoutKey.contains("["), "Should not have brackets when name is null")
   }
 
   @Test
-  fun `describeOp for DropForeignKey with constraintName`() {
-    val withName = describeOp(MigrationOp.DropForeignKey("posts", listOf("author_id"), constraintName = "fk_posts_author"))
+  fun `describe for DropForeignKey with constraintName`() {
+    val withName = MigrationOp.DropForeignKey("posts", listOf("author_id"), constraintName = "fk_posts_author").describe()
     assertTrue(withName.contains("[fk_posts_author]"), "Should include constraintName in brackets")
 
-    val withoutName = describeOp(MigrationOp.DropForeignKey("posts", listOf("author_id"), constraintName = null))
+    val withoutName = MigrationOp.DropForeignKey("posts", listOf("author_id"), constraintName = null).describe()
     assertFalse(withoutName.contains("["), "Should not have brackets when constraintName is null")
   }
 
@@ -992,7 +992,7 @@ class SchemaDifferTest {
     // must say why it is being dropped anyway.
     assertTrue(
       drop.reason.orEmpty().contains("INVALID"),
-      "drop of an invalid index should carry a reason: ${describeOp(drop)}",
+      "drop of an invalid index should carry a reason: ${drop.describe()}",
     )
   }
 
@@ -1018,7 +1018,7 @@ class SchemaDifferTest {
     val drop = result.manual.filterIsInstance<MigrationOp.DropIndex>().single()
     assertTrue(
       drop.reason.orEmpty().contains("NULLS NOT DISTINCT"),
-      "drop of a NULLS NOT DISTINCT index should carry a reason: ${describeOp(drop)}",
+      "drop of a NULLS NOT DISTINCT index should carry a reason: ${drop.describe()}",
     )
   }
 

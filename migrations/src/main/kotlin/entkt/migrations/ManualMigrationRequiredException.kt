@@ -7,7 +7,7 @@ class ManualMigrationRequiredException(
   buildString {
     appendLine("Manual migration required. The following operations cannot be auto-generated:")
     for (op in ops) {
-      appendLine("  - ${describeOp(op)}")
+      appendLine("  - ${op.describe()}")
     }
     appendLine("Write a manual migration to resolve these, then re-run with ACKNOWLEDGE_AND_ADVANCE if needed.")
   },

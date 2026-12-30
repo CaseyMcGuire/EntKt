@@ -1,12 +1,9 @@
 package entkt.flyway
 
-import entkt.migrations.MANUAL_STEPS_MARKER
 import entkt.migrations.ManualMigrationRequiredException
 import entkt.migrations.ManualMode
 import entkt.migrations.DatabaseSchema
 import entkt.migrations.SchemaDiffer
-import entkt.migrations.describeOp
-import entkt.migrations.parseVersionNumber
 import entkt.postgres.PostgresIntrospector
 import entkt.postgres.PostgresSqlRenderer
 import entkt.postgres.PostgresTypeMapper
@@ -306,6 +303,9 @@ class FlywayMigrationWorkflow(
   }
 
   companion object {
+    /** The line that marks a migration as needing hand-written steps. */
+    private const val MANUAL_STEPS_MARKER = "!! MANUAL STEPS REQUIRED !!"
+
     /**
      * Flyway baseline-migration filenames: `B` + version (dot- or
      * underscore-separated numeric parts) + `__` + description.
@@ -347,6 +347,13 @@ class FlywayMigrationWorkflow(
       "createschema", "beforecreateschema",
       "beforeconnect", "afterconnect",
     )
+
+    /** The version number of a file named like `V3__foo.sql`, whatever its size, or null for any other name. */
+    internal fun parseVersionNumber(filename: String): BigInteger? {
+      val match = Regex("^V(\\d+)").find(filename) ?: return null
+
+      return match.groupValues[1].toBigIntegerOrNull()
+    }
 
     internal fun calculateNextVersion(dir: Path): String {
       val root = dir.toFile()
@@ -394,7 +401,7 @@ class FlywayMigrationWorkflow(
       sb.appendLine("-- and vice versa. Do not assume the SQL goes where this guard sits.")
       sb.appendLine("--")
       for (op in result.manual) {
-        sb.appendLine("-- [ ] ${describeOp(op)}")
+        sb.appendLine("-- [ ] ${op.describe()}")
         for (stmt in renderer.render(op)) {
           sb.appendLine("--   $stmt;")
         }
@@ -410,7 +417,7 @@ class FlywayMigrationWorkflow(
     }
 
     for (op in result.ops) {
-      sb.appendLine("-- ${describeOp(op)}")
+      sb.appendLine("-- ${op.describe()}")
     }
     sb.appendLine()
 

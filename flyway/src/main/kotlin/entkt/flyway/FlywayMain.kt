@@ -183,8 +183,8 @@ private fun runValidateCommand(
   val result = workflow.detectSchemaDrift(entitySchemas, migrationsDir)
   if (result.hasDrift) {
     println("Schema drift detected:")
-    for (op in result.ops) println("  - ${entkt.migrations.describeOp(op)}")
-    for (op in result.manual) println("  - [manual] ${entkt.migrations.describeOp(op)}")
+    for (op in result.ops) println("  - ${op.describe()}")
+    for (op in result.manual) println("  - [manual] ${op.describe()}")
     // The report above is the whole message.
     throw FlywayCommandFailure(message = null)
   } else {

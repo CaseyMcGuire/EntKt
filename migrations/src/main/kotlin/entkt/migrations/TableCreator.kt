@@ -26,7 +26,7 @@ class TableCreator(
     val changesToExistingTables = (diff.ops + diff.manual).filterNot { op -> createsSomethingMissing(op) }
     check(changesToExistingTables.isEmpty()) {
       "Existing table(s) differ from the requested schema:\n" +
-        changesToExistingTables.joinToString("\n") { op -> "  - ${describeOp(op)}" } +
+        changesToExistingTables.joinToString("\n") { op -> "  - ${op.describe()}" } +
         "\nTableCreator only creates what is missing. Drop the table(s) or apply a migration."
     }
 

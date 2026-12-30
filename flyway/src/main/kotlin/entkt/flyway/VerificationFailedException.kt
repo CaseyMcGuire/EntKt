@@ -1,7 +1,6 @@
 package entkt.flyway
 
 import entkt.migrations.MigrationOp
-import entkt.migrations.describeOp
 
 /**
  * Thrown when verification fails — the generated migration did not
@@ -15,11 +14,11 @@ class VerificationFailedException(
     appendLine("Verification failed: generated migration did not resolve all schema drift.")
     if (remainingOps.isNotEmpty()) {
       appendLine("Remaining auto ops:")
-      for (op in remainingOps) appendLine("  - ${describeOp(op)}")
+      for (op in remainingOps) appendLine("  - ${op.describe()}")
     }
     if (remainingManual.isNotEmpty()) {
       appendLine("Remaining manual ops:")
-      for (op in remainingManual) appendLine("  - ${describeOp(op)}")
+      for (op in remainingManual) appendLine("  - ${op.describe()}")
     }
   },
 )

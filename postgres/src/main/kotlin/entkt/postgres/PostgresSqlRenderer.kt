@@ -47,7 +47,7 @@ class PostgresSqlRenderer(
     // A PK change is not a single statement (it needs DROP CONSTRAINT +
     // ADD PRIMARY KEY), so there is no candidate DDL to emit. Return
     // nothing rather than a prose "hint" that would be commented as if it
-    // were uncommentable SQL — the describeOp() checklist line carries the
+    // were uncommentable SQL — the .describe() checklist line carries the
     // guidance instead.
     is MigrationOp.AlterPrimaryKey -> emptyList()
     is MigrationOp.DropIndex -> listOf(
