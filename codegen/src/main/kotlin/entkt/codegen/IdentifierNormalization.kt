@@ -2,7 +2,7 @@ package entkt.codegen
 
 /**
  * Normalize an identifier to Postgres's 63-byte NAMEDATALEN limit.
- * Mirrors the truncation+hash logic in [PostgresTypeMapper] so that
+ * Mirrors the truncation+hash logic in [PostgresDialect] so that
  * explain text/json output matches the actual database names.
  */
 internal fun normalizeIdentifier(name: String): String {

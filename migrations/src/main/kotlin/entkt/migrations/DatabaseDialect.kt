@@ -8,7 +8,7 @@ import entkt.schema.FieldType
  * One database's rules for turning a schema into SQL: which SQL type a field gets, how a name is
  * stored, and how a default value is written.
  */
-interface TypeMapper {
+interface DatabaseDialect {
   /** The SQL type of a field. [storage] carries a native type, such as pgvector's `vector(1536)`. */
   fun sqlTypeFor(
     fieldType: FieldType,

@@ -10,7 +10,7 @@ import entkt.migrations.DatabaseTable
  * Renders [MigrationOp] values to PostgreSQL DDL statements.
  */
 class PostgresSqlRenderer(
-  private val typeMapper: PostgresTypeMapper = PostgresTypeMapper(),
+  private val dialect: PostgresDialect = PostgresDialect(),
 ) : MigrationSqlRenderer {
 
   override fun render(op: MigrationOp): List<String> = when (op) {
@@ -156,5 +156,5 @@ class PostgresSqlRenderer(
   }
 
   private fun truncateIdentifier(name: String): String =
-    typeMapper.normalizeIdentifier(name)
+    dialect.normalizeIdentifier(name)
 }

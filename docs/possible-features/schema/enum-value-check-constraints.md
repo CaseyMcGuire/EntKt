@@ -21,7 +21,7 @@ lacks.
 ## Motivation
 
 Enum fields persist as the constant's `.name` in a plain `text` column
-(`PostgresTypeMapper.sqlTypeFor` maps `FieldType.ENUM` → `"text"`). There is
+(`PostgresDialect.sqlTypeFor` maps `FieldType.ENUM` → `"text"`). There is
 no native database enum and no `CHECK` constraint, so the database accepts
 any string. The read path is `EnumType.valueOf(row["col"] as String)`
 (`EntityGenerator`), which throws `IllegalArgumentException` on an unknown
@@ -97,7 +97,7 @@ The enum value set must reach the migration layer, which today only sees
    it is consumed only by the migration pipeline.)
 4. **Normalized carrier.** Add `check: String? = null` to `DatabaseColumn`
    (`migrations/DatabaseSchema.kt`) holding the canonical membership
-   expression, produced from `checkValues` by a `TypeMapper` method
+   expression, produced from `checkValues` by a `DatabaseDialect` method
    (`formatEnumCheck(column, values)`), e.g. `"col" IN ('LOW','MEDIUM','HIGH')`.
    Introspected columns hold the database-reported constraint definition.
 
@@ -108,7 +108,7 @@ The enum value set must reach the migration layer, which today only sees
 - `ADD COLUMN`: emit the column, then a separate
   `ALTER TABLE … ADD CONSTRAINT "<name>" CHECK (…)`.
 - Constraint name: derived as `ck_<table>_<col>_enum`, run through
-  `TypeMapper.normalizeIdentifier` (63-byte truncation with hash suffix),
+  `DatabaseDialect.normalizeIdentifier` (63-byte truncation with hash suffix),
   mirroring index/FK naming.
 - **NULL handling needs no special case:** for a nullable enum column,
   `NULL IN (…)` evaluates to `NULL`, and a `CHECK` only rejects rows that
@@ -238,7 +238,7 @@ data class DatabaseColumn(
     val check: String? = null,               // canonical membership expression
 )
 
-interface TypeMapper {
+interface DatabaseDialect {
     // ...
     fun formatEnumCheck(column: String, values: List<String>): String
 }

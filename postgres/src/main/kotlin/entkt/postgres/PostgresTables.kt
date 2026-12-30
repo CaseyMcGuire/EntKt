@@ -8,12 +8,12 @@ import javax.sql.DataSource
 object PostgresTables {
   /** Creates what [schemas] declare and the database lacks; see [TableCreator.createTables]. */
   fun create(dataSource: DataSource, schemas: List<EntitySchema>) {
-    val typeMapper = PostgresTypeMapper()
+    val dialect = PostgresDialect()
     val tableCreator = TableCreator(
       dataSource = dataSource,
-      typeMapper = typeMapper,
-      introspector = PostgresIntrospector(dataSource, typeMapper),
-      renderer = PostgresSqlRenderer(typeMapper),
+      dialect = dialect,
+      introspector = PostgresIntrospector(dataSource, dialect),
+      renderer = PostgresSqlRenderer(dialect),
     )
 
     tableCreator.createTables(schemas)

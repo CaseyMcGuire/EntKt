@@ -192,7 +192,7 @@ class PostgresForeignKeyConstraintNameTest {
 
   /** Diffs the schemas, with the child declaring [constraintName], against the tables in the database. */
   private fun diffAgainstDatabase(constraintName: String?): DiffResult {
-    val desired = DatabaseSchema.fromEntitySchemas(listOf(parent, child(constraintName)), PostgresTypeMapper())
+    val desired = DatabaseSchema.fromEntitySchemas(listOf(parent, child(constraintName)), PostgresDialect())
     val current = PostgresIntrospector(dataSource).introspect(tableNames)
     return SchemaDiffer().diff(desired, current)
   }

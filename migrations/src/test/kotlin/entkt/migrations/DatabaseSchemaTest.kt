@@ -36,7 +36,7 @@ class DatabaseSchemaTest {
         RequiredOneConstraint("settings", "settings", "owner_ref"),
       ),
     )
-    val table = DatabaseSchema.fromEntitySchemas(listOf(schema), typeMapper).tables.getValue("users")
+    val table = DatabaseSchema.fromEntitySchemas(listOf(schema), dialect).tables.getValue("users")
 
     assertEquals(listOf("key"), table.columns.map { it.name })
     assertEquals(2, table.foreignKeys.size)
@@ -53,7 +53,7 @@ class DatabaseSchemaTest {
     assertEquals(listOf("user_id", "owner_ref"), table.foreignKeys.map { it.targetColumns.single() })
   }
 
-  private val typeMapper = object : TypeMapper {
+  private val dialect = object : DatabaseDialect {
     override fun sqlTypeFor(
       fieldType: FieldType,
       isPrimaryKey: Boolean,
@@ -99,7 +99,7 @@ class DatabaseSchemaTest {
       ),
       edgeNameToEdgeMetadata = emptyMap(),
     )
-    val normalized = DatabaseSchema.fromEntitySchemas(listOf(schema), typeMapper)
+    val normalized = DatabaseSchema.fromEntitySchemas(listOf(schema), dialect)
     val table = normalized.tables["users"]!!
 
     assertEquals(3, table.columns.size)
@@ -117,10 +117,10 @@ class DatabaseSchemaTest {
       columns = listOf(ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true)),
       edgeNameToEdgeMetadata = emptyMap(),
     )
-    val original = DatabaseSchema.fromEntitySchemas(listOf(schema), typeMapper)
+    val original = DatabaseSchema.fromEntitySchemas(listOf(schema), dialect)
 
     for (comment in listOf("User accounts.", "Updated documentation.", "", " \n\t", null)) {
-      val desired = DatabaseSchema.fromEntitySchemas(listOf(schema.copy(comment = comment)), typeMapper)
+      val desired = DatabaseSchema.fromEntitySchemas(listOf(schema.copy(comment = comment)), dialect)
       val diff = SchemaDiffer().diff(desired, original)
 
       assertEquals(original, desired)
@@ -141,7 +141,7 @@ class DatabaseSchemaTest {
       ),
       edgeNameToEdgeMetadata = emptyMap(),
     )
-    val normalized = DatabaseSchema.fromEntitySchemas(listOf(schema), typeMapper)
+    val normalized = DatabaseSchema.fromEntitySchemas(listOf(schema), dialect)
     val table = normalized.tables["users"]!!
 
     assertEquals(1, table.indexes.size)
@@ -165,7 +165,7 @@ class DatabaseSchemaTest {
         IndexMetadata(listOf("first_name", "last_name"), isUnique = true, name = "idx_full_name"),
       ),
     )
-    val normalized = DatabaseSchema.fromEntitySchemas(listOf(schema), typeMapper)
+    val normalized = DatabaseSchema.fromEntitySchemas(listOf(schema), dialect)
     val table = normalized.tables["users"]!!
 
     assertEquals(1, table.indexes.size)
@@ -191,7 +191,7 @@ class DatabaseSchemaTest {
       ),
       edgeNameToEdgeMetadata = emptyMap(),
     )
-    val table = DatabaseSchema.fromEntitySchemas(listOf(schema), typeMapper).tables["items"]!!
+    val table = DatabaseSchema.fromEntitySchemas(listOf(schema), dialect).tables["items"]!!
     val byName = table.columns.associateBy { it.name }
 
     assertEquals("'anon'", byName["name"]!!.default)
@@ -305,8 +305,8 @@ class DatabaseSchemaTest {
   }
 
   @Test
-  fun `fromEntitySchemas rejects a table or column name that the type mapper says does not fit`() {
-    val shortNamesOnly = object : TypeMapper by typeMapper {
+  fun `fromEntitySchemas rejects a table or column name that the dialect says does not fit`() {
+    val shortNamesOnly = object : DatabaseDialect by dialect {
       override fun requireIdentifierFits(kind: String, label: String, identifier: String) {
         require(identifier.length <= 10) { "$kind name '$label' does not fit" }
       }
@@ -355,7 +355,7 @@ class DatabaseSchemaTest {
       ),
       edgeNameToEdgeMetadata = emptyMap(),
     )
-    val normalized = DatabaseSchema.fromEntitySchemas(listOf(schema), typeMapper)
+    val normalized = DatabaseSchema.fromEntitySchemas(listOf(schema), dialect)
     val table = normalized.tables["posts"]!!
 
     assertEquals(1, table.foreignKeys.size)
@@ -388,7 +388,7 @@ class DatabaseSchemaTest {
     )
 
     val error = assertFailsWith<IllegalArgumentException> {
-      DatabaseSchema.fromEntitySchemas(listOf(schema), typeMapper)
+      DatabaseSchema.fromEntitySchemas(listOf(schema), dialect)
     }
 
     assertEquals(
@@ -415,7 +415,7 @@ class DatabaseSchemaTest {
     )
 
     val error = assertFailsWith<IllegalArgumentException> {
-      DatabaseSchema.fromEntitySchemas(listOf(schema), typeMapper)
+      DatabaseSchema.fromEntitySchemas(listOf(schema), dialect)
     }
 
     assertContains(error.message!!, "the primary key and the foreign key on author_id")
@@ -436,7 +436,7 @@ class DatabaseSchemaTest {
       ),
       edgeNameToEdgeMetadata = emptyMap(),
     )
-    val table = DatabaseSchema.fromEntitySchemas(listOf(schema), typeMapper).tables.getValue("posts")
+    val table = DatabaseSchema.fromEntitySchemas(listOf(schema), dialect).tables.getValue("posts")
 
     assertEquals("fk_post_author", table.foreignKeys.single().constraintName)
   }
@@ -466,7 +466,7 @@ class DatabaseSchemaTest {
     )
     for ((onUpdate, expectedAction) in expectedActions) {
       val schema = postsWithOnUpdate(onUpdate, nullable = true)
-      val table = DatabaseSchema.fromEntitySchemas(listOf(schema), typeMapper).tables.getValue("posts")
+      val table = DatabaseSchema.fromEntitySchemas(listOf(schema), dialect).tables.getValue("posts")
       assertEquals(expectedAction, table.foreignKeys.single().onUpdate, "action for $onUpdate")
     }
   }
@@ -476,7 +476,7 @@ class DatabaseSchemaTest {
     val schema = postsWithOnUpdate(OnUpdate.SET_NULL, nullable = false)
 
     val error = assertFailsWith<IllegalArgumentException> {
-      DatabaseSchema.fromEntitySchemas(listOf(schema), typeMapper)
+      DatabaseSchema.fromEntitySchemas(listOf(schema), dialect)
     }
     assertEquals("ON UPDATE SET NULL is invalid on a NOT NULL column", error.message)
   }

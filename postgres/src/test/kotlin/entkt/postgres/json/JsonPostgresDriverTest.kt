@@ -236,8 +236,8 @@ class JsonPostgresDriverTest {
   @Test
   fun `a json schema round-trips through introspection with no drift`() {
     fresh() // creates the jsonb table
-    val typeMapper = entkt.postgres.PostgresTypeMapper()
-    val desired = entkt.migrations.DatabaseSchema.fromEntitySchemas(listOf(jsonSchema), typeMapper)
+    val dialect = entkt.postgres.PostgresDialect()
+    val desired = entkt.migrations.DatabaseSchema.fromEntitySchemas(listOf(jsonSchema), dialect)
     val current = entkt.postgres.PostgresIntrospector(dataSource).introspect(setOf("json_items"))
 
     // Sanity: the metadata column introspects as jsonb.

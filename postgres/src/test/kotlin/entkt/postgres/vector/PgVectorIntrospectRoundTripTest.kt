@@ -5,7 +5,7 @@ import entkt.migrations.DatabaseSchema
 import entkt.migrations.SchemaDiffer
 import entkt.postgres.PostgresIntrospector
 import entkt.postgres.PostgresTables
-import entkt.postgres.PostgresTypeMapper
+import entkt.postgres.PostgresDialect
 import entkt.schema.EntId
 import entkt.schema.EntSchema
 import org.postgresql.ds.PGSimpleDataSource
@@ -55,12 +55,12 @@ class PgVectorIntrospectRoundTripTest {
     }
   }
 
-  private val typeMapper = PostgresTypeMapper()
+  private val dialect = PostgresDialect()
 
   private fun desiredSchema(vararg schemas: EntSchema): DatabaseSchema =
     DatabaseSchema.fromEntitySchemas(
       EntitySchemaBuilder.buildEntitySchemas(schemas.toList()),
-      typeMapper,
+      dialect,
     )
 
   @Test

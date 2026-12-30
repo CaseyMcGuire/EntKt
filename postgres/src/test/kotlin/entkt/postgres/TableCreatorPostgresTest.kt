@@ -71,9 +71,9 @@ class TableCreatorPostgresTest {
     PostgresTables.create(dataSource, schemas)
     PostgresTables.create(dataSource, schemas)
 
-    val typeMapper = PostgresTypeMapper()
-    val desired = DatabaseSchema.fromEntitySchemas(schemas, typeMapper)
-    val current = PostgresIntrospector(dataSource, typeMapper).introspect(desired.tables.keys)
+    val dialect = PostgresDialect()
+    val desired = DatabaseSchema.fromEntitySchemas(schemas, dialect)
+    val current = PostgresIntrospector(dataSource, dialect).introspect(desired.tables.keys)
     val diff = SchemaDiffer().diff(desired, current)
     assertEquals(emptyList(), diff.ops + diff.manual)
 

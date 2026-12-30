@@ -9,7 +9,7 @@ import javax.sql.DataSource
  */
 class TableCreator(
   private val dataSource: DataSource,
-  private val typeMapper: TypeMapper,
+  private val dialect: DatabaseDialect,
   private val introspector: DatabaseIntrospector,
   private val renderer: MigrationSqlRenderer,
 ) {
@@ -19,7 +19,7 @@ class TableCreator(
    * it creates nothing.
    */
   fun createTables(schemas: List<EntitySchema>) {
-    val desired = DatabaseSchema.fromEntitySchemas(schemas, typeMapper)
+    val desired = DatabaseSchema.fromEntitySchemas(schemas, dialect)
     val current = introspector.introspect(desired.tables.keys)
     val diff = SchemaDiffer().diff(desired, current)
 

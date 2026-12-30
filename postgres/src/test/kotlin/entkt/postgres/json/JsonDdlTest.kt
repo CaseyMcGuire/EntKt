@@ -5,7 +5,7 @@ import entkt.migrations.MigrationOp
 import entkt.migrations.DatabaseSchema
 import entkt.migrations.SchemaDiffer
 import entkt.postgres.PostgresSqlRenderer
-import entkt.postgres.PostgresTypeMapper
+import entkt.postgres.PostgresDialect
 import entkt.schema.EntId
 import entkt.schema.EntSchema
 import kotlin.test.Test
@@ -23,14 +23,14 @@ private class JsonDoc : EntSchema("json_docs", clientName = "jsonDocs") {
 
 class JsonDdlTest {
 
-  private val typeMapper = PostgresTypeMapper()
+  private val dialect = PostgresDialect()
   private val renderer = PostgresSqlRenderer()
   private val differ = SchemaDiffer()
 
   private fun normalized(vararg schemas: EntSchema): DatabaseSchema =
     DatabaseSchema.fromEntitySchemas(
       EntitySchemaBuilder.buildEntitySchemas(schemas.toList()),
-      typeMapper,
+      dialect,
     )
 
   @Test

@@ -9,7 +9,7 @@ import entkt.schema.FieldType
 /**
  * The column's underlying database type, for schema pages. Native columns
  * carry their exact SQL type in metadata (`vector(3)`); everything else is
- * the canonical Postgres mapping (mirrors `PostgresTypeMapper`), with
+ * the canonical Postgres mapping (mirrors `PostgresDialect`), with
  * serial/bigserial for auto-increment primary keys.
  */
 internal fun dbDisplayType(schema: EntitySchema, column: ColumnMetadata): String {

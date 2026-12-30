@@ -1,16 +1,12 @@
 package entkt.postgres
 
-import entkt.migrations.TypeMapper
+import entkt.migrations.DatabaseDialect
 import entkt.runtime.driver.IdStrategy
 import entkt.schema.ColumnStorage
 import entkt.schema.FieldType
 
-/**
- * Maps [FieldType] values to PostgreSQL SQL type strings. Also
- * canonicalizes introspected type names (e.g. `int4` → `integer`) so
- * the differ can compare types reliably.
- */
-class PostgresTypeMapper : TypeMapper {
+/** PostgreSQL's rules for turning a schema into SQL. */
+class PostgresDialect : DatabaseDialect {
 
   companion object {
     /** Postgres NAMEDATALEN - 1. */

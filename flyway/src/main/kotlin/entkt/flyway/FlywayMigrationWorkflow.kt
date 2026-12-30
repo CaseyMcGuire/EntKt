@@ -6,7 +6,7 @@ import entkt.migrations.DatabaseSchema
 import entkt.migrations.SchemaDiffer
 import entkt.postgres.PostgresIntrospector
 import entkt.postgres.PostgresSqlRenderer
-import entkt.postgres.PostgresTypeMapper
+import entkt.postgres.PostgresDialect
 import entkt.runtime.driver.EntitySchema
 import org.flywaydb.core.Flyway
 import org.postgresql.ds.PGSimpleDataSource
@@ -51,7 +51,7 @@ class FlywayMigrationWorkflow(
     // Preflight before any database work: a name PostgreSQL would
     // silently truncate must fail here, not after a shadow
     // container has been started and migrations replayed.
-    DatabaseSchema.requireIdentifiersFit(schemas, PostgresTypeMapper())
+    DatabaseSchema.requireIdentifiersFit(schemas, PostgresDialect())
     rejectUnsupportedMigrations(migrationsDir)
     return withShadowDatabase { dataSource ->
       val diff = diffAgainstShadow(dataSource, schemas, migrationsDir)
@@ -80,10 +80,10 @@ class FlywayMigrationWorkflow(
   ): MigrationGenerationResult {
     // Same preflight as [detectSchemaDrift]: fail on truncatable names
     // before starting the shadow container.
-    DatabaseSchema.requireIdentifiersFit(schemas, PostgresTypeMapper())
+    DatabaseSchema.requireIdentifiersFit(schemas, PostgresDialect())
     rejectUnsupportedMigrations(migrationsDir)
     return withShadowDatabase { dataSource ->
-      val typeMapper = PostgresTypeMapper()
+      val dialect = PostgresDialect()
       val diff = diffAgainstShadow(dataSource, schemas, migrationsDir)
 
       if (diff.manual.isNotEmpty() && manualMode == ManualMode.FAIL) {
@@ -101,7 +101,7 @@ class FlywayMigrationWorkflow(
       val filename = "${version}__${slug}.sql"
       val filePath = migrationsDir.resolve(filename)
 
-      val renderer = PostgresSqlRenderer(typeMapper)
+      val renderer = PostgresSqlRenderer(dialect)
       val content = buildMigrationContent(version, diff, renderer, manualMode)
       filePath.toFile().writeText(content)
 
@@ -167,8 +167,8 @@ class FlywayMigrationWorkflow(
     schemas: List<EntitySchema>,
     migrationsDir: Path,
   ): entkt.migrations.DiffResult {
-    val typeMapper = PostgresTypeMapper()
-    val fullDesired = DatabaseSchema.fromEntitySchemas(schemas, typeMapper)
+    val dialect = PostgresDialect()
+    val fullDesired = DatabaseSchema.fromEntitySchemas(schemas, dialect)
     val desired = filterManagedSchema(fullDesired)
 
     // Preflight before migrating: the shadow image must be able to create
@@ -182,7 +182,7 @@ class FlywayMigrationWorkflow(
 
     val shadowTableNames = fetchManagedTableNames(dataSource)
     val introspectionSet = desired.tables.keys + shadowTableNames
-    val introspector = PostgresIntrospector(dataSource, typeMapper)
+    val introspector = PostgresIntrospector(dataSource, dialect)
     val current = introspector.introspect(introspectionSet)
 
     return SchemaDiffer().diff(desired, current)

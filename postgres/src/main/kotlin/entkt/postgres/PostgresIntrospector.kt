@@ -17,7 +17,7 @@ import javax.sql.DataSource
  */
 class PostgresIntrospector(
   private val dataSource: DataSource,
-  private val typeMapper: PostgresTypeMapper = PostgresTypeMapper(),
+  private val dialect: PostgresDialect = PostgresDialect(),
 ) : DatabaseIntrospector {
 
   override fun introspect(managedTableNames: Set<String>): DatabaseSchema {
@@ -106,15 +106,15 @@ class PostgresIntrospector(
           // handles the standard SQL types unchanged.
           val isUserDefined = rawType.equals("USER-DEFINED", ignoreCase = true)
           val sqlType = when {
-            isSerial -> when (typeMapper.canonicalize(rawType)) {
+            isSerial -> when (dialect.canonicalize(rawType)) {
               "integer" -> "serial"
               "bigint" -> "bigserial"
-              else -> typeMapper.canonicalize(rawType)
+              else -> dialect.canonicalize(rawType)
             }
             isUserDefined -> formatted.lowercase()
             // format_type, not data_type, which drops length and precision: a varchar(5) column
             // would read as plain text and the differ would call it in sync.
-            else -> typeMapper.canonicalize(formatted)
+            else -> dialect.canonicalize(formatted)
           }
 
           columns.add(

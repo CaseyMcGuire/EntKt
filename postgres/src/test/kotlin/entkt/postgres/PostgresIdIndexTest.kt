@@ -46,7 +46,7 @@ class PostgresIdIndexTest {
     EntitySchemaBuilder.buildEntitySchemas(listOf(IdIndexChat(), IdIndexMessage()))
 
   private fun assertNoDriftAgainstLiveDatabase() {
-    val desired = DatabaseSchema.fromEntitySchemas(entitySchemas(), PostgresTypeMapper())
+    val desired = DatabaseSchema.fromEntitySchemas(entitySchemas(), PostgresDialect())
     val current = PostgresIntrospector(dataSource).introspect(tables)
     val diff = SchemaDiffer().diff(desired, current)
     assertTrue(diff.ops.isEmpty(), "expected no auto ops, got: ${diff.ops}")

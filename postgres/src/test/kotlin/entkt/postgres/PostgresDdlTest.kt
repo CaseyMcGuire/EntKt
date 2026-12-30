@@ -104,13 +104,13 @@ class PostgresDdlTest {
 
   private enum class Priority { LOW, MEDIUM, HIGH }
 
-  private val typeMapper = PostgresTypeMapper()
+  private val dialect = PostgresDialect()
   private val renderer = PostgresSqlRenderer()
 
   /** Build EntitySchemas from EntSchema declarations, normalize, and render all DDL. */
   private fun renderDdl(vararg schemas: EntSchema): List<String> {
     val entitySchemas = EntitySchemaBuilder.buildEntitySchemas(schemas.toList())
-    val normalized = DatabaseSchema.fromEntitySchemas(entitySchemas, typeMapper)
+    val normalized = DatabaseSchema.fromEntitySchemas(entitySchemas, dialect)
     return entitySchemas.flatMap { es ->
       val table = normalized.tables[es.tableName]!!
       val createTable = renderer.render(MigrationOp.CreateTable(table))

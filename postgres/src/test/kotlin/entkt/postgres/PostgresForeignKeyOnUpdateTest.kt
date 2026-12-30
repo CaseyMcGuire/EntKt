@@ -130,7 +130,7 @@ class PostgresForeignKeyOnUpdateTest {
 
   /** Diffs the schemas, with the child declaring [onUpdate], against the tables in the database. */
   private fun diffAgainstDatabase(onUpdate: OnUpdate): DiffResult {
-    val desired = DatabaseSchema.fromEntitySchemas(listOf(parent, child(onUpdate)), PostgresTypeMapper())
+    val desired = DatabaseSchema.fromEntitySchemas(listOf(parent, child(onUpdate)), PostgresDialect())
     val current = PostgresIntrospector(dataSource).introspect(tableNames)
     return SchemaDiffer().diff(desired, current)
   }

@@ -35,7 +35,7 @@ data class ColumnMetadata(
    * `.defaultNow()`), or null when none. Holds the raw Kotlin value —
    * a primitive, an enum constant, or the sentinel `"now"` for a
    * `INSTANT` `defaultNow()` — which each
-   * [entkt.migrations.TypeMapper] converts into a SQL `DEFAULT`
+   * [entkt.migrations.DatabaseDialect] converts into a SQL `DEFAULT`
    * expression for its dialect.
    *
    * Drivers never apply it: the generated `create()` applies a declared default itself. It is

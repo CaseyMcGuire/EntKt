@@ -27,7 +27,7 @@ class DatePostgresDriverTest {
 
   private fun fresh(date: LocalDate): PostgresDriver {
     val schema = schema(date)
-    val desired = DatabaseSchema.fromEntitySchemas(listOf(schema), PostgresTypeMapper())
+    val desired = DatabaseSchema.fromEntitySchemas(listOf(schema), PostgresDialect())
     val creation = SchemaDiffer().diff(desired, DatabaseSchema(emptyMap()))
     val statements = creation.ops.flatMap(PostgresSqlRenderer()::render)
     dataSource.connection.use { connection ->
@@ -61,7 +61,7 @@ class DatePostgresDriverTest {
         assertEquals(row, driver.byId("date_default_records", row.getValue("id")!!))
       }
 
-      val desired = DatabaseSchema.fromEntitySchemas(listOf(schema(date)), PostgresTypeMapper())
+      val desired = DatabaseSchema.fromEntitySchemas(listOf(schema(date)), PostgresDialect())
       val current = PostgresIntrospector(dataSource).introspect(setOf("date_default_records"))
       val column = current.tables.getValue("date_default_records").columns.single { it.name == "required_on" }
       assertEquals("date", column.sqlType)

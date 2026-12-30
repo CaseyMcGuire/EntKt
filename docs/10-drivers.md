@@ -750,7 +750,7 @@ registration/metadata methods above are required.
 
 For migration planning, you'll also need:
 
-- A `TypeMapper` implementation (maps `FieldType` to your SQL types)
+- A `DatabaseDialect` implementation (maps `FieldType` to your SQL types)
 - A `DatabaseIntrospector` (for optional bootstrap introspection when no
   snapshot exists yet)
 - A `MigrationSqlRenderer` (renders `MigrationOp` to your SQL dialect)

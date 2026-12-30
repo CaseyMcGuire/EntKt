@@ -104,9 +104,9 @@ private fun renderSql(graph: ExplainedSchemaGraph, schemas: List<EntSchema>, fil
   }
   val matchingTables = graph.schemas.map { it.tableName }.toSet()
   val entitySchemas = EntitySchemaBuilder.buildEntitySchemas(schemas)
-  val typeMapper = PostgresTypeMapper()
-  val renderer = PostgresSqlRenderer(typeMapper)
-  val declaredSchema = DatabaseSchema.fromEntitySchemas(entitySchemas, typeMapper)
+  val dialect = PostgresDialect()
+  val renderer = PostgresSqlRenderer(dialect)
+  val declaredSchema = DatabaseSchema.fromEntitySchemas(entitySchemas, dialect)
 
   val tables = entitySchemas.mapNotNull { es ->
     if (es.tableName !in matchingTables) return@mapNotNull null

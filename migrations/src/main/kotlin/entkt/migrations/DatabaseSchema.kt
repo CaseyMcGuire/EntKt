@@ -13,28 +13,28 @@ data class DatabaseSchema(
 ) {
   companion object {
     /**
-     * The tables that [schemas] declare, with SQL types from [typeMapper]. A column marked unique
+     * The tables that [schemas] declare, with SQL types from [dialect]. A column marked unique
      * becomes a [DatabaseIndex], so every uniqueness constraint is an index.
      */
     fun fromEntitySchemas(
       schemas: List<EntitySchema>,
-      typeMapper: TypeMapper,
+      dialect: DatabaseDialect,
     ): DatabaseSchema {
-      requireIdentifiersFit(schemas, typeMapper)
+      requireIdentifiersFit(schemas, dialect)
 
       // PostgreSQL forbids two constraints with one name on a table.
       for (schema in schemas) {
-        val nameClashes = schema.findConstraintNameClashes(typeMapper::normalizeIdentifier)
+        val nameClashes = schema.findConstraintNameClashes(dialect::normalizeIdentifier)
         require(nameClashes.isEmpty()) { nameClashes.joinToString("\n") }
       }
       val tables = schemas.associate { schema ->
         val columns = schema.columns.map { col ->
           DatabaseColumn(
             name = col.name,
-            sqlType = typeMapper.sqlTypeFor(col.fieldType, col.isPrimaryKey, schema.idStrategy, col.storage),
+            sqlType = dialect.sqlTypeFor(col.fieldType, col.isPrimaryKey, schema.idStrategy, col.storage),
             nullable = col.isNullable,
             primaryKey = col.isPrimaryKey,
-            default = typeMapper.formatDefault(col.fieldType, col.defaultValue),
+            default = dialect.formatDefault(col.fieldType, col.defaultValue),
             requiredExtension = (col.storage as? entkt.schema.ColumnStorage.Native)?.requiredExtension,
           )
         }
@@ -54,7 +54,7 @@ data class DatabaseSchema(
           DatabaseIndex(
             columns = idx.columnNames,
             unique = idx.isUnique,
-            name = typeMapper.normalizeIdentifier(idx.name),
+            name = dialect.normalizeIdentifier(idx.name),
             where = idx.whereClause,
             using = idx.accessMethod,
             opclasses = idx.operatorClasses,
@@ -71,7 +71,7 @@ data class DatabaseSchema(
               targetTable = col.foreignKey!!.targetTableName,
               targetColumns = listOf(col.foreignKey!!.targetColumnName),
               onDelete = resolveDslOnDelete(col.foreignKey!!.onDelete, col.isNullable),
-              constraintName = typeMapper.normalizeIdentifier(constraintName),
+              constraintName = dialect.normalizeIdentifier(constraintName),
               onUpdate = resolveDslOnUpdate(col.foreignKey!!.onUpdate, col.isNullable),
             )
           }
@@ -82,7 +82,7 @@ data class DatabaseSchema(
             targetTable = constraint.targetTableName,
             targetColumns = listOf(constraint.targetColumnName),
             onDelete = ForeignKeyAction.NO_ACTION,
-            constraintName = typeMapper.normalizeIdentifier(constraint.constraintName(schema.tableName)),
+            constraintName = dialect.normalizeIdentifier(constraint.constraintName(schema.tableName)),
             deferrable = true,
             initiallyDeferred = true,
           )
@@ -101,13 +101,13 @@ data class DatabaseSchema(
     /**
      * Rejects a table or column name of [schemas] that the database cannot keep as written. Such a
      * name never reads back under its declared form, so the differ would report it forever. Index
-     * and foreign key names are shortened by [TypeMapper.normalizeIdentifier] and are not checked.
+     * and foreign key names are shortened by [DatabaseDialect.normalizeIdentifier] and are not checked.
      */
-    fun requireIdentifiersFit(schemas: List<EntitySchema>, typeMapper: TypeMapper) {
+    fun requireIdentifiersFit(schemas: List<EntitySchema>, dialect: DatabaseDialect) {
       for (schema in schemas) {
-        typeMapper.requireIdentifierFits("table", schema.tableName)
+        dialect.requireIdentifierFits("table", schema.tableName)
         for (column in schema.columns) {
-          typeMapper.requireIdentifierFits("column", "${schema.tableName}.${column.name}", column.name)
+          dialect.requireIdentifierFits("column", "${schema.tableName}.${column.name}", column.name)
         }
       }
     }
