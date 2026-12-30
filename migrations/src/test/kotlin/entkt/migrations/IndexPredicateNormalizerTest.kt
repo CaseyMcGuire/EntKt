@@ -6,13 +6,16 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 
 /**
- * [normalizeWhere] reconciles pg_get_expr's deparsed form with the
+ * [IndexPredicateNormalizer] reconciles pg_get_expr's deparsed form with the
  * user-written form — but only for decoration *outside* string
  * literals. Literal content is semantic: a partial index's predicate
  * decides which rows uniqueness covers, so two predicates that differ
  * only inside quotes must never compare equal.
  */
-class NormalizeWhereTest {
+class IndexPredicateNormalizerTest {
+
+  private fun normalizeWhere(predicate: String?, columnTypes: Map<String, String> = emptyMap()): String? =
+    IndexPredicateNormalizer(columnTypes).normalize(predicate)
 
   @Test
   fun `deparsed decoration reconciles with the user-written form`() {

@@ -7,7 +7,7 @@ data class DatabaseColumn(
   val sqlType: String,
   val nullable: Boolean,
   val primaryKey: Boolean,
-  /** The SQL `DEFAULT` expression, or null. The differ compares it through [normalizeDefault]. */
+  /** The SQL `DEFAULT` expression, or null. The differ compares it through [ColumnDefaultNormalizer]. */
   val default: String? = null,
   /** The extension the column's type needs, such as `vector`, or null. */
   val requiredExtension: String? = null,

@@ -8,6 +8,9 @@ import kotlin.test.assertTrue
 
 class SchemaDifferTest {
 
+  private fun normalizeWhere(predicate: String?, columnTypes: Map<String, String> = emptyMap()): String? =
+    IndexPredicateNormalizer(columnTypes).normalize(predicate)
+
   private val differ = SchemaDiffer()
 
   // ---- Helpers ----

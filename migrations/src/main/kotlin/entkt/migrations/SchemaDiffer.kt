@@ -12,6 +12,8 @@ import entkt.schema.OnDelete
  * 3. Order auto ops: CreateTable first, then AddColumn, then AddForeignKey, then AddIndex
  */
 class SchemaDiffer {
+  private val columnDefaultNormalizer = ColumnDefaultNormalizer()
+
   /** The operations that bring one table, or one part of it, from its current shape to the desired one. */
   private data class TableDiff(
     val autoOps: List<MigrationOp>,
@@ -113,7 +115,7 @@ class SchemaDiffer {
 
   private fun indexKey(idx: DatabaseIndex, columnTypes: Map<String, String>): IndexKey =
     IndexKey(
-      idx.columns, idx.unique, normalizeWhere(idx.where, columnTypes),
+      idx.columns, idx.unique, IndexPredicateNormalizer(columnTypes).normalize(idx.where),
       idx.using, idx.opclasses, idx.with, idx.valid, idx.nullsNotDistinct,
     )
 
@@ -212,7 +214,9 @@ class SchemaDiffer {
       }
 
       // Column default changes are safe metadata-only ALTERs.
-      if (normalizeDefault(desiredCol.default) != normalizeDefault(currentCol.default)) {
+      val desiredDefault = columnDefaultNormalizer.normalize(desiredCol.default)
+      val currentDefault = columnDefaultNormalizer.normalize(currentCol.default)
+      if (desiredDefault != currentDefault) {
         if (desiredCol.default == null) {
           autoOps.add(MigrationOp.DropColumnDefault(table, name))
         } else {

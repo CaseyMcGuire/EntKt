@@ -154,7 +154,7 @@ This reuses the existing `ManualMode` machinery (`FAIL` /
 
 Read CHECK constraints from `pg_constraint` (`contype = 'c'`) with
 `pg_get_constraintdef(oid)` and associate each to its column. The hard part
-is **canonicalization**, exactly as with `normalizeWhere` / `normalizeDefault`:
+is **canonicalization**, exactly as with `IndexPredicateNormalizer` / `ColumnDefaultNormalizer`:
 Postgres does not store `col IN ('A','B')` verbatim — it deparses it as
 
 ```

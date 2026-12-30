@@ -19,6 +19,8 @@ import kotlin.test.assertTrue
 
 class DatabaseSchemaTest {
 
+  private fun normalizeDefault(expression: String?): String? = ColumnDefaultNormalizer().normalize(expression)
+
   private enum class Color { RED, GREEN }
 
   @Test

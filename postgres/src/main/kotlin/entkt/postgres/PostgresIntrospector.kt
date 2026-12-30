@@ -8,7 +8,7 @@ import entkt.migrations.DatabaseForeignKey
 import entkt.migrations.DatabaseIndex
 import entkt.migrations.DatabaseSchema
 import entkt.migrations.DatabaseTable
-import entkt.migrations.normalizeWhere
+import entkt.migrations.IndexPredicateNormalizer
 import javax.sql.DataSource
 
 /**
@@ -273,7 +273,7 @@ class PostgresIntrospector(
         columns = r.columns,
         unique = r.unique,
         name = r.name,
-        where = normalizeWhere(r.predicate, columnTypes),
+        where = IndexPredicateNormalizer(columnTypes).normalize(r.predicate),
         using = if (isBtree) null else r.accessMethod,
         opclasses = if (isBtree) null else fetchOpclasses(conn, r.name),
         with = if (isBtree) null else r.reloptions,
