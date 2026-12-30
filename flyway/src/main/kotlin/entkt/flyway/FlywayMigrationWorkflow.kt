@@ -54,7 +54,7 @@ class FlywayMigrationWorkflow(
     // Preflight before any database work: a name PostgreSQL would
     // silently truncate must fail here, not after a shadow
     // container has been started and migrations replayed.
-    DatabaseSchema.requireIdentifiersWithinPostgresLimit(schemas)
+    DatabaseSchema.requireIdentifiersFit(schemas, PostgresTypeMapper())
     rejectUnsupportedMigrations(migrationsDir)
     return withShadowDatabase { dataSource ->
       val diff = diffAgainstShadow(dataSource, schemas, migrationsDir)
@@ -83,7 +83,7 @@ class FlywayMigrationWorkflow(
   ): MigrationGenerationResult {
     // Same preflight as [detectSchemaDrift]: fail on truncatable names
     // before starting the shadow container.
-    DatabaseSchema.requireIdentifiersWithinPostgresLimit(schemas)
+    DatabaseSchema.requireIdentifiersFit(schemas, PostgresTypeMapper())
     rejectUnsupportedMigrations(migrationsDir)
     return withShadowDatabase { dataSource ->
       val typeMapper = PostgresTypeMapper()

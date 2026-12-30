@@ -12,9 +12,6 @@ data class DatabaseSchema(
   val tables: Map<String, DatabaseTable>,
 ) {
   companion object {
-    /** The longest identifier PostgreSQL keeps, in bytes. */
-    private const val MAX_IDENTIFIER_BYTES = 63
-
     /**
      * The tables that [schemas] declare, with SQL types from [typeMapper]. A column marked unique
      * becomes a [DatabaseIndex], so every uniqueness constraint is an index.
@@ -23,7 +20,7 @@ data class DatabaseSchema(
       schemas: List<EntitySchema>,
       typeMapper: TypeMapper,
     ): DatabaseSchema {
-      requireIdentifiersWithinPostgresLimit(schemas)
+      requireIdentifiersFit(schemas, typeMapper)
 
       // PostgreSQL forbids two constraints with one name on a table.
       for (schema in schemas) {
@@ -102,26 +99,16 @@ data class DatabaseSchema(
     }
 
     /**
-     * Rejects a table or column name longer than PostgreSQL keeps. A truncated name never reads back
-     * under its declared form, so the differ would report it as a difference forever. Index and
-     * foreign key names are shortened by the renderers and are not checked here.
+     * Rejects a table or column name of [schemas] that the database cannot keep as written. Such a
+     * name never reads back under its declared form, so the differ would report it forever. Index
+     * and foreign key names are shortened by [TypeMapper.normalizeIdentifier] and are not checked.
      */
-    fun requireIdentifiersWithinPostgresLimit(schemas: List<EntitySchema>) {
+    fun requireIdentifiersFit(schemas: List<EntitySchema>, typeMapper: TypeMapper) {
       for (schema in schemas) {
-        requireIdentifierFits("table", schema.tableName)
-        for (col in schema.columns) {
-          requireIdentifierFits("column", "${schema.tableName}.${col.name}", col.name)
+        typeMapper.requireIdentifierFits("table", schema.tableName)
+        for (column in schema.columns) {
+          typeMapper.requireIdentifierFits("column", "${schema.tableName}.${column.name}", column.name)
         }
-      }
-    }
-
-    /** Rejects [identifier] when it is longer than PostgreSQL keeps. [label] is how the error names it. */
-    internal fun requireIdentifierFits(kind: String, label: String, identifier: String = label) {
-      val bytes = identifier.toByteArray(Charsets.UTF_8).size
-      require(bytes <= MAX_IDENTIFIER_BYTES) {
-        "$kind name '$label' is $bytes bytes, but PostgreSQL silently truncates identifiers " +
-          "longer than $MAX_IDENTIFIER_BYTES bytes (quoted or not). The truncated name would " +
-          "permanently desynchronize the migration differ from the database — shorten the name."
       }
     }
 

@@ -29,6 +29,17 @@ above it.
 
 ## Unreleased
 
+- **The identifier length limit belongs to `TypeMapper`** (`migrations`, `postgres`)
+  `TypeMapper` gains `requireIdentifierFits(kind, label, identifier)`, which
+  accepts every name by default; `PostgresTypeMapper` rejects one over 63
+  bytes. The top-level `requireIdentifiersWithinPostgresLimit(schemas)` is
+  replaced by `DatabaseSchema.requireIdentifiersFit(schemas, typeMapper)`,
+  and `DatabaseSchema.fromEntitySchemas` checks through the mapper it is
+  given. `DatabaseForeignKey` no longer rejects a constraint name over 63
+  bytes: names built from schemas are already shortened by the mapper.
+  _Migration:_ call `DatabaseSchema.requireIdentifiersFit(schemas,
+  PostgresTypeMapper())`.
+
 - **Rename the `Normalized…` migration model to `Database…`** (`migrations`)
   `NormalizedSchema`, `NormalizedTable`, `NormalizedColumn`,
   `NormalizedIndex` and `NormalizedForeignKey` are now `DatabaseSchema`,

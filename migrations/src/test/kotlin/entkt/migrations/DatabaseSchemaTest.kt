@@ -303,36 +303,39 @@ class DatabaseSchemaTest {
   }
 
   @Test
-  fun `fromEntitySchemas rejects identifiers PostgreSQL would truncate`() {
-    // Backstop for programmatic FlywayMigrationWorkflow callers
-    // that skip SchemaInspector.validate: a name the server would
-    // silently truncate must never enter the pipeline.
-    val longName = "this_name_is_deliberately_far_too_long_to_survive_the_postgres_identifier_limit"
+  fun `fromEntitySchemas rejects a table or column name that the type mapper says does not fit`() {
+    val shortNamesOnly = object : TypeMapper by typeMapper {
+      override fun requireIdentifierFits(kind: String, label: String, identifier: String) {
+        require(identifier.length <= 10) { "$kind name '$label' does not fit" }
+      }
+    }
     val longTable = EntitySchema(
-      tableName = longName,
+      tableName = "a_table_name_that_is_too_long",
       idColumnName = "id",
       idStrategy = IdStrategy.AUTO_INT,
       columns = listOf(ColumnMetadata("id", FieldType.INT, isNullable = false, isPrimaryKey = true)),
       edgeNameToEdgeMetadata = emptyMap(),
     )
-    val e = assertFailsWith<IllegalArgumentException> {
-      DatabaseSchema.fromEntitySchemas(listOf(longTable), typeMapper)
-    }
-    assertContains(e.message ?: "", "truncates")
-
     val longColumn = EntitySchema(
-      tableName = "long_columns",
+      tableName = "notes",
       idColumnName = "id",
       idStrategy = IdStrategy.AUTO_INT,
       columns = listOf(
         ColumnMetadata("id", FieldType.INT, isNullable = false, isPrimaryKey = true),
-        ColumnMetadata(longName, FieldType.STRING, isNullable = true),
+        ColumnMetadata("a_column_name_that_is_too_long", FieldType.STRING, isNullable = true),
       ),
       edgeNameToEdgeMetadata = emptyMap(),
     )
-    assertFailsWith<IllegalArgumentException> {
-      DatabaseSchema.fromEntitySchemas(listOf(longColumn), typeMapper)
+
+    val tableError = assertFailsWith<IllegalArgumentException> {
+      DatabaseSchema.fromEntitySchemas(listOf(longTable), shortNamesOnly)
     }
+    val columnError = assertFailsWith<IllegalArgumentException> {
+      DatabaseSchema.fromEntitySchemas(listOf(longColumn), shortNamesOnly)
+    }
+
+    assertContains(tableError.message!!, "table name 'a_table_name_that_is_too_long'")
+    assertContains(columnError.message!!, "column name 'notes.a_column_name_that_is_too_long'")
   }
 
   @Test
@@ -414,22 +417,6 @@ class DatabaseSchemaTest {
     }
 
     assertContains(error.message!!, "the primary key and the foreign key on author_id")
-  }
-
-  @Test
-  fun `a foreign key name over 63 bytes is rejected`() {
-    // The differ compares this name with the one the database reports, which is never longer.
-    val error = assertFailsWith<IllegalArgumentException> {
-      DatabaseForeignKey(
-        columns = listOf("author_id"),
-        targetTable = "users",
-        targetColumns = listOf("id"),
-        onDelete = ForeignKeyAction.NO_ACTION,
-        constraintName = "fk_" + "a".repeat(75),
-      )
-    }
-
-    assertContains(error.message!!, "is 78 bytes")
   }
 
   @Test

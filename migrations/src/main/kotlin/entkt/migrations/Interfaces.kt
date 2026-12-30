@@ -1,4 +1,4 @@
-@file:JvmName("MigrationsKt")
+h@file:JvmName("MigrationsKt")
 
 package entkt.migrations
 
@@ -37,6 +37,12 @@ interface TypeMapper {
    * database actually stores. Default: identity (no limit).
    */
   fun normalizeIdentifier(name: String): String = name
+
+  /**
+   * Rejects a table or column name the database cannot keep as written. [kind] and [label] are how
+   * the error names [identifier]. Default: every name fits.
+   */
+  fun requireIdentifierFits(kind: String, label: String, identifier: String = label) {}
 
   /**
    * Render a schema-DSL default [value] into a SQL `DEFAULT` expression

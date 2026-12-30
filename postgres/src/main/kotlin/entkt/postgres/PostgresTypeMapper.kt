@@ -52,6 +52,15 @@ class PostgresTypeMapper : TypeMapper {
     }
   }
 
+  override fun requireIdentifierFits(kind: String, label: String, identifier: String) {
+    val bytes = identifier.toByteArray(Charsets.UTF_8).size
+    require(bytes <= MAX_IDENTIFIER_BYTES) {
+      "$kind name '$label' is $bytes bytes, but PostgreSQL silently truncates identifiers " +
+        "longer than $MAX_IDENTIFIER_BYTES bytes (quoted or not). The truncated name would " +
+        "permanently desynchronize the migration differ from the database — shorten the name."
+    }
+  }
+
   /**
    * Postgres truncates identifiers to NAMEDATALEN - 1 (63 bytes).
    * When truncation is needed, the tail is replaced with a hash of

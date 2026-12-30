@@ -27,8 +27,5 @@ data class DatabaseForeignKey(
     require(columns.size == targetColumns.size) {
       "foreign key columns ($columns) and target columns ($targetColumns) must pair ordinally"
     }
-    if (constraintName != null) {
-      DatabaseSchema.requireIdentifierFits("foreign key", constraintName)
-    }
   }
 }
