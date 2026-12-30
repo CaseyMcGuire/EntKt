@@ -114,7 +114,7 @@ internal class UpdateCallbacksGenerator(
       function("toBeforeSaveState", beforeSaveStateClass) {
         addModifiers(KModifier.OVERRIDE)
         parameter("draft", draftClass)
-        statement("return draft._buildBeforeSaveState()")
+        statement("return draft.buildBeforeSaveStateForInternalUse()")
       }
       addFunction(buildToBeforeUpdateStateFunction(entityName, mutableFields, edgeForeignKeys))
       addFunction(buildBuildEdgeChangesFunction(entityName, linkTableEdges))
@@ -258,8 +258,8 @@ internal class UpdateCallbacksGenerator(
       addCode(codeBlock {
         add("return %T(\n", UPDATE_RELATIONSHIP_REQUIREMENTS)
         indent()
-        add("hasPendingWrites = draft._hasPendingLinkTableM2MOps(),\n")
-        add("requiresInsertIgnore = draft._hasPendingLinkTableM2MInserts(),\n")
+        add("hasPendingWrites = draft.hasPendingLinkTableM2MOpsForInternalUse(),\n")
+        add("requiresInsertIgnore = draft.hasPendingLinkTableM2MInsertsForInternalUse(),\n")
         add("canonicalLockKeys = canonicalLockKeys,\n")
         unindent()
         add(")\n")
@@ -278,7 +278,7 @@ internal class UpdateCallbacksGenerator(
     ) {
       addModifiers(KModifier.OVERRIDE)
       parameter("draft", draftClass)
-      statement("return draft._buildPendingEdgeOps()")
+      statement("return draft.buildPendingEdgeOpsForInternalUse()")
     }
   }
 
@@ -394,7 +394,7 @@ internal class UpdateCallbacksGenerator(
       val emptyCondition = if (linkTableEdges.isEmpty()) {
         "!hasFieldAssignments"
       } else {
-        "!hasFieldAssignments && !request.draft._hasPendingLinkTableM2MOps()"
+        "!hasFieldAssignments && !request.draft.hasPendingLinkTableM2MOpsForInternalUse()"
       }
       beginControlFlow("if ($emptyCondition)")
       statement("val effectivePatch = requestedPatch")

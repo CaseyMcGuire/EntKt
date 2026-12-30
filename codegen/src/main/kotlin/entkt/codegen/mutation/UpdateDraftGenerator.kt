@@ -242,7 +242,8 @@ internal class UpdateDraftGenerator(
     edgeForeignKeys: List<EdgeForeignKey>,
   ): FunSpec {
     val stateClass = classNames.beforeSaveState(entityName)
-    return function("_buildBeforeSaveState", stateClass) {
+    return function("buildBeforeSaveStateForInternalUse", stateClass) {
+      addAnnotation(ENTKT_INTERNAL)
       addModifiers(KModifier.INTERNAL)
       addCode(codeBlock {
         add("return %T(\n", stateClass)
@@ -299,10 +300,10 @@ internal class UpdateDraftGenerator(
    * directly. Downstream codegen consumes the state through three
    * `internal` accessor methods on the mutator:
    *
-   *  - `hasOps(): Boolean` — gate for `_hasPendingLinkTableM2MOps` /
+   *  - `hasOps(): Boolean` — gate for `hasPendingLinkTableM2MOpsForInternalUse` /
    *    junction-read decision.
    *  - `snapshotOps(): PendingEdgeOps<ID>` — used by
-   *    `_buildPendingEdgeOps` to materialize the immutable
+   *    `buildPendingEdgeOpsForInternalUse` to materialize the immutable
    *    aggregator the hook state / privacy / validation surfaces
    *    consume.
    *
@@ -424,7 +425,7 @@ internal class UpdateDraftGenerator(
   }
 
   /**
-   * Build `_hasPendingLinkTableM2MOps()`. ORs each
+   * Build `hasPendingLinkTableM2MOpsForInternalUse()`. ORs each
    * edge mutator's `hasOps()` flag — reported to the
    * runtime relationship requirements. Generated only when the schema has at
    * least one link-table M2M edge.
@@ -434,14 +435,15 @@ internal class UpdateDraftGenerator(
   ): FunSpec {
     // linkTableEdges is non-empty (caller-side guard).
     val expr = linkTableEdges.joinToString(" || ") { "this.${it.mutatorPropertyName}.hasOps()" }
-    return function("_hasPendingLinkTableM2MOps", BOOLEAN) {
+    return function("hasPendingLinkTableM2MOpsForInternalUse", BOOLEAN) {
+      addAnnotation(ENTKT_INTERNAL)
       addModifiers(KModifier.INTERNAL)
       statement("return %L", expr)
     }
   }
 
   /**
-   * Build `_hasPendingLinkTableM2MInserts()`. ORs each
+   * Build `hasPendingLinkTableM2MInsertsForInternalUse()`. ORs each
    * edge mutator's `hasInserts()` flag — reported to runtime
    * so it can enforce `supportsInsertIgnore`. True when any
    * edge has a pending `add` or `set`; remove-only saves stay false and
@@ -454,14 +456,15 @@ internal class UpdateDraftGenerator(
   ): FunSpec {
     // linkTableEdges is non-empty (caller-side guard).
     val expr = linkTableEdges.joinToString(" || ") { "this.${it.mutatorPropertyName}.hasInserts()" }
-    return function("_hasPendingLinkTableM2MInserts", BOOLEAN) {
+    return function("hasPendingLinkTableM2MInsertsForInternalUse", BOOLEAN) {
+      addAnnotation(ENTKT_INTERNAL)
       addModifiers(KModifier.INTERNAL)
       statement("return %L", expr)
     }
   }
 
   /**
-   * Build `_buildPendingEdgeOps()`, a private method
+   * Build `buildPendingEdgeOpsForInternalUse()`, the function
    * that snapshots each per-edge mutator's op log into the per-entity
    * `${Schema}PendingEdgeOps` aggregator. The result is the read-only
    * value that hooks see through `state.pendingEdges`.
@@ -483,7 +486,8 @@ internal class UpdateDraftGenerator(
   ): FunSpec {
     val pendingEdgeOpsClass = classNames.pendingEdgeOps(entityName)
     if (linkTableEdges.isEmpty()) {
-      return function("_buildPendingEdgeOps", pendingEdgeOpsClass) {
+      return function("buildPendingEdgeOpsForInternalUse", pendingEdgeOpsClass) {
+        addAnnotation(ENTKT_INTERNAL)
         addModifiers(KModifier.INTERNAL)
         statement("return %T()", pendingEdgeOpsClass)
       }
@@ -497,7 +501,8 @@ internal class UpdateDraftGenerator(
       }
       add(")\n")
     }
-    return function("_buildPendingEdgeOps", pendingEdgeOpsClass) {
+    return function("buildPendingEdgeOpsForInternalUse", pendingEdgeOpsClass) {
+      addAnnotation(ENTKT_INTERNAL)
       addModifiers(KModifier.INTERNAL)
       addCode(body)
     }

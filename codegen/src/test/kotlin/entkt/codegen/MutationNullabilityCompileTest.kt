@@ -152,7 +152,7 @@ class MutationNullabilityCompileTest {
           val update = RecordUpdateDraft()
           check(runCatching { update.title }.exceptionOrNull()?.message == "title is not set in this update")
           check(runCatching { update.notes }.exceptionOrNull() is IllegalStateException)
-          check(update._buildBeforeSaveState().title === FieldPatch.Unset)
+          check(update.buildBeforeSaveStateForInternalUse().title === FieldPatch.Unset)
           update.title = "updated"
           update.count = 0
           update.notes = null
@@ -160,7 +160,7 @@ class MutationNullabilityCompileTest {
           update.reviewerId = null
           val updatedTitle: String = update.title
           check(updatedTitle == "updated" && update.count == 0 && update.notes == null)
-          val updateState = update._buildBeforeSaveState()
+          val updateState = update.buildBeforeSaveStateForInternalUse()
           check(updateState.title == FieldPatch.Set("updated"))
           check(updateState.count == FieldPatch.Set(0))
           check(updateState.notes == FieldPatch.Set<String?>(null))

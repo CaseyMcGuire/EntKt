@@ -260,7 +260,12 @@ class UpdateCodegenTest {
     val output = generateUpdateDraftAndCallbacksSource(user)
       .replace("\\s+".toRegex(), " ")
 
-    assert(output.contains("override fun toBeforeSaveState(draft: UserUpdateDraft): UserBeforeSaveState = draft._buildBeforeSaveState()"))
+    assert(
+      output.contains(
+        "override fun toBeforeSaveState(draft: UserUpdateDraft): UserBeforeSaveState = " +
+          "draft.buildBeforeSaveStateForInternalUse()",
+      ),
+    )
     assert(output.contains("override fun toBeforeUpdateState("))
     assert(output.contains("UserBeforeUpdateState("))
     assert(output.contains("name = beforeSaveState.name"))
@@ -712,7 +717,8 @@ class UpdateCodegenTest {
       "hasOps() accessor must be internal — wired into relationship requirements\n$output"
     }
     assert(output.contains("internal fun snapshotOps(): PendingEdgeOps<UUID>")) {
-      "snapshotOps() accessor must be internal — replaces inline field reads in _buildPendingEdgeOps\n$output"
+      "snapshotOps() accessor must be internal — replaces inline field reads in " +
+        "buildPendingEdgeOpsForInternalUse\n$output"
     }
     assert(
       output.contains(
@@ -812,7 +818,7 @@ class UpdateCodegenTest {
   // ---------- link-table M2M helpers PendingEdgeOps hook surface ----------
 
   @Test
-  fun `update draft emits a _buildPendingEdgeOps that delegates per-edge to snapshotOps`() {
+  fun `update draft emits a buildPendingEdgeOpsForInternalUse that delegates per-edge to snapshotOps`() {
     // with mutator op-log fields private, the aggregator
     // construction no longer reaches into requestedSet / requestedAdds /
     // requestedRemoves directly. Each per-edge entry calls the mutator's
@@ -822,8 +828,8 @@ class UpdateCodegenTest {
     val output = generateUpdateDraftAndCallbacksSource(post)
       .replace("\\s+".toRegex(), " ")
 
-    assert(output.contains("internal fun _buildPendingEdgeOps(): M2MPostPendingEdgeOps")) {
-      "Expected internal _buildPendingEdgeOps helper returning the aggregator\n$output"
+    assert(output.contains("@EntktInternal internal fun buildPendingEdgeOpsForInternalUse(): M2MPostPendingEdgeOps")) {
+      "Expected internal buildPendingEdgeOpsForInternalUse helper returning the aggregator\n$output"
     }
     assert(output.contains("tags = this.tags.snapshotOps()")) {
       "Per-edge entry must delegate to mutator's snapshotOps() accessor\n$output"
@@ -839,7 +845,7 @@ class UpdateCodegenTest {
   }
 
   @Test
-  fun `_buildPendingEdgeOps short-circuits to empty aggregator for schemas without link-table edges`() {
+  fun `buildPendingEdgeOpsForInternalUse short-circuits to empty aggregator for schemas without link-table edges`() {
     val user = User()
     EntSchema.resolveEdges(listOf(user, Car()))
     val output = generateUpdateDraftAndCallbacksSource(user)
@@ -848,13 +854,13 @@ class UpdateCodegenTest {
     // Schema has no link-table M2M edges, so the helper just
     // returns the empty aggregator instance. The aggregator type
     // still exists (uniform hook context shape across entities).
-    assert(output.contains("internal fun _buildPendingEdgeOps(): UserPendingEdgeOps")) {
+    assert(output.contains("@EntktInternal internal fun buildPendingEdgeOpsForInternalUse(): UserPendingEdgeOps")) {
       "Helper must be emitted even for entities without M2M edges\n$output"
     }
     // KotlinPoet collapses single-`return` block bodies to an
     // expression body, so accept either form.
     assert(output.contains("return UserPendingEdgeOps()") ||
-           output.contains("_buildPendingEdgeOps(): UserPendingEdgeOps = UserPendingEdgeOps()")) {
+           output.contains("buildPendingEdgeOpsForInternalUse(): UserPendingEdgeOps = UserPendingEdgeOps()")) {
       "Empty-aggregator path should short-circuit to the no-arg constructor\n$output"
     }
   }
@@ -905,10 +911,15 @@ class UpdateCodegenTest {
     val output = generateUpdateDraftAndCallbacksSource(post)
       .replace("\\s+".toRegex(), " ")
 
-    assert(output.contains("override fun toBeforeSaveState(draft: M2MPostUpdateDraft): M2MPostBeforeSaveState = draft._buildBeforeSaveState()"))
+    assert(
+      output.contains(
+        "override fun toBeforeSaveState(draft: M2MPostUpdateDraft): M2MPostBeforeSaveState = " +
+          "draft.buildBeforeSaveStateForInternalUse()",
+      ),
+    )
     val stateFunction = output.substring(
-      output.indexOf("internal fun _buildBeforeSaveState"),
-      output.indexOf("internal fun _buildPendingEdgeOps"),
+      output.indexOf("@EntktInternal internal fun buildBeforeSaveStateForInternalUse"),
+      output.indexOf("@EntktInternal internal fun buildPendingEdgeOpsForInternalUse"),
     )
     assert(!stateFunction.contains("pendingEdges") && !stateFunction.contains("tags"))
   }
@@ -923,17 +934,22 @@ class UpdateCodegenTest {
     val output = generateUpdateDraftAndCallbacksSource(user)
       .replace("\\s+".toRegex(), " ")
 
-    assert(output.contains("override fun toBeforeSaveState(draft: UserUpdateDraft): UserBeforeSaveState = draft._buildBeforeSaveState()"))
+    assert(
+      output.contains(
+        "override fun toBeforeSaveState(draft: UserUpdateDraft): UserBeforeSaveState = " +
+          "draft.buildBeforeSaveStateForInternalUse()",
+      ),
+    )
   }
 
   @Test
-  fun `_buildBeforeSaveState contains only shared field assignments`() {
+  fun `buildBeforeSaveStateForInternalUse contains only shared field assignments`() {
     val (post, _, _) = makeLinkM2MSchemas()
     val output = generateUpdateDraftAndCallbacksSource(post)
       .replace("\\s+".toRegex(), " ")
 
-    val start = output.indexOf("internal fun _buildBeforeSaveState")
-    val end = output.indexOf("internal fun _buildPendingEdgeOps", start)
+    val start = output.indexOf("@EntktInternal internal fun buildBeforeSaveStateForInternalUse")
+    val end = output.indexOf("@EntktInternal internal fun buildPendingEdgeOpsForInternalUse", start)
     assert(start != -1 && end != -1)
     val stateFunction = output.substring(start, end)
     assert(stateFunction.contains("title = if (\"title\" in dirtyFields)"))
@@ -984,7 +1000,12 @@ class UpdateCodegenTest {
     val output = generateUpdateDraftAndCallbacksSource(post)
       .replace("\\s+".toRegex(), " ")
 
-    assert(output.contains("override fun capturePendingEdges(draft: M2MPostUpdateDraft): M2MPostPendingEdgeOps = draft._buildPendingEdgeOps()")) {
+    assert(
+      output.contains(
+        "override fun capturePendingEdges(draft: M2MPostUpdateDraft): M2MPostPendingEdgeOps = " +
+          "draft.buildPendingEdgeOpsForInternalUse()",
+      ),
+    ) {
       "capturePendingEdges should return the snapshot to runtime\n$output"
     }
     val repo = RepoGenerator("com.example.ent", TEST_VIEWER)
@@ -1016,34 +1037,39 @@ class UpdateCodegenTest {
   // ---------- link-table M2M runtime requirements ----------
 
   @Test
-  fun `update draft emits _hasPendingLinkTableM2MOps that ORs mutator hasOps flags`() {
+  fun `update draft emits hasPendingLinkTableM2MOpsForInternalUse that ORs mutator hasOps flags`() {
     val (doc, _, _, _) = makeMultiEdgeSchemas()
     val output = generateUpdateDraftAndCallbacksSource(doc)
       .replace("\\s+".toRegex(), " ")
 
     // Two link-table edges → ORed across both mutators.
-    assert(output.contains("internal fun _hasPendingLinkTableM2MOps(): Boolean")) {
-      "Expected _hasPendingLinkTableM2MOps helper\n$output"
+    assert(output.contains("@EntktInternal internal fun hasPendingLinkTableM2MOpsForInternalUse(): Boolean")) {
+      "Expected hasPendingLinkTableM2MOpsForInternalUse helper\n$output"
     }
     // KotlinPoet collapses single-`return` block bodies to expression
     // bodies — accept either form.
     assert(output.contains("return this.tags.hasOps() || this.labels.hasOps()") ||
-           output.contains("_hasPendingLinkTableM2MOps(): Boolean = this.tags.hasOps() || this.labels.hasOps()")) {
+           output.contains(
+             "hasPendingLinkTableM2MOpsForInternalUse(): Boolean = this.tags.hasOps() || this.labels.hasOps()",
+           )) {
       "Expected OR across each edge mutator's hasOps()\n$output"
     }
   }
 
   @Test
-  fun `update draft emits _hasPendingLinkTableM2MInserts that ORs mutator hasInserts flags`() {
+  fun `update draft emits hasPendingLinkTableM2MInsertsForInternalUse that ORs mutator hasInserts flags`() {
     val (doc, _, _, _) = makeMultiEdgeSchemas()
     val output = generateUpdateDraftAndCallbacksSource(doc)
       .replace("\\s+".toRegex(), " ")
 
-    assert(output.contains("internal fun _hasPendingLinkTableM2MInserts(): Boolean")) {
-      "Expected _hasPendingLinkTableM2MInserts helper\n$output"
+    assert(output.contains("@EntktInternal internal fun hasPendingLinkTableM2MInsertsForInternalUse(): Boolean")) {
+      "Expected hasPendingLinkTableM2MInsertsForInternalUse helper\n$output"
     }
     assert(output.contains("return this.tags.hasInserts() || this.labels.hasInserts()") ||
-           output.contains("_hasPendingLinkTableM2MInserts(): Boolean = this.tags.hasInserts() || this.labels.hasInserts()")) {
+           output.contains(
+             "hasPendingLinkTableM2MInsertsForInternalUse(): Boolean = " +
+               "this.tags.hasInserts() || this.labels.hasInserts()",
+           )) {
       "Expected OR across each edge mutator's hasInserts()\n$output"
     }
   }
@@ -1069,7 +1095,7 @@ class UpdateCodegenTest {
     val output = generateUpdateDraftAndCallbacksSource(post)
       .replace("\\s+".toRegex(), " ")
 
-    assert(output.contains("requiresInsertIgnore = draft._hasPendingLinkTableM2MInserts()")) {
+    assert(output.contains("requiresInsertIgnore = draft.hasPendingLinkTableM2MInsertsForInternalUse()")) {
       "Generated requirements must distinguish add/set from remove-only writes\n$output"
     }
     assert(!output.contains("supportsInsertIgnore")) {
@@ -1188,8 +1214,8 @@ class UpdateCodegenTest {
     val output = generateUpdateDraftAndCallbacksSource(post)
       .replace("\\s+".toRegex(), " ")
 
-    assert(output.contains("hasPendingWrites = draft._hasPendingLinkTableM2MOps()") &&
-      output.contains("requiresInsertIgnore = draft._hasPendingLinkTableM2MInserts()") &&
+    assert(output.contains("hasPendingWrites = draft.hasPendingLinkTableM2MOpsForInternalUse()") &&
+      output.contains("requiresInsertIgnore = draft.hasPendingLinkTableM2MInsertsForInternalUse()") &&
       output.contains("canonicalLockKeys = canonicalLockKeys")) {
       "Generated requirements should describe pending writes, inserts, and canonical keys\n$output"
     }
@@ -1209,7 +1235,7 @@ class UpdateCodegenTest {
 
     // No mutator scaffolding means there is nothing schema-specific
     // to report to the runtime executor.
-    assert(!output.contains("_hasPendingLinkTableM2MOps")) {
+    assert(!output.contains("hasPendingLinkTableM2MOpsForInternalUse")) {
       "Schemas without link-table M2M edges should not get the M2M ops helper\n$output"
     }
     assert(!output.contains("override fun relationshipRequirements(")) {
@@ -1306,7 +1332,8 @@ class UpdateCodegenTest {
     // gates the empty-branch condition on M2M-pending so
     // M2M-only updates proceed past it.
     val emptyIdx = output.indexOf(
-      "if (!hasFieldAssignments && !request.draft._hasPendingLinkTableM2MOps()) { val effectivePatch = requestedPatch",
+      "if (!hasFieldAssignments && !request.draft.hasPendingLinkTableM2MOpsForInternalUse()) { " +
+        "val effectivePatch = requestedPatch",
     )
     assert(patchIdx != -1 && edgeChangesIdx != -1 && emptyIdx != -1) {
       "Missing one of: requestedPatch / scoped edgeChanges build / empty branch\n$output"
@@ -1344,10 +1371,11 @@ class UpdateCodegenTest {
     // Pending relationship operations must prevent preparation from
     // treating an update with no field assignments as a no-op.
     val gatedEmpty = output.indexOf(
-      "if (!hasFieldAssignments && !request.draft._hasPendingLinkTableM2MOps()) { val effectivePatch = requestedPatch",
+      "if (!hasFieldAssignments && !request.draft.hasPendingLinkTableM2MOpsForInternalUse()) { " +
+        "val effectivePatch = requestedPatch",
     )
     assert(gatedEmpty != -1) {
-      "The no-op empty branch must be gated on `!_hasPendingLinkTableM2MOps()`\n$output"
+      "The no-op empty branch must be gated on `!hasPendingLinkTableM2MOpsForInternalUse()`\n$output"
     }
     val emptyCount = Regex(Regex.escape("if (!hasFieldAssignments")).findAll(output).count()
     assert(emptyCount == 1) {
@@ -1366,7 +1394,7 @@ class UpdateCodegenTest {
     assert(userOutput.contains("if (!hasFieldAssignments) {")) {
       "Non-M2M schemas should keep the field-assignment-only no-op check\n$userOutput"
     }
-    assert(!userOutput.contains("_hasPendingLinkTableM2MOps")) {
+    assert(!userOutput.contains("hasPendingLinkTableM2MOpsForInternalUse")) {
       "Non-M2M schemas should not reference the M2M pending gate\n$userOutput"
     }
   }
