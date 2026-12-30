@@ -29,6 +29,6 @@ interface DatabaseDialect {
    */
   fun requireIdentifierFits(kind: String, label: String, identifier: String = label) {}
 
-  /** The SQL `DEFAULT` expression for a declared default [value], or null. Default: PostgreSQL's form. */
-  fun formatDefault(fieldType: FieldType, value: Any?): String? = formatSqlDefault(fieldType, value)
+  /** The SQL `DEFAULT` expression for a declared default [value], or null when there is none. */
+  fun formatDefault(fieldType: FieldType, value: Any?): String?
 }

@@ -193,7 +193,7 @@ class SchemaDifferTest {
 
   @Test
   fun `default differing only by type cast does not diff`() {
-    // Desired comes from formatSqlDefault ('active'); current comes from
+    // Desired comes from the dialect ('active'); current comes from
     // the database ('active'::text). They must reconcile.
     val current = schema(
       table("users", columns = listOf(col("id", "serial", primaryKey = true), col("status", default = "'active'::text"))),

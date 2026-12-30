@@ -1,8 +1,8 @@
 package entkt.migrations
 
 /**
- * Rewrites a column `DEFAULT` expression so that the form [formatSqlDefault] writes and the form
- * PostgreSQL reports for the same default compare equal.
+ * Rewrites a column `DEFAULT` expression so that the form [DatabaseDialect.formatDefault] writes and
+ * the form PostgreSQL reports for the same default compare equal.
  */
 class ColumnDefaultNormalizer : SqlExpressionNormalizer() {
   companion object {

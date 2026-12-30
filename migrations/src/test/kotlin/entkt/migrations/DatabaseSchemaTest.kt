@@ -54,6 +54,14 @@ class DatabaseSchemaTest {
   }
 
   private val dialect = object : DatabaseDialect {
+    override fun formatDefault(fieldType: FieldType, value: Any?): String? {
+      if (value == null) {
+        return null
+      }
+
+      return "default of $fieldType $value"
+    }
+
     override fun sqlTypeFor(
       fieldType: FieldType,
       isPrimaryKey: Boolean,
@@ -174,7 +182,7 @@ class DatabaseSchemaTest {
   }
 
   @Test
-  fun `fromEntitySchemas formats column defaults`() {
+  fun `fromEntitySchemas takes each column default from the dialect`() {
     val schema = EntitySchema(
       tableName = "items",
       idColumnName = "id",
@@ -183,58 +191,18 @@ class DatabaseSchemaTest {
         ColumnMetadata("id", FieldType.INT, isNullable = false, isPrimaryKey = true),
         ColumnMetadata("name", FieldType.STRING, isNullable = false, defaultValue = "anon"),
         ColumnMetadata("count", FieldType.INT, isNullable = false, defaultValue = 5),
-        ColumnMetadata("active", FieldType.BOOL, isNullable = false, defaultValue = true),
-        ColumnMetadata("color", FieldType.ENUM, isNullable = false, defaultValue = Color.GREEN),
-        ColumnMetadata("created_at", FieldType.INSTANT, isNullable = false, defaultValue = "now"),
-        ColumnMetadata("starts_on", FieldType.DATE, isNullable = false, defaultValue = LocalDate.of(2024, 2, 29)),
         ColumnMetadata("bio", FieldType.STRING, isNullable = true),
       ),
       edgeNameToEdgeMetadata = emptyMap(),
     )
+
     val table = DatabaseSchema.fromEntitySchemas(listOf(schema), dialect).tables["items"]!!
-    val byName = table.columns.associateBy { it.name }
 
-    assertEquals("'anon'", byName["name"]!!.default)
-    assertEquals("5", byName["count"]!!.default)
-    assertEquals("true", byName["active"]!!.default)
-    assertEquals("'GREEN'", byName["color"]!!.default)
-    assertEquals("now()", byName["created_at"]!!.default)
-    assertEquals("date", byName["starts_on"]!!.sqlType)
-    assertEquals("'2024-02-29'", byName["starts_on"]!!.default)
-    assertNull(byName["id"]!!.default)
-    assertNull(byName["bio"]!!.default)
-  }
-
-  @Test
-  fun `formatSqlDefault renders each type`() {
-    assertEquals("'hi'", formatSqlDefault(FieldType.STRING, "hi"))
-    assertEquals("'O''Brien'", formatSqlDefault(FieldType.STRING, "O'Brien"))
-    assertEquals("true", formatSqlDefault(FieldType.BOOL, true))
-    assertEquals("42", formatSqlDefault(FieldType.INT, 42))
-    assertEquals("100", formatSqlDefault(FieldType.LONG, 100L))
-    assertEquals("1.5", formatSqlDefault(FieldType.DOUBLE, 1.5))
-    assertEquals("'GREEN'", formatSqlDefault(FieldType.ENUM, Color.GREEN))
-    assertEquals("now()", formatSqlDefault(FieldType.INSTANT, "now"))
-    assertEquals("2.5", formatSqlDefault(FieldType.FLOAT, 2.5f))
-    assertNull(formatSqlDefault(FieldType.INT, null))
-  }
-
-  @Test
-  fun `date defaults use PostgreSQL calendar literals without timezone conversions`() {
-    val defaults = mapOf(
-      LocalDate.of(2024, 2, 29) to "'2024-02-29'",
-      LocalDate.of(1, 1, 1) to "'0001-01-01'",
-      LocalDate.of(0, 1, 1) to "'0001-01-01 BC'",
-      LocalDate.of(-1, 12, 31) to "'0002-12-31 BC'",
-      LocalDate.of(10000, 1, 1) to "'10000-01-01'",
-      LocalDate.MIN to "'-infinity'",
-      LocalDate.MAX to "'infinity'",
+    val columnNameToDefault = table.columns.associate { it.name to it.default }
+    assertEquals(
+      mapOf("id" to null, "name" to "default of STRING anon", "count" to "default of INT 5", "bio" to null),
+      columnNameToDefault,
     )
-    for ((date, literal) in defaults) {
-      assertEquals(literal, formatSqlDefault(FieldType.DATE, date))
-      assertEquals(normalizeDefault(literal), normalizeDefault("$literal::date"))
-    }
-    assertNull(formatSqlDefault(FieldType.DATE, null))
   }
 
   @Test

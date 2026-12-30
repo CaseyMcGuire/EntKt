@@ -29,6 +29,13 @@ above it.
 
 ## Unreleased
 
+- **`DatabaseDialect.formatDefault` has no default body** (`migrations`, `postgres`)
+  The top-level `formatSqlDefault`, which wrote PostgreSQL literals from the
+  neutral `migrations` module, is now `PostgresDialect.formatDefault`. A
+  `DatabaseDialect` has to say how its database writes a default.
+  _Migration:_ call `PostgresDialect().formatDefault(fieldType, value)`; a
+  custom dialect implements `formatDefault`.
+
 - **Rename `TypeMapper` to `DatabaseDialect`** (`migrations`, `postgres`)
   The interface also shortens names, checks their length and writes default
   expressions, so it is named for what it is: one database's rules for

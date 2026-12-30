@@ -112,12 +112,12 @@ class PostgresSqlRenderer(
     fk: entkt.migrations.DatabaseForeignKey,
   ): List<String> {
     val constraintName = truncateIdentifier(fk.constraintName ?: "fk_${table}_${fk.columns.joinToString("_")}")
-    val onDelete = fk.onDelete.toSql()
+    val onDelete = renderForeignKeyAction(fk.onDelete)
     // A key with no ON UPDATE clause is NO ACTION.
     val onUpdate = if (fk.onUpdate == ForeignKeyAction.NO_ACTION) {
       ""
     } else {
-      " ON UPDATE ${fk.onUpdate.toSql()}"
+      " ON UPDATE ${renderForeignKeyAction(fk.onUpdate)}"
     }
     val timing = if (fk.deferrable) {
       if (fk.initiallyDeferred) " DEFERRABLE INITIALLY DEFERRED" else " DEFERRABLE INITIALLY IMMEDIATE"
@@ -157,4 +157,13 @@ class PostgresSqlRenderer(
 
   private fun truncateIdentifier(name: String): String =
     dialect.normalizeIdentifier(name)
+
+  private fun renderForeignKeyAction(action: ForeignKeyAction): String =
+    when (action) {
+      ForeignKeyAction.CASCADE -> "CASCADE"
+      ForeignKeyAction.SET_NULL -> "SET NULL"
+      ForeignKeyAction.RESTRICT -> "RESTRICT"
+      ForeignKeyAction.NO_ACTION -> "NO ACTION"
+      ForeignKeyAction.SET_DEFAULT -> "SET DEFAULT"
+    }
 }
