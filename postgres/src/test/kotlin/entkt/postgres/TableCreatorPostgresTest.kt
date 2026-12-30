@@ -1,0 +1,98 @@
+package entkt.postgres
+
+import entkt.migrations.NormalizedSchema
+import entkt.migrations.SchemaDiffer
+import entkt.runtime.driver.ColumnMetadata
+import entkt.runtime.driver.EntitySchema
+import entkt.runtime.driver.ForeignKeyRef
+import entkt.runtime.driver.IdStrategy
+import entkt.schema.FieldType
+import entkt.schema.OnDelete
+import javax.sql.DataSource
+import kotlin.test.Test
+import kotlin.test.assertContains
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
+
+// Two tables that reference each other, so neither can be created with its foreign key inline.
+private val CREATOR_USERS = EntitySchema(
+  tableName = "creator_users",
+  idColumnName = "id",
+  idStrategy = IdStrategy.AUTO_LONG,
+  columns = listOf(
+    ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
+    ColumnMetadata("email", FieldType.STRING, isNullable = false, hasUniqueIndex = true),
+    ColumnMetadata(
+      "pinned_post_id",
+      FieldType.LONG,
+      isNullable = true,
+      foreignKey = ForeignKeyRef("creator_posts", "id", OnDelete.SET_NULL),
+    ),
+  ),
+  edgeNameToEdgeMetadata = emptyMap(),
+)
+
+private val CREATOR_POSTS = EntitySchema(
+  tableName = "creator_posts",
+  idColumnName = "id",
+  idStrategy = IdStrategy.AUTO_LONG,
+  columns = listOf(
+    ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
+    ColumnMetadata(
+      "author_id",
+      FieldType.LONG,
+      isNullable = false,
+      foreignKey = ForeignKeyRef("creator_users", "id", OnDelete.CASCADE),
+    ),
+  ),
+  edgeNameToEdgeMetadata = emptyMap(),
+)
+
+class TableCreatorPostgresTest {
+  private val dataSource: DataSource = SharedPostgres.dataSource
+  private val schemas = listOf(CREATOR_POSTS, CREATOR_USERS)
+
+  private fun execute(sql: String) {
+    dataSource.connection.use { connection ->
+      connection.createStatement().use { statement -> statement.execute(sql) }
+    }
+  }
+
+  private fun dropTables() {
+    execute("DROP TABLE IF EXISTS creator_posts, creator_users CASCADE")
+  }
+
+  @Test
+  fun `creates tables that match the schemas, and a second call changes nothing`() {
+    dropTables()
+    val creator = PostgresTableCreatorFactory.create(dataSource)
+
+    creator.createTables(schemas)
+    creator.createTables(schemas)
+
+    val typeMapper = PostgresTypeMapper()
+    val desired = NormalizedSchema.fromEntitySchemas(schemas, typeMapper)
+    val current = PostgresIntrospector(dataSource, typeMapper).introspect(desired.tables.keys)
+    val diff = SchemaDiffer().diff(desired, current)
+    assertEquals(emptyList(), diff.ops + diff.manual)
+
+    val driver = PostgresDriver(dataSource)
+    driver.registerAll(schemas)
+    val user = driver.insert("creator_users", mapOf("email" to "a@example.com"))
+    val post = driver.insert("creator_posts", mapOf("author_id" to user["id"]))
+    assertNotNull(post["id"])
+  }
+
+  @Test
+  fun `fails when a table that exists differs from its schema`() {
+    dropTables()
+    execute("CREATE TABLE creator_users (id bigserial PRIMARY KEY)")
+
+    val error = assertFailsWith<IllegalStateException> {
+      PostgresTableCreatorFactory.create(dataSource).createTables(schemas)
+    }
+
+    assertContains(error.message!!, "creator_users.email")
+  }
+}
