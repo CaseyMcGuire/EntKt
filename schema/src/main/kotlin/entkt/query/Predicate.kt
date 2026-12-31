@@ -190,19 +190,3 @@ sealed class Predicate<E : Any> {
     override fun hashCode(): Int = 31 * edgeName.hashCode() + source.hashCode()
   }
 }
-
-enum class Op {
-  EQ,
-  NEQ,
-  GT,
-  GTE,
-  LT,
-  LTE,
-  IN,
-  NOT_IN,
-  IS_NULL,
-  IS_NOT_NULL,
-  CONTAINS,
-  HAS_PREFIX,
-  HAS_SUFFIX,
-}
