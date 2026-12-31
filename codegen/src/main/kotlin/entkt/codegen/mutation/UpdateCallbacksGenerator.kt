@@ -165,23 +165,10 @@ internal class UpdateCallbacksGenerator(
   }
 
   /**
-   * Build `buildEdgeChanges()`, the private method
-   * that reads current junction rows for each link-table edge
-   * with pending ops and computes the per-entity `${Schema}EdgeChangesView`
-   * sidecar surfaced through update privacy and validation items.
-   *
-   * Per-edge logic:
-   *  - When the edge has no pending ops, skip the junction read and
-   *    emit an empty `EdgeChanges()` so the database round-trip is
-   *    only paid for edges the caller actually touched.
-   *  - When the edge has pending ops, read the junction table for
-   *    rows whose source FK matches the owner id, deduplicate the
-   *    target ids into a set, and delegate to
-   *    [entkt.runtime.mutation.computeEdgeChanges] for the actual added /
-   *    removed delta.
-   *
-   * For schemas with zero link-table M2M edges the function just
-   * returns `${Schema}EdgeChangesView()` (no junction work).
+   * `buildEdgeChanges()`, which builds the `${Schema}EdgeChangesView` that update rules receive.
+   * For an edge with pending calls it reads the owner's junction rows and calls
+   * [entkt.runtime.mutation.computeEdgeChanges]. For an edge without, it reads nothing and uses an
+   * empty `EdgeChanges()`.
    */
   private fun buildBuildEdgeChangesFunction(
     entityName: String,

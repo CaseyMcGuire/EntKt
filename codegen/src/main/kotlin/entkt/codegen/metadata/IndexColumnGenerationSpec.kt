@@ -8,17 +8,10 @@ import entkt.schema.EntSchema
 import entkt.schema.FieldType
 
 /**
- * What the generators need to generate index helpers for one column:
- * its physical [columnName], the generated column-ref [propertyName]
- * (which is also the helper method name), the non-null parameter
- * [paramType], whether it admits range blocks ([ordered]), whether it
- * is generally helper-eligible ([equalityEligible]), and [nullable] (used
- * to gate unique terminals).
- *
- * Names mirror the entity companion column refs exactly: `id` → `id`,
- * scalar fields → `field.apiName`, FK columns →
- * `EdgeForeignKey.propertyName` (implicit `${camel(edge)}Id`, field-backed = the
- * captured declaration name). See [allOf].
+ * What the generators need to make index helpers for one column: its [columnName], the
+ * [propertyName] of its column reference, which is also the helper method's name, its non-null
+ * [paramType], whether it takes range blocks ([ordered]), whether it can have helpers at all
+ * ([equalityEligible]), and whether it is [nullable]. See [allOf].
  */
 internal data class IndexColumnGenerationSpec(
   val columnName: String,

@@ -54,12 +54,10 @@ class EntGenerator(
    */
   viewerType: String,
   /**
-   * Which JSON mapper generated metadata targets — an id from
-   * `entkt.runtime.driver.JsonMapperIds` (or a third-party codec id).
-   * Kotlinx (the default) emits statically-resolved serializer
-   * expressions, preserving the fail-at-compile-time contract; any other
-   * id emits mapper-neutral metadata (kotlinClass/kotlinType/kotlinTypeName) only, and the
-   * driver's configured codec must advertise the same id at register().
+   * The id of the JSON mapper the generated JSON metadata is for, from
+   * `entkt.runtime.driver.JsonMapperIds` or a third-party codec. For kotlinx, the default, the
+   * metadata refers to each type's serializer, so a type without one fails to compile. For any
+   * other id it holds only the Kotlin type. The driver's codec must have the same id.
    */
   private val jsonMapper: String = entkt.runtime.driver.JsonMapperIds.KOTLINX,
   /**

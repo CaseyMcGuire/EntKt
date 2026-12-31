@@ -15,13 +15,9 @@ import entkt.codegen.metadata.EntityGenerationSpec
 import entkt.codegen.metadata.entityValidationConfigType
 
 /**
- * Generates `${Entity}ValidationScope`, which binds the runtime registration DSL to the entity's client
- * and item types.
- *
- * Unlike privacy, validation has no LOAD operation and its shared rule context
- * does not carry a [ViewerContext] — validation is viewer-agnostic. The
- * CREATE, UPDATE, and DELETE rules consume the same generated lifecycle input
- * types as privacy rules.
+ * Generates `${Entity}ValidationScope`, which binds the runtime registration DSL to the entity's
+ * client and item types. Validation has no LOAD operation and its rules get no viewer. Its
+ * CREATE, UPDATE and DELETE rules receive the same inputs as the privacy rules.
  */
 internal class ValidationScopeGenerator(
   private val packageName: String,

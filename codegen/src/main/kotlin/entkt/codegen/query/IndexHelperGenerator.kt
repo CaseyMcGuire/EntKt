@@ -33,22 +33,13 @@ import entkt.codegen.rangeStageClassSimpleName
 import entkt.codegen.stageClassSimpleName
 
 /**
- * Emits the indexes namespace: the staged, left-prefix
- * index-helper builder reached via `client.<repo>.indexes`.
+ * Generates `${Entity}Indexes`, reached as `client.<repo>.indexes`: one method per column that an
+ * index starts with, each returning a stage for the next column. The stages are nested classes,
+ * so that two entities' stages cannot have the same name.
  *
- * The root class is the empty-prefix node and exposes one method per
- * valid first indexed column. Every deeper stage and every range-block
- * terminal is a class nested inside `${entityName}Indexes` (so two
- * entities can't collide on a stage symbol in the flat generated
- * package — the same nesting precedent as the link-table edge mutators).
- *
- * Every stage delegates to the generated query: it seeds
- * the bound prefix predicates with `where(...)` before the caller's own
- * `query { }` block (or before a `first*` terminal), so LOAD privacy,
- * eager-load privacy, and read interceptors all run exactly as they do
- * for a hand-written query.
- *
- * Returns `null` when the schema has no eligible index helpers.
+ * Each stage adds its predicates to an ordinary generated query, so privacy rules and
+ * interceptors run as for a query written by hand. Nothing is generated for a schema without an
+ * eligible index.
  */
 internal class IndexHelperGenerator(
   private val packageName: String,

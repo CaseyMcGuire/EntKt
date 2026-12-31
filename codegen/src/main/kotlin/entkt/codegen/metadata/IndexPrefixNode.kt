@@ -3,17 +3,13 @@ package entkt.codegen.metadata
 import entkt.schema.EntSchema
 
 /**
- * A node in the left-prefix tree of eligible indexes. The root carries an
- * empty [prefix] (the `indexes` namespace itself); every other node is a
- * bound equality prefix reached by chaining stage methods.
+ * A node in the tree of index column prefixes. The root has an empty [prefix] and stands for
+ * `indexes` itself; every other node is reached by chaining equality methods.
  *
- * - [children]: the next equality columns valid after this prefix.
- * - [rangeColumns]: the next ordered columns that also get a `{ }`
- *   range overload (a range overload terminates the chain).
- * - [isUniqueTerminal]: true when this prefix exactly equals the full
- *   column list of an eligible unique index whose columns are all
- *   non-nullable — only then is the canonical `find()` terminal
- *   exposed.
+ * - [children]: the columns that can follow this prefix with an equality.
+ * - [rangeColumns]: the columns that can follow with a `{ }` range block, which ends the chain.
+ * - [isUniqueTerminal]: true when the prefix is all the columns of a unique index and none is
+ *   nullable. Only then does the node get `find()`.
  */
 internal class IndexPrefixNode(
   val prefix: List<IndexColumnGenerationSpec>,

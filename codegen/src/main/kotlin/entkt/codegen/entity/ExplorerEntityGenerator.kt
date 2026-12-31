@@ -27,16 +27,9 @@ import entkt.schema.EntSchema
 import entkt.schema.FieldType
 
 /**
- * Generates `${Entity}ExplorerEntity`, the opt-in Ent Explorer adapter of one entity
- * (`entkt { generateEntExplorer.set(true) }`).
- * Each adapter is an `EntExplorerEntity` bound to the application's viewer type and
- * `EntClient`. Adapters go through the generated typed repos
- * (`client.<repo>.query { ... }.all()`, `findById(...).visibleOrNull()`) so the
- * explorer inherits read privacy, read interceptors, soft-delete filters, and
- * result decoding — never `DatabaseDriver.query(...)`.
- *
- * When the flag is off (the default) no explorer files are emitted and the
- * application needs no `io.entkt:ent-explorer-core` dependency.
+ * Generates `${Entity}ExplorerEntity`, one entity's adapter for the Ent Explorer, when
+ * `entkt { generateEntExplorer.set(true) }` is set. The adapter reads through the generated
+ * repository, never the driver, so privacy rules and interceptors apply to the explorer too.
  */
 internal class ExplorerEntityGenerator(
   private val packageName: String,
@@ -225,15 +218,9 @@ internal class ExplorerEntityGenerator(
     entityClass: ClassName,
     repoProp: String,
   ): FunSpec {
-    // Canonical strict pagination: the window is fetched with a
-    // pageSize+1 probe for an exact hasNext — sound because the
-    // strict getOrThrow() projection is all-or-nothing, so a successful page was
-    // never filtered. A LOAD-denied row anywhere in the probed
-    // window fails the whole read; the explorer reports that as an
-    // explicitly privacy-filtered empty page rather than showing a
-    // partial window. Debug listings that must see every row run
-    // the explorer with a privacy-bypass-scoped client, where every
-    // page succeeds and pagination is exact.
+    // Fetch one row more than the page size to know whether a next page exists. A row that a
+    // privacy rule denies fails the whole read, and the explorer then shows an empty page marked as
+    // filtered. To list every row, run the explorer with a client that bypasses privacy.
     val body = codeBlock {
       statement("val fetchLimit = request.pageSize + 1")
       beginControlFlow("val result = client.%L.query", repoProp)

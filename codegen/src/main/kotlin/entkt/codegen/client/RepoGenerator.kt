@@ -35,14 +35,9 @@ import entkt.codegen.metadata.toTypeName
 import entkt.runtime.driver.IdStrategy
 
 /**
- * Wires a schema's objects into its ID-specific runtime repository base.
- * Common entry points, pending-mutation binding, and executor invocation are inherited;
- * generated members construct schema-specific values and select the transaction-bound repo.
- *
- * The client supplies the repository's runtime context, hooks, privacy,
- * and validation configuration through the constructor. A repository is
- * therefore complete as soon as it is visible; no attach or apply phase is
- * required after construction.
+ * Generates `${Entity}Repo`, a subclass of the runtime repository for the entity's id type. The
+ * generated members build the entity's own values; everything else is inherited. The client
+ * passes hooks and rules to the constructor, so a repository is complete once it is built.
  */
 internal class RepoGenerator(
   private val packageName: String,

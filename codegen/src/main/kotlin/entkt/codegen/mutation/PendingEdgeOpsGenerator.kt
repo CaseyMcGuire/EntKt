@@ -44,17 +44,9 @@ internal class PendingEdgeOpsGenerator(
   }
 
   /**
-   * Per-entity aggregator of pending link-table M2M edge ops surfaced
-   * read-only to update hooks. One typed
-   * `PendingEdgeOps<TargetIdType>` field per link-table edge,
-   * defaulting to an empty instance so callers can construct the
-   * aggregator with no overrides.
-   *
-   * For schemas with zero link-table M2M edges, the aggregator
-   * is an empty class (`class ${Schema}PendingEdgeOps`) — `data class`
-   * doesn't allow zero parameters, but the type still exists so the
-   * before-update hook state can carry a non-null `pendingEdges` field
-   * with a uniform shape across entities.
+   * `${Entity}PendingEdgeOps`, which update hooks read: one `PendingEdgeOps` property per
+   * link-table edge, empty by default. It is an empty class for an entity without such an edge, so
+   * that every hook state has a `pendingEdges`.
    */
   private fun buildPendingEdgeOpsAggregator(
     aggregatorClass: ClassName,

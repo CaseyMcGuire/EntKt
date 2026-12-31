@@ -43,13 +43,8 @@ internal class EntClientInterceptorsGenerator(
   }
 
   /**
-   * `EntClientInterceptors` is the receiver of the
-   * `interceptors { ... }` config block. Holds an
-   * [EntInterceptorsConfig] internally and exposes one DSL
-   * method per entity (e.g. `posts(name = ..., interceptor)`)
-   * plus `global(name, interceptor)`.
-   *
-   * Generated DSL surface:
+   * `EntClientInterceptors`, the receiver of the `interceptors { ... }` block. It has one method
+   * per entity and `global`:
    *
    *     EntClient(driver) {
    *         interceptors {
@@ -58,9 +53,7 @@ internal class EntClientInterceptorsGenerator(
    *         }
    *     }
    *
-   * Name validation (mandatory, framework: prefix reserved,
-   * unique within scope) lives in EntInterceptorsConfig at the
-   * runtime layer; the generated DSL methods just forward.
+   * The methods forward to the runtime's `EntInterceptorsConfig`, which checks the names.
    */
   private fun buildInterceptorsClass(
     interceptorsClass: ClassName,
@@ -73,20 +66,9 @@ internal class EntClientInterceptorsGenerator(
 
     return classType(interceptorsClass) {
       addAnnotation(annotation(ENTKT_DSL))
-      // `config` is the raw `EntInterceptorsConfig` that holds
-      // the per-entity and global interceptor lists. Marked
-      // `@EntktInternal internal` so application code in the
-      // `interceptors { ... }` block can't reach it as
-      // `config.addEntity("posts", ..., QueryInterceptor<Viewer, User> { ... })`
-      // and bypass the typed DSL — `addEntity` itself is also
-      // `@EntktInternal` (defense in depth). The typed helper
-      // methods below (`posts(...)`, `users(...)`, `global(...)`)
-      // live in a generated client-support file which carries
-      // `@file:OptIn(EntktInternal::class)`, so the call sites
-      // here compile cleanly.
-      //
-      // It is assigned by one of two constructors: the public one starts
-      // empty, and the private one copies another instance for deepCopy().
+      // The `EntInterceptorsConfig` that holds the registrations. It is marked `@EntktInternal` so
+      // that the block cannot register an interceptor for the wrong entity through it. The public
+      // constructor starts it empty; the private one copies another instance for deepCopy().
       property("config", interceptorsConfigType) {
         addAnnotation(ClassName("entkt.query", "EntktInternal"))
         addModifiers(KModifier.INTERNAL)

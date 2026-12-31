@@ -464,13 +464,8 @@ internal class CreateCallbacksGenerator(
   }
 
   /**
-   * Render a primitive default value as a Kotlin source literal.
-   * Strings go through KotlinPoet's `%S` format, which handles
-   * everything the prior hand-rolled escaper missed — `$` (string
-   * template interpolation), `\n` / `\r` / `\t` (literal control
-   * chars in the source string), unicode escapes — by emitting a
-   * properly-quoted Kotlin literal. Numbers and booleans render
-   * via `%L` since they have no escape concerns.
+   * A primitive default value as a Kotlin literal. A string is written with `%S`, which escapes
+   * `$`, control characters and quotes.
    */
   private fun primitiveLiteralCodeBlock(value: Any): CodeBlock = when (value) {
     is String -> CodeBlock.of("%S", value)
@@ -492,18 +487,8 @@ internal class CreateCallbacksGenerator(
   }
 
   /**
-   * Name for a local bound in the create-preparation body.
-   *
-   * Preparation locals must not be named after the field's API name:
-   * the same function also binds fixed locals (`candidate`, `values`,
-   * `entity`, `row`, …), so a schema declaring `val values by
-   * string("values_col")` would emit two `val values` declarations and
-   * generate uncompilable source.
-   *
-   * The framework's `_` prefix is reserved — declaration names must be
-   * lower-camel identifiers — so a prefixed local can never collide
-   * with a field, an FK, or a future fixed local that follows the same
-   * convention.
+   * The name of a local in the generated preparation body. It starts with an underscore, which a
+   * declared name cannot, so a field named `values` does not clash with the body's own `values`.
    */
   private fun preparationLocal(apiName: String): String =
     "_entktValue${apiName.replaceFirstChar { it.uppercaseChar() }}"

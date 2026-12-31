@@ -291,38 +291,13 @@ internal class UpdateDraftGenerator(
   }
 
   /**
-   * Build the nested `${Edge}EdgeMutator` class that
-   * carries the per-edge op log and exposes the public id-only
-   * `add(id)` / `remove(id)` / `set(ids)` mutator surface.
+   * The nested `${Edge}EdgeMutator` class, with `add(id)`, `remove(id)` and `set(ids)`. Its lists
+   * of requested calls are private and its constructor is internal.
    *
-   * The op-log fields are `private` so even same-module code can't
-   * bypass the per-call invariants by writing `tags.requestedAdds.add(...)`
-   * directly. Downstream codegen consumes the state through three
-   * `internal` accessor methods on the mutator:
+   * Two combinations throw `IllegalStateException` at the call that makes them:
    *
-   *  - `hasOps(): Boolean` — gate for `hasPendingLinkTableM2MOpsForInternalUse` /
-   *    junction-read decision.
-   *  - `snapshotOps(): PendingEdgeOps<ID>` — used by
-   *    `buildPendingEdgeOpsForInternalUse` to materialize the immutable
-   *    aggregator the hook state / privacy / validation surfaces
-   *    consume.
-   *
-   * The constructor is `internal` so callers cannot construct a
-   * standalone mutator outside the builder.
-   *
-   * Two mixed-mode rules fire at the call site:
-   *
-   *  1. **Replacement vs delta** — `set(...)` and `add(...)` /
-   *     `remove(...)` are mutually exclusive within one mutation for
-   *     a given edge.
-   *  2. **Same-id mixed-direction** — within delta mode, an id may
-   *     be the subject of `add(...)` calls *or* `remove(...)` calls,
-   *     but not both. `add(a); remove(a)` and the reverse both
-   *     throw at the second call.
-   *
-   * Both throw `IllegalStateException` with a message naming the
-   * edge and the conflicting operations. The private op-log fields
-   * prevent same-module code from bypassing these call-site checks.
+   *  1. `set(...)` together with `add(...)` or `remove(...)` on the same edge in one mutation.
+   *  2. `add(...)` and `remove(...)` of the same id, in either order.
    */
   private fun buildEdgeMutatorType(edge: LinkTableEdge): TypeSpec {
     val idType = edge.targetIdTypeName
@@ -385,14 +360,8 @@ internal class UpdateDraftGenerator(
             "if (requestedAdds.isNotEmpty() || requestedRemoves.isNotEmpty()) throw %T(%S)",
             ILLEGAL_STATE_EXCEPTION, mixedModeMessage,
           )
-          // Defensive copy at entry: store our own immutable
-          // snapshot of the caller's list rather than aliasing
-          // it. Without this, a caller who passes a MutableList
-          // and mutates it between `tags.set(...)` and `save()`
-          // would silently change the persisted relationship —
-          // surprising for a replacement operation and
-          // inconsistent with `add(...)` / `remove(...)`, which
-          // copy by value (Long/UUID id).
+          // Copy the caller's list, so that changing it between `set(...)` and `save()` does not change
+          // what is saved.
         statement("requestedSet = ids.toList()")
       }
       function("hasOps", BOOLEAN) {
@@ -443,13 +412,9 @@ internal class UpdateDraftGenerator(
   }
 
   /**
-   * Build `hasPendingLinkTableM2MInsertsForInternalUse()`. ORs each
-   * edge mutator's `hasInserts()` flag — reported to runtime
-   * so it can enforce `supportsInsertIgnore`. True when any
-   * edge has a pending `add` or `set`; remove-only saves stay false and
-   * do not require that capability (they never call `insertIgnore`).
-   * Generated only when the schema has at least one link-table M2M
-   * edge.
+   * `hasPendingLinkTableM2MInsertsForInternalUse()`: whether any edge has a pending `add` or `set`.
+   * The runtime then requires a driver with `supportsInsertIgnore`. A save that only removes does
+   * not need it.
    */
   private fun buildHasPendingLinkTableM2MInsertsFunction(
     linkTableEdges: List<LinkTableEdge>,
@@ -464,21 +429,9 @@ internal class UpdateDraftGenerator(
   }
 
   /**
-   * Build `buildPendingEdgeOpsForInternalUse()`, the function
-   * that snapshots each per-edge mutator's op log into the per-entity
-   * `${Schema}PendingEdgeOps` aggregator. The result is the read-only
-   * value that hooks see through `state.pendingEdges`.
-   *
-   * Dedup happens inside the mutator's `snapshotOps()` accessor,
-   * which converts the private `requestedSet: List<ID>?` / `requestedAdds`
-   * / `requestedRemoves` lists into the immutable `PendingEdgeOps<ID>`
-   * sets. By the time this generator emits, the op-log fields are
-   * private — the codegen calls `snapshotOps()` rather than reaching
-   * into the fields directly.
-   *
-   * For schemas with no link-table M2M edges the aggregator is
-   * empty (no constructor parameters), so this just returns
-   * `${Schema}PendingEdgeOps()`.
+   * `buildPendingEdgeOpsForInternalUse()`, which copies each edge mutator's requested calls into
+   * the `${Schema}PendingEdgeOps` that hooks read as `state.pendingEdges`. Each mutator's
+   * `snapshotOps()` removes duplicates.
    */
   private fun buildBuildPendingEdgeOpsFunction(
     entityName: String,

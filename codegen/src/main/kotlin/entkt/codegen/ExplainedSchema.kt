@@ -1,14 +1,9 @@
 package entkt.codegen
 
 /**
- * Explain carries all three naming identities separately, because they
- * are independent and a reader needs to see which is which:
- * the schema class name ([entityName]), the generated client property
- * ([clientName]), and the storage table ([tableName]). Field and edge
- * entries follow the same split — `apiName` is the Kotlin declaration,
- * `name` stays the storage identifier the relational view is about.
- *
- * See `docs/02-schema.md#names`.
+ * One schema as the explain output shows it. It keeps the three names apart: the schema class
+ * ([entityName]), the client property ([clientName]) and the table ([tableName]). Fields and
+ * edges do the same: `apiName` is the Kotlin declaration and `name` the storage name.
  */
 data class ExplainedSchema(
   val entityName: String,

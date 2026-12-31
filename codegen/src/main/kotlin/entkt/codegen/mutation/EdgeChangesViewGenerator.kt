@@ -34,12 +34,8 @@ internal class EdgeChangesViewGenerator(
   }
 
   /**
-   * Per-entity aggregator of computed `EdgeChanges<TargetIdType>`
-   * surfaced on update privacy and validation items. Mirrors
-   * `${Entity}PendingEdgeOps`'s shape but
-   * carries the full `EdgeChanges` (caller intent + computed
-   * `added`/`removed` deltas) per edge. Empty class for schemas with
-   * zero link-table M2M edges so the item shape is uniform.
+   * `${Entity}EdgeChangesView`, which update rules receive: one `EdgeChanges` property per
+   * link-table edge. It is an empty class for an entity without such an edge.
    */
   private fun buildEdgeChangesViewAggregator(
     aggregatorClass: ClassName,

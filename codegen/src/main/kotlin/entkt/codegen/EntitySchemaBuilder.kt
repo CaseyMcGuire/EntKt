@@ -15,12 +15,9 @@ import entkt.schema.EdgeKind
 import entkt.schema.EntSchema
 
 /**
- * Builds [EntitySchema] objects directly from [EntSchema] definitions,
- * using the same logic as the codegen emitter but producing runtime
- * objects instead of KotlinPoet code.
- *
- * This is used by the Flyway migration workflow so it can compute
- * schema diffs without needing the compiled generated code.
+ * Builds the [EntitySchema] of each [EntSchema] directly, as objects, where the generators write
+ * the same thing as code. The Flyway migration workflow uses it, so that it can compare schemas
+ * without the compiled generated code.
  */
 object EntitySchemaBuilder {
   /** Validates [schemas], then builds the [EntitySchema] of each one. */

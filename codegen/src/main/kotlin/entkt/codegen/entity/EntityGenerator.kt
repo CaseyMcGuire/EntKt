@@ -219,12 +219,8 @@ internal class EntityGenerator(
   }
 
   /**
-   * Emit a `fromRow(row: Map<String, Any?>): Entity` on the companion.
-   * The driver hands back typed values (`Instant`, `UUID`, ...), so
-   * this is almost entirely unchecked casts — the driver's per-column
-   * metadata is the authority. Null columns for non-nullable fields
-   * are a driver/schema bug and will surface as a ClassCastException,
-   * which is more useful than a silent null-coalesce.
+   * The companion's `fromRow(row: Map<String, Any?>): Entity`. The driver returns typed values, so
+   * the body is casts. A null in a non-nullable column fails the cast.
    */
   private fun buildFromRowFunction(
     entityClass: ClassName,
@@ -344,12 +340,8 @@ internal class EntityGenerator(
   }
 
   /**
-   * Companion column ref for the entity's id column. Surfaced so
-   * callers can write `where(Foo.id eq someId)` when they need to
-   * compose an id filter into a query — e.g. to chain a forward
-   * M2M traversal off a single known entity. The id column is
-   * always non-null and named "id"; type follows the schema's
-   * `id` declaration.
+   * The companion's column reference for the id, so that a caller can write
+   * `where(Foo.id eq someId)`. It is never nullable and is named `id`.
    */
   private fun buildIdColumnRef(schema: EntSchema, entityClass: ClassName): PropertySpec {
     val idType = schema.id.type
@@ -474,12 +466,9 @@ internal class EntityGenerator(
   }
 
   /**
-   * Build the inner `Edges` data class for an entity. Every property is
-   * an `EdgeState` defaulting to `Unloaded`: to-one edges wrap a nullable
-   * target (`EdgeState<Target?>` — always nullable inside `Loaded`, even
-   * for a required FK, because eager predicates, interceptors, or bounds
-   * can exclude the target); to-many edges wrap a non-null list
-   * (`EdgeState<List<Target>>`).
+   * The entity's inner `Edges` data class. Every property is an `EdgeState` that starts as
+   * `Unloaded`: a nullable target for a to-one edge, even when the foreign key is required, and a
+   * list for a to-many edge.
    */
   private fun buildEdgesClass(edges: List<EdgeDescriptor>): TypeSpec {
     val edgeProperties = edges.map { edge ->
@@ -781,18 +770,11 @@ internal class EntityGenerator(
   }
 
   /**
-   * Build the kotlinx serializer expression for a JSON field's [KType],
-   * recursing into type arguments: `Meta.serializer()`,
-   * `ListSerializer(Meta.serializer())`,
-   * `MapSerializer(String.serializer(), Meta.serializer().nullable)`,
-   * `ByteArraySerializer()`, or a generic `@Serializable` user class's
-   * `Box.serializer(Int.serializer())`.
-   *
-   * Every leaf references a statically-resolved serializer, which keeps the
-   * typed-JSON contract that a type without kotlinx serialization support fails
-   * at consumer compile time (not as a late read failure) — and extends it to
-   * each type argument. Enums used as arguments must themselves be
-   * `@Serializable` so their companion `serializer()` is generated.
+   * The kotlinx serializer expression for a JSON field's type, built from its type arguments:
+   * `Meta.serializer()`, `ListSerializer(Meta.serializer())`,
+   * `MapSerializer(String.serializer(), Meta.serializer().nullable)`, `ByteArraySerializer()`, or
+   * `Box.serializer(Int.serializer())` for a generic class. Every part is a direct reference, so a
+   * type without a serializer fails to compile in the application.
    */
   private fun jsonSerializerCodeBlock(fieldName: String, type: KType): CodeBlock {
     val klass = type.classifier as? KClass<*>

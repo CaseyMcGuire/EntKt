@@ -14,15 +14,9 @@ import entkt.schema.EntSchema
  */
 internal object GeneratedClassMemberManifestBuilder {
   /**
-   * Members present on `${name}Query` after combining the thin generated
-   * subclass with [entkt.runtime.query.EntityQueryBuilder]. Generated and
-   * inherited members both count: an edge-derived declaration cannot hide
-   * a final inherited member any more than it can duplicate a declaration
-   * emitted directly on the subclass.
-   *
-   * Hand-maintained mirror of `QueryGenerator` plus the runtime base's
-   * visible member surface — the same contract the other member lists
-   * in this file follow.
+   * The members of `${name}Query`: its own and those it inherits from
+   * [entkt.runtime.query.EntityQueryBuilder]. An edge cannot be named like either kind. The list is
+   * kept by hand and must match `QueryGenerator` and the runtime class.
    */
   private val FIXED_QUERY_PROPERTIES: List<String> = listOf(
     "client",
@@ -163,15 +157,9 @@ internal object GeneratedClassMemberManifestBuilder {
       ),
     )
 
-    // componentN: the entity data class's primary constructor has
-    // one slot per scalar field + one slot per FK + the id, PLUS
-    // one trailing `edges` slot when the schema has any edges
-    // (EntityGenerator.kt:216 appends the edges parameter when an
-    // Edges inner class is generated, which happens iff
-    // schema.edges() is non-empty). Synthesized component
-    // functions match constructor order, so we enumerate
-    // `component1`..`componentK` for K equal to the constructor
-    // arity.
+    // componentN: the entity's constructor has the id, one parameter per field and foreign key,
+    // and a last `edges` parameter when the schema has an edge. There is one component function
+    // per parameter.
     val hasEdgesSlot = nonForeignKeyEdges.isNotEmpty() || foreignKeys.isNotEmpty()
     val componentCount = 1 + nonForeignKeyFields.size + foreignKeys.size + (if (hasEdgesSlot) 1 else 0)
     val componentFunctions = (1..componentCount).map { i ->
@@ -221,17 +209,9 @@ internal object GeneratedClassMemberManifestBuilder {
   // ── Entity Edges class ───────────────────────────────────────────
 
   /**
-   * `${name}Edges` — one `EdgeState` property per declared edge, named by
-   * the edge's Kotlin declaration, plus the data-class members Kotlin
-   * synthesizes from them.
-   *
-   * This class matters because edge member names are now the schema
-   * author's Kotlin declarations rather than storage-derived strings, so
-   * an edge declared `copy` or `component1` reaches a synthesized member
-   * and produces a confusing compile error in generated source.
-   *
-   * Emitted only when the schema declares at least one edge —
-   * EntityGenerator generates the inner class under the same condition.
+   * The members of `${name}Edges`: one property per edge, named for the edge's declaration, and the
+   * members Kotlin adds to a data class. An edge declared as `copy` or `component1` would clash
+   * with one of those. The class exists only when the schema has an edge.
    */
   private fun buildEdgesClassMembers(
     entityName: String,

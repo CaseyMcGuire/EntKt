@@ -11,28 +11,12 @@ import entkt.schema.FieldType
 import entkt.schema.ManyToManyThrough
 
 /**
- * One many-to-many edge declared with `throughLink(...)`, which gets a mutator
- * on the generated update draft. Every value is resolved at codegen time so downstream
- * generators can splice junction reads and writes into the save
- * pipeline without re-walking the schema.
+ * One many-to-many edge declared with `throughLink(...)`, which gets a mutator on the generated
+ * update draft. It holds everything the generators need to read and write the junction table.
+ * The `ThroughLinkJunction...` validation rules make sure every such edge can be written.
  *
- * The `ThroughLinkJunction...` validation rules enforce the junction shape
- * constraints from M2M schema modeling (id + 2 FK columns only,
- * OnDelete.CASCADE, no payload, no write-time modifiers, an unordered unique
- * pair index, and a non-partial index leading with this side's source FK,
- * etc.), so every `throughLink(...)` edge of a valid schema is writable.
- * [allOf] filters M2M edges to the
- * `ManyToManyThrough.LinkTable` variant and resolves the FK column names
- * through [EdgeJoin.Junction.from]. With symmetric link tables both pair-swapped
- * endpoints are writable, so a junction can surface here from both sides.
- *
- * The mutator is named after the source edge, not its target type, so
- * two M2M edges to the same target on the same source schema do not
- * collide. Both names come from the edge's Kotlin declaration: the
- * property is the declaration itself and the class is its stem, so
- * `val tags by manyToMany<Tag>()` generates
- * `val tags: TagsEdgeMutator`. The storage string `primary_tags` never
- * reaches the generated Kotlin API.
+ * The mutator is named for the edge's Kotlin declaration, not its target or its storage name:
+ * `val tags by manyToMany<Tag>()` gives `val tags: TagsEdgeMutator`.
  */
 internal data class LinkTableEdge(
   val edge: Edge,
@@ -45,13 +29,9 @@ internal data class LinkTableEdge(
   val targetIdType: FieldType,
   val targetIdTypeName: TypeName,
   /**
-   * Id-minting strategy for the junction table — one of `AUTO_INT`,
-   * `AUTO_LONG`, or `CLIENT_UUID`.
-   * `ThroughLinkJunctionGeneratedIdRule` rejects `EXPLICIT`, so the
-   * junction inserts never have to deal with caller-supplied junction ids.
-   * junction-insert codegen branches on this: AUTO_* lets
-   * the driver mint the id, CLIENT_UUID mints client-side via
-   * `UUID.randomUUID()`.
+   * How the junction table's ids are made: `AUTO_INT`, `AUTO_LONG` or `CLIENT_UUID`. Validation
+   * rejects `EXPLICIT`. For the first two the database makes the id; for the last the generated
+   * insert calls `UUID.randomUUID()`.
    */
   val junctionIdStrategy: IdStrategy,
 ) {

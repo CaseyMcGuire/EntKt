@@ -33,9 +33,8 @@ import entkt.codegen.metadata.EntityGenerationSpec
 import entkt.codegen.metadata.viewerContextType
 
 /**
- * Generates `EntClient`, the top-level client that wires every per-schema repo together.
- *
- * The client takes a [DatabaseDriver] and an optional configuration lambda:
+ * Generates `EntClient`, which holds every entity's repository. It takes a [DatabaseDriver] and
+ * an optional configuration block:
  *
  * ```kotlin
  * val client = EntClient(driver) {
@@ -47,10 +46,8 @@ import entkt.codegen.metadata.viewerContextType
  * }
  * ```
  *
- * Configuration is copied before repositories are constructed, so each
- * repository receives its complete hooks, privacy, and validation inputs in
- * its constructor. Transactional clients reuse that same copied
- * configuration; viewer identity remains operation-scoped.
+ * The configuration is copied before the repositories are built, and each repository gets its
+ * hooks and rules through its constructor. Transaction clients use the same copy.
  */
 internal class ClientGenerator(
   private val packageName: String,
@@ -89,15 +86,8 @@ internal class ClientGenerator(
       returnType = UNIT,
     )
 
-    // Generated EntClient reads / writes the
-    // `entityInterceptors` property (marked `@EntktInternal`
-    // below) during init, clone, and per-terminal interceptor
-    // lookup. The file-level OptIn covers all those access
-    // sites; application code that wants to reach the raw
-    // EntInterceptorsConfig must add its own
-    // `@OptIn(EntktInternal::class)` and own the consequences
-    // (untyped scope-key-keyed registration can pair a
-    // QueryInterceptor<Viewer, E> with the wrong scope).
+    // The file opts in to `EntktInternal` because the client reads its own `entityInterceptors`
+    // property, which is marked with it.
     val typeSpec = classType(classNames.entClient) {
       addAnnotation(MUST_USE_RETURN_VALUES)
       // The client hosts the reads of its own queries, query scopes and index helpers.
@@ -118,16 +108,8 @@ internal class ClientGenerator(
           CodeBlock.of("%T.forRootClient(driver)", CLIENT_TRANSACTION_BINDING),
         )
       })
-      // Batch-register the complete schema set while initializing
-      // the driver property. Each repository registers its own schema
-      // from a later property initializer, so this is the earliest
-      // point at which the complete set is available.
-      //
-      // Drivers that materialize storage need the whole set at
-      // once: foreign keys between mutually-referencing entities
-      // have no valid one-schema-at-a-time creation order. The
-      // per-repo `register` calls that follow hit the driver's
-      // already-registered fast path.
+      // Register every schema at once while the driver property is initialized, before any
+      // repository registers its own. The repositories' own calls then find the schema registered.
       property("driver", DRIVER) {
         addModifiers(KModifier.PRIVATE)
         initializer("driver.also { it.registerAll(SCHEMAS) }")
@@ -162,21 +144,9 @@ internal class ClientGenerator(
         addModifiers(KModifier.INTERNAL)
         initializer("configuration.defaultRelationshipLocking")
       }
-        // Interceptor registrations copied at client construction
-        // and shared unchanged with transaction clients.
-        // The read query resolver uses this configuration at each terminal.
-        //
-        // Marked `@EntktInternal` so same-module application
-        // code can't reach the raw EntInterceptorsConfig and
-        // call `addEntity(scopeKey: String, ..., QueryInterceptor<Viewer, E>)`
-        // with an arbitrary E — `entityInterceptorsFor<E>(scopeKey)`
-        // does an unchecked cast keyed on the scopeKey string,
-        // so a wrong-entity QueryInterceptor would silently
-        // bind to a different repo's scope. Generated code
-        // reaches it via @file:OptIn at the top of this file.
-        //
-        // `override` (public getter) satisfies ReadQueryExecutionHost; the
-        // marker kept on the override gates application access.
+      // The interceptor registrations, copied when the client is built and shared with transaction
+      // clients. Marked `@EntktInternal` so that application code cannot register an interceptor for
+      // the wrong entity through the raw configuration.
       property(
           "entityInterceptors",
           ENT_INTERCEPTORS_CONFIG.parameterizedBy(viewer),

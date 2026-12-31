@@ -5,26 +5,10 @@ import entkt.schema.Edge
 import entkt.schema.EntSchema
 import entkt.schema.Field
 
-// ------------------------------------------------------------------
-// The single authority for generated Kotlin names.
-//
-// entkt performs no inflection and no storage-to-Kotlin normalization.
-// A generated public identifier comes from exactly one of:
-//
-//   - the concrete schema class simple name (entity and entity-prefixed
-//     types) — [entityName] below;
-//   - the schema's declared `clientName` (client/config properties);
-//   - a field or edge's Kotlin declaration name, bound through `by`
-//     (everything else) — [apiName] below;
-//   - a fixed framework name (`id`, and the mechanical affixes applied
-//     to a [generatedStem]).
-//
-// Storage strings — table, column, edge, and index names — stay storage
-// metadata: they drive DDL, joins, edge lookup, migration identity, and
-// driver row keys, and never name a Kotlin member.
-//
-// See `docs/02-schema.md#names`.
-// ------------------------------------------------------------------
+// Where generated Kotlin names come from. entkt does not inflect names or derive them from
+// storage names. A generated name is the schema class's simple name ([entityName]), the schema's
+// `clientName`, the Kotlin declaration of a field or edge ([apiName]), or a fixed framework name.
+// Table, column and index names never name a Kotlin member. See `docs/02-schema.md#names`.
 
 internal const val ANONYMOUS_SCHEMA_ERROR =
   "Anonymous schema classes cannot be generated: an entity name comes from the " +
@@ -42,12 +26,8 @@ internal val EntSchema.entityName: String
 internal val Field.columnName: String get() = name
 
 /**
- * The generated API name for this field: the Kotlin `val` it was
- * declared as, never its column.
- *
- * Non-null once the schema is validated: validation rejects any
- * registered builder that never bound a declaration name, so a null
- * here means codegen is reading a schema that was not validated.
+ * The field's name in the generated API: the Kotlin `val` it was declared as, never its column.
+ * It is non-null for a validated schema.
  */
 internal val Field.apiName: String
   get() = declarationName ?: error(
@@ -66,12 +46,8 @@ internal val Edge.apiName: String
   )
 
 /**
- * A declaration name with only its first character title-cased, for
- * composing the generated API family around it: `posts` → `queryPosts`,
- * `loadPosts`, `eagerPosts`; `primaryAuthor` → `primaryAuthorId`.
- *
- * These affixes are mechanical, not linguistic. Nothing here parses,
- * translates, singularizes, or pluralizes the declaration.
+ * The name with its first character in upper case, for building names around it: `posts` gives
+ * `queryPosts` and `loadPosts`. Nothing is made singular or plural.
  */
 internal fun String.generatedStem(): String = replaceFirstChar { it.uppercase() }
 

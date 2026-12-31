@@ -6,14 +6,9 @@ import java.nio.file.Path
 import kotlin.system.exitProcess
 
 /**
- * Generic entry point for running entkt codegen. Scans the runtime
- * classpath for EntSchema classes — no hardcoded schema list needed.
+ * Entry point of code generation. It finds the schema classes on the classpath, validates them
+ * with [SchemaInspector.validate] and generates the code.
  *
- * Uses [SchemaInspector.validate] as the shared validation boundary
- * so that schema errors produce structured diagnostics rather than
- * raw stacktraces.
- *
- * Usage from a Gradle JavaExec task:
  * ```kotlin
  * tasks.register<JavaExec>("generateEntkt") {
  *     classpath = yourSchemaClasspath
@@ -24,18 +19,12 @@ import kotlin.system.exitProcess
  *
  * Args: [packageName] [outputDir] [viewerType] [jsonMapper] [generateEntExplorer]
  *
- * [viewerType] (required) is the fully qualified name of the application's
- * viewer type, a public, top-level, non-generic class or interface. Generated
- * terminals take `ViewerContext<ThatType>`. Only the name is used here: the
- * type is compiled with the generated sources, so a wrong name surfaces as an
- * unresolved reference when they compile. A type named after a Kotlin built-in
- * such as `String` or `Any` is rejected.
- *
- * [jsonMapper] (optional, default `kotlinx`) is the JSON mapper id stamped
- * into generated JSON-column metadata — `kotlinx`, `jackson`, or a
- * third-party codec id. Unknown ids are accepted here by design (codegen is
- * open to third-party codecs); a typo'd id is caught by the driver's
- * register() cross-check at startup.
+ * - [viewerType] is the fully qualified name of the application's viewer type: a public,
+ *   top-level class or interface without type parameters. A wrong name shows up as an unresolved
+ *   reference when the generated code compiles. A name of a Kotlin built-in such as `String` is
+ *   rejected.
+ * - [jsonMapper], by default `kotlinx`, is the JSON mapper id: `kotlinx`, `jackson` or a
+ *   third-party codec's. An unknown id is accepted here; the driver rejects a wrong one at startup.
  */
 fun main(args: Array<String>) {
   require(args.size >= 3) {
