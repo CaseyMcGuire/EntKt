@@ -4,17 +4,8 @@ import entkt.query.Predicate
 import entkt.runtime.result.EntQueryRejectedException
 
 /**
- * Concrete [InterceptScope] implementation backed by a
- * [QuerySpecBuilder]. Forwards mutator calls to the builder and
- * re-derives [shape] on every access. A captured [QueryShape] remains the
- * snapshot observed at the time it was read.
- *
- * Limit mutators (`requireLimitAtMost` / `setDefaultLimitIfAbsent` /
- * `rejectIfLimitGreaterThan`) silently no-op when [readOperation]
- * is a shape on which limit operations have no meaning — see
- * [limitOpsApply] for the per-operation table. Those unsupported
- * shapes are silent no-ops, as documented on the [InterceptScope]
- * mutator KDocs.
+ * The [InterceptScope] over a query being built. The limit operations do nothing when
+ * [readOperation] is one where a row limit has no meaning; see [limitOpsApply].
  */
 internal class InterceptScopeImpl<E : Any>(
   private val builder: QuerySpecBuilder<E>,

@@ -1,13 +1,8 @@
 package entkt.runtime.mutation
 
 /**
- * Thrown by the runtime update lifecycle when the requested consistency mode (or
- * a multi-write helper) needs a driver capability the configured
- * [DatabaseDriver] doesn't expose — e.g. `UpdateConsistency.Pessimistic` on a
- * driver that reports `supportsReadRowForUpdate = false`.
- *
- * The save throws *before* hooks, privacy, validation, driver reads,
- * or driver writes, so this exception is never racy with partial
- * writes.
+ * Thrown when an update asks for something the driver cannot do, such as
+ * `UpdateConsistency.Pessimistic` on a driver without row locks. It is thrown before any hook, rule
+ * or database call runs, so nothing has been written.
  */
 class UnsupportedDriverCapabilityException(message: String) : RuntimeException(message)

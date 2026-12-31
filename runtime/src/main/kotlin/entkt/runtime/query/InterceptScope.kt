@@ -4,18 +4,10 @@ import entkt.runtime.result.EntQueryRejectedException
 import entkt.query.Predicate
 
 /**
- * Per-entity interceptor scope. Exposes only the operations that
- * preserve the reduce-or-reject safety property.
+ * What an interceptor can do to a query of one entity: narrow it or reject it, never widen it.
  *
- * The [shape] property is **recomputed on each access** — every
- * read re-derives from the underlying mutable spec. Calling
- * `scope.addPredicate(X)` then reading `scope.shape.predicates`
- * shows X immediately (and increments
- * `interceptorPredicateCount`). However, capturing the result into
- * a local (`val snap = scope.shape`) freezes a [QueryShape] data
- * value at capture time — that local does NOT see subsequent
- * mutations. Application code that wants the latest state must
- * re-read through the `scope.shape` accessor.
+ * [shape] is worked out again on each read, so it shows a predicate just added. A value read from
+ * it does not change afterwards; read `scope.shape` again for the current state.
  */
 interface InterceptScope<E : Any> {
   /** Read-only view of the typed effective query state. */
@@ -25,13 +17,9 @@ interface InterceptScope<E : Any> {
   fun addPredicate(predicate: Predicate<E>)
 
   /**
-   * Clamps the effective limit to at most [max] on read shapes
-   * where limit operations apply. If no limit is present, sets
-   * [max]. If a smaller limit is already in place (caller or
-   * prior interceptor), keeps it. Silent no-op on shapes where
-   * row limits have no meaning (BY_ID / FIRST / aggregates /
-   * eager / edge-predicate). [max] must be `>= 0`; zero is
-   * allowed (caller asks for zero rows).
+   * Lowers the limit to [max], or sets it when the query has none. A smaller limit is kept. It does
+   * nothing on a read where a row limit has no meaning, such as a read by id or an aggregate. [max]
+   * may be zero.
    */
   fun requireLimitAtMost(max: Int)
 

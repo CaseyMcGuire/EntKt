@@ -1,41 +1,18 @@
 package entkt.runtime.query
 
 /**
- * DSL-side mutable holder generated `EntClientConfig` exposes
- * through an `interceptors { ... }` block. Application code calls
- * `posts(...)` / `users(...)` (one per entity) and `global(...)`
- * to register. Client construction copies the completed holder
- * before any generated repository becomes visible.
- *
- * Name validation runs at registration time:
- *  - `name` is mandatory (the DSL methods require it as a
- *    parameter, so this is enforced at compile time).
- *  - Application names must not start with `framework:`
- *    (validated here at construction; throws
- *    IllegalArgumentException).
- *  - Names must be unique within their scope (per-entity scopes
- *    are independent; globals share one namespace) — validated
- *    when the entry is added.
+ * The interceptors that the generated client's `interceptors { ... }` block registers: one list per
+ * entity, and one list of global ones. A name must not start with `framework:` and must be unique
+ * within its list.
  */
 public class EntInterceptorsConfig<Viewer : Any> public constructor() {
   private val perEntity: MutableMap<String, MutableList<RegisteredInterceptor<Viewer, *>>> = linkedMapOf()
   private val globalsList: MutableList<RegisteredGlobalInterceptor<Viewer>> = mutableListOf()
 
   /**
-   * Add a per-entity interceptor scoped to [scopeKey] (the
-   * generated DSL passes the entity's repo property name like
-   * `"posts"`). Generated DSL calls this from per-entity helper
-   * methods.
-   *
-   * `@EntktInternal` because the pairing between [scopeKey] (a
-   * raw string) and the interceptor's `E` type parameter is the
-   * typed-scope soundness boundary: register
-   * `QueryInterceptor<Viewer, User>` under `"posts"` and the cast in
-   * [entityInterceptorsFor] silently produces a wrong-entity
-   * interceptor at lookup time. The generated typed DSL
-   * (`interceptors { posts(...) }`) pairs them correctly and
-   * opts in once at file scope. Application code calling this
-   * directly must accept the soundness invariant.
+   * Registers an interceptor for the entity whose repository property is named [scopeKey]. Nothing
+   * checks that the interceptor's entity type belongs to that key, so only the generated DSL, which
+   * pairs them correctly, should call this.
    */
   @entkt.query.EntktInternal
   public fun <E : Any> addEntity(
@@ -51,14 +28,7 @@ public class EntInterceptorsConfig<Viewer : Any> public constructor() {
     list.add(RegisteredInterceptor(name, interceptor))
   }
 
-  /**
-   * Add a global interceptor.
-   *
-   * `@EntktInternal` for symmetry with [addEntity]. Application
-   * code goes through the typed DSL
-   * (`interceptors { global(...) }`); direct calls take the
-   * raw-registration opt-in.
-   */
+  /** Registers a global interceptor. Application code uses the generated `interceptors { global(...) }`. */
   @entkt.query.EntktInternal
   public fun addGlobal(name: String, interceptor: GlobalQueryInterceptor<Viewer>) {
     validateApplicationName(name, "global")

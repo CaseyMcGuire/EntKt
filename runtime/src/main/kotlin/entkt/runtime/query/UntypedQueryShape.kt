@@ -4,14 +4,9 @@ import entkt.query.Predicate
 import kotlin.reflect.KClass
 
 /**
- * Read-only erased view for global interceptors. Exposes
- * attribution-count metadata but no typed `Predicate` references.
- *
- * `hasOrderBy` reflects the *effective* order (on eager-load
- * subqueries the framework appends a primary-key term when the
- * caller didn't order by the primary key, so it is true for every
- * eager shape); `hasCallerOrderBy` is true only when the caller
- * authored at least one ordering term.
+ * A read-only view of a query for a global interceptor: counts and flags, with no typed
+ * predicates. `hasOrderBy` is about the order the database will use; `hasCallerOrderBy` is true
+ * only when the caller wrote an ordering term.
  */
 data class UntypedQueryShape(
   val table: String,

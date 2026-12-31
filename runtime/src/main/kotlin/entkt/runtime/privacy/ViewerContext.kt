@@ -1,32 +1,19 @@
 package entkt.runtime.privacy
 
 /**
- * What a generated operation runs as: either a viewer, whose access the
- * privacy rules decide, or an explicit privacy bypass.
+ * What an operation runs as: a viewer, whose access the privacy rules decide, or an explicit privacy
+ * bypass. One context is used for the whole operation, including every item of a batch.
  *
- * The context supplied to an operation is threaded through its privacy
- * checks. Scalar operations retain one context; batch-aware collection reads
- * and `createMany` likewise retain the same instance for the complete logical
- * operation rather than once per item.
- *
- * @param Viewer the application's viewer type. The runtime carries a viewer
- * and never inspects it. Generated code binds this parameter to the type named
- * by the `viewerType` code generation option, so every generated terminal
- * accepts that one type. A [PrivacyBypass] carries no viewer and is accepted
- * wherever any `ViewerContext` is.
+ * `Viewer` is the application's viewer type, which the runtime carries and never inspects.
  */
 sealed interface ViewerContext<out Viewer : Any> {
   /** Run as [viewer]. Privacy rules decide what is allowed. */
   data class AsViewer<out Viewer : Any>(val viewer: Viewer) : ViewerContext<Viewer>
 
   /**
-   * Trusted framework/application escape hatch that bypasses generated privacy
-   * checks (LOAD / CREATE / UPDATE / DELETE). It does NOT bypass validation,
-   * hooks, query interceptors, transactions, or database constraints. Use only
-   * for seed data, migrations, validation reads, tests, and similarly explicit
-   * internal operations. Created only by
-   * [ViewerContext.privacyBypass_DANGEROUS]; the required [reason] forces
-   * authors to say why the escape hatch is being used.
+   * Skips the privacy rules. It does not skip validation, hooks, interceptors or database
+   * constraints. It is for seed data, migrations, tests and other internal work, and is created only
+   * by [ViewerContext.privacyBypass_DANGEROUS], which requires a [reason].
    */
   @ConsistentCopyVisibility
   data class PrivacyBypass internal constructor(val reason: String) : ViewerContext<Nothing> {

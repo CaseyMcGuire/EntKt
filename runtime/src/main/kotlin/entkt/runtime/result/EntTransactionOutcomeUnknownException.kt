@@ -1,17 +1,9 @@
 package entkt.runtime.result
 
 /**
- * Thrown by [TransactionResult.getOrThrow] only when commit or rollback
- * could not be confirmed. The type itself represents
- * [TransactionFailureState.OutcomeUnknown]; [exception] is the exact
- * failure stored by [TransactionResult.Failed] and is also the standard
- * exception cause.
- *
- * Confirmed non-commit does not use a carrier exception: `getOrThrow()`
- * rethrows the stored exception directly so ordinary typed catches keep
- * working at application boundaries. The constructor is internal;
- * callers catch and inspect instances produced by EntKt rather than
- * fabricating transaction-outcome claims.
+ * Thrown by [TransactionResult.getOrThrow] when neither a commit nor a rollback could be confirmed.
+ * [exception], also its cause, is the failure the result holds. When the transaction is known not
+ * to have committed, `getOrThrow()` throws that failure itself.
  */
 class EntTransactionOutcomeUnknownException internal constructor(
   val exception: Exception,

@@ -1,15 +1,10 @@
 package entkt.runtime.result
 
 /**
- * A batch privacy or validation rule violated its correlated-result contract.
- * [lifecycle] is the framework-supplied lifecycle description used for
- * diagnostics; [expectedSize] is the number of items supplied to the rule,
- * and [actualSize] is the number of decisions it returned, or null when a Java
- * or unchecked implementation returned a null result. A non-null
- * [invalidDecisionIndex] identifies a position that contained no valid
- * decision despite Kotlin's non-null element type.
- * [foreignBatchResult] means the rule returned decisions created by a
- * different invocation's `RuleBatch`.
+ * A batch rule did not return one decision for each item it was given. [expectedSize] is the
+ * number of items and [actualSize] the number of decisions, or null when the result was null.
+ * [invalidDecisionIndex] is a position that held no valid decision. [foreignBatchResult] means the
+ * decisions came from another call's batch.
  */
 class EntBatchRuleContractException(
   val lifecycle: String,

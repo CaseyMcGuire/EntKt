@@ -5,34 +5,15 @@ import entkt.query.Predicate
 import entkt.query.QueryFlag
 
 /**
- * Read-only typed view of a query's current effective state.
+ * A read-only view of a query as it stands, for an interceptor.
  *
- * Predicate attribution is tracked in three buckets:
- *  - **caller** — added via `query { where(...) }` at the call site
- *  - **structural** — added by framework-owned query paths to express
- *    the operation's intrinsic shape: `id = ?` on a by-id read,
- *    `source_id = ?` on an edge traversal, junction-table
- *    constraints on M2M, parent-id `IN` on an eager-load subquery
- *  - **interceptor** — added by framework / per-entity
- *    interceptors via `scope.addPredicate(...)` earlier in the
- *    chain. Globals don't contribute (no addPredicate).
+ * Each predicate is counted as the caller's, as structural (added by the framework for the kind of
+ * read, such as `id = ?` for a read by id), or as an interceptor's. The three counts add up to
+ * `predicates.size`.
  *
- * Identity: `callerPredicateCount + structuralPredicateCount +
- * interceptorPredicateCount == predicates.size`.
- *
- * `callerLimit` carries the caller-authored limit before any
- * interceptor mutation, enabling attribution-aware policies like
- * "public callers must set a limit" that would otherwise be
- * defeated by a prior `setDefaultLimitIfAbsent`.
- *
- * `orderBy` is the *effective* order storage will execute. On
- * eager-load subqueries the framework appends a primary-key
- * ascending term when the caller didn't order by the primary key
- * (the set-based executor's deterministic-ordering rule), so
- * `orderBy` can be non-empty even when the caller authored no
- * ordering. `callerOrderBy` retains the caller-authored terms
- * only; policies that specifically require caller-authored
- * ordering use it (or [hasCallerOrderBy]) rather than `orderBy`.
+ * `callerLimit` is the limit the caller set, before any interceptor changed it. `orderBy` is the
+ * order the database will use, which for an eager load can include a primary-key term the caller
+ * did not write; `callerOrderBy` has only the caller's terms.
  */
 data class QueryShape<E : Any>(
   val table: String,

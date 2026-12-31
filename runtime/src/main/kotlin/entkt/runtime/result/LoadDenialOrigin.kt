@@ -1,14 +1,9 @@
 package entkt.runtime.result
 
 /**
- * Where a LOAD denial arose: the terminal's root selection, or a related entity reached through
- * selected edges.
- *
- * Collection root denials are retained per entry; selected-edge denial fails
- * the entire graph. One [EntPrivacyDeniedException] never mixes both origins.
- * This lets [visibleOrNull] map only root denial to singular absence and
- * [deniedAsNull] map only denied root entries to null slots. Selecting an edge
- * can never turn a visible root into apparent absence.
+ * Where a LOAD denial arose: at a row the read selected itself, or at one reached through a loaded
+ * edge. Only the first can be turned into an absent result, by [visibleOrNull] or [deniedAsNull];
+ * a denial on a loaded edge fails the whole read.
  */
 sealed interface LoadDenialOrigin {
   /** The denied row is the terminal's own selected root. */

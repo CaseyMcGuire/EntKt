@@ -3,14 +3,9 @@ package entkt.runtime.query
 import entkt.runtime.result.EntQueryRejectedException
 
 /**
- * Internal marker thrown by [InterceptScope.reject] /
- * [GlobalInterceptScope.reject] to short-circuit the interceptor
- * chain. The framework catches this at the wrapper boundary and
- * converts it to the terminal's typed failure outcome.
- *
- * Public so generated wrapper code in a different module can catch
- * it; application code should never throw or catch this directly
- * (use `scope.reject(...)` to produce one).
+ * Thrown by `scope.reject(...)` to stop the interceptor chain; the framework turns it into the
+ * read's failed result. It is public only so that generated code can catch it. Application code
+ * calls `scope.reject(...)` and never throws or catches this.
  */
 public class AbortQueryRejected public constructor(
   public val rejected: EntQueryRejectedException,

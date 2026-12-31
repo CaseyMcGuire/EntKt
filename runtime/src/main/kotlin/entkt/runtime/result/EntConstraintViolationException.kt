@@ -1,12 +1,9 @@
 package entkt.runtime.result
 
 /**
- * A recognized database constraint (UNIQUE, FOREIGN KEY, CHECK, …)
- * rejected the write and the framework-owned write transaction was
- * confirmed rolled back — hence always
- * [MutationWriteState.NotPersisted] by construction. The original
- * driver exception is preserved as [cause]; [driverCode] is the
- * driver-specific code (e.g. PostgreSQL SQLSTATE `"23505"`).
+ * A database constraint, such as UNIQUE or FOREIGN KEY, rejected the write, and the write was
+ * rolled back. [cause] is the driver's exception and [driverCode] its code, such as PostgreSQL's
+ * `23505`.
  */
 class EntConstraintViolationException(
   val entityType: String,

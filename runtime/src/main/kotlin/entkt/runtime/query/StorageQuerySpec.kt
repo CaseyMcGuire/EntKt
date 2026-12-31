@@ -5,31 +5,14 @@ import entkt.query.Predicate
 import entkt.query.QueryFlag
 
 /**
- * The final immutable description of one database read. Distinct from the
- * mutable [QuerySpecBuilder] so the storage layer receives query values without
- * gaining access to interceptor mutation APIs.
- *
- * Typed in `E`: every layer above the
- * storage call carries the entity scope through. The resolved query's
- * `query.predicates: List<Predicate<E>>` flows into
- * `driver.query(table, query.predicates, ...)` through the
- * `List<out T>` variance — the driver method takes
- * `List<Predicate<*>>` and `List<Predicate<E>>` is assignable to
- * that, so erasure is implicit at the driver call (no `as` cast
- * needed in the caller).
+ * The final, immutable description of one database read. The storage layer receives this and not
+ * the [QuerySpecBuilder], so it cannot change the query.
  */
 public data class StorageQuerySpec<E : Any> public constructor(
   val table: String,
   /**
-   * The complete immutable predicate list, positionally attributed:
-   * `[caller..., structural..., interceptor...]`. The first
-   * [callerPredicateCount] entries are caller-authored, the next
-   * [structuralPredicateCount] are framework structural predicates
-   * (by-id leaves, traversal bridges, eager relationship `IN`s),
-   * and the remainder are interceptor contributions. [QuerySpecBuilder.build]
-   * produces this order from the builder's tagged buckets. The read query resolver
-   * rewrites edge-predicate trees positionally, so
-   * the slices stay valid on a positionally-mapped `copy`.
+   * Every predicate, in the order caller, structural, interceptor. The first [callerPredicateCount]
+   * are the caller's and the next [structuralPredicateCount] are the framework's.
    */
   val predicates: List<Predicate<E>>,
   val orderBy: List<OrderField<E>>,

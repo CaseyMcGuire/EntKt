@@ -1,16 +1,9 @@
 package entkt.runtime.result
 
 /**
- * Per-transaction state shared between the boundary loop and every
- * mutation terminal executed through the transaction-scoped client.
- *
- * Producing a `MutationResult.Failed` through a transaction client
- * marks the scope rollback-only and records the first mutation failure
- * in encounter order; later failures are retained and attached to the
- * first as suppressed exceptions. If the block returns normally while
- * rollback-only, the boundary rolls back instead of committing — the
- * fail-closed correctness backstop that makes ignoring a failed
- * mutation unable to commit earlier writes.
+ * The state of one transaction that its mutations share. A failed mutation marks the transaction
+ * for rollback and is recorded; later failures are attached to the first as suppressed. A block
+ * that returns normally after a failure is rolled back, so an ignored failure cannot commit.
  */
 class TransactionCoordinator internal constructor() {
   private val failures = mutableListOf<Exception>()

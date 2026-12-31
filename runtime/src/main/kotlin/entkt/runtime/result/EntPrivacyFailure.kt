@@ -1,13 +1,8 @@
 package entkt.runtime.result
 
 /**
- * Marker for framework-classified privacy denials. Implemented by both
- * read and mutation denial exceptions so application boundaries can
- * apply one non-disclosure policy without erasing their distinct
- * payloads or mutation write-state information.
- *
- * This means a privacy rule returned a denial decision. An exception
- * thrown by privacy-rule application code is an unexpected operational
- * failure and does not implement this interface.
+ * Implemented by the read and the mutation privacy-denial exceptions, so that an application can
+ * handle both with one rule. It means a privacy rule returned a denial. An exception thrown inside
+ * a privacy rule is not one of these.
  */
 sealed interface EntPrivacyFailure

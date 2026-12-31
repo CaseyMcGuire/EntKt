@@ -1,13 +1,9 @@
 package entkt.runtime.query
 
 /**
- * Global interceptor scope. Mirrors [InterceptScope] minus
- * `addPredicate` (entity-typing isn't available globally) and
- * uses the erased [UntypedQueryShape] view.
- *
- * Live-vs-snapshot rule matches [InterceptScope.shape] — the
- * property accessor re-derives on each call; a captured value remains
- * an immutable snapshot of the state observed at that time.
+ * What a global interceptor can do to a query. It is [InterceptScope] without `addPredicate`, since
+ * a global interceptor does not know the entity. [shape] is worked out again on each read; a value
+ * read from it does not change afterwards.
  */
 interface GlobalInterceptScope {
   /** Read-only erased view of the current query state. */

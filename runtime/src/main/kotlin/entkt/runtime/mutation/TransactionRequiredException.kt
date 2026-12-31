@@ -1,11 +1,7 @@
 package entkt.runtime.mutation
 
 /**
- * Thrown by generated saves when the client's
- * [TransactionRequirement] is not satisfied — e.g. a write under
- * [TransactionRequirement.RequiredForAllWrites] called on a normal
- * (non-transactional) client. The save throws *before* hooks,
- * privacy, validation, driver reads, or driver writes, so this
- * exception is never racy with partial writes.
+ * Thrown when a write needs a transaction that the client is not in. It is thrown before any hook,
+ * rule or database call runs, so nothing has been written.
  */
 class TransactionRequiredException(message: String) : RuntimeException(message)

@@ -3,13 +3,8 @@ package entkt.runtime.query
 import entkt.runtime.result.EntQueryRejectedException
 
 /**
- * Concrete [GlobalInterceptScope] mirror of [InterceptScopeImpl].
- *
- * Holds the builder as `QuerySpecBuilder<*>` — globals are entity-
- * agnostic, so the underlying `E` is irrelevant here. The shape
- * surfaced to global interceptors is the erased [UntypedQueryShape]
- * via `builder.untypedShape()`. Limit / annotate / reject mutations
- * don't reference E either, so the wildcard is sound.
+ * The [GlobalInterceptScope] over a query being built. It does not know the query's entity, which
+ * limits, annotations and rejection do not need.
  */
 internal class GlobalInterceptScopeImpl(
   private val builder: QuerySpecBuilder<*>,

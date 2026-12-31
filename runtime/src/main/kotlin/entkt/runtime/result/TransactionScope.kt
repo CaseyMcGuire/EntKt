@@ -1,26 +1,15 @@
 package entkt.runtime.result
 
 /**
- * Receiver scope of the `withTransaction { tx -> ... }` block,
- * providing the [orRollback] projections. Constructed only by the
- * runtime transaction boundary ([runEntTransaction]) — never by
- * application or generated code — which is what lets the constructor
- * stay internal even though generated clients compile in the
- * application module.
+ * The receiver of a `withTransaction { ... }` block. It provides `orRollback()` on read and mutation
+ * results. Only the runtime creates one.
  */
 class TransactionScope internal constructor(
   private val coordinator: TransactionCoordinator,
 ) {
   /**
-   * Return a successful read value, or use the stored exception to
-   * stop the block so the current transaction boundary rolls back.
-   *
-   * Read failures do not mark the scope rollback-only merely by
-   * being constructed — a caller may legitimately transform root
-   * LOAD denial with [visibleOrNull] — so a *required* read uses
-   * this projection. (A database read failure that puts the
-   * underlying transaction into an aborted state still fails the
-   * boundary regardless.)
+   * The read's value, or its exception thrown so that the transaction rolls back. A failed read does
+   * not mark the transaction for rollback by itself, so a read the block depends on uses this.
    */
   fun <T> ReadResult<T>.orRollback(): T = when (this) {
     is ReadResult.Success<T> -> value
@@ -44,12 +33,8 @@ class TransactionScope internal constructor(
   }
 
   /**
-   * Return a successful mutation value, or use the stored exception
-   * to stop the block so the current transaction boundary rolls
-   * back. This is the ordinary composition style: it stops dependent
-   * code immediately. It is not required for transaction safety —
-   * a failed transaction-client mutation has already marked the
-   * scope rollback-only even if its result is ignored.
+   * The mutation's value, or its exception thrown so that the block stops at once. The transaction
+   * rolls back after a failed mutation even when its result is ignored.
    */
   fun <T> MutationResult<T>.orRollback(): T = when (this) {
     is MutationResult.Success<T> -> value

@@ -1,15 +1,8 @@
 package entkt.runtime.validation
 
 /**
- * The result of evaluating a single validation rule.
- *
- * - [Valid] — the rule passes.
- * - [Invalid] — the rule fails with a message and optional field/code.
- *
- * Unlike privacy rules, there is no `Continue` — every rule runs
- * regardless of prior results. Generated mutation pipelines collect all
- * [Invalid] results into an `EntValidationException` carried by
- * `MutationResult.Failed`.
+ * What one validation rule decided: [Valid], or [Invalid] with a message. Every rule runs whatever
+ * the others decided, and all the [Invalid] results go into one `EntValidationException`.
  */
 @MustUseReturnValues
 sealed interface ValidationDecision {

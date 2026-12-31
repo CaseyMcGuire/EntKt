@@ -5,17 +5,13 @@ import entkt.runtime.rule.RuleBatch
 import entkt.runtime.rule.RuleDecisions
 
 /**
- * A privacy rule that can evaluate an ordered batch of operation items.
+ * A privacy rule that decides for a whole batch of items at once. It returns its decisions through
+ * [RuleBatch.decideEach], [RuleBatch.decideEachIndexed], `batch.allowAll()` or
+ * `batch.denyAll(reason)`, which keep each decision with its item. It is never called with an empty
+ * batch.
  *
- * Implementations return decisions through [RuleBatch.decideEach],
- * [RuleBatch.decideEachIndexed], or the privacy-specific `batch.allowAll()` and
- * `batch.denyAll(reason)` helpers. Those operations preserve correlation with
- * the supplied items; callers cannot construct or reorder the result directly.
- * Generated lifecycle evaluators never invoke a rule with an empty batch.
- *
- * `Viewer` is the application's viewer type. Rules are contravariant in it, so
- * a rule written against a supertype of that type, or against `Any`, registers
- * in a slot typed for it.
+ * `Viewer` is the application's viewer type. A rule written for a supertype of it, or for `Any`,
+ * can be registered too.
  */
 interface BatchPrivacyRule<in Viewer : Any, in Client : EntRuleClient, in Item> {
   @JvmSuppressWildcards

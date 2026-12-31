@@ -5,12 +5,9 @@ import entkt.runtime.rule.RuleBatch
 import entkt.runtime.rule.RuleDecisions
 
 /**
- * A validation rule that can evaluate an ordered batch of operation items.
- *
- * Implementations return decisions through [RuleBatch.decideEach] or
- * [RuleBatch.decideEachIndexed]. Those operations preserve correlation with
- * the supplied items; callers cannot construct or reorder the result directly.
- * Generated lifecycle evaluators never invoke a rule with an empty batch.
+ * A validation rule that decides for a whole batch of items at once. It returns its decisions
+ * through [RuleBatch.decideEach] or [RuleBatch.decideEachIndexed], which keep each decision with
+ * its item. It is never called with an empty batch.
  */
 interface BatchValidationRule<in Client : EntRuleClient, in Item> {
   @JvmSuppressWildcards

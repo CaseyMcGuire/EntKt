@@ -4,12 +4,8 @@ import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
 
 /**
- * The default codec: kotlinx.serialization through the column's
- * statically-emitted [JsonColumnMetadata.kotlinxSerializer] and this codec's
- * configured [json] instance. Generated code references the serializer
- * expressions directly, so a type without kotlinx serialization support
- * fails at consumer compile time — the compile-time-safety contract that
- * makes kotlinx the zero-config default.
+ * The default codec: kotlinx.serialization, through the serializer that generated code names for the
+ * column. A type with no serializer fails to compile in the application.
  */
 class KotlinxJsonCodec(
   private val json: Json = Json.Default,

@@ -1,13 +1,9 @@
 package entkt.runtime.rule
 
 /**
- * Read-only decisions correlated to the [RuleBatch] that created them.
- *
- * Callers may inspect and compare decisions, which keeps batch rules directly
- * testable and allows decorators to transform a delegated result through the
- * provenance-preserving [mapDecisions] operation. Rule implementations cannot
- * construct this type from an arbitrary list; use [RuleBatch.decideEach] or
- * [RuleBatch.decideEachIndexed].
+ * The decisions of one batch rule call, each at the position of its item. A rule gets one from
+ * [RuleBatch.decideEach] or [RuleBatch.decideEachIndexed] and cannot build one from a list.
+ * [mapDecisions] changes the decisions and keeps the link to the batch.
  */
 sealed interface RuleDecisions<out D> : List<D> {
   /**
