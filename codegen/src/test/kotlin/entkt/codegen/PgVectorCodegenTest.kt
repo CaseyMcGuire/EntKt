@@ -1,5 +1,9 @@
+@file:OptIn(org.jetbrains.kotlin.compiler.plugin.ExperimentalCompilerApi::class)
+
 package entkt.codegen
 
+import com.tschuchort.compiletesting.KotlinCompilation
+import com.tschuchort.compiletesting.SourceFile
 import entkt.postgres.vector.VectorMetric
 import entkt.postgres.vector.hnsw
 import entkt.postgres.vector.postgresVector
@@ -7,6 +11,7 @@ import entkt.postgres.vector.postgresVectorIndex
 import entkt.schema.EntId
 import entkt.schema.EntSchema
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 private class VecArticle : EntSchema("articles", clientName = "vecArticles") {
@@ -66,9 +71,36 @@ class PgVectorCodegenTest {
   }
 
   @Test
-  fun `update write-map validates the vector dimension`() {
-    val update = gen().getValue("VecArticleUpdateCallbacks")
-    assertTrue("require(vec.dimensions == 1_536)" in update, update)
-    assertTrue("""values["embedding"] = it.value?.also""" in update, update)
+  fun `update reports a wrong vector dimension as a validation violation`() {
+    val update = gen().getValue("VecArticleUpdateCallbacks").replace("\\s+".toRegex(), " ")
+    assertTrue(
+      "if (candidate.embedding != null && candidate.embedding.dimensions != 1_536) { " +
+        "return UpdatePreparation.Invalid(listOf(ValidationViolation(" +
+        "\"embedding expects vector(1536)\", field = \"embedding\"))) }" in update,
+      update,
+    )
+    assertTrue("require(" !in update, update)
+  }
+
+  @Test
+  fun `generated code for a vector column compiles`() {
+    val schema = VecArticle()
+    EntSchema.resolveEdges(listOf(schema))
+    val generated = EntGenerator("com.example.ent", TEST_VIEWER_TYPE)
+      .generateFileSpecs(listOf(schema))
+      .toCompileTestSources()
+    // The real PgVector is in the postgres module, which these tests do not depend on.
+    val vectorType = SourceFile.kotlin(
+      "PgVector.kt",
+      """
+      package entkt.postgres.vector
+
+      class PgVector(val dimensions: Int)
+      """.trimIndent(),
+    )
+
+    val result = compileSources(generated + vectorType)
+
+    assertEquals(KotlinCompilation.ExitCode.OK, result.exitCode, result.messages)
   }
 }

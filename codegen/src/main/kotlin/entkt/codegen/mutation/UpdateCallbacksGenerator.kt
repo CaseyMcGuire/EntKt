@@ -26,6 +26,7 @@ import entkt.codegen.metadata.EntityGenerationSpec
 import entkt.codegen.metadata.LinkTableEdge
 import entkt.codegen.metadata.viewerContextType
 import entkt.runtime.driver.IdStrategy
+import entkt.schema.ColumnStorage
 import entkt.schema.Field
 import entkt.schema.FieldType
 import entkt.schema.UpdateDefault
@@ -44,6 +45,7 @@ internal class UpdateCallbacksGenerator(
     private val UPDATE_MUTATION_CALLBACKS =
       ClassName("entkt.runtime.mutation.execution", "UpdateMutationCallbacks")
     private val FIELD_PATCH = ClassName("entkt.runtime.mutation", "FieldPatch")
+    private val VALIDATION_VIOLATION = ClassName("entkt.runtime.result", "ValidationViolation")
     private val FIELD_PATCH_OR_ELSE = MemberName("entkt.runtime.mutation", "orElse")
     private val RELATIONSHIP_LOCK_KEY = ClassName("entkt.runtime.mutation", "RelationshipLockKey")
     private val UPDATE_MUTATION_REQUEST =
@@ -372,7 +374,35 @@ internal class UpdateCallbacksGenerator(
       statement("val values = mutableMapOf<String, Any?>()")
       addCode(buildOwnerValuesStatements(entitySpec))
       addCode(buildCandidateConstructionStatement(entitySpec))
+      addCode(buildVectorDimensionChecks(entitySpec))
       addCode(buildPreparedReturnStatement(entitySpec, isNoOp = false))
+    }
+  }
+
+  /** Returns an invalid preparation when a vector the update sets has the wrong number of dimensions. */
+  private fun buildVectorDimensionChecks(entitySpec: EntityGenerationSpec): CodeBlock {
+    val vectorFields = entitySpec.nonForeignKeyFields.filter { it.type == FieldType.PGVECTOR && !it.immutable }
+
+    return codeBlock {
+      for (field in vectorFields) {
+        val dimensions = (field.storage as? ColumnStorage.Native)?.dimensions
+          ?: error("pgvector field '${field.apiName}' missing dimensions metadata")
+        val property = field.apiName
+
+        if (field.nullable) {
+          beginControlFlow("if (candidate.%L != null && candidate.%L.dimensions != %L)", property, property, dimensions)
+        } else {
+          beginControlFlow("if (candidate.%L.dimensions != %L)", property, dimensions)
+        }
+        addStatement(
+          "return %T.Invalid(listOf(%T(%S, field = %S)))",
+          UPDATE_PREPARATION,
+          VALIDATION_VIOLATION,
+          "$property expects vector($dimensions)",
+          property,
+        )
+        endControlFlow()
+      }
     }
   }
 
@@ -429,20 +459,6 @@ internal class UpdateCallbacksGenerator(
           FIELD_PATCH,
           column,
         )
-        field.type == FieldType.PGVECTOR -> {
-          val dimensions = (field.storage as? entkt.schema.ColumnStorage.Native)?.dimensions
-            ?: error("pgvector field '${field.apiName}' missing dimensions metadata")
-          val nullableAccess = if (field.nullable) "?" else ""
-          builder.add(
-            "(effectivePatch.%L as? %T.Set)?.let { values[%S]·=·" +
-              "it.value$nullableAccess.also { vec -> require(vec.dimensions == %L) { %S } } }\n",
-            property,
-            FIELD_PATCH,
-            column,
-            dimensions,
-            "${field.apiName} expects vector($dimensions)",
-          )
-        }
         else -> builder.add(
           "(effectivePatch.%L as? %T.Set)?.let { values[%S]·=·it.value }\n",
           property,
