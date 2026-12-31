@@ -2,7 +2,6 @@ package entkt.codegen
 
 import com.squareup.kotlinpoet.FileSpec
 import com.squareup.kotlinpoet.TypeAliasSpec
-import com.squareup.kotlinpoet.TypeSpec
 import entkt.codegen.fixtures.Car
 import entkt.codegen.fixtures.User
 import entkt.codegen.metadata.EntityGenerationSpec
@@ -17,7 +16,7 @@ class RuleInputCodegenTest {
   private val deleteGenerator = DeleteRuleInputGenerator("com.example.ent")
 
   @Test
-  fun `generates only the update input class and the delete input alias in same-named files`() {
+  fun `generates the update and delete input aliases in same-named files`() {
     val files = generateFileSpecs()
 
     assertEquals(
@@ -25,25 +24,22 @@ class RuleInputCodegenTest {
       files.map { it.name },
     )
     val (update, delete) = files
-    assertEquals(listOf("UserUpdateRuleInput"), update.members.map { (it as TypeSpec).name })
+    assertEquals(listOf("UserUpdateRuleInput"), update.members.map { (it as TypeAliasSpec).name })
     assertEquals(listOf("UserDeleteRuleInput"), delete.members.map { (it as TypeAliasSpec).name })
   }
 
   @Test
-  fun `update input implements the rule input marker for its entity`() {
-    assert(output("UserUpdateRuleInput").contains(") : UpdateRuleInput<User>"))
-  }
+  fun `update input aliases the runtime class with the entity patch candidate and edge change types`() {
+    val output = output("UserUpdateRuleInput").replace("\\s+".toRegex(), " ")
 
-  @Test
-  fun `update input contains before patches candidate and edge changes`() {
-    val output = output("UserUpdateRuleInput")
-    val constructor = constructorOf(output, "UserUpdateRuleInput")
-
-    assert(constructor.contains("val before: User"))
-    assert(constructor.contains("val requestedPatch: UserUpdatePatch"))
-    assert(constructor.contains("val effectivePatch: UserUpdatePatch"))
-    assert(constructor.contains("val candidate: UserWriteCandidate"))
-    assert(constructor.contains("val edgeChanges: UserEdgeChangesView"))
+    assert(
+      output.contains(
+        "typealias UserUpdateRuleInput = " +
+          "UpdateRuleInput<User, UserUpdatePatch, UserWriteCandidate, UserEdgeChangesView>",
+      ),
+    ) { output }
+    assert(output.contains("import entkt.runtime.mutation.UpdateRuleInput")) { output }
+    assert(!output.contains("class ")) { output }
   }
 
   @Test
@@ -64,13 +60,5 @@ class RuleInputCodegenTest {
     val userSpec = EntityGenerationSpec.from(user)
 
     return listOf(updateGenerator.generateFileSpec(userSpec), deleteGenerator.generateFileSpec(userSpec))
-  }
-
-  private fun constructorOf(output: String, className: String): String {
-    val classStart = output.indexOf("data class $className")
-    check(classStart >= 0) { "Missing $className in generated output" }
-    val constructorEnd = output.indexOf("\n)", classStart)
-    check(constructorEnd >= 0) { "Missing constructor end for $className" }
-    return output.substring(classStart, constructorEnd)
   }
 }

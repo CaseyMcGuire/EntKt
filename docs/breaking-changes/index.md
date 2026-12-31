@@ -29,6 +29,16 @@ above it.
 
 ## Unreleased
 
+- **`${Entity}UpdateRuleInput` is an alias of a runtime class** (`runtime`, `codegen`)
+  `UpdateRuleInput` was an empty interface that each generated
+  `${Entity}UpdateRuleInput` data class implemented. It is now the data
+  class itself, `UpdateRuleInput<Entity, Patch, Candidate, EdgeChanges>`,
+  and `${Entity}UpdateRuleInput` is a typealias of it, as
+  `${Entity}DeleteRuleInput` already was. The five properties are
+  unchanged. `toString()` now starts with `UpdateRuleInput(`.
+  _Migration:_ none for rules. Code that implemented the `UpdateRuleInput`
+  interface constructs the class.
+
 - **`EntTransactionClient` is removed** (`codegen`)
   It had the same members as `ReadWriteEntClient`. A `withTransaction` block
   now receives a `ReadWriteEntClient`, which has no `withTransaction`, so a

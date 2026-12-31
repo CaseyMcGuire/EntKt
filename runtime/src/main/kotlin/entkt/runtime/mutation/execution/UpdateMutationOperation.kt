@@ -41,7 +41,7 @@ class UpdateMutationOperation<
   PendingEdges : UpdatePendingEdges<Entity>,
   BeforeSaveState : BeforeSaveHookState<Entity>,
   BeforeUpdateState : BeforeUpdateHookState<Entity>,
-  RuleInput : UpdateRuleInput<Entity>,
+  RuleInput : UpdateRuleInput<Entity, *, *, *>,
   >(
   private val entity: EntityMapping<Entity>,
   private val updatePrivacyEvaluator: PrivacyEvaluator<Viewer, RuleClient, RuleInput>,

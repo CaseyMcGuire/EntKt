@@ -121,7 +121,7 @@ fun <
   PendingEdges : UpdatePendingEdges<Entity>,
   BeforeSaveState : BeforeSaveHookState<Entity>,
   BeforeUpdateState : BeforeUpdateHookState<Entity>,
-  RuleInput : UpdateRuleInput<Entity>,
+  RuleInput : UpdateRuleInput<Entity, *, *, *>,
 > buildUpdateOperation(
   entity: EntityMapping<Entity>,
   privacy: EntityPrivacyConfig<Viewer, RuleClient, Entity, *, RuleInput, *>,

@@ -9,9 +9,8 @@ import entkt.codegen.kotlinpoet.typeAlias
 import entkt.codegen.metadata.EntityGenerationSpec
 
 /**
- * Generates `${Entity}DeleteRuleInput`, the name DELETE privacy and validation rules use for their input.
- * DELETE's entity and candidate fit the runtime `DeleteRuleInput`, which the runtime also reads, so it only
- * needs a per-entity alias.
+ * Generates `${Entity}DeleteRuleInput`, the name DELETE privacy and validation rules use for their input: an
+ * alias of the runtime `DeleteRuleInput` with the entity's own candidate type.
  */
 internal class DeleteRuleInputGenerator(
   private val packageName: String,

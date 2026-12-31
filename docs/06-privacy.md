@@ -752,12 +752,16 @@ Scalar CREATE rules take `(context, candidate)`; batch rules receive
 ### UpdateRuleInput
 
 ```kotlin
-data class UserUpdateRuleInput(
-    val before: User,                   // current state (loaded by save(viewerContext))
-    val requestedPatch: UserUpdatePatch, // caller/hook intent — FieldPatch entries
-    val effectivePatch: UserUpdatePatch, // after framework update defaults (e.g. updatedAt)
-    val candidate: UserWriteCandidate,  // full after-state = before + effectivePatch
-    val edgeChanges: UserEdgeChangesView, // per-edge intent + computed delta
+typealias UserUpdateRuleInput =
+    UpdateRuleInput<User, UserUpdatePatch, UserWriteCandidate, UserEdgeChangesView>
+
+// entkt.runtime.mutation
+data class UpdateRuleInput<Entity, Patch, Candidate, EdgeChanges>(
+    val before: Entity,           // current state (loaded by save(viewerContext))
+    val requestedPatch: Patch,    // caller/hook intent — FieldPatch entries
+    val effectivePatch: Patch,    // after framework update defaults (e.g. updatedAt)
+    val candidate: Candidate,     // full after-state = before + effectivePatch
+    val edgeChanges: EdgeChanges, // per-edge intent + computed delta
 )
 ```
 

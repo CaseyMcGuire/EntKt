@@ -177,6 +177,7 @@ class BatchRuleRegistrationCompileTest {
 
       import com.example.ent.*;
       import entkt.runtime.mutation.DeleteRuleInput;
+      import entkt.runtime.mutation.UpdateRuleInput;
       import com.example.auth.AppViewer;
       import entkt.runtime.privacy.*;
       import entkt.runtime.validation.*;
@@ -186,7 +187,7 @@ class BatchRuleRegistrationCompileTest {
               WidgetPrivacyScope scope,
               BatchPrivacyRule<AppViewer, ReadOnlyEntClient, Widget>[] load,
               BatchPrivacyRule<AppViewer, ReadOnlyEntClient, WidgetWriteCandidate>[] create,
-              BatchPrivacyRule<AppViewer, ReadOnlyEntClient, WidgetUpdateRuleInput>[] update,
+              BatchPrivacyRule<AppViewer, ReadOnlyEntClient, UpdateRuleInput<Widget, WidgetUpdatePatch, WidgetWriteCandidate, WidgetEdgeChangesView>>[] update,
               BatchPrivacyRule<AppViewer, ReadOnlyEntClient, DeleteRuleInput<Widget, WidgetWriteCandidate>>[] delete
           ) {
               scope.load();
@@ -211,7 +212,7 @@ class BatchRuleRegistrationCompileTest {
           public static void validation(
               WidgetValidationScope scope,
               BatchValidationRule<ReadOnlyEntClient, WidgetWriteCandidate>[] create,
-              BatchValidationRule<ReadOnlyEntClient, WidgetUpdateRuleInput>[] update,
+              BatchValidationRule<ReadOnlyEntClient, UpdateRuleInput<Widget, WidgetUpdatePatch, WidgetWriteCandidate, WidgetEdgeChangesView>>[] update,
               BatchValidationRule<ReadOnlyEntClient, DeleteRuleInput<Widget, WidgetWriteCandidate>>[] delete
           ) {
               scope.create();

@@ -19,7 +19,7 @@ interface UpdateMutationCallbacks<
   PendingEdges : UpdatePendingEdges<Entity>,
   BeforeSaveState : BeforeSaveHookState<Entity>,
   BeforeUpdateState : BeforeUpdateHookState<Entity>,
-  RuleInput : UpdateRuleInput<Entity>,
+  RuleInput : UpdateRuleInput<Entity, *, *, *>,
 > {
   /** Report what the pending link-table writes on [draft] need: the locks to take and insert-ignore support. */
   fun relationshipRequirements(draft: Draft): UpdateRelationshipRequirements =

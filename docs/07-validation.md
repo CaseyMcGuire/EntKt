@@ -406,12 +406,16 @@ Scalar CREATE validators take `(context, candidate)`; batch validators receive
 ### UpdateRuleInput
 
 ```kotlin
-data class PostUpdateRuleInput(
-    val before: Post,                    // current state of the entity (loaded by save())
-    val requestedPatch: PostUpdatePatch, // caller/hook intent — FieldPatch entries
-    val effectivePatch: PostUpdatePatch, // after framework update defaults
-    val candidate: PostWriteCandidate,   // full after-state = before + effectivePatch
-    val edgeChanges: PostEdgeChangesView, // per-edge intent + computed delta
+typealias PostUpdateRuleInput =
+    UpdateRuleInput<Post, PostUpdatePatch, PostWriteCandidate, PostEdgeChangesView>
+
+// entkt.runtime.mutation
+data class UpdateRuleInput<Entity, Patch, Candidate, EdgeChanges>(
+    val before: Entity,           // current state of the entity (loaded by save())
+    val requestedPatch: Patch,    // caller/hook intent — FieldPatch entries
+    val effectivePatch: Patch,    // after framework update defaults
+    val candidate: Candidate,     // full after-state = before + effectivePatch
+    val edgeChanges: EdgeChanges, // per-edge intent + computed delta
 )
 ```
 

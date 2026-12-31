@@ -50,6 +50,17 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class UpdateMutationOperationTest {
+  private companion object {
+    /** A rule input whose candidate carries [name], which the tests read back. */
+    fun buildState(name: String): State = UpdateRuleInput(
+      before = Widget(id = 1, name = "stored"),
+      requestedPatch = Unit,
+      effectivePatch = Unit,
+      candidate = Candidate(name),
+      edgeChanges = Unit,
+    )
+  }
+
   private data class Widget(
     override val id: Long,
     val name: String,
@@ -57,7 +68,7 @@ class UpdateMutationOperationTest {
 
   private data class Candidate(val name: String) : WriteCandidate<Widget>
 
-  private data class State(val name: String) : UpdateRuleInput<Widget>
+  private typealias State = UpdateRuleInput<Widget, Unit, Candidate, Unit>
 
   private data class PendingEdges(val description: String) : UpdatePendingEdges<Widget>
 
@@ -169,7 +180,7 @@ class UpdateMutationOperationTest {
         driver.loadedRow = value
       }
     var preparation: UpdatePreparation<State> = UpdatePreparation.Ready(
-      PreparedUpdate(State("after"), mapOf("name" to "after"), isNoOp = false),
+      PreparedUpdate(buildState("after"), mapOf("name" to "after"), isNoOp = false),
     )
     var privacyDecision: PrivacyDecision = PrivacyDecision.Allow
     var invalids: List<ValidationDecision.Invalid> = emptyList()
@@ -205,7 +216,7 @@ class UpdateMutationOperationTest {
       ),
       updateRules = listOf(
         batchPrivacyRule<TestViewer, TestRuleClient, State> { context, states ->
-          events += "privacy:${states.single().name}"
+          events += "privacy:${states.single().candidate.name}"
           receivedContexts += context.viewerContext
           receivedClients += context.client
           receivedRuleInputs += states.single()
@@ -224,7 +235,7 @@ class UpdateMutationOperationTest {
       ),
       updateRules = listOf(
         batchValidationRule<TestRuleClient, State> { context, states ->
-          events += "validation:${states.single().name}"
+          events += "validation:${states.single().candidate.name}"
           receivedClients += context.client
           receivedRuleInputs += states.single()
           states.decideEach { invalids.firstOrNull() ?: ValidationDecision.Valid }
@@ -282,7 +293,7 @@ class UpdateMutationOperationTest {
         state: State,
         writes: UpdateWriteTracker,
       ) {
-        events += "relationships:${state.name}"
+        events += "relationships:${state.candidate.name}"
         relationshipAction(state, writes)
       }
     }
@@ -559,7 +570,7 @@ class UpdateMutationOperationTest {
   fun `no-op still evaluates rules and load privacy but skips every post-persist phase`() {
     val fixture = Fixture()
     fixture.preparation = UpdatePreparation.Ready(
-      PreparedUpdate(State("before"), emptyMap(), isNoOp = true),
+      PreparedUpdate(buildState("before"), emptyMap(), isNoOp = true),
     )
 
     val result = fixture.execute(applyLoadPrivacy = true)

@@ -75,8 +75,8 @@ class WriteCandidateCompileTest {
         class PendingEdges : UpdatePendingEdges<Widget>
         class WidgetCandidate : WriteCandidate<Widget>
         class OtherCandidate : WriteCandidate<Other>
-        class UpdateInput : UpdateRuleInput<Widget>
-        class OtherUpdateInput : UpdateRuleInput<Other>
+        typealias UpdateInput = UpdateRuleInput<Widget, Unit, WidgetCandidate, Unit>
+        typealias OtherUpdateInput = UpdateRuleInput<Other, Unit, OtherCandidate, Unit>
         class BeforeSave : BeforeSaveHookState<Widget>
         class BeforeCreate : BeforeCreateHookState<Widget>
         class BeforeUpdate : BeforeUpdateHookState<Widget>
@@ -228,7 +228,7 @@ class WriteCandidateCompileTest {
           data class Widget(override val id: Int) : EntEntity.IntId
           data class Other(override val id: Int) : EntEntity.IntId
           class WidgetCandidate : WriteCandidate<Widget>
-          class UpdateInput : UpdateRuleInput<Widget>
+          typealias UpdateInput = UpdateRuleInput<Widget, Unit, WidgetCandidate, Unit>
           class WidgetCreateDraft : CreateMutationDraft<Widget>
           class WidgetUpdateDraft : UpdateMutationDraft<Widget>
           class PendingEdges : UpdatePendingEdges<Widget>
@@ -325,17 +325,31 @@ class WriteCandidateCompileTest {
         import com.example.ent.DeleteRuleInputDeleteRuleInput
         import com.example.ent.DeleteRuleInputWriteCandidate
         import com.example.ent.UpdateRuleInput
+        import com.example.ent.UpdateRuleInputEdgeChangesView
+        import com.example.ent.UpdateRuleInputUpdatePatch
         import com.example.ent.UpdateRuleInputUpdateRuleInput
+        import com.example.ent.UpdateRuleInputWriteCandidate
         import com.example.ent.Widget
         import com.example.ent.WidgetDeleteRuleInput
+        import com.example.ent.WidgetEdgeChangesView
+        import com.example.ent.WidgetUpdatePatch
         import com.example.ent.WidgetUpdateRuleInput
         import com.example.ent.WidgetWriteCandidate
         import entkt.runtime.mutation.DeleteRuleInput as DeleteInput
         import entkt.runtime.mutation.UpdateRuleInput as UpdateInput
 
-        fun update(value: WidgetUpdateRuleInput): UpdateInput<Widget> = value
+        fun update(
+            value: WidgetUpdateRuleInput,
+        ): UpdateInput<Widget, WidgetUpdatePatch, WidgetWriteCandidate, WidgetEdgeChangesView> = value
         fun delete(value: WidgetDeleteRuleInput): DeleteInput<Widget, WidgetWriteCandidate> = value
-        fun collidingUpdate(value: UpdateRuleInputUpdateRuleInput): UpdateInput<UpdateRuleInput> = value
+        fun collidingUpdate(
+            value: UpdateRuleInputUpdateRuleInput,
+        ): UpdateInput<
+            UpdateRuleInput,
+            UpdateRuleInputUpdatePatch,
+            UpdateRuleInputWriteCandidate,
+            UpdateRuleInputEdgeChangesView,
+        > = value
         fun collidingDelete(
             value: DeleteRuleInputDeleteRuleInput,
         ): DeleteInput<DeleteRuleInput, DeleteRuleInputWriteCandidate> = value

@@ -41,7 +41,7 @@ class UpdateMutationHooksTest {
 
   private data class Draft(val description: String) : UpdateMutationDraft<Widget>
 
-  private class RuleInput : UpdateRuleInput<Widget>
+  private typealias RuleInput = UpdateRuleInput<Widget, Nothing, Nothing, Nothing>
 
   /** Callbacks for these tests: the hooks call only the two hook-state conversions. */
   private abstract class HookStateCallbacks :

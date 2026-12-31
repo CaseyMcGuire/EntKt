@@ -26,7 +26,6 @@ class GeneratedOnlyInterfaceCompileTest {
     "BeforeSaveHookState" to "class HandWritten<Entity : EntEntity<*>> : BeforeSaveHookState<Entity>",
     "BeforeCreateHookState" to "class HandWritten<Entity : EntEntity<*>> : BeforeCreateHookState<Entity>",
     "BeforeUpdateHookState" to "class HandWritten<Entity : EntEntity<*>> : BeforeUpdateHookState<Entity>",
-    "UpdateRuleInput" to "class HandWritten<Entity : EntEntity<*>> : UpdateRuleInput<Entity>",
   )
 
   @Test
@@ -78,7 +77,6 @@ class GeneratedOnlyInterfaceCompileTest {
       import entkt.runtime.mutation.MutationDraft
       import entkt.runtime.mutation.UpdateMutationDraft
       import entkt.runtime.mutation.UpdatePendingEdges
-      import entkt.runtime.mutation.UpdateRuleInput
       import entkt.runtime.mutation.WriteCandidate
       import entkt.runtime.rule.EntRuleClient
 
