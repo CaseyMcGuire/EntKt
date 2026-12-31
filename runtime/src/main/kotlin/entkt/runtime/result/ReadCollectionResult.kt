@@ -3,15 +3,11 @@ package entkt.runtime.result
 import entkt.query.EntktInternal
 
 /**
- * The result of a collection read, with a separate outcome for each selected root.
+ * The result of a read of several rows, with a result for each row.
  *
- * [Completed] preserves the selected roots' order and count, including root privacy
- * denials. It does not mean every entry succeeded. An empty selection completes
- * with no entries. Execution failures, including required selected-edge denials,
- * produce [Failed] without exposing partially loaded entries.
- *
- * [getOrThrow], [Completed.entities], and [deniedAsNull] only inspect an existing result.
- * They perform no I/O, privacy evaluation, filtering, or pagination refilling.
+ * [Completed] has one entry per selected row, in order, including rows a privacy rule denied; it
+ * does not mean every entry succeeded. [Failed] means the read as a whole failed, which includes a
+ * denial on a loaded edge, and holds no entries. Reading a result does no I/O.
  */
 sealed interface ReadCollectionResult<out T> {
   /**
@@ -73,14 +69,9 @@ sealed interface ReadCollectionResult<out T> {
 }
 
 /**
- * Replace denied root entries with successful null entries, preserving all other
- * outcomes and the collection's order and length. Whole-query failures remain
- * failures, regardless of their exception type. No exception from rule execution,
- * storage, or required selected-edge loading is suppressed by this projection.
- *
- * Null slots reveal that hidden rows exist and their positions. This representation
- * is an explicit application choice, not automatically safe for untrusted clients.
- * Denied entity values are never exposed. This projection performs no I/O.
+ * The same result with each denied row replaced by a successful null, in the same place. A failure
+ * of the whole read stays a failure. The nulls show that hidden rows exist and where, so consider
+ * whether a client may see that.
  */
 fun <T> ReadCollectionResult<T>.deniedAsNull(): ReadCollectionResult<T?> = when (this) {
   is ReadCollectionResult.Completed -> ReadCollectionResult.Completed(

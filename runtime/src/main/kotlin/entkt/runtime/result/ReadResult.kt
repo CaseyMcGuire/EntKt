@@ -3,33 +3,19 @@ package entkt.runtime.result
 import entkt.query.EntktInternal
 
 /**
- * The exhaustive result of a singular read or one entry in a collection read.
+ * The result of a read of one row, or of one row of a collection read.
  *
- * A singular entity lookup declares `ReadResult<Entity?>`, where
- * `Success(null)` is authoritative absence. Collection terminals return
- * [ReadCollectionResult], which retains a [ReadResult] for each selected root.
- *
- * [Failed] means the read produced neither a value nor an
- * authoritative absence. LOAD denial is
- * `Failed(EntPrivacyDeniedException(...))`; other failures store the
- * original or framework-created typed exception. Projections such as
- * [getOrThrow] and [visibleOrNull] operate only on an already-produced
- * result — they never perform I/O or another driver call.
+ * `Success(null)` means there is no such row. [Failed] means the read gave neither a value nor
+ * that answer; a row that a LOAD rule denied is `Failed(EntPrivacyDeniedException(...))`. Reading a
+ * result, with [getOrThrow] or [visibleOrNull], does no I/O.
  */
 sealed interface ReadResult<out T> {
   /** The read completed reliably; [value] is the declared payload. */
   data class Success<T>(val value: T) : ReadResult<T>
 
   /**
-   * The read did not return a value or an authoritative absence.
-   * [exception] is the ordinary exception EntKt observed or a
-   * framework-created typed exception (e.g.
-   * [EntPrivacyDeniedException], [EntQueryRejectedException]).
-   *
-   * Only EntKt constructs failures — the constructor and `copy()`
-   * are internal so application code cannot fabricate one or alter
-   * a real failure's exception. Generated code uses the
-   * [failedForInternalUse] escape hatch.
+   * The read gave neither a value nor a definite absence. [exception] is the exception that
+   * occurred, or one entkt created, such as [EntPrivacyDeniedException]. Only entkt creates one.
    */
   @ConsistentCopyVisibility
   data class Failed internal constructor(
@@ -38,14 +24,8 @@ sealed interface ReadResult<out T> {
 
   companion object {
     /**
-     * Constructs [Failed] for generated code, which compiles in
-     * the application module and cannot reach the internal
-     * constructor. Guarded by the error-level [EntktInternal]
-     * opt-in: an API guardrail, not a security boundary. This is
-     * also the initial test-fixture path for application tests
-     * that exercise exhaustive `Failed` branches; such tests
-     * accept responsibility for constructing a state EntKt could
-     * actually produce.
+     * Builds a [Failed] for generated code, which cannot reach the internal constructor. A test may
+     * opt in to build one for a `Failed` branch.
      */
     @EntktInternal
     fun failedForInternalUse(
@@ -66,26 +46,17 @@ sealed interface ReadResult<out T> {
 }
 
 /**
- * Map *root* LOAD denial to authoritative absence, leaving every other
- * state unchanged:
+ * Turns a denial of the row itself into a successful null, and leaves everything else as it is:
  *
  * ```text
- * Success(value)                                -> Success(value)
- * Success(null)                                 -> Success(null)
- * Failed(EntPrivacyDeniedException(Root, ...))  -> Success(null)
- * Failed(EntPrivacyDeniedException(SelectedEdgePath)) -> unchanged
- * Failed(otherException)                        -> unchanged
+ * Success(value)                                        -> Success(value)
+ * Success(null)                                         -> Success(null)
+ * Failed(EntPrivacyDeniedException(Root, ...))          -> Success(null)
+ * Failed(EntPrivacyDeniedException(SelectedEdgePath))   -> unchanged
+ * Failed(otherException)                                -> unchanged
  * ```
  *
- * A pure transformation: no I/O, no LOAD re-evaluation, no scanning
- * beyond the selected SQL window. It answers only whether the selected
- * root is visible — a denied selected-edge target does not become root
- * absence, so selecting an edge cannot change root presence into
- * apparent absence. The denial details are intentionally discarded;
- * callers that need them must inspect the original [ReadResult.Failed].
- *
- * Defined for nullable singular results only. Collection reads use
- * [deniedAsNull] to preserve denied roots as null entries without dropping rows.
+ * It does no I/O. The denial's details are dropped. Collection reads use [deniedAsNull].
  */
 fun <T : Any> ReadResult<T?>.visibleOrNull(): ReadResult<T?> = when (this) {
   is ReadResult.Success -> this

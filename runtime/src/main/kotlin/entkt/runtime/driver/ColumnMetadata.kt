@@ -31,15 +31,9 @@ data class ColumnMetadata(
    */
   val isSensitive: Boolean = false,
   /**
-   * Default value declared on the schema DSL (`.default(...)` /
-   * `.defaultNow()`), or null when none. Holds the raw Kotlin value —
-   * a primitive, an enum constant, or the sentinel `"now"` for a
-   * `INSTANT` `defaultNow()` — which each
-   * [entkt.migrations.DatabaseDialect] converts into a SQL `DEFAULT`
-   * expression for its dialect.
-   *
-   * Drivers never apply it: the generated `create()` applies a declared default itself. It is
-   * here so that the migration path can write the column's `DEFAULT` clause.
+   * The default the schema declares with `.default(...)` or `.defaultNow()`, as the Kotlin value, or
+   * null. `defaultNow()` is the string `"now"`. Drivers never apply it: generated creates do. The
+   * migration path writes the column's `DEFAULT` clause from it.
    */
   val defaultValue: Any? = null,
   /**

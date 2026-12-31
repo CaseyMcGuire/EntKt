@@ -1,26 +1,15 @@
 package entkt.runtime.query
 
 /**
- * The loaded state of one loadable edge on a returned generated
- * entity.
+ * Whether an edge of a returned entity was loaded.
  *
- * `Unloaded` means the query did not select the edge — no `load{Edge}`
- * call was configured, so nothing is known about the related rows.
- * `Loaded(value)` means the query selected the edge and [value] is the
- * result: a non-null `List` for to-many and many-to-many edges
- * (`Loaded(emptyList())` when no rows matched), or a nullable target for
- * `hasOne` / `belongsTo` edges (`Loaded(null)` when the edge was
- * selected but no target was returned — edge-load predicates, read
- * interceptors, `limit(0)`, or a positive offset can all exclude the
- * target even under a required foreign key).
+ * `Unloaded` means the query did not ask for the edge, so nothing is known about it.
+ * `Loaded(value)` means it did: a list for a to-many edge, empty when nothing matched, or a
+ * nullable target for a to-one edge. `Loaded(null)` is possible even for a required foreign key,
+ * since a predicate, an interceptor or a limit can exclude the target.
  *
- * Generated `Edges` properties default to [Unloaded]; edge loading
- * assigns [Loaded] for every returned parent whose edge was selected.
- * The wrapper makes loaded-empty and unloaded distinct without nested
- * nullable checks — see [loadedOrNull] for the state-preserving
- * accessor, [valueOrNull] for the deliberately lossy one, and
- * [requireLoaded] for callers that treat an unloaded edge as a
- * programming error.
+ * [loadedOrNull] keeps the difference, [valueOrNull] drops it, and [requireLoaded] throws when the
+ * edge was not loaded.
  */
 sealed interface EdgeState<out T> {
   data object Unloaded : EdgeState<Nothing>

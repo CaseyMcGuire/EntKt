@@ -6,21 +6,9 @@ import entkt.query.OrderField
 import entkt.query.Predicate
 
 /**
- * A driver that only exists to satisfy the `DatabaseDriver` constructor
- * parameter on generated query classes when they're being used purely
- * for predicate construction (e.g. inside `EdgeRef.has { }`).
- *
- * The generated entity companion emits
- *
- * ```
- * val posts: EdgeRef<Post, PostQuery> = EdgeRef("posts") { PostQuery(NoopDriver) }
- * ```
- *
- * and `EdgeRef.has { block }` runs [block] against that query to collect
- * its `combinedPredicate()`. It never actually calls `query` / `insert`
- * / etc. — so those methods throw here. If you hit one of these errors,
- * you've almost certainly called a terminal op (`all`, `firstOrNull`,
- * `save`) inside a `has { ... }` block, which isn't meaningful.
+ * A driver that does nothing. Generated entity companions give it to the query scope inside an
+ * edge reference, which only collects predicates. Every read and write throws: reaching one means
+ * a terminal such as `all` or `save` was called inside a `has { ... }` block.
  */
 object NoopDriver : DatabaseDriver {
   override fun register(schema: EntitySchema) {

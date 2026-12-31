@@ -4,18 +4,9 @@ import entkt.runtime.result.EntBatchRuleContractException
 import java.util.Collections
 
 /**
- * The immutable, read-only container supplied to one batch privacy or
- * validation rule.
- *
- * The container copies its input list; it does not by itself make arbitrary
- * item objects transitively immutable. LOAD rules receive the original entities;
- * mutation privacy and validation rules receive defensive snapshots.
- * Rules must treat their inputs as read-only. This behaves as a read-only
- * [List] for query preparation. Decisions must be
- * returned through [decideEach] or [decideEachIndexed]. Those methods invoke the
- * decision block in this batch's encounter order and bind the resulting value
- * to this batch. The rule remains responsible for returning the right decision
- * for the item supplied to its block.
+ * The items one batch rule receives, as a read-only list. The rule returns its decisions through
+ * [decideEach] or [decideEachIndexed], which call the block for each item in order and tie the
+ * result to this batch. Treat the items as read-only.
  */
 sealed interface RuleBatch<out Item> : List<Item> {
   /** Build one correlated decision for every item in original order. */

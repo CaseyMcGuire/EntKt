@@ -14,38 +14,18 @@ import entkt.runtime.query.StorageQuerySpec
 import entkt.runtime.query.ToManyEdgeMapping
 
 /**
- * Loads one many-to-many relationship through its junction entity.
- *
- * The reader resolves the junction query, reads memberships, discovers and loads the
- * selected targets, correlates targets to every source in target-query order,
- * applies each source's relationship window, and retains the correlation until
- * graph evaluation returns the privacy-checked target batch for attachment.
- *
- * Junction rows run the `EAGER_JUNCTION` interceptor lifecycle but intentionally do not undergo
- * junction-entity LOAD privacy. The reader resolves the query for the discovered targets
- * and returns them to the graph evaluator for target LOAD privacy and recursion.
- *
- * @property driver database driver used for junction discovery and target reads.
- * @property queryResolver applies the appropriate interceptor context to each read.
+ * Loads one many-to-many edge through its junction table: it reads the memberships of all sources,
+ * loads the targets they name, and applies each source's offset and limit. The junction read runs
+ * the junction entity's interceptors but not its LOAD privacy rules.
  */
 internal class JunctionRelationshipReader<Viewer : Any>(
   private val driver: DatabaseDriver,
   private val queryResolver: ReadQueryResolver<Viewer>,
 ) {
   /**
-   * Loads and correlates one junction-backed selected relationship.
-   *
-   * Junction memberships are read for all [sources] at once. Their distinct target keys constrain
-   * one target query, whose ordering determines the ordering inside every source group. The edge
-   * query's offset and limit are then applied independently to each group. Targets retained by at
-   * least one group are deduplicated for graph evaluation, while the returned attachment function
-   * preserves enough correlation to rebuild every source relationship afterward.
-   *
-   * @param selection selected many-to-many edge and recursively captured target query.
-   * @param sources source entities whose junction memberships should be loaded together.
-   * @param storage typed junction metadata for the selected edge.
-   * @param context viewer context and traversal state for this selected relationship.
-   * @return the deduplicated target batch and its deferred source-attachment operation.
+   * Loads the edge for [sources]. One read gets every membership, and one more gets the distinct
+   * targets, whose order is the order within each source. The result has each target once and a
+   * function that puts the targets back on their sources.
    */
   fun <
     Source : EntEntity<*>,

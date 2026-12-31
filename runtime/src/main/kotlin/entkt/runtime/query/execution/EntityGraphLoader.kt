@@ -22,23 +22,13 @@ import entkt.runtime.result.SelectedEdgeStep
 import kotlin.reflect.KClass
 
 /**
- * Loads and evaluates the complete entity graph selected by one root query.
+ * Loads everything one query selects: the root entities, then each loaded edge, then the edges of
+ * those targets.
  *
- * The algorithm is:
- *
- * 1. Load the root entities as one batch.
- * 2. Evaluate root LOAD privacy, retaining an outcome for each selected root.
- * 3. Visit each selected relationship in schema-declaration order.
- * 4. Ask [GraphStorage] to load and correlate that relationship for the authorized source
- *    batch. Direct relationships use one target read; many-to-many relationships discover
- *    junction rows before loading the resulting target set.
- * 5. Evaluate LOAD privacy for the retained target batch, filtering or failing according
- *    to the relationship's visibility policy.
- * 6. Recursively evaluate the targets' selected relationships.
- * 7. Attach the completed targets to their source entities.
- *
- * The unit of batching is one selected relationship path: never one query per source
- * entity, but also not one query for the entire graph.
+ * It loads the roots as one batch and runs LOAD privacy on them. For each selected edge, in
+ * declaration order, it has [GraphStorage] load the targets of all the allowed sources at once,
+ * runs LOAD privacy on them, loads their own edges the same way, and attaches them. That is one
+ * read per edge of the selection, not one per source entity.
  */
 internal class EntityGraphLoader<Viewer : Any>(
   private val storage: GraphStorage<Viewer>,

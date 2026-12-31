@@ -3,12 +3,8 @@ package entkt.runtime.result
 import entkt.query.EntktInternal
 
 /**
- * Execution-local guard shared by generated clients backed by one root driver.
- *
- * The state is thread-local because EntKt's transaction API is synchronous:
- * unrelated work on other threads must remain usable while a transaction is
- * open. If a future suspending transaction API allows thread migration, it must
- * provide an equivalent coroutine-context propagation mechanism.
+ * Tracks, per thread, whether a transaction of this driver is open, so that a call on the root
+ * client inside it can be rejected. Per thread, because other threads must stay usable.
  */
 @EntktInternal
 class TransactionExecutionGuard {

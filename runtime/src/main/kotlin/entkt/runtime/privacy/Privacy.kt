@@ -43,13 +43,8 @@ fun RuleBatch<*>.denyAll(reason: String): RuleDecisions<PrivacyDecision> =
   decideEach { PrivacyDecision.Deny(reason) }
 
 /**
- * A stock rule that allows any operation on any entity. Because [PrivacyRule]
- * is contravariant in its viewer, client, and item, this single value satisfies every
- * typed rule slot — `load(allowAll)`, `create(allowAll)`, `update(allowAll)`,
- * `delete(allowAll)` — on any schema, so a public or trusted entity doesn't
- * need a per-type "allow everything" rule.
- *
- * Under fail-closed privacy this is the explicit opt-in to "no restriction" for
- * an operation; use it deliberately.
+ * A rule that allows everything. It fits every rule slot of every entity: `load(allowAll)`,
+ * `create(allowAll)` and so on. Nothing is allowed without a rule, so this is how an entity is
+ * made open on purpose.
  */
 val allowAll: PrivacyRule<Any, EntRuleClient, Any?> = PrivacyRule { _, _ -> PrivacyDecision.Allow }

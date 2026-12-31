@@ -1,14 +1,8 @@
 package entkt.runtime.result
 
 /**
- * What EntKt knows about a failed mutation's database effect. Carried
- * by every [EntMutationException] so callers can make safe retry
- * decisions from the raw result.
- *
- * A *successful* mutation terminal does not report a write state:
- * success in a caller-owned transaction has the ordinary transactional
- * meaning of successful staging, while success from an EntKt-owned
- * transaction means its commit completed.
+ * What entkt knows about the database after a mutation failed. Every [EntMutationException] has
+ * one, and it decides whether a retry is safe. A successful mutation has none.
  */
 enum class MutationWriteState {
   /**

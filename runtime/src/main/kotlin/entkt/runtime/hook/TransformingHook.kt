@@ -1,13 +1,8 @@
 package entkt.runtime.hook
 
 /**
- * A lifecycle callback that returns the mutation state to pass to the next hook.
- *
- * Returning replacement state does not imply purity: this callback may also
- * perform side effects or throw.
- *
- * Scalar hooks are also [BatchTransformingHook]s. The default adapter transforms
- * each state in encounter order while retaining its batch correspondence.
+ * A hook that returns the state to pass to the next hook. It may also have side effects or throw.
+ * It is a [BatchTransformingHook] too, applied to each state of a batch in order.
  */
 fun interface TransformingHook<State> : BatchTransformingHook<State> {
   fun transform(state: State): State

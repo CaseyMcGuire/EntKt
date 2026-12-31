@@ -1,13 +1,9 @@
 package entkt.runtime.hook
 
 /**
- * A lifecycle hook that transforms an ordered batch of immutable mutation
- * states.
- *
- * Implementations transform states through [MutationBatch.mapStates] or
- * [MutationBatch.mapStatesIndexed]. Those operations retain the batch's
- * identity, size, and encounter order. A batch returned from a different hook
- * invocation is rejected by [runTransformingHooks].
+ * A hook that changes the states of a whole batch at once. It returns the batch through
+ * [MutationBatch.mapStates] or [MutationBatch.mapStatesIndexed], which keep each state in its
+ * place. A batch from another call is rejected.
  */
 interface BatchTransformingHook<State> {
   fun transformBatch(states: MutationBatch<State>): MutationBatch<State>

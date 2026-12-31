@@ -10,12 +10,9 @@ import entkt.runtime.result.ReadResult
 import entkt.runtime.result.ReadCollectionResult
 
 /**
- * A completed query whose terminals lock root rows until transaction commit or rollback.
- *
- * Construction performs no I/O and opens no transaction. Terminals require an active
- * transaction-scoped client and execute fresh reads on that original binding. LOAD privacy
- * and selected-edge reads follow the normal read pipeline. A denial
- * does not release acquired locks. Native database pagination and locking semantics apply.
+ * A query whose terminals lock the rows they read until the transaction ends. Building it does no
+ * I/O. Its terminals need a transaction. Privacy rules and edge loads run as for any read, and a
+ * denial does not release the locks.
  */
 @MustUseReturnValues
 class ForUpdateQuery<Viewer : Any, Entity : EntEntity<*>> private constructor(

@@ -3,17 +3,9 @@ package entkt.runtime.mutation
 import entkt.query.EntktInternal
 
 /**
- * The normalized handoff produced from one generated create draft.
- *
- * Generated scalar and batch create pipelines share this carrier so defaults,
- * row encoding, and write-candidate construction run exactly once for each
- * draft. Phase adapters validate [candidate] and create detached privacy and
- * validation views for every reached rule. Lifecycle hooks, rule evaluation,
- * and driver I/O remain outside this type.
- *
- * This is generated-code infrastructure rather than application API. It is
- * public only because generated sources compile in the consuming application
- * module, outside the runtime module's Kotlin `internal` boundary.
+ * One create draft after its defaults are applied and its row is encoded, with the candidate that
+ * rules check. Generated create code builds one per draft. It is public only because generated
+ * code is compiled into the application's module.
  */
 @EntktInternal
 class PreparedCreate<out Candidate : WriteCandidate<*>>(

@@ -6,16 +6,9 @@ import entkt.runtime.driver.DriverTransactionResult
 import entkt.runtime.driver.IsolationLevel
 
 /**
- * The canonical exhaustive result of the client transaction boundary.
- * Transactions use a deliberately small algebra because a block may
- * combine reads, every mutation kind, and arbitrary application code.
- *
- * `Success(value)` is returned only after commit is confirmed.
- * [Failed] deliberately does not return the block's value; its
- * [Failed.transactionState] is structurally limited to
- * [TransactionFailureState.NotCommitted] (the transaction did not commit) and
- * [TransactionFailureState.OutcomeUnknown] (whether it committed could not
- * be established).
+ * The result of `withTransaction`. `Success(value)` is returned only after the commit is
+ * confirmed. [Failed] does not hold the block's value; its [Failed.transactionState] is either
+ * [TransactionFailureState.NotCommitted] or [TransactionFailureState.OutcomeUnknown].
  */
 sealed interface TransactionResult<out T> {
   /** The transaction committed; [value] is the block's return value. */
@@ -49,36 +42,15 @@ sealed interface TransactionResult<out T> {
   }
 
   /**
-   * Return the committed block value. A confirmed non-commit rethrows the
-   * exact stored exception; an unknown commit/rollback outcome throws
-   * [EntTransactionOutcomeUnknownException] with the stored exception as
-   * both its [EntTransactionOutcomeUnknownException.exception] property
-   * and cause. The throwing shape therefore preserves the final state:
-   * a direct exception means [TransactionFailureState.NotCommitted],
-   * while the dedicated exception means
-   * [TransactionFailureState.OutcomeUnknown]. Performs no I/O and no
-   * additional transaction or driver work. There is no transaction
-   * `orNull()` projection.
+   * The block's value. When the transaction is known not to have committed, the stored exception is
+   * thrown as it is. When that is not known, [EntTransactionOutcomeUnknownException] is thrown with
+   * it as the cause. It does no I/O.
    *
-   * An [EntMutationException] stored inside a transaction retains the
-   * operation-time [EntMutationException.writeState] from when that
-   * mutation result was produced. For example, it may say
-   * [MutationWriteState.TransactionPending] even though a later direct
-   * rethrow from this projection establishes that the managed transaction
-   * rolled back. The projection outcome is authoritative for completion
-   * of that managed transaction; the mutation state remains a historical
-   * description of the inner operation and is not rewritten.
+   * A mutation exception thrown here keeps the write state it had when the mutation failed, such as
+   * `TransactionPending`; how the transaction ended is told by which exception is thrown.
    *
-   * **This is a propagation convenience, not a retry policy.** Blanket
-   * `retry { withTransaction { ... }.getOrThrow() }` is unsafe:
-   * [TransactionFailureState.OutcomeUnknown] means the managed database
-   * transaction may have committed, and
-   * [TransactionFailureState.NotCommitted] confirms only that the
-   * managed transaction did not commit — the block may already have
-   * performed external side effects or writes through another client
-   * that the transaction could not roll back. Retry only when the block
-   * and every side effect are deliberately idempotent or otherwise
-   * retry-safe.
+   * Do not retry blindly. After an unknown outcome the transaction may have committed, and after a
+   * known rollback the block may still have had effects outside the transaction.
    */
   fun getOrThrow(): T = when (this) {
     is Success<T> -> value
@@ -90,40 +62,19 @@ sealed interface TransactionResult<out T> {
 }
 
 /**
- * The client transaction boundary. Generated
- * `EntClient.withTransaction` reaches it through
- * [ClientTransactionBinding.runTransaction], so the boundary loop,
- * rollback-only bookkeeping, and failure-precedence rules live in one
- * tested runtime path rather than in per-schema generated code.
+ * Runs a client transaction. [driver] must be the root driver. [makeTxClient] builds the client
+ * the block uses, wired to the [TransactionCoordinator]. An isolation level the driver does not
+ * support fails before either runs, as `NotCommitted`.
  *
- * [driver] must be the client's root (non-transaction-scoped) driver;
- * a transaction-scoped driver throws
- * [NestedTransactionUnsupportedException] before any transaction I/O.
- * [makeTxClient] builds the transaction-scoped client over the
- * transaction driver and wires the [TransactionCoordinator] into it so
- * mutation terminals can record failures.
- * [isolation] is forwarded unchanged to the driver; null preserves the
- * driver's configured default. Unsupported isolation is a pre-begin failure
- * reported as [TransactionFailureState.NotCommitted], before either
- * [makeTxClient] or [block] runs.
- *
- * Outcome rules (RFC failure precedence):
- * - block value returned and scope not rollback-only → driver commit;
- *   `Success(value)` only after confirmed commit.
- * - block stopped via [TransactionScope.orRollback], or an ordinary
- *   exception thrown by the block → that exit cause is
- *   primary; distinct recorded mutation failures are attached to it
- *   as flat suppressed exceptions in encounter order. Rollback
- *   confirmed → `NotCommitted`, else `OutcomeUnknown`.
- * - commit failure → preserve the driver's classified exception and final
- *   outcome: `NotCommitted` for a definitive rejection, otherwise
- *   `OutcomeUnknown` even if a subsequent rollback succeeds.
- * - block returned normally while rollback-only → rollback; the
- *   *first* recorded failure is primary with later distinct recorded
- *   failures suppressed onto it.
- * - A `CancellationException` rethrows only after confirmed rollback.
- *   Commit-time cancellation or an unconfirmed rollback becomes
- *   `Failed(..., OutcomeUnknown)`. JVM `Error`s still rethrow.
+ * - The block returns and no mutation failed: commit, then `Success(value)`.
+ * - The block stops with `orRollback()` or throws: that exception is the failure, with recorded
+ *   mutation failures suppressed on it; `NotCommitted` when the rollback is confirmed, else
+ *   `OutcomeUnknown`.
+ * - The block returns after a mutation failed: roll back; the first recorded failure is the
+ *   failure, with the later ones suppressed on it.
+ * - The commit fails: the driver's exception and outcome are kept.
+ * - A `CancellationException` is rethrown only after a confirmed rollback. A JVM `Error` is
+ *   rethrown.
  */
 internal fun <C, T> runEntTransaction(
   driver: DatabaseDriver,

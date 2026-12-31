@@ -3,12 +3,9 @@ package entkt.runtime.query
 import entkt.runtime.driver.DatabaseDriver
 
 /**
- * One row returned by [DatabaseDriver.aggregate]. [key] is the group-key value (null
- * when the query is ungrouped, or for the single NULL-key bucket of a nullable
- * group column); [value] is the metric — already decoded to its Kotlin type
- * (`Long` for COUNT and integral SUM, `Double` for floating SUM / AVG, the
- * column's own type for MIN / MAX), or null per SQL NULL. Enum group keys come
- * back as their stored `String`; a typed adapter can decode them through the
- * column's metadata.
+ * One row of [DatabaseDriver.aggregate]. [key] is the group's value, or null when the query is not
+ * grouped or the group is the one of null keys. [value] is the result as a Kotlin value: `Long` for
+ * a count or an integral sum, `Double` for an average or a floating sum, the column's type for a
+ * minimum or maximum. An enum key is its stored name.
  */
 data class AggregateResultRow(val key: Any?, val value: Any?)

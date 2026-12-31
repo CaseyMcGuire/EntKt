@@ -4,12 +4,9 @@ import entkt.query.EntktInternal
 import entkt.runtime.entity.EntEntity
 
 /**
- * Marker for schema-specific values evaluated by UPDATE rules for [Entity].
- *
- * UPDATE inputs carry per-entity patch and edge-change types, so each entity has its own generated class.
- * The runtime only passes that class between generated code and rules without reading it, so an empty
- * marker is enough to type it. Compare [DeleteRuleInput], which the runtime reads and which needs no
- * per-entity types.
+ * Implemented by the generated class that an entity's UPDATE rules receive. Each entity has its
+ * own class, because its patch and edge-change types are its own. The runtime passes it along
+ * without reading it.
  */
 @SubclassOptInRequired(EntktInternal::class)
 interface UpdateRuleInput<Entity : EntEntity<*>>

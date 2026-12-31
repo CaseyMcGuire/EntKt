@@ -3,12 +3,8 @@ package entkt.runtime.result
 import entkt.runtime.validation.ValidationDecision
 
 /**
- * A single validation violation surfaced through
- * [EntValidationException]. The canonical shape callers branch on; the
- * [ValidationDecision.Invalid] type stays in place for the
- * validation-rule DSL side. Use
- * [ValidationDecision.Invalid.toValidationViolation] to convert between
- * them.
+ * One failed validation, as [EntValidationException] reports it. A rule returns a
+ * [ValidationDecision.Invalid], which [ValidationDecision.Invalid.toValidationViolation] converts.
  */
 public data class ValidationViolation(
   val message: String,

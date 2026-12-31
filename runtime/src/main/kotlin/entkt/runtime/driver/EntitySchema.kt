@@ -1,13 +1,9 @@
 package entkt.runtime.driver
 
 /**
- * Runtime metadata describing one entity to a [DatabaseDriver]: enough to look
- * up rows by id, evaluate predicates, and resolve edges into joins.
- *
- * The codegen emits one of these per generated entity (e.g.
- * `User.SCHEMA`) and the repository base registers it with the driver
- * during construction. Drivers MUST NOT depend on the schema DSL itself —
- * everything they need at runtime lives here.
+ * What a [DatabaseDriver] knows about one entity: its table, columns, id strategy, edges and
+ * indexes. Each generated entity has one, such as `User.SCHEMA`. A driver needs nothing from the
+ * schema DSL.
  */
 data class EntitySchema(
   val tableName: String,
@@ -25,13 +21,9 @@ data class EntitySchema(
    */
   val columns: List<ColumnMetadata>,
   /**
-   * Outgoing edges keyed by their delegated Kotlin property names.
-   * For `val outgoing by hasMany<Friendship>()`, the key is `"outgoing"`.
-   * FK column names are independent and live in each edge's join metadata.
-   *
-   * DatabaseDriver authors: predicates reaching a driver carry the relationship
-   * identifier too, so a lookup with the value out of a `Predicate` matches.
-   * Each entry is the join recipe — see [EdgeMetadata].
+   * The entity's edges, keyed by the name of the property that declares each: `"outgoing"` for
+   * `val outgoing by hasMany<Friendship>()`. An edge predicate carries the same name, so a driver
+   * looks the edge up with it. Each value says how to join; see [EdgeMetadata].
    */
   val edgeNameToEdgeMetadata: Map<String, EdgeMetadata>,
   /**

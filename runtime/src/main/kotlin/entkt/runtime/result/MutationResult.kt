@@ -3,22 +3,13 @@ package entkt.runtime.result
 import entkt.query.EntktInternal
 
 /**
- * The canonical exhaustive result of a generated mutation terminal.
+ * The result of a generated mutation.
  *
- * `Success(value)` means the requested terminal completed: `Unit` for
- * `save()` and the delete-entity handle, the materialized entity for
- * `saveAndLoad()`, and the documented acknowledgement payloads for the
- * id-keyed and bulk operations. As with ordinary transactional APIs,
- * success inside a caller-owned transaction means the mutation is
- * staged in that transaction; it does not claim the outer transaction
- * has committed.
+ * `Success(value)` means the mutation did what was asked. Inside a transaction the caller opened,
+ * the write is part of that transaction and is not committed yet.
  *
- * [Failed] means the terminal did not produce its requested success
- * value. It does *not* imply the database write rolled back: the
- * stored [EntMutationException] explains why the terminal failed, and
- * its [EntMutationException.writeState] records what EntKt knows about
- * the database effect so callers can make safe retry decisions from
- * the raw result.
+ * [Failed] means it did not produce its value. That does not mean nothing was written: the
+ * exception's [EntMutationException.writeState] says what is known about the database.
  */
 sealed interface MutationResult<out T> {
   /** The requested mutation terminal completed. */
@@ -27,13 +18,8 @@ sealed interface MutationResult<out T> {
   ) : MutationResult<T>
 
   /**
-   * The terminal did not produce its requested success value.
-   * [exception] carries both the failure reason and, via
-   * [EntMutationException.writeState], EntKt's assessment of the
-   * database effect.
-   *
-   * Only EntKt constructs failures — the constructor and `copy()`
-   * are internal. Generated code uses [failedForInternalUse].
+   * The mutation did not produce its value. [exception] says why, and its
+   * [EntMutationException.writeState] what is known about the database. Only entkt creates one.
    */
   @ConsistentCopyVisibility
   data class Failed internal constructor(
@@ -62,31 +48,13 @@ sealed interface MutationResult<out T> {
   }
 
   /**
-   * Return the successful value or throw the stored
-   * [EntMutationException] directly — the same contract and name as
-   * [ReadResult.getOrThrow]. Each mutation exception carries its write
-   * state, so this projection neither introduces a wrapper nor discards
-   * whether the mutation committed or has an uncertain persistence
-   * outcome — the raw result and the throwing projection expose the
-   * same exception instance. Performs no I/O.
+   * The value, or the stored [EntMutationException] thrown as it is. It does no I/O.
    *
-   * **This is a propagation convenience, not a retry policy.** A thrown
-   * mutation exception does not imply the write rolled back, so blanket
-   * `retry { ...save().getOrThrow() }` is unsafe. Callers deciding
-   * whether to retry must inspect both the exception type and
-   * [EntMutationException.writeState]: [MutationWriteState.Committed]
-   * must not be repeated as though it failed to persist;
-   * [MutationWriteState.PersistenceUnknown] requires reconciliation or
-   * an idempotent retry mechanism; [MutationWriteState.TransactionPending]
-   * is resolved by the enclosing transaction; and
-   * [MutationWriteState.NotPersisted] establishes only that no write
-   * survived, not that privacy, validation, or another deterministic
-   * rejection will succeed on retry.
-   *
-   * There is deliberately no mutation `orNull()`: collapsing every
-   * failure to null would hide materially different states, including a
-   * definitely unpersisted write, a committed write whose callback
-   * failed, and an unknown commit outcome.
+   * A thrown exception does not mean the write was rolled back, so do not retry blindly. Read
+   * [EntMutationException.writeState] first: `Committed` must not be repeated, `PersistenceUnknown`
+   * needs a check or an idempotent retry, `TransactionPending` is settled by the transaction, and
+   * `NotPersisted` means only that nothing was written. There is no `orNull()`, which would hide
+   * these differences.
    */
   fun getOrThrow(): T = when (this) {
     is Success<T> -> value

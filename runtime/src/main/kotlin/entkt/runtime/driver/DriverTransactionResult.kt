@@ -3,33 +3,10 @@ package entkt.runtime.driver
 import entkt.runtime.result.TransactionFailureState
 
 /**
- * Structured outcome of [DatabaseDriver.withTransaction]. Deliberately about
- * execution certainty, not application error policy: drivers construct
- * this but never `ReadResult`, `MutationResult`, or
- * `TransactionResult`.
- *
- * Both variants keep public constructors — the explicit exception to
- * the restricted-failure rule — because third-party driver
- * implementations are responsible for reporting authoritative
- * transaction outcomes to EntKt.
- *
- * Contract:
- * - [Success] only after commit is confirmed.
- * - Block failure with confirmed rollback →
- *   `Failed(exception, NotCommitted)`.
- * - Block failure with unconfirmed rollback → `Failed(exception, OutcomeUnknown)`.
- * - A recognized definitive database rejection of commit →
- *   `Failed(exception, NotCommitted)`, even if subsequent cleanup fails.
- * - Commit failure without definitive rejection →
- *   `Failed(exception, OutcomeUnknown)`, even if a later rollback succeeds.
- * - Cleanup failures after a confirmed commit must never demote
- *   [Success] to a failed or unknown outcome.
- * - A `CancellationException` before commit is rethrown only after
- *   rollback is confirmed. Commit-time cancellation, or cancellation
- *   followed by an unconfirmed rollback, is
- *   `Failed(cancellation, OutcomeUnknown)`.
- * - JVM `Error`s are rolled back and rethrown because [Failed] stores
- *   only [Exception] values.
+ * What [DatabaseDriver.withTransaction] reports: whether the transaction committed. A driver builds
+ * this, and never a `ReadResult`, `MutationResult` or `TransactionResult`. Both variants have
+ * public constructors because third-party drivers build them. [DatabaseDriver.withTransaction]
+ * states which outcome each case must produce.
  */
 sealed interface DriverTransactionResult<out T> {
   /** Commit confirmed; [value] is the block's return value. */

@@ -38,14 +38,8 @@ import entkt.runtime.result.TransactionScope
 import entkt.runtime.rule.EntRuleClient
 
 /**
- * Shared entry-point behavior for generated writable repositories.
- *
- * Subclasses inject completed operations and supply schema-specific construction functions.
- * [MutationExecutor] still owns transaction policy and failure handling; operations own mutation
- * algorithms. Dependencies are never read through overridable members during construction.
- *
- * [Self] preserves the repository's CREATE capabilities when selecting its transaction-bound twin.
- * The two ID-specific bases supply it so generated repositories do not need a recursive type argument.
+ * What every generated repository shares. A subclass supplies the entity's operations.
+ * [MutationExecutor] decides about transactions and failures; the operations do the work.
  */
 @MustUseReturnValues
 abstract class EntityRepository<

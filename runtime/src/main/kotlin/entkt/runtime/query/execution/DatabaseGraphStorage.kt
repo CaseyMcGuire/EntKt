@@ -22,21 +22,10 @@ import entkt.runtime.query.ToManyEdgeMapping
 import entkt.runtime.query.ToOneEdgeMapping
 
 /**
- * Reads root entities and selected relationships from the database for entity-graph evaluation.
- *
- * This class owns the database-facing portion of graph loading. It resolves each captured
- * [EntityQuery], executes set-based reads through [driver], decodes rows, and preserves the
- * correlation between every source entity and its loaded targets. It does not evaluate LOAD
- * privacy or recursively load target subgraphs; instead, relationship reads return a
- * [LoadedRelationship] that lets the graph evaluator process one deduplicated target batch before
- * attaching those evaluated targets back to their sources.
- *
- * Direct foreign-key relationships are handled here. Junction-backed relationships delegate to
- * [JunctionRelationshipReader] because junction discovery is a distinct two-read algorithm with
- * its own interceptor lifecycle.
- *
- * @property driver database driver used to execute storage queries.
- * @property queryResolver resolves traversals and applies interceptors for each read.
+ * Reads root entities and loaded relationships from the database. It resolves each query, runs
+ * the reads, decodes the rows and keeps track of which targets belong to which source. It does
+ * not run LOAD privacy or load nested edges; [EntityGraphLoader] does. Many-to-many relationships
+ * go to [JunctionRelationshipReader].
  */
 internal class DatabaseGraphStorage<Viewer : Any>(
   private val driver: DatabaseDriver,
@@ -45,18 +34,9 @@ internal class DatabaseGraphStorage<Viewer : Any>(
   private val junctionRelationshipReader = JunctionRelationshipReader(driver, queryResolver)
 
   /**
-   * Resolves and executes the root node of an entity query.
-   *
-   * [maximumRows] is an internal terminal bound, such as the single-row bound used by
-   * `firstOrNull`. It can only tighten the limit captured in [query]. The returned
-   * entities have been decoded from database rows but have not yet undergone LOAD privacy or
-   * selected-relationship evaluation.
-   *
-   * @param query recursively captured query whose root rows should be read.
-   * @param operation terminal operation exposed to read interceptors.
-   * @param maximumRows optional internal upper bound on returned entities.
-   * @param viewerContext viewer context supplied to every interceptor in this read.
-   * @return decoded root entities in storage-query order.
+   * Reads the root entities of [query], in the order the database returns them. [maximumRows] can
+   * only lower the query's limit, as `firstOrNull` does. The entities have not been through LOAD
+   * privacy yet.
    */
   override fun <Entity : EntEntity<*>> loadRoot(
     query: EntityQuery<Entity>,
@@ -79,21 +59,9 @@ internal class DatabaseGraphStorage<Viewer : Any>(
   }
 
   /**
-   * Loads one selected relationship for a batch of source entities.
-   *
-   * The edge's declared [EdgeStorage] strategy determines how target rows are discovered and
-   * correlated. The returned [LoadedRelationship.targets] list contains one ordered instance of
-   * every target retained by at least one source window. Its attachment function accepts those
-   * targets after privacy and recursive graph evaluation, then restores the original per-source
-   * grouping and relationship order.
-   *
-   * Query resolution still occurs for an empty [sources] batch so interceptor behavior does not
-   * depend on whether a preceding database read happened to return rows.
-   *
-   * @param selection selected edge and recursively captured target query.
-   * @param sources source entities whose relationship targets should be loaded together.
-   * @param context viewer context and traversal state for this selected relationship.
-   * @return the deduplicated target batch and its deferred source-attachment operation.
+   * Loads one edge for a batch of source entities. The result has each target once, in order, and a
+   * function that puts the targets back on their sources after privacy and nested loading. The
+   * query is resolved even for no sources, so that interceptors run the same either way.
    */
   @Suppress("UNCHECKED_CAST")
   override fun <Source : EntEntity<*>, Target : EntEntity<*>> loadRelationship(

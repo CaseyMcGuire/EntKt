@@ -3,22 +3,11 @@ package entkt.runtime.driver
 import kotlinx.serialization.json.Json
 
 /**
- * Converts one typed JSON column's values to/from JSON text. Drivers hold
- * exactly one codec and route every `FieldType.JSON` column through it;
- * which mapper a column's generated code targets is recorded in
- * [JsonColumnMetadata.mapperId] and cross-checked against [id] at `register()`.
+ * Turns the values of typed JSON columns into JSON text and back. A driver has one codec for all
+ * of them, and registration fails unless its [id] is the mapper the schema code was generated for.
  *
- * Every method takes the table name because [ColumnMetadata] doesn't carry
- * it — codec errors must name `table.column`, matching the driver's own
- * error contract. Implementations own their mapper's configuration
- * (`Json` / `ObjectMapper`) and its round-trip semantics (absent-vs-null,
- * Kotlin default parameters); entkt just stores the text.
- *
- * SQL NULL never reaches a codec — the driver binds/returns null before
- * encode/decode is called — so [encode]/[decode] deal in non-null values.
- * Every [decode] call must return a value that shares no mutable state with a
- * prior decode result or codec-held cache. [copyValue] additionally makes that
- * detachment requirement explicit for lifecycle-rule snapshots.
+ * Every method takes the table name, so that an error can name `table.column`. A codec never sees
+ * SQL NULL. Each [decode] must return a value that shares nothing mutable with an earlier result.
  */
 interface JsonColumnCodec {
   /** Stable codec id, matched against [JsonColumnMetadata.mapperId] at register(). */

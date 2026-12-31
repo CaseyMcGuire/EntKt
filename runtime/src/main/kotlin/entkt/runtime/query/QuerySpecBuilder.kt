@@ -7,15 +7,9 @@ import entkt.query.Predicate
 import entkt.query.QueryFlag
 
 /**
- * Mutable query state used by the read query resolver while it runs interceptors.
- *
- * Caller, framework-structural, and interceptor predicates remain separately
- * attributed so interceptor scopes can expose accurate [QueryShape] and
- * [UntypedQueryShape] views. After every interceptor has run, [build] returns
- * the immutable [StorageQuerySpec] consumed by the storage layer.
- *
- * Application interceptors mutate this state only through [InterceptScope] or
- * [GlobalInterceptScope].
+ * A query while its interceptors run. It keeps the caller's, the framework's and the interceptors'
+ * predicates apart, so that [QueryShape] can count each kind. [build] returns the finished
+ * [StorageQuerySpec]. Interceptors change it only through their scope.
  */
 public class QuerySpecBuilder<E : Any> public constructor(
   public val table: String,
@@ -40,57 +34,23 @@ public class QuerySpecBuilder<E : Any> public constructor(
    */
   callerOrderBy: List<OrderField<E>> = orderBy,
   /**
-   * The driver's bind-capacity gate supplied by the read query resolver. Invoked
-   * with the running conservative minimum bind count (summed O(1)
-   * `IN`-operand sizes via
-   * [entkt.runtime.driver.minimumBindParameters]) immediately
-   * BEFORE every semantic snapshot: once at construction for the
-   * caller and structural predicates, and again for each
-   * [addInterceptorPredicate]. An over-budget operand — whoever
-   * contributed it — is therefore rejected without ever being
-   * iterated or copied. Defaults to a no-op for direct builder
-   * users with no driver in scope.
+   * The driver's check of how many parameters the query needs. It is called before the predicates
+   * are copied, and again before each interceptor's predicate is, so an `IN` list that is too long
+   * is rejected without being read.
    */
   private val requireBindCapacity: (Long) -> Unit = {},
   /**
-   * True when the driver lowers this call's structural predicates
-   * through a single-bind relationship transport (a typed-array /
-   * table-valued parent-key parameter) instead of one scalar bind
-   * per operand. The running bind minimum then charges one
-   * parameter per structural predicate rather than its O(1)
-   * `IN`-operand size, so a parent set larger than the driver's
-   * scalar bind limit is not falsely rejected. Caller and
-   * interceptor predicates always charge their scalar sizes —
-   * they bind normally regardless of the relationship transport.
-   * Database graph storage enables this for native direct-to-many relationship
-   * windows, whose parent keys use one structural bind transport.
+   * True when the driver sends the framework's parent keys as one array parameter. Each such
+   * predicate then counts as one parameter, so a large parent set is not rejected for its size.
    */
   structuralSingleBindTransport: Boolean = false,
   private val lockMode: QueryLockMode = QueryLockMode.None,
 ) {
-  // Typed in E: every layer above the
-  // driver call stays typed. Predicates enter the builder from
-  // call sites that are typed to the matching E (caller
-  // `where(Predicate<E>)`, structural builders constructed
-  // against the same E, interceptor-added
-  // `scope.addPredicate(Predicate<E>)`). Erasure happens only
-  // when [build] produces the [StorageQuerySpec] and the
-  // storage layer passes its lists via covariance to the
-  // driver's `List<Predicate<*>>` parameters.
+  // Every predicate, order term and operand is copied when it enters, so a list the caller or an
+  // interceptor still holds cannot change the query afterwards.
   //
-  // Everything is stored as a SEMANTIC SNAPSHOT taken at chain
-  // entry (and at [addInterceptorPredicate] time for interceptor
-  // contributions): a mutable operand — an IN list, a ByteArray —
-  // that the caller or an interceptor retains a reference to
-  // cannot change what this spec means after it entered. The
-  // shape views hand out detached snapshots too, so the only
-  // sanctioned mutations are the scope's own reduce-or-reject
-  // operations.
-  // Running conservative minimum of the bind parameters the stored
-  // predicates will need. Checked through [requireBindCapacity]
-  // before the snapshots below run (initializers execute in
-  // declaration order), and re-checked before each interceptor
-  // addition's snapshot.
+  // The least number of parameters the stored predicates need. It is checked before the copies
+  // below are made, and again before each interceptor's predicate is copied.
   private var minimumBoundParameters: Long =
     entkt.runtime.driver.minimumBindParameters(callerPredicates) +
       if (structuralSingleBindTransport) {
@@ -119,12 +79,8 @@ public class QuerySpecBuilder<E : Any> public constructor(
   }
 
   /**
-   * Appends an interceptor-tagged predicate. The running bind
-   * budget is enforced BEFORE the snapshot, so an interceptor
-   * contributing an over-budget `IN` operand fails fast without the
-   * operand ever being iterated or copied. Snapshotted at add time:
-   * an interceptor that retains its predicate's mutable operand
-   * cannot change the spec after contributing it.
+   * Adds a predicate from an interceptor. The parameter count is checked first, then the predicate
+   * is copied, so the interceptor cannot change it later.
    */
   internal fun addInterceptorPredicate(predicate: Predicate<E>) {
     val candidate = minimumBoundParameters +
@@ -210,17 +166,8 @@ public class QuerySpecBuilder<E : Any> public constructor(
   }
 
   /**
-   * Semantic snapshot used by drivers.
-   *
-   * Copying only the outer lists is insufficient: supported predicate
-   * operands such as ByteArray are mutable. The stored spec was already
-   * detached at chain entry, but a lifecycle callback can run after one
-   * driver call and before another reuses the same storage query
-   * (for example, deleteMany candidate selection), so the
-   * storage query recursively snapshots predicate trees, shaped traversal
-   * sources, distance operands, arrays, and standard collection carriers
-   * again — the [StorageQuerySpec] is independent of the builder and of
-   * anything any callback can still reach.
+   * The finished query, copied again in depth. A callback can run between two driver calls that use
+   * the same query, so nothing a callback can reach may be shared with it.
    */
   internal fun build(): StorageQuerySpec<E> {
     // The stored list is [caller..., structural..., interceptor...]
@@ -253,33 +200,10 @@ public class QuerySpecBuilder<E : Any> public constructor(
 }
 
 /**
- * Whether limit operations have meaningful effect on the given
- * [ReadOperation]. Honored for `ALL` and `EDGE_TRAVERSAL`; every
- * other shape silent-no-ops them.
- *
- * Rationale per shape:
- * - `EDGE_TRAVERSAL`: the source step's post-interceptor shape —
- *   predicates, order, limit, offset — embeds in a shaped bridge
- *   (`HasEdgeFromShape` / `HasM2MEdgeFromShape`) that drivers lower
- *   into a source-id subquery, so an interceptor-set or -clamped
- *   limit narrows which source rows are traversed exactly as it
- *   narrows an `ALL` read.
- * - `BY_ID`, `FIRST`: intrinsic single-row result shape; clamping
- *   has no observable effect (limit is hard-coded to 1 / pk-lookup).
- * - `EAGER_LOAD`: per-parent-vs-batched semantics are ambiguous;
- *   the runtime fetches with null limit and paginates per-group
- *   in Kotlin.
- * - `EAGER_JUNCTION`: relationship discovery must be complete — a
- *   limit would silently drop associations.
- * - `EDGE_PREDICATE`: compiles to EXISTS; row count has no
- *   meaning inside an EXISTS subquery.
- *
- * Used by [InterceptScopeImpl] / [GlobalInterceptScopeImpl] to
- * gate `requireLimitAtMost` / `setDefaultLimitIfAbsent` /
- * `rejectIfLimitGreaterThan` — so a `global { requireLimitAtMost(100) }`
- * doesn't corrupt framework-owned relationship queries, and a
- * `rejectIfLimitGreaterThan(10)` doesn't reject every `findById`
- * call just because it has a null effective limit.
+ * Whether a limit means anything for this kind of read. It does for `ALL` and `EDGE_TRAVERSAL`. It
+ * does not for a read of one row (`BY_ID`, `FIRST`), an eager load, whose windows are per parent,
+ * an eager junction read, which must see every membership, or an edge predicate, which is an
+ * EXISTS. The interceptor scopes use it so that a global maximum limit leaves those reads alone.
  */
 internal fun limitOpsApply(operation: ReadOperation): Boolean = when (operation) {
   ReadOperation.ALL,

@@ -32,17 +32,9 @@ import java.util.Collections
 import kotlin.reflect.KClass
 
 /**
- * Resolves one entity-query node into the immutable query executed by storage.
- *
- * 1. Resolve any traversal source and turn it into a predicate on the target.
- * 2. Construct the interceptor context for the current entity and traversal path.
- * 3. Combine caller predicates with framework-owned structural predicates.
- * 4. Run entity interceptors followed by global interceptors.
- * 5. Apply target interceptors inside nested edge predicates.
- * 6. Return the completed [StorageQuerySpec].
- *
- * Selected relationships and junction discovery enter the same interceptor and
- * edge-predicate stages with their relationship context supplied explicitly.
+ * Turns one query into the [StorageQuerySpec] the driver runs. It resolves the traversal the query
+ * starts from, adds the framework's predicates to the caller's, runs the entity's interceptors and
+ * then the global ones, and applies the target's interceptors inside edge predicates.
  */
 @EntktInternal
 class ReadQueryResolver<Viewer : Any>(

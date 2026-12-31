@@ -3,19 +3,9 @@ package entkt.runtime.mutation
 import entkt.runtime.driver.ColumnMetadata
 
 /**
- * A tri-state assignment for one field or FK in generated mutation state.
- *
- * `Unset` means the entry is absent — the caller and hooks didn't assign
- * the field, so the database write must skip it. `Set(value)` means the
- * entry is present with that value; for nullable fields, `Set(null)` is
- * an explicit clear, distinct from `Unset`.
- *
- * Generated drafts lower their assignments into immutable before-hook states.
- * Updates also lower the final hook state into a per-entity patch type whose
- * fields are `FieldPatch<T>`. Update privacy and validation items expose the
- * requested patch (caller/hook intent) and the
- * effective patch (after framework update defaults). The driver write
- * set is the effective patch's `Set` entries only.
+ * Whether a mutation assigns a field. `Unset` means it does not, and the write leaves the column
+ * alone. `Set(value)` assigns the value; for a nullable field `Set(null)` clears it, which is not
+ * the same as `Unset`. Hook states and the update patches that rules receive are made of these.
  */
 sealed interface FieldPatch<out T> {
   data object Unset : FieldPatch<Nothing>
