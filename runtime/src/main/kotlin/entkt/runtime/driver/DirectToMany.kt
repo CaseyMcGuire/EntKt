@@ -1,74 +1,8 @@
-@file:OptIn(entkt.query.EntktInternal::class)
-
 package entkt.runtime.driver
 
 import entkt.query.EntktInternal
-import entkt.query.OrderField
 import entkt.query.Predicate
 import entkt.runtime.query.EagerWindowStrategy
-
-public enum class DirectToManyWindowCapability {
-  /** [DatabaseDriver.queryDirectToMany] applies per-parent windows in storage. */
-  NATIVE,
-
-  /**
-   * The runtime groups all matching rows from [DatabaseDriver.query] by parent
-   * and applies each parent's window in memory.
-   */
-  EMULATED,
-}
-
-/**
- * The target read interceptors see the relationship constraint once, before this
- * query is constructed. The driver applies it together with [targetPredicates].
- */
-@EntktInternal
-public data class DirectToManyQuery(
-  val targetTable: String,
-  /** Parent keys in encounter order. Repeated keys match the same target rows only once. */
-  val sourceKeys: List<Any>,
-  val targetForeignKey: String,
-  /** The frozen predicates contributed by the caller and the target read interceptors. */
-  val targetPredicates: List<Predicate<*>>,
-  /**
-   * Order used for both per-parent ranking and the full result. When the caller's
-   * order omits the primary key, the runtime appends it in ascending order to break ties.
-   */
-  val effectiveOrder: List<OrderField<*>>,
-  val window: PerParentWindow,
-)
-
-/**
- * Skip [offset] rows for each parent, then take up to [limit] rows in order.
- * A null limit includes all remaining rows. Drivers compute `offset + limit`
- * in `Long` or wider to avoid overflow.
- */
-@EntktInternal
-public data class PerParentWindow(
-  val offset: Int,
-  val limit: Int?,
-) {
-  init {
-    require(offset >= 0) { "per-parent offset must be non-negative; was $offset" }
-    require(limit == null || limit >= 0) { "per-parent limit must be non-negative; was $limit" }
-  }
-}
-
-/**
- * A target row and the key used to group it with its parent. [sourceKey] must
- * equal the row's decoded [DirectToManyQuery.targetForeignKey] value.
- */
-@EntktInternal
-public data class RelatedRow(
-  val sourceKey: Any?,
-  val targetRow: Map<String, Any?>,
-)
-
-@EntktInternal
-public data class RelatedRows(
-  val rows: List<RelatedRow>,
-  val strategy: EagerWindowStrategy,
-)
 
 /**
  * Execute a direct to-many eager read using the [capability] sampled before the target
