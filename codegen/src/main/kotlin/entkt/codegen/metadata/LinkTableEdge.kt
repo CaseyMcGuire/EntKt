@@ -1,7 +1,6 @@
 package entkt.codegen.metadata
 
 import entkt.codegen.apiName
-import entkt.codegen.generatedStem
 import com.squareup.kotlinpoet.TypeName
 import entkt.runtime.driver.IdStrategy
 import entkt.schema.Edge
@@ -15,14 +14,13 @@ import entkt.schema.ManyToManyThrough
  * update draft. It holds everything the generators need to read and write the junction table.
  * The `ThroughLinkJunction...` validation rules make sure every such edge can be written.
  *
- * The mutator is named for the edge's Kotlin declaration, not its target or its storage name:
- * `val tags by manyToMany<Tag>()` gives `val tags: TagsEdgeMutator`.
+ * The mutator property is named for the edge's Kotlin declaration, not its target or its storage
+ * name: `val tags by manyToMany<Tag>()` gives `val tags: LinkTableEdgeMutator<Long>`.
  */
 internal data class LinkTableEdge(
   val edge: Edge,
   val edgeName: String,
   val mutatorPropertyName: String,
-  val mutatorClassSimpleName: String,
   val junctionTable: String,
   val junctionSourceColumn: String,
   val junctionTargetColumn: String,
@@ -51,7 +49,6 @@ internal data class LinkTableEdge(
           edge = edge,
           edgeName = edge.name,
           mutatorPropertyName = edge.apiName,
-          mutatorClassSimpleName = edge.apiName.generatedStem() + "EdgeMutator",
           junctionTable = join.junctionTable,
           junctionSourceColumn = join.junctionSourceColumn,
           junctionTargetColumn = join.junctionTargetColumn,

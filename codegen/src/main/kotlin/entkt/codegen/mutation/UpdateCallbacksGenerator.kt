@@ -566,7 +566,7 @@ internal class UpdateCallbacksGenerator(
 
     for (key in orderedKeys) {
       val edges = groups.getValue(key)
-      val guard = edges.joinToString(" || ") { "$receiver.${it.mutatorPropertyName}.hasOps()" }
+      val guard = edges.joinToString(" || ") { "$receiver.${it.mutatorPropertyName}.hasOpsForInternalUse()" }
       builder.beginControlFlow("if (%L)", guard)
       builder.addStatement(
         "%L += %T.canonical(%S, listOf(%S, %S))",

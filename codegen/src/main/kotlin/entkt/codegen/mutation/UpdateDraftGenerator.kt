@@ -7,12 +7,9 @@ import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.FileSpec
 import com.squareup.kotlinpoet.FunSpec
 import com.squareup.kotlinpoet.KModifier
-import com.squareup.kotlinpoet.LIST
-import com.squareup.kotlinpoet.MemberName
 import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
 import com.squareup.kotlinpoet.PropertySpec
 import com.squareup.kotlinpoet.STRING
-import com.squareup.kotlinpoet.TypeSpec
 import com.squareup.kotlinpoet.asClassName
 import entkt.codegen.metadata.EdgeForeignKey
 import entkt.codegen.metadata.EntityGenerationSpec
@@ -48,11 +45,7 @@ internal class UpdateDraftGenerator(
     private val FIELD_PATCH = ClassName("entkt.runtime.mutation", "FieldPatch")
     private val UPDATE_MUTATION_DRAFT =
       ClassName("entkt.runtime.mutation", "UpdateMutationDraft")
-    private val MUTABLE_LIST = ClassName("kotlin.collections", "MutableList")
-    private val ILLEGAL_STATE_EXCEPTION = ClassName("kotlin", "IllegalStateException")
-    private val PENDING_EDGE_OPS = ClassName("entkt.runtime.mutation", "PendingEdgeOps")
-    private val IMMUTABLE_SET_SNAPSHOT =
-      MemberName("entkt.runtime.mutation", "immutableSetSnapshotForInternalUse")
+    private val LINK_TABLE_EDGE_MUTATOR = ClassName("entkt.runtime.mutation", "LinkTableEdgeMutator")
   }
 
   private val classNames = GeneratedClassNames(packageName)
@@ -108,7 +101,7 @@ internal class UpdateDraftGenerator(
       addProperties(edgeForeignKeys.map { buildEdgeForeignKeyProperty(it) })
       run {
         for (edge in linkTableEdges) {
-          addProperty(buildEdgeMutatorProperty(edge, draftClass))
+          addProperty(buildEdgeMutatorProperty(edge))
         }
       }
       addFunction(buildBeforeSaveStateFunction(entityName, mutableFields, edgeForeignKeys))
@@ -117,11 +110,6 @@ internal class UpdateDraftGenerator(
         if (linkTableEdges.isNotEmpty()) {
           addFunction(buildHasPendingLinkTableM2MOpsFunction(linkTableEdges))
           addFunction(buildHasPendingLinkTableM2MInsertsFunction(linkTableEdges))
-        }
-      }
-      run {
-        for (edge in linkTableEdges) {
-          addType(buildEdgeMutatorType(edge))
         }
       }
     }
@@ -274,128 +262,18 @@ internal class UpdateDraftGenerator(
     }
   }
 
-  /**
-   * Build the public `val ${edge}: ${Edge}EdgeMutator`
-   * property on the update draft. The mutator's constructor is
-   * `internal`, so only this builder instantiates it; the public DSL
-   * surface is `update(id) { tags.add(tagId) }`.
-   */
-  private fun buildEdgeMutatorProperty(
-    edge: LinkTableEdge,
-    updateClass: ClassName,
-  ): PropertySpec {
-    val mutatorClass = updateClass.nestedClass(edge.mutatorClassSimpleName)
-    return property(edge.mutatorPropertyName, mutatorClass) {
-      initializer("%T()", mutatorClass)
-    }
-  }
+  /** The draft's `val ${edge}: LinkTableEdgeMutator<TargetId>`, which callers use as `tags.add(tagId)`. */
+  private fun buildEdgeMutatorProperty(edge: LinkTableEdge): PropertySpec {
+    val mutatorType = LINK_TABLE_EDGE_MUTATOR.parameterizedBy(edge.targetIdTypeName)
 
-  /**
-   * The nested `${Edge}EdgeMutator` class, with `add(id)`, `remove(id)` and `set(ids)`. Its lists
-   * of requested calls are private and its constructor is internal.
-   *
-   * Two combinations throw `IllegalStateException` at the call that makes them:
-   *
-   *  1. `set(...)` together with `add(...)` or `remove(...)` on the same edge in one mutation.
-   *  2. `add(...)` and `remove(...)` of the same id, in either order.
-   */
-  private fun buildEdgeMutatorType(edge: LinkTableEdge): TypeSpec {
-    val idType = edge.targetIdTypeName
-    val listOfId = LIST.parameterizedBy(idType)
-    val mutableListOfId = MUTABLE_LIST.parameterizedBy(idType)
-    val pendingEdgeOpsParamed = PENDING_EDGE_OPS.parameterizedBy(idType)
-    val mixedModeMessage = "edge '${edge.mutatorPropertyName}': cannot mix replacement (set) and " +
-      "delta (add/remove) operations in one mutation"
-    val sameIdAddAfterRemoveMessage = "edge '${edge.mutatorPropertyName}': cannot add(id) after " +
-      "remove(id) for the same id in one mutation"
-    val sameIdRemoveAfterAddMessage = "edge '${edge.mutatorPropertyName}': cannot remove(id) after " +
-      "add(id) for the same id in one mutation"
-
-    return classType(edge.mutatorClassSimpleName) {
-      primaryConstructor { addModifiers(KModifier.INTERNAL) }
-      // Op log — `private`. Same-module application code can't
-      // bypass the per-call invariants by reaching into these
-      // fields. Downstream codegen accesses state through the
-      // internal accessors below.
-      property("requestedSet", listOfId.copy(nullable = true)) {
-        addModifiers(KModifier.PRIVATE)
-        mutable(true)
-        initializer("null")
-      }
-      property("requestedAdds", mutableListOfId) {
-        addModifiers(KModifier.PRIVATE)
-        initializer("mutableListOf()")
-      }
-      property("requestedRemoves", mutableListOfId) {
-        addModifiers(KModifier.PRIVATE)
-        initializer("mutableListOf()")
-      }
-      function("add") {
-        parameter("id", idType)
-        statement(
-            "if (requestedSet != null) throw %T(%S)",
-            ILLEGAL_STATE_EXCEPTION, mixedModeMessage,
-          )
-        statement(
-            "if (requestedRemoves.contains(id)) throw %T(%S)",
-            ILLEGAL_STATE_EXCEPTION, sameIdAddAfterRemoveMessage,
-          )
-        statement("requestedAdds.add(id)")
-      }
-      function("remove") {
-        parameter("id", idType)
-        statement(
-            "if (requestedSet != null) throw %T(%S)",
-            ILLEGAL_STATE_EXCEPTION, mixedModeMessage,
-          )
-        statement(
-            "if (requestedAdds.contains(id)) throw %T(%S)",
-            ILLEGAL_STATE_EXCEPTION, sameIdRemoveAfterAddMessage,
-          )
-        statement("requestedRemoves.add(id)")
-      }
-      function("set") {
-        parameter("ids", listOfId)
-        statement(
-            "if (requestedAdds.isNotEmpty() || requestedRemoves.isNotEmpty()) throw %T(%S)",
-            ILLEGAL_STATE_EXCEPTION, mixedModeMessage,
-          )
-          // Copy the caller's list, so that changing it between `set(...)` and `save()` does not change
-          // what is saved.
-        statement("requestedSet = ids.toList()")
-      }
-      function("hasOps", BOOLEAN) {
-        addModifiers(KModifier.INTERNAL)
-        statement(
-            "return requestedSet != null || requestedAdds.isNotEmpty() || requestedRemoves.isNotEmpty()",
-          )
-      }
-      // True when this edge has a pending op that can INSERT a junction row.
-      function("hasInserts", BOOLEAN) {
-        addModifiers(KModifier.INTERNAL)
-        statement("return requestedSet != null || requestedAdds.isNotEmpty()")
-      }
-      // Materialize the immutable PendingEdgeOps snapshot consumed downstream.
-      function("snapshotOps", pendingEdgeOpsParamed) {
-        addModifiers(KModifier.INTERNAL)
-        statement(
-            "return %T(\n" +
-              "  requestedSet = requestedSet?.let { %M(it) },\n" +
-              "  requestedAdds = %M(requestedAdds),\n" +
-              "  requestedRemoves = %M(requestedRemoves),\n" +
-              ")",
-            PENDING_EDGE_OPS,
-            IMMUTABLE_SET_SNAPSHOT,
-            IMMUTABLE_SET_SNAPSHOT,
-            IMMUTABLE_SET_SNAPSHOT,
-        )
-      }
+    return property(edge.mutatorPropertyName, mutatorType) {
+      initializer("%T(%S)", LINK_TABLE_EDGE_MUTATOR, edge.mutatorPropertyName)
     }
   }
 
   /**
    * Build `hasPendingLinkTableM2MOpsForInternalUse()`. ORs each
-   * edge mutator's `hasOps()` flag — reported to the
+   * edge mutator's `hasOpsForInternalUse()` flag — reported to the
    * runtime relationship requirements. Generated only when the schema has at
    * least one link-table M2M edge.
    */
@@ -403,7 +281,9 @@ internal class UpdateDraftGenerator(
     linkTableEdges: List<LinkTableEdge>,
   ): FunSpec {
     // linkTableEdges is non-empty (caller-side guard).
-    val expr = linkTableEdges.joinToString(" || ") { "this.${it.mutatorPropertyName}.hasOps()" }
+    val expr = linkTableEdges.joinToString(" || ") { edge ->
+      "this.${edge.mutatorPropertyName}.hasOpsForInternalUse()"
+    }
     return function("hasPendingLinkTableM2MOpsForInternalUse", BOOLEAN) {
       addAnnotation(ENTKT_INTERNAL)
       addModifiers(KModifier.INTERNAL)
@@ -420,7 +300,9 @@ internal class UpdateDraftGenerator(
     linkTableEdges: List<LinkTableEdge>,
   ): FunSpec {
     // linkTableEdges is non-empty (caller-side guard).
-    val expr = linkTableEdges.joinToString(" || ") { "this.${it.mutatorPropertyName}.hasInserts()" }
+    val expr = linkTableEdges.joinToString(" || ") { edge ->
+      "this.${edge.mutatorPropertyName}.hasInsertsForInternalUse()"
+    }
     return function("hasPendingLinkTableM2MInsertsForInternalUse", BOOLEAN) {
       addAnnotation(ENTKT_INTERNAL)
       addModifiers(KModifier.INTERNAL)
@@ -431,7 +313,7 @@ internal class UpdateDraftGenerator(
   /**
    * `buildPendingEdgeOpsForInternalUse()`, which copies each edge mutator's requested calls into
    * the `${Schema}PendingEdgeOps` that hooks read as `state.pendingEdges`. Each mutator's
-   * `snapshotOps()` removes duplicates.
+   * `snapshotOpsForInternalUse()` removes duplicates.
    */
   private fun buildBuildPendingEdgeOpsFunction(
     entityName: String,
@@ -450,7 +332,7 @@ internal class UpdateDraftGenerator(
       add("return %T(\n", pendingEdgeOpsClass)
       for (edge in linkTableEdges) {
         val prop = edge.mutatorPropertyName
-        add("  %L = this.%L.snapshotOps(),\n", prop, prop)
+        add("  %L = this.%L.snapshotOpsForInternalUse(),\n", prop, prop)
       }
       add(")\n")
     }

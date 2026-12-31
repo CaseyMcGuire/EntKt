@@ -93,7 +93,6 @@ class LinkTableEdgeTest {
     val tagsEdge = linkTableEdges.single()
     assertEquals("tags", tagsEdge.edgeName)
     assertEquals("tags", tagsEdge.mutatorPropertyName)
-    assertEquals("TagsEdgeMutator", tagsEdge.mutatorClassSimpleName)
     assertEquals("he_post_tags", tagsEdge.junctionTable)
     assertEquals("post_id", tagsEdge.junctionSourceColumn)
     assertEquals("tag_id", tagsEdge.junctionTargetColumn)
@@ -131,11 +130,9 @@ class LinkTableEdgeTest {
     val labels = assertNotNull(byName["labels"])
 
     // Naming follows the source edge, not the target type, so two
-    // edges with the same target type don't collide on the mutator
-    // class name.
-    assertEquals("TagsEdgeMutator", tags.mutatorClassSimpleName)
-    assertEquals("LabelsEdgeMutator", labels.mutatorClassSimpleName)
-    assertTrue(tags.mutatorClassSimpleName != labels.mutatorClassSimpleName)
+    // edges with the same target type get different mutator properties.
+    assertEquals("tags", tags.mutatorPropertyName)
+    assertEquals("labels", labels.mutatorPropertyName)
 
     // Each routes to its own junction table.
     assertEquals("he_doc_tags", tags.junctionTable)
@@ -161,10 +158,6 @@ class LinkTableEdgeTest {
     assertEquals(
       "tags", linkTableEdge.mutatorPropertyName,
       "mutatorPropertyName is the edge's Kotlin declaration name",
-    )
-    assertEquals(
-      "TagsEdgeMutator", linkTableEdge.mutatorClassSimpleName,
-      "mutator class is the declaration name's generated stem",
     )
   }
 }

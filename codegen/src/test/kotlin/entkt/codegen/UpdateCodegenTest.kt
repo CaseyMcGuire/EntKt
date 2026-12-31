@@ -574,162 +574,28 @@ class UpdateCodegenTest {
   // ---------- link-table M2M mutator generation ----------
 
   @Test
-  fun `update draft for schema with throughLink M2M edge gets a nested mutator class`() {
+  fun `update draft has one runtime mutator property per throughLink M2M edge`() {
     val post = makeLinkM2MSchemas().post
-    val output = generateUpdateDraftAndCallbacksSource(post)
+    val postOutput = generateUpdateDraftAndCallbacksSource(post)
+      .replace("\\s+".toRegex(), " ")
+    val doc = makeMultiEdgeSchemas().doc
+    val docOutput = generateUpdateDraftAndCallbacksSource(doc)
       .replace("\\s+".toRegex(), " ")
 
-    // Nested mutator class is emitted on the update draft.
-    assert(output.contains("public class TagsEdgeMutator internal constructor()")) {
-      "Should generate nested TagsEdgeMutator class with internal constructor\n$output"
+    // The type argument is the target's id type (UUID), and the argument is the edge's name.
+    assert(postOutput.contains("public val tags: LinkTableEdgeMutator<UUID> = LinkTableEdgeMutator(\"tags\")")) {
+      "Should bind the runtime mutator on the update draft\n$postOutput"
     }
-    // Public property bound on the update draft.
-    assert(output.contains("public val tags: M2MPostUpdateDraft.TagsEdgeMutator = M2MPostUpdateDraft.TagsEdgeMutator()") ||
-           output.contains("public val tags: TagsEdgeMutator = TagsEdgeMutator()")) {
-      "Should bind `val tags = TagsEdgeMutator()` on the update draft\n$output"
+    assert(!postOutput.contains("class TagsEdgeMutator")) {
+      "The mutator is a runtime class; none should be generated\n$postOutput"
     }
-  }
-
-  @Test
-  fun `mutator exposes id-only add remove set with the target id type`() {
-    val post = makeLinkM2MSchemas().post
-    val output = generateUpdateDraftAndCallbacksSource(post)
-      .replace("\\s+".toRegex(), " ")
-
-    // Target id is UUID (from EntId.uuid() on M2MTag). The mutator
-    // signatures should use UUID, not Long (the source's id type)
-    // and not the M2MTag entity type.
-    assert(output.contains("public fun add(id: UUID)")) {
-      "Mutator add() should accept the target's id scalar type (UUID)\n$output"
+    assert(docOutput.contains("public val tags: LinkTableEdgeMutator<") &&
+           docOutput.contains("= LinkTableEdgeMutator(\"tags\")")) {
+      "Expected a mutator property for the tags edge\n$docOutput"
     }
-    assert(output.contains("public fun remove(id: UUID)")) {
-      "Mutator remove() should accept the target's id scalar type (UUID)\n$output"
-    }
-    assert(output.contains("public fun `set`(ids: List<UUID>)") ||
-           output.contains("public fun set(ids: List<UUID>)")) {
-      "Mutator set() should accept List<UUID>\n$output"
-    }
-    // Compile-time check: no entity-arg overload.
-    assert(!output.contains("public fun add(tag: M2MTag)") &&
-           !output.contains("public fun add(target: M2MTag)")) {
-      "Mutator must not have entity-arg overloads\n$output"
-    }
-  }
-
-  @Test
-  fun `mutator fail-fast rejects mixed replacement and delta at the call site`() {
-    val post = makeLinkM2MSchemas().post
-    val output = generateUpdateDraftAndCallbacksSource(post)
-      .replace("\\s+".toRegex(), " ")
-
-    // add() / remove() reject if requestedSet was already populated.
-    assert(output.contains("public fun add(id: UUID) { if (requestedSet != null) throw IllegalStateException")) {
-      "add() should fail-fast when replacement is already staged\n$output"
-    }
-    assert(output.contains("public fun remove(id: UUID) { if (requestedSet != null) throw IllegalStateException")) {
-      "remove() should fail-fast when replacement is already staged\n$output"
-    }
-    // set() rejects if delta state is already populated.
-    assert(
-      output.contains(
-        "if (requestedAdds.isNotEmpty() || requestedRemoves.isNotEmpty()) throw IllegalStateException",
-      ),
-    ) {
-      "set() should fail-fast when delta operations are already staged\n$output"
-    }
-    // Error message names the edge so the call site can identify it.
-    assert(output.contains("edge 'tags': cannot mix replacement (set) and delta (add/remove)")) {
-      "Mixed-mode error message should name the edge\n$output"
-    }
-  }
-
-  @Test
-  fun `mutator fail-fast rejects same-id mixed-direction delta at the call site`() {
-    val (post, _, _) = makeLinkM2MSchemas()
-    val output = generateUpdateDraftAndCallbacksSource(post)
-      .replace("\\s+".toRegex(), " ")
-
-    // link-table M2M helpers same-id mixed-direction rule: add(x) after remove(x)
-    // and the reverse both throw at the second call. The two
-    // delta sets stay disjoint by construction.
-    assert(output.contains("if (requestedRemoves.contains(id)) throw IllegalStateException")) {
-      "add() should reject when requestedRemoves already contains the id\n$output"
-    }
-    assert(output.contains("if (requestedAdds.contains(id)) throw IllegalStateException")) {
-      "remove() should reject when requestedAdds already contains the id\n$output"
-    }
-    // Error messages name both the edge and the conflicting direction.
-    assert(output.contains("edge 'tags': cannot add(id) after remove(id) for the same id")) {
-      "add-after-remove message should name the edge and direction\n$output"
-    }
-    assert(output.contains("edge 'tags': cannot remove(id) after add(id) for the same id")) {
-      "remove-after-add message should name the edge and direction\n$output"
-    }
-  }
-
-  @Test
-  fun `set takes a defensive copy so caller-side list mutation cannot change the saved set`() {
-    // Defensive `requestedSet = ids.toList()` guards against the
-    // caller passing a MutableList, calling `tags.set(ids)`, then
-    // mutating `ids` before save() — which would otherwise
-    // silently change the persisted relationship since the
-    // mutator aliased the caller's list.
-    val (post, _, _) = makeLinkM2MSchemas()
-    val output = generateUpdateDraftAndCallbacksSource(post)
-      .replace("\\s+".toRegex(), " ")
-
-    assert(output.contains("requestedSet = ids.toList()")) {
-      "set() must defensively copy the input list, not alias it\n$output"
-    }
-    assert(!output.contains("requestedSet = ids \n") &&
-           !output.contains("requestedSet = ids }") &&
-           !Regex("""requestedSet = ids[^.]""").containsMatchIn(output)) {
-      "Direct `requestedSet = ids` (without .toList()) must be gone\n$output"
-    }
-  }
-
-  @Test
-  fun `mutator op log fields are private — downstream codegen consumes them through internal accessors`() {
-    // link-table M2M helpers op-log fields locked down to private so
-    // same-module application code can't bypass per-call invariants
-    // by writing tags.requestedAdds.add(...) directly. Downstream codegen
-    // uses the internal snapshot and pending-operation accessors.
-    val post = makeLinkM2MSchemas().post
-    val output = generateUpdateDraftAndCallbacksSource(post)
-      .replace("\\s+".toRegex(), " ")
-
-    assert(output.contains("private var requestedSet: List<UUID>?")) {
-      "requestedSet must be private (not internal) to block same-module bypass\n$output"
-    }
-    assert(output.contains("private val requestedAdds: MutableList<UUID>")) {
-      "requestedAdds must be private\n$output"
-    }
-    assert(output.contains("private val requestedRemoves: MutableList<UUID>")) {
-      "requestedRemoves must be private\n$output"
-    }
-    // No `internal var/val requestedSet/requestedAdds/requestedRemoves` form should leak.
-    assert(!output.contains("internal var requestedSet") &&
-           !output.contains("internal val requestedAdds") &&
-           !output.contains("internal val requestedRemoves")) {
-      "Internal field-visibility form must be gone — the bypass vector\n$output"
-    }
-    assert(output.contains("internal fun hasOps(): Boolean")) {
-      "hasOps() accessor must be internal — wired into relationship requirements\n$output"
-    }
-    assert(output.contains("internal fun snapshotOps(): PendingEdgeOps<UUID>")) {
-      "snapshotOps() accessor must be internal — replaces inline field reads in " +
-        "buildPendingEdgeOpsForInternalUse\n$output"
-    }
-    assert(
-      output.contains(
-        "requestedSet = requestedSet?.let { immutableSetSnapshotForInternalUse(it) }",
-      ) && output.contains("requestedAdds = immutableSetSnapshotForInternalUse(requestedAdds)") &&
-        output.contains("requestedRemoves = immutableSetSnapshotForInternalUse(requestedRemoves)"),
-    ) {
-      "Hook-facing pending edge sets must be detached and JVM-unmodifiable\n$output"
-    }
-    assert(!output.contains("validateInvariants") && !output.contains("_checkLinkTableM2MMixedMode")) {
-      "Per-call invariant enforcement should not grow a second save-time callback\n$output"
+    assert(docOutput.contains("public val labels: LinkTableEdgeMutator<") &&
+           docOutput.contains("= LinkTableEdgeMutator(\"labels\")")) {
+      "Expected a mutator property for the labels edge\n$docOutput"
     }
   }
 
@@ -793,36 +659,14 @@ class UpdateCodegenTest {
     assert(!output.contains("MutationView"))
   }
 
-  @Test
-  fun `two link-table M2M edges on one schema each get their own mutator class`() {
-    val doc = makeMultiEdgeSchemas().doc
-    val output = generateUpdateDraftAndCallbacksSource(doc)
-      .replace("\\s+".toRegex(), " ")
-
-    // Both mutator classes are generated as separate nested classes.
-    assert(output.contains("public class TagsEdgeMutator")) {
-      "Expected TagsEdgeMutator nested class\n$output"
-    }
-    assert(output.contains("public class LabelsEdgeMutator")) {
-      "Expected LabelsEdgeMutator nested class\n$output"
-    }
-    // Both properties bound on the update draft.
-    assert(output.contains("public val tags:") && output.contains("TagsEdgeMutator()")) {
-      "Expected `val tags = TagsEdgeMutator()`\n$output"
-    }
-    assert(output.contains("public val labels:") && output.contains("LabelsEdgeMutator()")) {
-      "Expected `val labels = LabelsEdgeMutator()`\n$output"
-    }
-  }
-
   // ---------- link-table M2M helpers PendingEdgeOps hook surface ----------
 
   @Test
-  fun `update draft emits a buildPendingEdgeOpsForInternalUse that delegates per-edge to snapshotOps`() {
+  fun `update draft emits a buildPendingEdgeOpsForInternalUse that delegates per-edge to the mutator's snapshot`() {
     // with mutator op-log fields private, the aggregator
     // construction no longer reaches into requestedSet / requestedAdds /
     // requestedRemoves directly. Each per-edge entry calls the mutator's
-    // internal `snapshotOps()` accessor, which performs the dedup
+    // internal `snapshotOpsForInternalUse()` accessor, which performs the dedup
     // internally and returns the immutable PendingEdgeOps<ID>.
     val (post, _, _) = makeLinkM2MSchemas()
     val output = generateUpdateDraftAndCallbacksSource(post)
@@ -831,8 +675,8 @@ class UpdateCodegenTest {
     assert(output.contains("@EntktInternal internal fun buildPendingEdgeOpsForInternalUse(): M2MPostPendingEdgeOps")) {
       "Expected internal buildPendingEdgeOpsForInternalUse helper returning the aggregator\n$output"
     }
-    assert(output.contains("tags = this.tags.snapshotOps()")) {
-      "Per-edge entry must delegate to mutator's snapshotOps() accessor\n$output"
+    assert(output.contains("tags = this.tags.snapshotOpsForInternalUse()")) {
+      "Per-edge entry must delegate to mutator's snapshotOpsForInternalUse() accessor\n$output"
     }
     // No direct field accesses survive in the aggregator construction —
     // those would compile-error against private fields now anyway,
@@ -1037,7 +881,7 @@ class UpdateCodegenTest {
   // ---------- link-table M2M runtime requirements ----------
 
   @Test
-  fun `update draft emits hasPendingLinkTableM2MOpsForInternalUse that ORs mutator hasOps flags`() {
+  fun `update draft emits hasPendingLinkTableM2MOpsForInternalUse that ORs each mutator's pending calls`() {
     val (doc, _, _, _) = makeMultiEdgeSchemas()
     val output = generateUpdateDraftAndCallbacksSource(doc)
       .replace("\\s+".toRegex(), " ")
@@ -1048,16 +892,17 @@ class UpdateCodegenTest {
     }
     // KotlinPoet collapses single-`return` block bodies to expression
     // bodies — accept either form.
-    assert(output.contains("return this.tags.hasOps() || this.labels.hasOps()") ||
+    assert(output.contains("return this.tags.hasOpsForInternalUse() || this.labels.hasOpsForInternalUse()") ||
            output.contains(
-             "hasPendingLinkTableM2MOpsForInternalUse(): Boolean = this.tags.hasOps() || this.labels.hasOps()",
+             "hasPendingLinkTableM2MOpsForInternalUse(): Boolean = " +
+               "this.tags.hasOpsForInternalUse() || this.labels.hasOpsForInternalUse()",
            )) {
-      "Expected OR across each edge mutator's hasOps()\n$output"
+      "Expected OR across each edge mutator's hasOpsForInternalUse()\n$output"
     }
   }
 
   @Test
-  fun `update draft emits hasPendingLinkTableM2MInsertsForInternalUse that ORs mutator hasInserts flags`() {
+  fun `update draft emits hasPendingLinkTableM2MInsertsForInternalUse that ORs each mutator's pending inserts`() {
     val (doc, _, _, _) = makeMultiEdgeSchemas()
     val output = generateUpdateDraftAndCallbacksSource(doc)
       .replace("\\s+".toRegex(), " ")
@@ -1065,27 +910,12 @@ class UpdateCodegenTest {
     assert(output.contains("@EntktInternal internal fun hasPendingLinkTableM2MInsertsForInternalUse(): Boolean")) {
       "Expected hasPendingLinkTableM2MInsertsForInternalUse helper\n$output"
     }
-    assert(output.contains("return this.tags.hasInserts() || this.labels.hasInserts()") ||
+    assert(output.contains("return this.tags.hasInsertsForInternalUse() || this.labels.hasInsertsForInternalUse()") ||
            output.contains(
              "hasPendingLinkTableM2MInsertsForInternalUse(): Boolean = " +
-               "this.tags.hasInserts() || this.labels.hasInserts()",
+               "this.tags.hasInsertsForInternalUse() || this.labels.hasInsertsForInternalUse()",
            )) {
-      "Expected OR across each edge mutator's hasInserts()\n$output"
-    }
-  }
-
-  @Test
-  fun `edge mutator exposes hasInserts that is true only for a pending add or set`() {
-    val (post, _, _) = makeLinkM2MSchemas()
-    val output = generateUpdateDraftAndCallbacksSource(post)
-      .replace("\\s+".toRegex(), " ")
-
-    // Anchor on the function name so this can't accidentally match the
-    // hasOps() body (which also starts with `requestedSet != null ||
-    // requestedAdds.isNotEmpty()` but additionally ORs `requestedRemoves`).
-    assert(output.contains("hasInserts(): Boolean = requestedSet != null || requestedAdds.isNotEmpty()") ||
-           output.contains("hasInserts(): Boolean { return requestedSet != null || requestedAdds.isNotEmpty() }")) {
-      "hasInserts must be true for a pending set or add and exclude remove-only state\n$output"
+      "Expected OR across each edge mutator's hasInsertsForInternalUse()\n$output"
     }
   }
 
@@ -1142,7 +972,7 @@ class UpdateCodegenTest {
       .replace("\\s+".toRegex(), " ")
 
     assert(output.contains(
-      "if (draft.tags.hasOps()) { canonicalLockKeys += " +
+      "if (draft.tags.hasOpsForInternalUse()) { canonicalLockKeys += " +
         "RelationshipLockKey.canonical(\"m2m_post_tags\", listOf(\"post_id\", \"tag_id\")) }",
     )) {
       "Expected the canonical key to be included only for a changed edge\n$output"
@@ -1183,28 +1013,10 @@ class UpdateCodegenTest {
     assert(lockCount == 1) {
       "Two edges to one junction must collapse to a single relationship lock; found $lockCount\n$output"
     }
-    // The single lock's guard ORs both edges' hasOps().
-    assert(output.contains("draft.tags.hasOps() || draft.moreTags.hasOps()") ||
-           output.contains("draft.moreTags.hasOps() || draft.tags.hasOps()")) {
-      "The collapsed lock guard must OR both edges' hasOps()\n$output"
-    }
-  }
-
-  @Test
-  fun `mixed-mode invariants stay at the mutator call sites without a save callback`() {
-    val (post, _, _) = makeLinkM2MSchemas()
-    val output = generateUpdateDraftAndCallbacksSource(post)
-      .replace("\\s+".toRegex(), " ")
-
-    assert(output.contains("edge 'tags': cannot mix replacement (set) and delta (add/remove)")) {
-      "Replacement-vs-delta checks must remain on add/remove/set\n$output"
-    }
-    assert(output.contains("edge 'tags': cannot add(id) after remove(id) for the same id") &&
-      output.contains("edge 'tags': cannot remove(id) after add(id) for the same id")) {
-      "Same-id mixed-direction checks must remain on add/remove\n$output"
-    }
-    assert(!output.contains("validateInvariants") && !output.contains("_checkLinkTableM2MMixedMode")) {
-      "Generated updates should not retain a redundant save-time validation callback\n$output"
+    // The single lock's guard ORs both edges' hasOpsForInternalUse().
+    assert(output.contains("draft.tags.hasOpsForInternalUse() || draft.moreTags.hasOpsForInternalUse()") ||
+           output.contains("draft.moreTags.hasOpsForInternalUse() || draft.tags.hasOpsForInternalUse()")) {
+      "The collapsed lock guard must OR both edges' hasOpsForInternalUse()\n$output"
     }
   }
 
@@ -1243,20 +1055,6 @@ class UpdateCodegenTest {
     }
   }
 
-  @Test
-  fun `multi-edge schemas retain per-edge mutator call-site checks`() {
-    val (doc, _, _, _) = makeMultiEdgeSchemas()
-    val output = generateUpdateDraftAndCallbacksSource(doc)
-      .replace("\\s+".toRegex(), " ")
-
-    assert(output.contains("edge 'tags': cannot mix")) {
-      "The tags mutator should enforce mixed-mode calls\n$output"
-    }
-    assert(output.contains("edge 'labels': cannot mix")) {
-      "The labels mutator should enforce mixed-mode calls\n$output"
-    }
-  }
-
   // ---------- link-table M2M junction reads + EdgeChanges ----------
 
   @Test
@@ -1273,7 +1071,7 @@ class UpdateCodegenTest {
       "Expected buildEdgeChanges helper taking pendingEdges and returning the view\n$output"
     }
 
-    // Per-edge junction read, guarded by per-mutator hasOps() so we
+    // Per-edge junction read, guarded by per-mutator hasOpsForInternalUse() so we
     // skip the round-trip when nothing was staged.
     // Junction-table queries are erased (no entity scope) per the
     // typed query scopes; Predicate.Leaf<Any> renders the same structural
