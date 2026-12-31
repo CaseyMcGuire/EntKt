@@ -1058,38 +1058,23 @@ class UpdateCodegenTest {
   // ---------- link-table M2M junction reads + EdgeChanges ----------
 
   @Test
-  fun `buildEdgeChanges reads junction state per edge and delegates to runtime computeEdgeChanges`() {
+  fun `buildEdgeChanges asks each edge's junction for its changes`() {
     val (post, _, _) = makeLinkM2MSchemas()
     val output = generateUpdateDraftAndCallbacksSource(post)
       .replace("\\s+".toRegex(), " ")
 
-    // Helper signature: takes the captured pendingEdges snapshot,
-    // returns the per-entity EdgeChangesView.
     assert(output.contains(
       "private fun buildEdgeChanges(id: Any, pendingEdges: M2MPostPendingEdgeOps): M2MPostEdgeChangesView",
     )) {
       "Expected buildEdgeChanges helper taking pendingEdges and returning the view\n$output"
     }
-
-    // Per-edge junction read, guarded by per-mutator hasOpsForInternalUse() so we
-    // skip the round-trip when nothing was staged.
-    // Junction-table queries are erased (no entity scope) per the
-    // typed query scopes; Predicate.Leaf<Any> renders the same structural
-    // data.
     assert(output.contains(
-      "val _current_tags: Set<UUID> = if (pendingEdges.tags.hasChanges) { " +
-        "driver.query(\"m2m_post_tags\", listOf(Predicate.Leaf<Any>(\"post_id\", Op.EQ, id)), emptyList(), null, null) " +
-        ".map { it[\"tag_id\"] as UUID } .toSet() } else emptySet()",
+      "M2MPostEdgeChangesView( tags = tagsJunction.calculateEdgeChanges(driver, id, pendingEdges.tags), )",
     )) {
-      "Expected per-edge junction read that lowers to Predicate.Leaf<Any>(sourceCol, Op.EQ, this.id)\n$output"
+      "Expected each edge's changes to come from its junction\n$output"
     }
-
-    // The aggregator call delegates per-edge to runtime
-    // computeEdgeChanges(pendingEdges.tags, _current_tags).
-    assert(output.contains(
-      "return M2MPostEdgeChangesView( tags = computeEdgeChanges(pendingEdges.tags, _current_tags), )",
-    )) {
-      "Expected aggregator to delegate per-edge to runtime computeEdgeChanges\n$output"
+    assert(!output.contains("driver.query(")) {
+      "The junction read belongs to the runtime's LinkTableJunction\n$output"
     }
   }
 
@@ -1153,7 +1138,7 @@ class UpdateCodegenTest {
     assert(output.contains("state: M2MPostUpdateRuleInput, writes: UpdateWriteTracker")) {
       "Relationship persistence should receive the prepared rule input\n$output"
     }
-    assert(output.contains("val edgeChanges = state.edgeChanges")) {
+    assert(output.contains("tagsJunction.writeEdgeChanges(driver, request.id, state.edgeChanges.tags, writes)")) {
       "Relationship persistence should write the edge changes carried by the rule input\n$output"
     }
   }
@@ -1179,7 +1164,7 @@ class UpdateCodegenTest {
     assert(emptyCount == 1) {
       "M2M-capable save must have exactly one (gated) dirtyFields-empty branch, got $emptyCount\n$output"
     }
-    val junctionWrites = output.indexOf("if (edgeChanges.tags.added.isNotEmpty())")
+    val junctionWrites = output.indexOf("tagsJunction.writeEdgeChanges(")
     assert(junctionWrites != -1 && gatedEmpty < junctionWrites) {
       "M2M-only updates must fall through the gated empty branch into the junction writes\n$output"
     }
@@ -1223,70 +1208,48 @@ class UpdateCodegenTest {
   }
 
   @Test
-  fun `junction inserts iterate added per-edge and use sourceCol+targetCol shape — AUTO_LONG junction omits id key`() {
-    val (post, _, _) = makeLinkM2MSchemas()
-    val output = generateUpdateDraftAndCallbacksSource(post)
+  fun `each link-table edge gets a junction property that persistRelationships writes through`() {
+    val post = makeLinkM2MSchemas().post
+    val postOutput = generateUpdateDraftAndCallbacksSource(post)
+      .replace("\\s+".toRegex(), " ")
+    val uuidJunctionPost = makeClientUuidJunctionSchemas().post
+    val uuidJunctionOutput = generateUpdateDraftAndCallbacksSource(uuidJunctionPost)
+      .replace("\\s+".toRegex(), " ")
+    val doc = makeMultiEdgeSchemas().doc
+    val docOutput = generateUpdateDraftAndCallbacksSource(doc)
       .replace("\\s+".toRegex(), " ")
 
-    // The test junction (M2MPostTag) uses EntId.long() = AUTO_LONG,
-    // so the driver mints the junction id and the values map only
-    // carries the two FK columns.
-    assert(output.contains(
-      "if (edgeChanges.tags.added.isNotEmpty()) { for (_targetId in edgeChanges.tags.added) { if (driver.insertIgnore(\"m2m_post_tags\", mapOf(\"post_id\" to request.id, \"tag_id\" to _targetId), conflictColumns = listOf(\"post_id\", \"tag_id\")) != null) writes.markWritten() } }",
+    // The junction's id is made by the database, so the runtime adds no id to the row.
+    assert(postOutput.contains(
+      "private val tagsJunction: LinkTableJunction<UUID> = LinkTableJunction(tableName = \"m2m_post_tags\", " +
+        "sourceColumnName = \"post_id\", targetColumnName = \"tag_id\", hasClientGeneratedUuidId = false)",
     )) {
-      "AUTO_LONG junction inserts should use insertIgnore, omit the id key (driver mints), and iterate added\n$output"
+      "Expected a junction property naming the link table and its columns\n$postOutput"
     }
-  }
-
-  @Test
-  fun `junction deletes use one deleteMany per edge with AND-paired source EQ and target IN predicates`() {
-    val (post, _, _) = makeLinkM2MSchemas()
-    val output = generateUpdateDraftAndCallbacksSource(post)
-      .replace("\\s+".toRegex(), " ")
-
-    // One round-trip per edge: deleteMany(table, [sourceCol=ownerId, targetCol IN removed]).
-    // Junction-table deletes have no entity scope; Predicate.Leaf<Any>.
-    assert(output.contains(
-      "if (edgeChanges.tags.removed.isNotEmpty()) { if (driver.deleteMany(\"m2m_post_tags\", listOf(Predicate.Leaf<Any>(\"post_id\", Op.EQ, request.id), Predicate.Leaf<Any>(\"tag_id\", Op.IN, edgeChanges.tags.removed.toList()))) > 0) writes.markWritten() }",
+    assert(postOutput.contains(
+      "tagsJunction.writeEdgeChanges(driver, request.id, state.edgeChanges.tags, writes)",
     )) {
-      "Deletes should use one deleteMany per edge with AND-paired source EQ + target IN predicates (erased Predicate.Leaf<Any>)\n$output"
+      "Expected persistRelationships to write through the junction\n$postOutput"
     }
-  }
+    assert(!postOutput.contains("driver.insertIgnore(") && !postOutput.contains("driver.deleteMany(")) {
+      "The junction writes belong to the runtime's LinkTableJunction\n$postOutput"
+    }
 
-  @Test
-  fun `CLIENT_UUID junction insert mints id client-side via UUID randomUUID`() {
-    val (post, _, _) = makeClientUuidJunctionSchemas()
-    val output = generateUpdateDraftAndCallbacksSource(post)
-      .replace("\\s+".toRegex(), " ")
-
-    // CLIENT_UUID junction → values map carries an "id" key with
-    // UUID.randomUUID() in addition to the two FK columns.
-    assert(output.contains(
-      "if (driver.insertIgnore(\"uuid_junction_post_tags\", mapOf(\"id\" to UUID.randomUUID(), \"post_id\" to request.id, \"tag_id\" to _targetId), conflictColumns = listOf(\"post_id\", \"tag_id\")) != null) writes.markWritten()",
+    assert(uuidJunctionOutput.contains(
+      "LinkTableJunction(tableName = \"uuid_junction_post_tags\", sourceColumnName = \"post_id\", " +
+        "targetColumnName = \"tag_id\", hasClientGeneratedUuidId = true)",
     )) {
-      "CLIENT_UUID junction inserts should mint id via UUID.randomUUID() in the values map and use insertIgnore\n$output"
+      "A junction with a client UUID id should say so\n$uuidJunctionOutput"
     }
-  }
 
-  @Test
-  fun `multi-edge schema emits independent junction writes per edge`() {
-    val (doc, _, _, _) = makeMultiEdgeSchemas()
-    val output = generateUpdateDraftAndCallbacksSource(doc)
-      .replace("\\s+".toRegex(), " ")
-
-    // Each link-table edge gets its own insert + deleteMany
-    // pair, scoped by the per-edge junction table and FK columns.
-    assert(output.contains("if (driver.insertIgnore(\"m2m_doc_tags\", mapOf(\"doc_id\" to request.id, \"tag_id\" to _targetId), conflictColumns = listOf(\"doc_id\", \"tag_id\")) != null) writes.markWritten()")) {
-      "Expected per-edge insertIgnore for the tags edge\n$output"
+    assert(docOutput.contains("LinkTableJunction(tableName = \"m2m_doc_tags\", sourceColumnName = \"doc_id\", ") &&
+           docOutput.contains("LinkTableJunction(tableName = \"m2m_doc_labels\", sourceColumnName = \"doc_id\", ")) {
+      "Expected one junction property per edge\n$docOutput"
     }
-    assert(output.contains("if (driver.insertIgnore(\"m2m_doc_labels\", mapOf(\"doc_id\" to request.id, \"label_id\" to _targetId), conflictColumns = listOf(\"doc_id\", \"label_id\")) != null) writes.markWritten()")) {
-      "Expected per-edge insertIgnore for the labels edge\n$output"
-    }
-    assert(output.contains("driver.deleteMany(\"m2m_doc_tags\"")) {
-      "Expected per-edge deleteMany for the tags edge\n$output"
-    }
-    assert(output.contains("driver.deleteMany(\"m2m_doc_labels\"")) {
-      "Expected per-edge deleteMany for the labels edge\n$output"
+    val tagsWrite = "tagsJunction.writeEdgeChanges(driver, request.id, state.edgeChanges.tags, writes)"
+    val labelsWrite = "labelsJunction.writeEdgeChanges(driver, request.id, state.edgeChanges.labels, writes)"
+    assert(docOutput.contains(tagsWrite) && docOutput.contains(labelsWrite)) {
+      "Expected one junction write per edge\n$docOutput"
     }
   }
 

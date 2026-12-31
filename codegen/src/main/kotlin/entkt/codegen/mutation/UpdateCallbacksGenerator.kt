@@ -7,6 +7,7 @@ import com.squareup.kotlinpoet.FunSpec
 import com.squareup.kotlinpoet.KModifier
 import com.squareup.kotlinpoet.MemberName
 import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
+import com.squareup.kotlinpoet.PropertySpec
 import com.squareup.kotlinpoet.asClassName
 import entkt.codegen.GeneratedClassNames
 import entkt.codegen.apiName
@@ -40,15 +41,11 @@ internal class UpdateCallbacksGenerator(
 ) {
   companion object {
     private val DRIVER = ClassName("entkt.runtime.driver", "DatabaseDriver")
-    private val COMPUTE_EDGE_CHANGES = MemberName("entkt.runtime.mutation", "computeEdgeChanges")
-    private val PREDICATE = ClassName("entkt.query", "Predicate")
-    private val OP_CLASS = ClassName("entkt.query", "Op")
     private val UPDATE_MUTATION_CALLBACKS =
       ClassName("entkt.runtime.mutation.execution", "UpdateMutationCallbacks")
     private val FIELD_PATCH = ClassName("entkt.runtime.mutation", "FieldPatch")
     private val FIELD_PATCH_OR_ELSE = MemberName("entkt.runtime.mutation", "orElse")
     private val RELATIONSHIP_LOCK_KEY = ClassName("entkt.runtime.mutation", "RelationshipLockKey")
-    private val UUID_CLASS = ClassName("java.util", "UUID")
     private val UPDATE_MUTATION_REQUEST =
       ClassName("entkt.runtime.mutation", "UpdateMutationRequest")
     private val PREPARED_UPDATE =
@@ -57,6 +54,8 @@ internal class UpdateCallbacksGenerator(
       ClassName("entkt.runtime.mutation.execution", "UpdatePreparation")
     private val UPDATE_PREPARATION_SCOPE =
       ClassName("entkt.runtime.mutation.execution", "UpdatePreparationScope")
+    private val LINK_TABLE_JUNCTION =
+      ClassName("entkt.runtime.mutation.execution", "LinkTableJunction")
     private val UPDATE_WRITE_TRACKER =
       ClassName("entkt.runtime.mutation.execution", "UpdateWriteTracker")
     private val UPDATE_RELATIONSHIP_REQUIREMENTS =
@@ -111,6 +110,7 @@ internal class UpdateCallbacksGenerator(
         addModifiers(KModifier.PRIVATE)
         initializer("client")
       }
+      addProperties(linkTableEdges.map { buildJunctionProperty(it) })
       function("toBeforeSaveState", beforeSaveStateClass) {
         addModifiers(KModifier.OVERRIDE)
         parameter("draft", draftClass)
@@ -165,10 +165,8 @@ internal class UpdateCallbacksGenerator(
   }
 
   /**
-   * `buildEdgeChanges()`, which builds the `${Schema}EdgeChangesView` that update rules receive.
-   * For an edge with pending calls it reads the owner's junction rows and calls
-   * [entkt.runtime.mutation.computeEdgeChanges]. For an edge without, it reads nothing and uses an
-   * empty `EdgeChanges()`.
+   * `buildEdgeChanges()`, which builds the `${Schema}EdgeChangesView` that update rules receive
+   * from each edge's `LinkTableJunction`.
    */
   private fun buildBuildEdgeChangesFunction(
     entityName: String,
@@ -186,36 +184,17 @@ internal class UpdateCallbacksGenerator(
     }
 
     val body = codeBlock {
-      for (edge in linkTableEdges) {
-        val prop = edge.mutatorPropertyName
-        val currentVar = "_current_${prop}"
-        val targetIdType = edge.targetIdTypeName
-        // Read current junction state only when the edge has pending ops.
-        // Junction-table query: predicate has no entity scope.
-        // Predicate.Leaf<Any> renders the same structural data
-        // (field/op/value) and erases at the driver boundary.
-        add(
-          "val %L: Set<%T> = if (pendingEdges.%L.hasChanges) {\n" +
-            "  driver.query(%S, listOf(%T.Leaf<%T>(%S, %T.EQ, id)), emptyList(), null, null)\n" +
-            "    .map { it[%S] as %T }\n" +
-            "    .toSet()\n" +
-            "} else emptySet()\n",
-          currentVar, targetIdType, prop,
-          edge.junctionTable, PREDICATE, Any::class.asClassName(), edge.junctionSourceColumn, OP_CLASS,
-          edge.junctionTargetColumn, targetIdType,
-        )
-      }
       add("return %T(\n", edgeChangesViewClass)
       for (edge in linkTableEdges) {
-        val prop = edge.mutatorPropertyName
-        val currentVar = "_current_${prop}"
+        val property = edge.mutatorPropertyName
         add(
-          "  %L = %M(pendingEdges.%L, %L),\n",
-          prop, COMPUTE_EDGE_CHANGES, prop, currentVar,
+          "  %L = %L.calculateEdgeChanges(driver, id, pendingEdges.%L),\n",
+          property, edge.junctionPropertyName, property,
         )
       }
       add(")\n")
     }
+
     return function("buildEdgeChanges", edgeChangesViewClass) {
       addModifiers(KModifier.PRIVATE)
       parameter("id", Any::class.asClassName())
@@ -497,57 +476,29 @@ internal class UpdateCallbacksGenerator(
       parameter("writes", UPDATE_WRITE_TRACKER)
       if (linkTableEdges.isEmpty()) return@function
 
-      statement("val edgeChanges = state.edgeChanges")
       for (edge in linkTableEdges) {
-        val property = edge.mutatorPropertyName
-        beginControlFlow("if (edgeChanges.%L.added.isNotEmpty())", property)
-        beginControlFlow("for (_targetId in edgeChanges.%L.added)", property)
-        when (edge.junctionIdStrategy) {
-          IdStrategy.CLIENT_UUID -> statement(
-            "if (driver.insertIgnore(%S, " +
-              "mapOf(%S to %T.randomUUID(), %S to request.id, %S to _targetId), " +
-              "conflictColumns = listOf(%S, %S)) != null) writes.markWritten()",
-            edge.junctionTable,
-            "id",
-            UUID_CLASS,
-            edge.junctionSourceColumn,
-            edge.junctionTargetColumn,
-            edge.junctionSourceColumn,
-            edge.junctionTargetColumn,
-          )
-          IdStrategy.AUTO_INT, IdStrategy.AUTO_LONG -> statement(
-            "if (driver.insertIgnore(%S, mapOf(%S to request.id, %S to _targetId), " +
-              "conflictColumns = listOf(%S, %S)) != null) writes.markWritten()",
-            edge.junctionTable,
-            edge.junctionSourceColumn,
-            edge.junctionTargetColumn,
-            edge.junctionSourceColumn,
-            edge.junctionTargetColumn,
-          )
-          IdStrategy.EXPLICIT -> error(
-            "Unexpected junction id strategy '${edge.junctionIdStrategy}' for " +
-              "M2M edge '${edge.edgeName}'",
-          )
-        }
-        endControlFlow()
-        endControlFlow()
-        beginControlFlow("if (edgeChanges.%L.removed.isNotEmpty())", property)
         statement(
-          "if (driver.deleteMany(%S, listOf(%T.Leaf<%T>(%S, %T.EQ, request.id), " +
-            "%T.Leaf<%T>(%S, %T.IN, edgeChanges.%L.removed.toList()))) > 0) writes.markWritten()",
-          edge.junctionTable,
-          PREDICATE,
-          Any::class.asClassName(),
-          edge.junctionSourceColumn,
-          OP_CLASS,
-          PREDICATE,
-          Any::class.asClassName(),
-          edge.junctionTargetColumn,
-          OP_CLASS,
-          property,
+          "%L.writeEdgeChanges(driver, request.id, state.edgeChanges.%L, writes)",
+          edge.junctionPropertyName, edge.mutatorPropertyName,
         )
-        endControlFlow()
       }
+    }
+  }
+
+  /** The private `${edge}Junction` property that names the edge's link table and its two columns. */
+  private fun buildJunctionProperty(edge: LinkTableEdge): PropertySpec {
+    val junctionType = LINK_TABLE_JUNCTION.parameterizedBy(edge.targetIdTypeName)
+
+    return property(edge.junctionPropertyName, junctionType) {
+      addModifiers(KModifier.PRIVATE)
+      initializer(
+        "%T(tableName = %S, sourceColumnName = %S, targetColumnName = %S, hasClientGeneratedUuidId = %L)",
+        LINK_TABLE_JUNCTION,
+        edge.junctionTable,
+        edge.junctionSourceColumn,
+        edge.junctionTargetColumn,
+        edge.junctionIdStrategy == IdStrategy.CLIENT_UUID,
+      )
     }
   }
 

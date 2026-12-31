@@ -28,11 +28,15 @@ internal data class LinkTableEdge(
   val targetIdTypeName: TypeName,
   /**
    * How the junction table's ids are made: `AUTO_INT`, `AUTO_LONG` or `CLIENT_UUID`. Validation
-   * rejects `EXPLICIT`. For the first two the database makes the id; for the last the generated
-   * insert calls `UUID.randomUUID()`.
+   * rejects `EXPLICIT`. For the first two the database makes the id; for the last the runtime makes
+   * a random one.
    */
   val junctionIdStrategy: IdStrategy,
 ) {
+  /** The name of the generated update callbacks' property that holds this edge's link table. */
+  val junctionPropertyName: String
+    get() = mutatorPropertyName + "Junction"
+
   companion object {
     /**
      * Builds one [LinkTableEdge] for each many-to-many edge of [schema] that is declared with
