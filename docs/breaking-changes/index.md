@@ -29,6 +29,23 @@ above it.
 
 ## Unreleased
 
+- **An entity's edges are properties of its descriptor** (`runtime`, `codegen`)
+  The generated `${Entity}${Edge}EdgeDescriptor` objects are replaced by
+  `${edge}Edge` properties on `${Entity}Descriptor`. `EdgeMapping`,
+  `LoadableEdgeMapping`, `ToOneEdgeMapping` and `ToManyEdgeMapping` are
+  classes instead of interfaces; the to-one and to-many classes take the
+  function that attaches loaded targets as a constructor argument.
+  _Migration:_ none for application code. Code that implemented one of the
+  interfaces constructs the class.
+
+- **Link-table edge mutators are one runtime class** (`runtime`, `codegen`)
+  The class nested in each update draft for a link-table edge, such as
+  `PostUpdateDraft.TagsEdgeMutator`, is replaced by
+  `LinkTableEdgeMutator<ID>`. `add`, `remove` and `set` are unchanged.
+  _Migration:_ code that names the nested type names
+  `LinkTableEdgeMutator<TargetId>`; calls through the draft property need
+  no change.
+
 - **`DatabaseDialect.formatDefault` has no default body** (`migrations`, `postgres`)
   The top-level `formatSqlDefault`, which wrote PostgreSQL literals from the
   neutral `migrations` module, is now `PostgresDialect.formatDefault`. A
