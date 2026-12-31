@@ -85,6 +85,7 @@ class DeleteMutationOperationTest {
     var deleteResult = true
     var deleteFailure: Exception? = null
     var deleteManyFailure: Exception? = null
+    var queryFailure: Exception? = null
     var classifiedFailure: EntMutationException? = null
     var acknowledgedIds: List<Any> = listOf(1L, 2L)
     var receivedPredicates: List<Predicate<*>>? = null
@@ -134,6 +135,7 @@ class DeleteMutationOperationTest {
       lockMode: entkt.runtime.query.QueryLockMode,
     ): List<Map<String, Any?>> {
       events += "query"
+      queryFailure?.let { throw it }
       receivedQueryPredicates = predicates
       return queryRows
     }
@@ -564,6 +566,20 @@ class DeleteMutationOperationTest {
     assertEquals(MutationWriteState.NotPersisted, failure.writeState)
     assertSame(failure, fixture.transaction.recordedFailures().single())
     assertEquals(listOf("transaction-state", "read-guard"), fixture.events)
+  }
+
+  @Test
+  fun `bulk delete classifies a failure of its candidate read and writes nothing`() {
+    val fixture = Fixture(inTransaction = true)
+    val driverFailure = IllegalStateException("connection lost")
+    val classified = EntConflictException("Widget", EntOperation.DELETE, "conflict", "conflict", driverFailure)
+    fixture.driver.queryFailure = driverFailure
+    fixture.driver.classifiedFailure = classified
+
+    val result = fixture.deleteMany(fixture.viewerContext, emptyList())
+
+    assertSame(classified, assertIs<MutationResult.Failed>(result).exception)
+    assertTrue(fixture.events.none { it.startsWith("delete") })
   }
 
   @Test

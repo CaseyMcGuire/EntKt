@@ -141,13 +141,20 @@ class DeleteManyMutationOperation<Viewer : Any, RuleClient : EntRuleClient, Enti
       operation = ReadOperation.DELETE_CANDIDATES,
     )
     val effectivePredicates = querySpec.predicates.toList()
-    val rows = execution.driver.query(
-      entity.table,
-      effectivePredicates,
-      emptyList(),
-      null,
-      null,
-    )
+    val rows = try {
+      execution.driver.query(
+        entity.table,
+        effectivePredicates,
+        emptyList(),
+        null,
+        null,
+      )
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      execution.reject(classifyDriverFailure(execution, e, MutationWriteState.NotPersisted))
+    }
+
     return DeleteSelection(
       entities = rows.map(entity::decode),
       effectivePredicates = effectivePredicates,
