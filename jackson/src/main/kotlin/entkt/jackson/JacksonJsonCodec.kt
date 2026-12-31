@@ -10,31 +10,16 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.reflect.jvm.javaType
 
 /**
- * Jackson-backed [JsonColumnCodec] for typed JSON columns, so a Jackson
- * project can use `json(...)` fields without adopting kotlinx.serialization.
- * Opt in on both sides:
+ * A [JsonColumnCodec] that uses Jackson, for projects that do not use kotlinx.serialization. Two
+ * settings go together, and the driver fails at startup when they disagree:
  *
- *  - generate with `jsonMapper = "jackson"` (Gradle: `entkt {
- *    jsonMapper.set("jackson") }`), so the SCHEMA metadata targets this codec
- *    and no kotlinx serializer references are emitted;
- *  - configure the driver with `PostgresDriver(dataSource, jsonCodec =
- *    JacksonJsonCodec(objectMapper))`.
+ *  - generate with `entkt { jsonMapper.set("jackson") }`;
+ *  - build the driver with `PostgresDriver(dataSource, jsonCodec = JacksonJsonCodec(objectMapper))`.
  *
- * The driver's `register()` cross-checks the two and fails at startup on a
- * mismatch.
- *
- * The [objectMapper] is the caller's, configuration included — for Kotlin
- * data classes it must have `jackson-module-kotlin` registered
- * (`jacksonObjectMapper()` / `registerKotlinModule()`). Round-trip semantics
- * (absent-vs-null, Kotlin default parameters, unknown keys) are the
- * mapper's, exactly as the caller configured them.
- *
- * **Tradeoff vs. the kotlinx default:** Jackson is reflective, so there is
- * no compile-time failure for an unmappable type. [validate] preflights what
- * it can at `register()` (the type must construct a Jackson `JavaType` and
- * look deserializable); anything Jackson can only discover at runtime — e.g.
- * a missing Kotlin module — surfaces as a decode/encode failure, wrapped
- * with the table, column, and expected type.
+ * The [objectMapper] is the caller's, with its configuration; for Kotlin data classes it needs
+ * `jackson-module-kotlin`. Jackson cannot reject an unsupported type at compile time. [validate]
+ * checks each column's type at registration, and what it cannot see fails when a value is read or
+ * written, with the table, column and type named.
  */
 class JacksonJsonCodec(
   private val objectMapper: ObjectMapper,
@@ -50,13 +35,8 @@ class JacksonJsonCodec(
   private val javaTypes = ConcurrentHashMap<JsonColumnMetadata, JavaType>()
 
   /**
-   * Writer pinned to the column's DECLARED type, per column metadata.
-   * `writeValueAsString(value)` alone would serialize by the value's
-   * runtime class — a raw driver write of `List<String>` against a
-   * `json<List<Rect>>` column passes the erased `List::class` check and
-   * would persist happily, deferring the failure to a later read. Writing
-   * through the declared type makes the wrong-element write fail at encode
-   * time with the column named, matching the kotlinx codec's strictness.
+   * A writer per column for the column's declared type. Writing by the value's own class would
+   * store a `List<String>` in a `List<Rect>` column and fail only when it is read.
    */
   private val writers = ConcurrentHashMap<JsonColumnMetadata, com.fasterxml.jackson.databind.ObjectWriter>()
 

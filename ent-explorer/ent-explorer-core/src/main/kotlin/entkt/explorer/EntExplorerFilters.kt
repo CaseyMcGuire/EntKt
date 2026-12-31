@@ -8,19 +8,9 @@ import java.time.LocalDate
 import java.util.UUID
 
 /**
- * Translates a validated [EntExplorerFilter] into a typed predicate for the
- * generated query API. Generated adapters delegate here so the op-per-type
- * and value-parsing rules live (and are tested) once, in the core, instead
- * of being re-emitted into every adapter.
- *
- * Everything unsupported throws [EntExplorerBadRequestException] — before any
- * query executes — even though [EntExplorer] pre-validates most of it; the
- * adapter surface is callable by any host, so this layer trusts nothing.
- *
- * The produced [Predicate.Leaf] nodes are the same representation the
- * generated column helpers build, fed through the generated query builder's
- * `where(...)` — so read privacy, interceptors, and soft-delete filters all
- * apply exactly as they would for an application query.
+ * Turns an [EntExplorerFilter] into a predicate for the generated query API. The generated
+ * adapters call it, so the rules for operators and value parsing exist once. Anything unsupported
+ * throws [EntExplorerBadRequestException] before a query runs.
  */
 object EntExplorerFilters {
 

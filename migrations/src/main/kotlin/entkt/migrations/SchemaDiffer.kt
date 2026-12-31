@@ -3,13 +3,12 @@ package entkt.migrations
 import entkt.schema.OnDelete
 
 /**
- * Pure function that diffs two [DatabaseSchema] values and returns a
- * [DiffResult] containing additive (auto) ops and destructive (manual) ops.
+ * Compares two [DatabaseSchema] values and returns a [DiffResult]: the operations that only add,
+ * which can be applied automatically, and the ones that remove or change, which need a person.
  *
- * The algorithm:
- * 1. Partition tables: desired-only → CreateTable, current-only → DropTable (manual)
- * 2. Per shared table: diff columns, indexes, and FKs
- * 3. Order auto ops: CreateTable first, then AddColumn, then AddForeignKey, then AddIndex
+ * A table only in the desired schema is created; a table only in the current one is a manual
+ * drop. For a table in both, the columns, indexes and foreign keys are compared. The automatic
+ * operations are then put in dependency order; see [sortOps].
  */
 class SchemaDiffer {
   private val columnDefaultNormalizer = ColumnDefaultNormalizer()
@@ -30,17 +29,10 @@ class SchemaDiffer {
     // New tables
     for ((name, table) in desiredTables) {
       if (name !in currentTables) {
-        // CreateTable emits columns + PK only; indexes and FKs are separate.
-        // Indexes dedup by semantic key: a `.uniqueIndex()` column plus an
-        // explicit unique index on the same column are one constraint,
-        // and creating both would seed the duplicate-index shape the
-        // shared-table diff below has to clean up. associateBy keeps
-        // the LAST declaration per key — the same representative
-        // [diffIndexes]' desired side keeps — so the index this path
-        // creates is the one every later diff expects; disagreeing
-        // (e.g. distinctBy's keep-first) would create the unnamed
-        // `.uniqueIndex()` twin here and then demand its named sibling on
-        // the very next run.
+        // CreateTable has the columns and the primary key only; indexes and foreign keys are separate
+        // operations. Two declarations of the same index, such as `.uniqueIndex()` and an explicit
+        // unique index on the same column, create one index: the last declared, which is also the one
+        // [diffIndexes] keeps.
         autoOps.add(MigrationOp.CreateTable(table))
         for (idx in table.indexes.associateBy { indexKey(table, it) }.values) {
           autoOps.add(MigrationOp.AddIndex(name, idx))
@@ -84,12 +76,9 @@ class SchemaDiffer {
   }
 
   /**
-   * Semantic identity of an index: (columns, unique, normalized
-   * where) plus the native access method / operator class / storage
-   * params, so a btree→hnsw, opclass, or `lists` change is a
-   * detected drop+recreate. Predicates are normalized (type-aware)
-   * so PostgreSQL's deparsed form matches the user-written form; the
-   * name is a rendering detail, not identity.
+   * What makes two indexes the same: the columns, uniqueness, the normalized predicate, and the
+   * access method, operator classes and storage parameters. A change of any of them is a drop and
+   * a create. The name is not part of it.
    */
   private data class IndexKey(
     val columns: List<String>,
@@ -243,34 +232,19 @@ class SchemaDiffer {
       for (c in desired.columns) put(c.name.lowercase(), c.sqlType)
     }
 
-    // The current side groups rather than keys uniquely: Postgres
-    // allows several identically-defined indexes under different
-    // names, and collapsing them would let one hide behind the
-    // declared index — never dropped, never flagged — or, in the
-    // other introspection order, produce a CREATE for a name that
-    // already exists. Same reasoning as [diffForeignKeys]' groupBy.
-    // The desired side dedups deliberately: two declarations of the
-    // same semantic index need one live index.
+    // The current side is grouped, not keyed: PostgreSQL allows several identical indexes under
+    // different names, and each must be seen. The desired side keeps one per key, since two
+    // declarations of the same index need one index.
     val currentByKey = current.indexes.groupBy { indexKey(it, columnTypes) }
     val desiredByKey = desired.indexes.associateBy { indexKey(it, columnTypes) }
 
-    // A column added to an existing table with a constant default
-    // backfills every existing row to that same value. A new UNIQUE
-    // index that includes such a column is therefore unsafe: the
-    // constant collapses the tuple's distinctness onto the remaining
-    // columns, which carry no uniqueness guarantee (no constraint
-    // existed before), so the index can fail to build on real data —
-    // and the empty shadow DB never sees it.
+    // A column added to an existing table with a constant default has that value in every existing
+    // row. A new unique index that includes it then depends on the other columns alone being unique,
+    // which nothing guarantees, so it can fail to build on real data. Such an index is manual.
     //
-    // The one provably-safe shape is an index that also includes a
-    // newly-added nullable column with no default: it is NULL for
-    // every existing row, and Postgres' NULLS DISTINCT makes all those
-    // tuples distinct regardless of the other columns. Such indexes
-    // stay auto.
-    //
-    // Adding a unique index over only pre-existing columns keeps its
-    // current behavior (auto) — that failure is data-dependent, not
-    // guaranteed, and is the caller's existing responsibility.
+    // The exception is an index that also includes a new nullable column without a default: that
+    // column is NULL in every existing row, and NULLs count as distinct. A unique index over existing
+    // columns only stays automatic.
     val currentColumnNames = current.columns.mapTo(mutableSetOf()) { it.name }
     val newColumns = desired.columns.filter { it.name !in currentColumnNames }
     val newDefaultedColumns = newColumns.filter { it.default != null }.mapTo(mutableSetOf()) { it.name }
@@ -348,16 +322,9 @@ class SchemaDiffer {
     val autoOps = mutableListOf<MigrationOp>()
     val manualOps = mutableListOf<MigrationOp>()
 
-    // Match FKs by their ordinally-paired endpoints. A composite FK
-    // keys on its full column lists, so it can never silently match
-    // a single-column FK that shares its first column.
-    //
-    // The current side groups rather than keys uniquely: Postgres
-    // allows several live constraints on identical endpoints
-    // (differing in actions, deferrability, or NOT VALID — all
-    // simultaneously enforced), and collapsing them to one would
-    // let a correct constraint mask an undeclared twin (e.g. an
-    // extra ON DELETE CASCADE) so it never surfaced as drift.
+    // Foreign keys are matched by their full column lists, so a composite key never matches a
+    // single-column key that shares its first column. The current side is grouped, not keyed:
+    // PostgreSQL allows several constraints on the same columns, and each must be seen.
     data class FkKey(val columns: List<String>, val targetTable: String, val targetColumns: List<String>)
 
     val currentByKey = current.foreignKeys.groupBy { FkKey(it.columns, it.targetTable, it.targetColumns) }

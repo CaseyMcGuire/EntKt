@@ -7,14 +7,9 @@ interface EntktExtension {
 
   /**
    * Fully qualified name of the application's viewer type, such as
-   * `"com.example.auth.AppViewer"`. Required. It must be a public,
-   * top-level, non-generic class or interface that the generated sources
-   * can reference: the generated API is public and exposes it. To keep an
-   * implementation private, name a public interface and implement it with
-   * an internal class. The type cannot be named after a Kotlin built-in
-   * such as `String` or `Any`. Generated terminals take
-   * `ViewerContext<ThatType>`, and rules, hooks, and interceptors read it
-   * as a typed value.
+   * `"com.example.auth.AppViewer"`. Required. It must be a public, top-level class or interface
+   * without type parameters, since the generated API exposes it; to keep an implementation private,
+   * name a public interface. It cannot have the name of a Kotlin built-in such as `String`.
    */
   val viewerType: Property<String>
 

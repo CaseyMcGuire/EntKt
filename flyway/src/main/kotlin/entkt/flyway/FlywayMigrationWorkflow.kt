@@ -17,13 +17,9 @@ import java.nio.file.Path
 import javax.sql.DataSource
 
 /**
- * Generates Flyway migration files by diffing a disposable
- * Docker-backed shadow database against the desired entkt schemas.
- *
- * A fresh Postgres container is started for each invocation, existing
- * Flyway migrations are replayed into it, and the result is
- * introspected and diffed. The container is destroyed when the
- * workflow completes.
+ * Generates Flyway migration files. Each run starts a PostgreSQL container, applies the existing
+ * migrations to it, reads the resulting schema and compares it with the entkt schemas. The
+ * container is removed at the end.
  */
 @MustUseReturnValues
 class FlywayMigrationWorkflow(
@@ -60,15 +56,9 @@ class FlywayMigrationWorkflow(
   }
 
   /**
-   * Generate the next Flyway migration file.
-   *
-   * Starts a fresh shadow container, applies existing Flyway
-   * migrations, introspects the result, diffs against the desired
-   * schemas, and writes the next versioned SQL file.
-   *
-   * @param verify if true, re-applies Flyway migrations (including
-   *   the newly generated file) and asserts no drift remains. If
-   *   verification fails, the generated file is deleted.
+   * Writes the next versioned migration file from the difference between the existing migrations
+   * and the schemas. With [verify], it then applies every migration, the new file included, and
+   * fails if a difference remains; the new file is deleted in that case.
    */
   @IgnorableReturnValue
   fun generateNextMigrationFile(

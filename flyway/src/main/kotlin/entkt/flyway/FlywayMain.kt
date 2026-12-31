@@ -13,14 +13,10 @@ import java.nio.file.Path
 import kotlin.system.exitProcess
 
 /**
- * CLI entry point for the Flyway shadow migration workflow.
+ * Entry point of the Flyway migration tasks. It finds the schema classes on the classpath,
+ * validates them and runs the requested command of [FlywayMigrationWorkflow]. Each run starts a
+ * PostgreSQL container in Docker and removes it at the end.
  *
- * Scans the runtime classpath for EntSchema classes, validates them,
- * then dispatches to [FlywayMigrationWorkflow] for the requested
- * command. A fresh Docker-backed Postgres container is started for
- * each invocation and destroyed when it completes.
- *
- * Usage from a Gradle JavaExec task:
  * ```kotlin
  * tasks.register<JavaExec>("generateFlywayMigration") {
  *     classpath = codegenRunner
@@ -35,8 +31,7 @@ import kotlin.system.exitProcess
  * Commands: `validate`, `generate`, `verify`
  *
  * Options:
- * - `--image=<image>` or env `ENTKT_FLYWAY_POSTGRES_IMAGE` (default: pgvector/pgvector:pg16,
- *   a drop-in Postgres superset so vector schemas' `CREATE EXTENSION "vector"` works)
+ * - `--image=<image>` or env `ENTKT_FLYWAY_POSTGRES_IMAGE` (default: pgvector/pgvector:pg16)
  * - `--db=<name>` or env `ENTKT_FLYWAY_POSTGRES_DB` (default: entkt_shadow)
  * - `--user=<user>` or env `ENTKT_FLYWAY_POSTGRES_USER` (default: postgres)
  * - `--password=<pass>` or env `ENTKT_FLYWAY_POSTGRES_PASSWORD` (default: postgres)

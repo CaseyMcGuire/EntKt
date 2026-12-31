@@ -15,12 +15,9 @@ import org.springframework.web.servlet.function.RouterFunctions
 import org.springframework.web.servlet.function.ServerResponse
 
 /**
- * Auto-configuration that mounts an application-declared [EntExplorer] bean at
- * its configured path. Deliberately does **not** create an explorer: the
- * security-critical configuration (`authorize`, `viewerContext`,
- * exclusions, redaction) stays application-supplied, exactly as the
- * ent-explorer security model requires — having this module on the classpath
- * changes nothing until the application defines the bean.
+ * Mounts the application's [EntExplorer] bean at its configured path. It does not create an
+ * explorer: the application declares one, with its own authorization and viewer context, and
+ * nothing happens until it does.
  *
  * ```kotlin
  * @Bean
@@ -31,10 +28,8 @@ import org.springframework.web.servlet.function.ServerResponse
  *     }
  * ```
  *
- * The route is registered for every HTTP method at the mount path and all
- * subpaths; the explorer itself answers non-GET with 405, unauthorized with
- * 403, and so on. The raw (still percent-encoded) `requestURI` is passed
- * through, which is what the explorer's path-segment decoding expects.
+ * The route takes every HTTP method at the path and below it, and the explorer decides the
+ * response. It receives the request URI as sent, still percent-encoded.
  */
 @AutoConfiguration
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)

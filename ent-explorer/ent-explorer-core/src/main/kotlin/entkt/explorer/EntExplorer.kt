@@ -3,8 +3,8 @@ package entkt.explorer
 import entkt.runtime.privacy.ViewerContext
 
 /**
- * The framework-neutral ent explorer: a read-only, server-rendered inspection
- * surface over an application's generated ent API.
+ * The ent explorer: read-only HTML pages over an application's generated client, independent of
+ * any web framework.
  *
  * ```kotlin
  * val explorer = EntExplorer(client, GeneratedEntExplorerRegistry) {
@@ -18,10 +18,9 @@ import entkt.runtime.privacy.ViewerContext
  * val response = explorer.handle(EntExplorerRequest(path = req.path, query = req.params, principal = req.user))
  * ```
  *
- * `viewerContext` is required. Construction fails with an
- * [IllegalArgumentException] when the configuration does not supply it.
+ * `viewerContext` is required; construction throws [IllegalArgumentException] without it.
  *
- * Routes (under [EntExplorerConfig.path]):
+ * Routes, under [EntExplorerConfig.path]:
  * ```
  * /            explorer home
  * /schema      schema metadata
@@ -30,14 +29,10 @@ import entkt.runtime.privacy.ViewerContext
  * /entities/{type}/{id}   row detail + followable edges
  * ```
  *
- * Security model: authorization defaults to deny-all and an unauthorized
- * request is a cloaked 404, indistinguishable from an unmapped route (the
- * explorer's existence is never disclosed to unauthorized callers);
- * read-only (non-GET → 405, checked after authorization); every read runs
- * under the per-request viewer context through the generated client's normal
- * read path; `.sensitive()` values are
- * redacted; excluded and unknown entities are the same 404; unknown,
- * unparseable, and privacy-denied ids are the same 404.
+ * Nobody is authorized by default, and an unauthorized request gets the same 404 as an unknown
+ * route. An authorized request that is not a GET gets 405. Every read goes through the generated
+ * client with the request's viewer context. `.sensitive()` values are redacted. An excluded
+ * entity, an unknown one, and an id that is unknown, malformed or denied all get the same 404.
  */
 class EntExplorer<Viewer : Any, C : Any>(
   private val client: C,

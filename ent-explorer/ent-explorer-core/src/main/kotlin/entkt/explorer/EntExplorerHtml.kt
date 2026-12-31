@@ -12,15 +12,9 @@ import entkt.explorer.html.schemaDetailPage
 import entkt.explorer.html.schemaIndexPage
 
 /**
- * The router's rendering facade. Real markup lives in the component
- * library (`entkt.explorer.html`): pages compose a shared shell over typed
- * `FlowContent` components ([entkt.explorer.html.valueCell],
- * [entkt.explorer.html.pager], [entkt.explorer.html.edgeLinkCell], ...) with
- * links built by [ExplorerUrls]. All dynamic text flows through kotlinx.html
- * text nodes (escaped by the DSL); the only `unsafe` block is the
- * Kotlin-generated stylesheet. Sensitive values never reach rendering —
- * adapters hand over pre-redacted cells — so they cannot end up in HTML
- * attributes or text.
+ * Renders the explorer's pages from the components in `entkt.explorer.html`, with links from
+ * [ExplorerUrls]. All dynamic text is escaped by kotlinx.html; the only `unsafe` block is the
+ * stylesheet. Sensitive values are redacted before they reach it.
  */
 internal class EntExplorerHtml(basePath: String) {
 

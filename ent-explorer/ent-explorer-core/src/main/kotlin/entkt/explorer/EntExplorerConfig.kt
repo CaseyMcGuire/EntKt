@@ -3,22 +3,12 @@ package entkt.explorer
 import entkt.runtime.privacy.ViewerContext
 
 /**
- * Explorer configuration, safe by construction:
+ * The explorer's configuration.
  *
- *  - [authorize] defaults to deny-all — installing the explorer without an
- *    authorization callback yields 403 for every request, never a public
- *    route;
- *  - [viewerContext] has no default and is required: an explorer cannot be
- *    constructed without a provider, because only the application knows what
- *    a viewer is;
- *  - all generated entities are included; hiding one is the explicit action
- *    ([EntityVisibility.exclude]) — there is deliberately no `include(...)`
- *    allow-list in V1;
- *  - `.sensitive()` schema fields are always redacted; [Redaction.extra]
- *    only adds to that set and nothing can remove from it.
- *
- * @param Viewer the application's viewer type, the one the generated client is
- * bound to.
+ *  - [authorize] denies everyone by default.
+ *  - [viewerContext] is required and has no default.
+ *  - Every generated entity is shown unless [EntityVisibility.exclude] hides it.
+ *  - `.sensitive()` fields are always redacted; [Redaction.extra] can only add fields.
  */
 class EntExplorerConfig<Viewer : Any> internal constructor() {
 
