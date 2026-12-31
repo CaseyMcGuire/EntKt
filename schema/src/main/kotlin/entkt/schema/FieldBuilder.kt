@@ -45,7 +45,7 @@ abstract class FieldBuilder<Self : FieldBuilder<Self, V>, V> internal constructo
   operator fun getValue(thisRef: Any?, property: KProperty<*>): Self = self()
 
   private var nullable: Boolean = false
-  private var hasUniqueIndex: Boolean = false
+  private var columnUniqueIndex: ColumnUniqueIndex? = null
   private var immutable: Boolean = false
   private var sensitive: Boolean = false
   private var default: Any? = null
@@ -65,7 +65,7 @@ abstract class FieldBuilder<Self : FieldBuilder<Self, V>, V> internal constructo
   fun immutable(): Self = apply { immutable = true }.let { self() }
   fun sensitive(): Self = apply { sensitive = true }.let { self() }
   protected fun setDefault(value: Any) { default = value }
-  protected fun setUniqueIndex() { hasUniqueIndex = true }
+  protected fun setUniqueIndex(name: String?) { columnUniqueIndex = ColumnUniqueIndex(name) }
   fun comment(text: String): Self = apply { comment = text }.let { self() }
 
   @PublishedApi
@@ -100,7 +100,7 @@ abstract class FieldBuilder<Self : FieldBuilder<Self, V>, V> internal constructo
       name = fieldName,
       type = type,
       nullable = nullable,
-      unique = hasUniqueIndex,
+      uniqueIndex = columnUniqueIndex,
       immutable = immutable,
       sensitive = sensitive,
       default = default,

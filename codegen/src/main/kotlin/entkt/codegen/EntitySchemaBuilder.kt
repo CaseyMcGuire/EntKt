@@ -43,7 +43,7 @@ object EntitySchemaBuilder {
           fieldType = col.type,
           isNullable = col.nullable,
           isPrimaryKey = col.primaryKey,
-          hasUniqueIndex = col.unique,
+          uniqueIndex = col.uniqueIndex,
           foreignKey = col.references?.let { (t, c) -> ForeignKeyRef(t, c, col.onDelete, col.onUpdate, col.constraintName) },
           comment = col.comment,
           isSensitive = col.sensitive,

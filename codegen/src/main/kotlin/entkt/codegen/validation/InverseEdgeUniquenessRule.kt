@@ -16,13 +16,13 @@ internal object InverseEdgeUniquenessRule : SchemaValidationRule.PerSchema {
       }
 
       val inverseEdge = schema.findInverseEdge(edge) ?: continue
-      if (inverseEdge.kind is EdgeKind.HasOne && !kind.unique) {
+      if (inverseEdge.kind is EdgeKind.HasOne && kind.uniqueIndex == null) {
         reasons.add(
           "Schema '${schema.entityName}': edge '${edge.name}': inverse edge '${inverseEdge.name}' is " +
             "hasOne, so this belongsTo must have .uniqueIndex()",
         )
       }
-      if (inverseEdge.kind is EdgeKind.HasMany && kind.unique) {
+      if (inverseEdge.kind is EdgeKind.HasMany && kind.uniqueIndex != null) {
         reasons.add(
           "Schema '${schema.entityName}': edge '${edge.name}': belongsTo has .uniqueIndex() but inverse " +
             "edge '${inverseEdge.name}' is hasMany — use hasOne on the inverse or remove " +

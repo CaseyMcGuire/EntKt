@@ -1,6 +1,7 @@
 package entkt.runtime.driver
 
 import entkt.schema.ColumnStorage
+import entkt.schema.ColumnUniqueIndex
 import entkt.schema.FieldType
 
 /**
@@ -16,10 +17,10 @@ data class ColumnMetadata(
   val isNullable: Boolean,
   val isPrimaryKey: Boolean = false,
   /**
-   * True when the schema declares a unique index on this column alone, with
-   * `.uniqueIndex()`. The primary key's own index does not count.
+   * The unique index the schema declares on this column alone, with `.uniqueIndex()`, or null when
+   * it declares none. The primary key's own index does not count.
    */
-  val hasUniqueIndex: Boolean = false,
+  val uniqueIndex: ColumnUniqueIndex? = null,
   val foreignKey: ForeignKeyRef? = null,
   /** Documentation comment from the schema DSL, if any. */
   val comment: String? = null,

@@ -13,7 +13,7 @@ internal object ThroughLinkJunctionNoUniqueEdgeRule : SchemaValidationRule.Acros
     for (junction in ThroughLinkJunction.findAll(schemas)) {
       for ((sideName, edge) in junction.sideNameToEdge) {
         val belongsTo = edge.kind as EdgeKind.BelongsTo
-        if (!belongsTo.unique) {
+        if (belongsTo.uniqueIndex == null) {
           continue
         }
 

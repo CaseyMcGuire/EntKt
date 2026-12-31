@@ -1,6 +1,7 @@
 package entkt.codegen.metadata
 
 import entkt.codegen.columnName
+import entkt.schema.ColumnUniqueIndex
 import entkt.schema.EdgeKind
 import entkt.schema.EntSchema
 import entkt.schema.FieldType
@@ -18,7 +19,8 @@ internal data class ColumnDescriptor(
   val type: FieldType,
   val nullable: Boolean,
   val primaryKey: Boolean = false,
-  val unique: Boolean = false,
+  /** The column's own unique index, or null when it has none. */
+  val uniqueIndex: ColumnUniqueIndex? = null,
   /** If non-null, this column is an FK referencing (table, column). */
   val references: Pair<String, String>? = null,
   /** Referential action on delete for FK columns. */
@@ -72,7 +74,7 @@ internal data class ColumnDescriptor(
           onDelete = belongsTo.onDelete,
           onUpdate = belongsTo.onUpdate,
           constraintName = belongsTo.constraintName,
-          unique = belongsTo.unique,
+          uniqueIndex = belongsTo.uniqueIndex,
         )
       }
 
@@ -94,7 +96,7 @@ internal data class ColumnDescriptor(
               name = col,
               type = field.type,
               nullable = fieldNullable,
-              unique = field.unique || (edgeRef?.unique == true),
+              uniqueIndex = edgeRef?.uniqueIndex ?: field.uniqueIndex,
               references = edgeRef?.let { it.targetTable to "id" },
               onDelete = edgeRef?.onDelete,
               onUpdate = edgeRef?.onUpdate,
@@ -113,7 +115,7 @@ internal data class ColumnDescriptor(
               name = foreignKey.columnName,
               type = foreignKey.idType,
               nullable = !foreignKey.required,
-              unique = foreignKey.unique,
+              uniqueIndex = foreignKey.uniqueIndex,
               references = foreignKey.targetTable to "id",
               onDelete = foreignKey.onDelete,
               onUpdate = foreignKey.onUpdate,
@@ -138,5 +140,5 @@ private data class ExplicitFieldEdge(
   val onDelete: OnDelete?,
   val onUpdate: OnUpdate?,
   val constraintName: String?,
-  val unique: Boolean,
+  val uniqueIndex: ColumnUniqueIndex?,
 )

@@ -31,7 +31,7 @@ internal object UniqueIndexNameRule : SchemaValidationRule.AcrossSchemas {
       // The Postgres driver creates idx_<table>_<col>_unique for every unique column that is
       // not the primary key.
       for (col in columns) {
-        if (!col.unique || col.primaryKey) continue
+        if (col.uniqueIndex == null || col.primaryKey) continue
         val synth = "idx_${table}_${col.name}_unique"
         val prev = relationOwners.put(synth, "synthesized unique index '$synth' on '${schema.entityName}'")
         if (prev != null) {

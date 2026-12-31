@@ -11,6 +11,7 @@ import entkt.codegen.mutation.UpdatePatchGenerator
 import entkt.codegen.mutation.WriteCandidateGenerator
 import entkt.codegen.query.QueryGenerator
 import entkt.codegen.query.QueryScopeGenerator
+import entkt.schema.ColumnUniqueIndex
 import entkt.schema.EntId
 import entkt.schema.EntSchema
 import entkt.schema.OnDelete
@@ -1369,7 +1370,7 @@ class EdgeCodegenTest {
     val fkCol = columns.firstOrNull { it.name == "owner_id" }
 
     assertNotNull(fkCol, "Should find owner_id column")
-    assertEquals(true, fkCol.unique, "Edge .uniqueIndex() should propagate to column")
+    assertEquals(ColumnUniqueIndex(), fkCol.uniqueIndex, "Edge .uniqueIndex() should propagate to column")
   }
 
   // ---------- onUpdate ----------

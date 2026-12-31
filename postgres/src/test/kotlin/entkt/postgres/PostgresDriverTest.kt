@@ -24,6 +24,7 @@ import entkt.runtime.driver.IndexMetadata
 import entkt.runtime.mutation.RelationshipLockKey
 import entkt.runtime.result.NestedTransactionUnsupportedException
 import entkt.runtime.result.TransactionFailureState
+import entkt.schema.ColumnUniqueIndex
 import entkt.schema.FieldType
 import entkt.schema.OnDelete
 import org.postgresql.ds.PGSimpleDataSource
@@ -903,7 +904,7 @@ class PostgresDriverTest {
       idStrategy = IdStrategy.AUTO_LONG,
       columns = listOf(
         ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
-        ColumnMetadata("addr", FieldType.STRING, isNullable = false, hasUniqueIndex = true),
+        ColumnMetadata("addr", FieldType.STRING, isNullable = false, uniqueIndex = ColumnUniqueIndex()),
       ),
       edgeNameToEdgeMetadata = emptyMap(),
     )

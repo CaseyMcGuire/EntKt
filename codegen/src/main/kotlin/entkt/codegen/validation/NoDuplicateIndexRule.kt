@@ -25,13 +25,13 @@ internal object NoDuplicateIndexRule : SchemaValidationRule.PerSchema {
     val seenDefinitions = mutableSetOf<IndexDefinition>()
 
     for (field in schema.fields()) {
-      if (field.unique) {
+      if (field.uniqueIndex != null) {
         seenDefinitions.add(IndexDefinition(columnNames = listOf(field.name), isUnique = true))
       }
     }
     for (edge in schema.edges()) {
       val kind = edge.kind
-      if (kind is EdgeKind.BelongsTo && kind.unique) {
+      if (kind is EdgeKind.BelongsTo && kind.uniqueIndex != null) {
         seenDefinitions.add(IndexDefinition(columnNames = listOf(kind.column), isUnique = true))
       }
     }

@@ -37,7 +37,13 @@ class BelongsToImmutableTest {
     assertTrue((owner.kind as EdgeKind.BelongsTo).immutable)
     assertEquals("records", owner.ref)
     assertEquals(
-      EdgeKind.BelongsTo(column = "reviewer_id", required = false, unique = true, onDelete = OnDelete.SET_NULL, immutable = true),
+      EdgeKind.BelongsTo(
+        column = "reviewer_id",
+        required = false,
+        uniqueIndex = ColumnUniqueIndex(),
+        onDelete = OnDelete.SET_NULL,
+        immutable = true,
+      ),
       edges.getValue("reviewer").kind,
     )
     assertFalse((edges.getValue("editor").kind as EdgeKind.BelongsTo).immutable)

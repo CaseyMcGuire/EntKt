@@ -40,6 +40,7 @@ import entkt.codegen.metadata.toTypeName
 import entkt.runtime.driver.JsonMapperIds
 import entkt.runtime.driver.RequiredOneConstraint
 import entkt.schema.ColumnStorage
+import entkt.schema.ColumnUniqueIndex
 import entkt.schema.Edge
 import entkt.schema.EdgeKind
 import entkt.schema.EntSchema
@@ -540,10 +541,13 @@ internal class EntityGenerator(
 
     return codeBlock {
       add(
-        "%T(name = %S, fieldType = %T.%L, isNullable = %L, isPrimaryKey = %L, hasUniqueIndex = %L",
+        "%T(name = %S, fieldType = %T.%L, isNullable = %L, isPrimaryKey = %L",
         COLUMN_METADATA, column.name, FIELD_TYPE, column.type.name,
-        column.nullable, column.primaryKey, column.unique,
+        column.nullable, column.primaryKey,
       )
+      if (column.uniqueIndex != null) {
+        add(", uniqueIndex = %L", buildUniqueIndexCodeBlock(column.uniqueIndex))
+      }
       if (references != null) {
         add(", foreignKey = %L", buildForeignKeyRefCodeBlock(column, references))
       }
@@ -564,6 +568,14 @@ internal class EntityGenerator(
       }
       add(")")
     }
+  }
+
+  private fun buildUniqueIndexCodeBlock(uniqueIndex: ColumnUniqueIndex): CodeBlock {
+    if (uniqueIndex.name == null) {
+      return CodeBlock.of("%T()", ColumnUniqueIndex::class)
+    }
+
+    return CodeBlock.of("%T(name = %S)", ColumnUniqueIndex::class, uniqueIndex.name)
   }
 
   /** Builds the Kotlin literal of a field's declared default, the value that `buildEntitySchemas` carries. */

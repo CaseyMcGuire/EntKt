@@ -369,9 +369,9 @@ class EntityGeneratorTest {
     EntSchema.resolveEdges(listOf(user, Car()))
     val output = generator.generateFileSpec(EntityGenerationSpec.from(user)).toString()
 
-    // email is declared .uniqueIndex() so the generated ColumnMetadata should carry hasUniqueIndex = true
-    assert(output.contains("hasUniqueIndex = true")) {
-      "Should emit hasUniqueIndex = true for the email column\n$output"
+    // email is declared .uniqueIndex() so the generated ColumnMetadata should carry uniqueIndex = ColumnUniqueIndex()
+    assert(output.contains("uniqueIndex = ColumnUniqueIndex()")) {
+      "Should emit uniqueIndex = ColumnUniqueIndex() for the email column\n$output"
     }
   }
 
@@ -710,11 +710,11 @@ class SensitiveColumnMetadataTest {
       .toString()
       .replace("\\s+".toRegex(), " ")
     kotlin.test.assertTrue(
-      """ColumnMetadata(name = "secret", fieldType = FieldType.STRING, isNullable = false, isPrimaryKey = false, hasUniqueIndex = false, isSensitive = true)""" in entity,
+      """ColumnMetadata(name = "secret", fieldType = FieldType.STRING, isNullable = false, isPrimaryKey = false, isSensitive = true)""" in entity,
       entity,
     )
     kotlin.test.assertTrue(
-      """ColumnMetadata(name = "name", fieldType = FieldType.STRING, isNullable = false, isPrimaryKey = false, hasUniqueIndex = false)""" in entity,
+      """ColumnMetadata(name = "name", fieldType = FieldType.STRING, isNullable = false, isPrimaryKey = false)""" in entity,
       entity,
     )
   }

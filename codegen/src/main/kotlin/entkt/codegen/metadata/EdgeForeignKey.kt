@@ -2,6 +2,7 @@ package entkt.codegen.metadata
 
 import entkt.codegen.apiName
 import entkt.codegen.entityName
+import entkt.schema.ColumnUniqueIndex
 import entkt.schema.EdgeKind
 import entkt.schema.EntSchema
 import entkt.schema.Field
@@ -31,7 +32,8 @@ data class EdgeForeignKey(
   val targetTable: String,
   val idType: FieldType,
   val required: Boolean,
-  val unique: Boolean = false,
+  /** The unique index the edge declares on the column, or null when it declares none. */
+  val uniqueIndex: ColumnUniqueIndex? = null,
   val onDelete: OnDelete? = null,
   val onUpdate: OnUpdate? = null,
   /** Declared name of the foreign key constraint, if any. */
@@ -96,7 +98,7 @@ data class EdgeForeignKey(
               targetTable = edge.target.tableName,
               idType = edge.target.id.type,
               required = belongsTo.required,
-              unique = belongsTo.unique,
+              uniqueIndex = belongsTo.uniqueIndex,
               onDelete = belongsTo.onDelete,
               onUpdate = belongsTo.onUpdate,
               constraintName = belongsTo.constraintName,
@@ -116,7 +118,7 @@ data class EdgeForeignKey(
               targetTable = edge.target.tableName,
               idType = edge.target.id.type,
               required = belongsTo.required,
-              unique = belongsTo.unique,
+              uniqueIndex = belongsTo.uniqueIndex,
               onDelete = belongsTo.onDelete,
               onUpdate = belongsTo.onUpdate,
               constraintName = belongsTo.constraintName,

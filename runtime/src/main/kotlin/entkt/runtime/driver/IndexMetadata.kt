@@ -2,7 +2,7 @@ package entkt.runtime.driver
 
 /**
  * An index declared on an entity, over one or more columns. A unique index
- * declared with `.uniqueIndex()` is on [ColumnMetadata.hasUniqueIndex] instead.
+ * declared with `.uniqueIndex()` is on [ColumnMetadata.uniqueIndex] instead.
  */
 data class IndexMetadata(
   val columnNames: List<String>,

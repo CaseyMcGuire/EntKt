@@ -22,7 +22,7 @@ class BelongsToBuilder<Target : EntSchema> internal constructor(
   val fk: IndexableColumn = FkColumn(this)
 
   private var required: Boolean = true
-  private var hasUniqueIndex: Boolean = false
+  private var columnUniqueIndex: ColumnUniqueIndex? = null
   private var immutable: Boolean = false
   @PublishedApi internal var explicitFieldHandle: FieldHandle<*>? = null
   private var onDelete: OnDelete? = null
@@ -36,8 +36,13 @@ class BelongsToBuilder<Target : EntSchema> internal constructor(
 
   fun nullable(): BelongsToBuilder<Target> = apply { required = false }
 
-  /** Adds a unique index on the foreign key column, which makes the relationship one-to-one. */
-  fun uniqueIndex(): BelongsToBuilder<Target> = apply { hasUniqueIndex = true }
+  /**
+   * Adds a unique index on the foreign key column, which makes the relationship one-to-one. [name]
+   * overrides the default index name, `idx_<table>_<column>_unique`.
+   */
+  fun uniqueIndex(name: String? = null): BelongsToBuilder<Target> = apply {
+    columnUniqueIndex = ColumnUniqueIndex(name)
+  }
 
   /**
    * Allow assigning this relationship's FK only during creation. Generated update drafts,
@@ -118,7 +123,7 @@ class BelongsToBuilder<Target : EntSchema> internal constructor(
       kind = EdgeKind.BelongsTo(
         column = column,
         required = required,
-        unique = hasUniqueIndex,
+        uniqueIndex = columnUniqueIndex,
         field = explicitFieldHandle?.fieldName,
         onDelete = onDelete,
         onUpdate = onUpdate,

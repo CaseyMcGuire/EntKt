@@ -11,6 +11,7 @@ import entkt.runtime.driver.ForeignKeyRef
 import entkt.runtime.driver.IdStrategy
 import entkt.runtime.driver.RequiredOneConstraint
 import entkt.runtime.result.TransactionFailureState
+import entkt.schema.ColumnUniqueIndex
 import entkt.schema.FieldType
 import entkt.schema.OnDelete
 import org.postgresql.util.PSQLException
@@ -41,7 +42,7 @@ class PostgresRequiredOneConstraintTest {
     listOf(
       ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
       ColumnMetadata(
-        column, FieldType.LONG, isNullable = false, hasUniqueIndex = true,
+        column, FieldType.LONG, isNullable = false, uniqueIndex = ColumnUniqueIndex(),
         foreignKey = ForeignKeyRef(users.tableName, "id", OnDelete.CASCADE),
       ),
     ),

@@ -29,6 +29,17 @@ above it.
 
 ## Unreleased
 
+- **A column's unique index is a `ColumnUniqueIndex`, not a boolean** (`schema`, `runtime`)
+  `.uniqueIndex()` now takes an optional index name, so the unique index of
+  one column is described by a small class that holds the name. `Field.unique`
+  and `EdgeKind.BelongsTo.unique` are replaced by `uniqueIndex`, and
+  `ColumnMetadata.hasUniqueIndex` by `ColumnMetadata.uniqueIndex`. Each is
+  null when the column has no unique index of its own. Schemas that call
+  `.uniqueIndex()` with no name are unaffected.
+  _Migration:_ Regenerate. Replace a read of `hasUniqueIndex` or `unique`
+  with `uniqueIndex != null`, and `hasUniqueIndex = true` in a hand-written
+  `ColumnMetadata` with `uniqueIndex = ColumnUniqueIndex()`.
+
 - **`${Entity}UpdateRuleInput` is an alias of a runtime class** (`runtime`, `codegen`)
   `UpdateRuleInput` was an empty interface that each generated
   `${Entity}UpdateRuleInput` data class implemented. It is now the data

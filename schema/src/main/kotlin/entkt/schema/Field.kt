@@ -4,7 +4,8 @@ data class Field(
   val name: String,
   val type: FieldType,
   val nullable: Boolean = false,
-  val unique: Boolean = false,
+  /** The column's own unique index, or null when it has none. */
+  val uniqueIndex: ColumnUniqueIndex? = null,
   val immutable: Boolean = false,
   val sensitive: Boolean = false,
   val default: Any? = null,

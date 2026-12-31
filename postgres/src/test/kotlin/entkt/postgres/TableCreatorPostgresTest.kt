@@ -6,6 +6,7 @@ import entkt.runtime.driver.ColumnMetadata
 import entkt.runtime.driver.EntitySchema
 import entkt.runtime.driver.ForeignKeyRef
 import entkt.runtime.driver.IdStrategy
+import entkt.schema.ColumnUniqueIndex
 import entkt.schema.FieldType
 import entkt.schema.OnDelete
 import org.postgresql.util.PSQLException
@@ -24,7 +25,7 @@ private val CREATOR_USERS = EntitySchema(
   idStrategy = IdStrategy.AUTO_LONG,
   columns = listOf(
     ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
-    ColumnMetadata("email", FieldType.STRING, isNullable = false, hasUniqueIndex = true),
+    ColumnMetadata("email", FieldType.STRING, isNullable = false, uniqueIndex = ColumnUniqueIndex()),
     ColumnMetadata(
       "pinned_post_id",
       FieldType.LONG,

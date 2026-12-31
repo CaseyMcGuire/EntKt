@@ -34,7 +34,7 @@ internal data class IndexGenerationSpec(
 
       val table = schema.tableName
       for (col in ColumnDescriptor.allOf(schema)) {
-        if (!col.unique || col.primaryKey) continue
+        if (col.uniqueIndex == null || col.primaryKey) continue
         val rc = cols[col.name] ?: continue
         if (!rc.equalityEligible) continue
         val key = listOf(rc.columnName) to true

@@ -94,7 +94,7 @@ internal class ExplorerEntityGenerator(
       CodeBlock.of(
         "%T(name = %S, type = %T.%L, nullable = %L, unique = %L, sensitive = %L, filterable = %L, orderable = %L, entType = %S)",
         EXPLORER_COLUMN, col.name, FIELD_TYPE, col.type.name,
-        col.nullable, col.unique, col.sensitive, filterable, filterable,
+        col.nullable, col.uniqueIndex != null, col.sensitive, filterable, filterable,
         entTypeDisplay(col, fieldsByColumn[col.name]),
       )
     }

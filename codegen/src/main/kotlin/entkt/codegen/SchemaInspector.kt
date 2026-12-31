@@ -98,7 +98,7 @@ object SchemaInspector {
         apiName = field.apiName,
         type = field.type,
         nullable = resolved.nullable,
-        unique = resolved.unique,
+        unique = resolved.uniqueIndex != null,
         immutable = field.immutable,
         sensitive = field.sensitive,
         default = formatDefault(field.default),
@@ -264,7 +264,7 @@ object SchemaInspector {
     val table = schema.tableName
     val columns = ColumnDescriptor.allOf(schema)
     val synthesized = columns
-      .filter { it.unique && !it.primaryKey }
+      .filter { it.uniqueIndex != null && !it.primaryKey }
       .map { col ->
         val rawName = "idx_${table}_${col.name}_unique"
         ExplainedIndex(

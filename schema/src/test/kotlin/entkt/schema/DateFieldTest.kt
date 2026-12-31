@@ -32,7 +32,7 @@ class DateFieldTest {
     assertEquals(LocalDate.of(2024, 2, 29), startsOn.default)
     assertEquals("Start date", startsOn.comment)
     assertFalse(startsOn.nullable)
-    assertTrue(startsOn.unique)
+    assertEquals(ColumnUniqueIndex(), startsOn.uniqueIndex)
     assertTrue(startsOn.immutable)
     assertTrue(startsOn.sensitive)
     assertNull(startsOn.updateDefault)

@@ -9,7 +9,7 @@ internal object BackingFieldUniquenessRule : SchemaValidationRule.PerSchema {
     val reasons = mutableListOf<String>()
 
     for (fieldBackedEdge in FieldBackedEdge.findAll(schema)) {
-      if (fieldBackedEdge.backingField.unique && !fieldBackedEdge.kind.unique) {
+      if (fieldBackedEdge.backingField.uniqueIndex != null && fieldBackedEdge.kind.uniqueIndex == null) {
         reasons.add(
           "Schema '${schema.entityName}': ${fieldBackedEdge.description} does not declare " +
             ".uniqueIndex() but its ${fieldBackedEdge.backingFieldDescription} has a unique index — " +

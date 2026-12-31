@@ -28,7 +28,7 @@ data class EntitySchema(
   val edgeNameToEdgeMetadata: Map<String, EdgeMetadata>,
   /**
    * Indexes declared on the entity, over one or more columns. A unique index
-   * declared with `.uniqueIndex()` is on [ColumnMetadata.hasUniqueIndex] instead.
+   * declared with `.uniqueIndex()` is on [ColumnMetadata.uniqueIndex] instead.
    */
   val indexes: List<IndexMetadata> = emptyList(),
   /** Required inverse to-one relationships, enforced at transaction commit. */

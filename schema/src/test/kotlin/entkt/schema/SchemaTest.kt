@@ -177,7 +177,7 @@ class SchemaTest {
     val fields = user.fields()
 
     val email = fields[2]
-    assertTrue(email.unique)
+    assertEquals(ColumnUniqueIndex(), email.uniqueIndex)
 
     val role = fields[3]
     assertEquals(Role::class, role.enumClass)
@@ -262,7 +262,7 @@ class SchemaTest {
 
     val name = fields[3]
     assertEquals("name", name.name)
-    assertTrue(name.unique)
+    assertEquals(ColumnUniqueIndex(), name.uniqueIndex)
   }
 
   @Test

@@ -5,7 +5,8 @@ sealed interface EdgeKind {
     /** Exact physical FK column, independent of the relationship's Kotlin name. */
     val column: String,
     val required: Boolean = true,
-    val unique: Boolean = false,
+    /** The foreign key column's own unique index, which makes the relationship one-to-one. */
+    val uniqueIndex: ColumnUniqueIndex? = null,
     val field: String? = null,
     val onDelete: OnDelete? = null,
     val onUpdate: OnUpdate? = null,

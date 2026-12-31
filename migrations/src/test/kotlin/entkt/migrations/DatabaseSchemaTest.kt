@@ -6,6 +6,7 @@ import entkt.runtime.driver.ForeignKeyRef
 import entkt.runtime.driver.IdStrategy
 import entkt.runtime.driver.IndexMetadata
 import entkt.runtime.driver.RequiredOneConstraint
+import entkt.schema.ColumnUniqueIndex
 import entkt.schema.FieldType
 import entkt.schema.OnUpdate
 import java.time.LocalDate
@@ -145,7 +146,7 @@ class DatabaseSchemaTest {
       idStrategy = IdStrategy.AUTO_INT,
       columns = listOf(
         ColumnMetadata("id", FieldType.INT, isNullable = false, isPrimaryKey = true),
-        ColumnMetadata("email", FieldType.STRING, isNullable = false, hasUniqueIndex = true),
+        ColumnMetadata("email", FieldType.STRING, isNullable = false, uniqueIndex = ColumnUniqueIndex()),
       ),
       edgeNameToEdgeMetadata = emptyMap(),
     )

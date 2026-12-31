@@ -7,6 +7,7 @@ import entkt.runtime.driver.ColumnMetadata
 import entkt.runtime.driver.EntitySchema
 import entkt.runtime.driver.ForeignKeyRef
 import entkt.runtime.driver.IdStrategy
+import entkt.schema.ColumnUniqueIndex
 import entkt.schema.FieldType
 import java.nio.file.Files
 import java.nio.file.Path
@@ -48,7 +49,7 @@ class FlywayMigrationWorkflowTest {
     columns = listOf(
       ColumnMetadata("id", FieldType.INT, isNullable = false, isPrimaryKey = true),
       ColumnMetadata("name", FieldType.STRING, isNullable = false),
-      ColumnMetadata("email", FieldType.STRING, isNullable = false, hasUniqueIndex = true),
+      ColumnMetadata("email", FieldType.STRING, isNullable = false, uniqueIndex = ColumnUniqueIndex()),
     ),
     edgeNameToEdgeMetadata = emptyMap(),
   )
@@ -75,7 +76,7 @@ class FlywayMigrationWorkflowTest {
     columns = listOf(
       ColumnMetadata("id", FieldType.INT, isNullable = false, isPrimaryKey = true),
       ColumnMetadata("name", FieldType.STRING, isNullable = false),
-      ColumnMetadata("email", FieldType.STRING, isNullable = false, hasUniqueIndex = true),
+      ColumnMetadata("email", FieldType.STRING, isNullable = false, uniqueIndex = ColumnUniqueIndex()),
       ColumnMetadata("bio", FieldType.STRING, isNullable = true),
     ),
     edgeNameToEdgeMetadata = emptyMap(),
@@ -88,7 +89,7 @@ class FlywayMigrationWorkflowTest {
     columns = listOf(
       ColumnMetadata("id", FieldType.INT, isNullable = false, isPrimaryKey = true),
       ColumnMetadata("name", FieldType.STRING, isNullable = false),
-      ColumnMetadata("email", FieldType.STRING, isNullable = false, hasUniqueIndex = true),
+      ColumnMetadata("email", FieldType.STRING, isNullable = false, uniqueIndex = ColumnUniqueIndex()),
       ColumnMetadata("bio", FieldType.STRING, isNullable = false),
     ),
     edgeNameToEdgeMetadata = emptyMap(),
@@ -369,7 +370,13 @@ class FlywayMigrationWorkflowTest {
         columns = listOf(
           ColumnMetadata("id", FieldType.INT, isNullable = false, isPrimaryKey = true),
           ColumnMetadata("name", FieldType.STRING, isNullable = false),
-          ColumnMetadata("code", FieldType.STRING, isNullable = false, hasUniqueIndex = true, defaultValue = "x"),
+          ColumnMetadata(
+            "code",
+            FieldType.STRING,
+            isNullable = false,
+            uniqueIndex = ColumnUniqueIndex(),
+            defaultValue = "x",
+          ),
         ),
         edgeNameToEdgeMetadata = emptyMap(),
       )

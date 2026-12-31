@@ -41,7 +41,7 @@ data class DatabaseSchema(
 
         // Merge single-column unique constraints into the index list
         val columnUniqueIndexes = schema.columns
-          .filter { it.hasUniqueIndex && !it.isPrimaryKey }
+          .filter { it.uniqueIndex != null && !it.isPrimaryKey }
           .map { col ->
             DatabaseIndex(
               columns = listOf(col.name),
