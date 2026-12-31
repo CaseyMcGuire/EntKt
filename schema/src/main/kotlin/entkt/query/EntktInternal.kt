@@ -1,59 +1,21 @@
 package entkt.query
 
 /**
- * Opt-in marker for framework-internal entkt API: surfaces that are
- * wired by generated code and are unsupported for application use.
+ * Marks API that generated code uses and applications should not. `internal` cannot do this:
+ * generated code is compiled into the application's module. A generated file opts in at its top;
+ * application code that touches a marked declaration does not compile until it opts in too.
  *
- * `internal` visibility cannot express this boundary: generated code
- * compiles into the consuming application's module, so anything
- * `internal` that generated code can reach, same-module application
- * code can reach too — and conversely, `internal` declarations in
- * `:schema` / `:runtime` would be unreachable from the generated
- * module. `@RequiresOptIn` is the mechanism that works across that
- * layout: generated `.kt` files declare
- * `@file:OptIn(EntktInternal::class)` at the file header, while
- * application code touching a marked declaration gets a hard compile
- * error until it opts in explicitly — a deliberate, greppable act, not
- * a security boundary.
+ * What is marked, and what each mark protects:
  *
- * Guarded surfaces and the invariant each protects:
+ * - The constructors of the edge predicates and of [EdgeRef]: the code that reads an edge predicate
+ *   casts by edge name, which is sound only when generated code built it.
+ * - Interceptor registration by raw key: a wrong key would bind an interceptor to the wrong entity.
+ * - The functions that carry a query across an edge traversal, and the read-execution host that
+ *   the generated client implements.
+ * - The interfaces that generated code implements, such as the entity id interfaces, the mutation
+ *   drafts and `EntRuleClient`. Naming one is open; implementing one needs the opt-in.
  *
- * - **Edge-predicate constructors** ([Predicate.HasEdge],
- *   [Predicate.HasEdgeWith], [Predicate.HasM2MEdgeFrom], [EdgeRef]):
- *   the edge-predicate walker emits an unchecked cast
- *   (`predicate.inner as Predicate<Target>`) keyed on the edge-name
- *   string, sound only when these types are built by the typed
- *   `EdgeRef.has { ... }` / `EdgeRef.exists()` surface. (Predicate.Leaf,
- *   Column subclasses, and OrderField constructors stay public: their
- *   residual hole surfaces at driver-render time and does not gate
- *   walker-cast soundness.)
- * - **Shaped traversal bridge constructors**
- *   ([Predicate.HasEdgeFromShape], [Predicate.HasM2MEdgeFromShape]):
- *   the edge-name/table pairing against the embedded
- *   [TraversalSourceShape]'s entity scope is established by generated
- *   `queryX()` traversal code from the schema; a hand-built mismatch
- *   would lower into a subquery against the wrong table or column.
- * - **Interceptor registry internals** (`EntInterceptorsConfig.addEntity`,
- *   registry access via `entityInterceptors`):
- *   registration and lookup are scope-key-keyed with an unchecked cast, so
- *   untyped access could bind or retrieve a wrong-entity interceptor.
- * - **Query traversal seeders** (`snapshotForTraversal`,
- *   `seedEdgeTraversal`, `setDeferredSourceStep`): spoofed traversal
- *   context would corrupt the interceptor QueryContext view and the
- *   traversal bridge.
- * - **The read-execution host** (`ReadQueryExecutionHost`, which the
- *   generated client implements): the seam between generated queries and
- *   their host client — implementing or invoking it directly is
- *   framework wiring, not application API.
- * - **Interfaces that generated code implements** (the `EntEntity` id
- *   interfaces, `WriteCandidate`, the mutation drafts, the hook state
- *   markers, `UpdateRuleInput`, `UpdatePendingEdges`, `EntRuleClient`): the
- *   runtime takes every implementation to be generated code. Naming one of
- *   these types is open; implementing it needs the opt-in.
- *
- * If extension code genuinely needs one of these, add
- * `@OptIn(EntktInternal::class)` (or `@file:OptIn`) and own the
- * invariants above.
+ * It is not a security boundary. Code that opts in takes on these invariants.
  */
 @RequiresOptIn(
   message = "Framework-internal entkt API: this surface is wired by generated code " +

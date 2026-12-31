@@ -12,16 +12,9 @@ data class Field(
   val enumClass: kotlin.reflect.KClass<out Enum<*>>? = null,
   val comment: String? = null,
   /**
-   * Kotlin `val` name of the delegated schema property that declared
-   * this field — the name every generated field API uses. [name] stays
-   * the storage column; the two are independent.
-   *
-   * Bound by the field builder's `provideDelegate` during schema
-   * construction. Null only for a builder that never bound, which
-   * [EntSchema.findDeclarationProblems] reports, so codegen never sees
-   * a null here.
-   *
-   * See `docs/02-schema.md#names`.
+   * The name of the `val` that declared the field, which every generated field API uses. [name] is the
+   * column. Null only for a builder that was never bound, which [EntSchema.findDeclarationProblems]
+   * reports.
    */
   val declarationName: String? = null,
   /**
@@ -32,14 +25,8 @@ data class Field(
    */
   val storage: ColumnStorage? = null,
   /**
-   * The full Kotlin type of a `FieldType.JSON` field, including any type
-   * arguments (`PetMetadata`, `List<HighlightRect>`, `Map<String, Point>`).
-   * Null for non-JSON fields. Set at registration via
-   * `FieldBuilder.setJsonType(...)`; codegen derives both the generated
-   * property type and the kotlinx serializer expression from it (the schema
-   * module never touches the serializer, only the type). A `KClass` alone
-   * cannot represent type arguments — capturing the `KType` is what lets
-   * `json<List<HighlightRect>>(...)` round-trip with the element type intact.
+   * The full Kotlin type of a JSON field, with its type arguments, such as `List<HighlightRect>`.
+   * Null for any other field.
    */
   val jsonType: kotlin.reflect.KType? = null,
 ) {

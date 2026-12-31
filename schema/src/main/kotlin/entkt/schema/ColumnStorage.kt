@@ -1,13 +1,6 @@
 package entkt.schema
 
-/**
- * Describes how a field is stored when the storage is richer than a plain
- * [FieldType] → SQL-type mapping.
- *
- * Defined in the schema module so both the schema-side [Field] and the runtime
- * `ColumnMetadata` (which already depends on `entkt.schema`) can carry one
- * definition. Drivers and migrations read it; codegen threads it through.
- */
+/** How a field is stored when it is more than a plain [FieldType], such as a `pgvector` column. */
 sealed interface ColumnStorage {
   /**
    * A dialect-native column (Phase 1: Postgres `pgvector`). The driver owns

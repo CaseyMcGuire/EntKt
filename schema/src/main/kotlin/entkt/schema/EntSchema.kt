@@ -12,9 +12,8 @@ import kotlin.reflect.jvm.javaField
 import kotlin.reflect.typeOf
 
 /**
- * Base class for all entkt schema declarations. Each schema corresponds
- * to a database table and declares its fields, edges, and indexes as
- * plain Kotlin properties that self-register with the owning schema.
+ * The base class of a schema. A schema describes one table and declares its fields, edges and
+ * indexes as properties:
  *
  * ```kotlin
  * class User : EntSchema("users", clientName = "users") {
@@ -24,25 +23,11 @@ import kotlin.reflect.typeOf
  * }
  * ```
  *
- * [tableName] and [clientName] are independent, explicit metadata: the
- * table name is a storage identifier, the client name is a generated
- * Kotlin API identifier. Neither is derived from the other, and neither
- * is derived from the schema class name. Renaming one does not rename
- * the other. See
- * `docs/02-schema.md#names`.
- *
- * @param tableName the physical SQL table name (lowercase snake_case)
- * @param clientName the exact generated client/configuration property
- *   name for this schema — `clientName = "users"` produces
- *   `client.users`, `privacy.users { }`, `validation.users { }`, and
- *   `hooks.users { }`. It must be a lower-camel Kotlin identifier and
- *   unique across the generated schema set. entkt emits it verbatim: it
- *   is never pluralized, singularized, or otherwise transformed, so an
- *   irregular or intentionally singular term (`people`, `news`, `audit`)
- *   is spelled out here rather than inferred.
- * @param comment optional plain-text documentation for the schema as a whole.
- *   Preserved verbatim in runtime metadata; it does not affect database
- *   structure or produce SQL table comments.
+ * @param tableName the SQL table name
+ * @param clientName the name of the entity's property on the generated client, as in
+ *   `client.users`. It is used as written and is never derived from the table or class name.
+ * @param comment documentation for the schema, kept in runtime metadata. It has no effect on the
+ *   database.
  */
 abstract class EntSchema(
   val tableName: String,
@@ -62,18 +47,8 @@ abstract class EntSchema(
     // `userAccounts` is the reverse.
     private val VALID_API_NAME = Regex("^[a-z][A-Za-z0-9]*$")
 
-    // Kotlin "hard" keywords — names the parser cannot accept as
-    // identifiers without backtick-escaping. These constrain
-    // *generated API names* only (see validateApiName): a
-    // declaration named `class` would emit `val class = ...` and
-    // fail to compile.
-    //
-    // Storage names are exempt. They reach generated source only as
-    // string literals and reach SQL only as quoted identifiers, so
-    // `string("class")` and `belongsTo<Item>("object")` are valid —
-    // the Kotlin API those produce comes from the declaration, not
-    // the storage string. List sourced from Kotlin's grammar
-    // (KotlinSpec section "Hard keywords").
+    // Names that Kotlin cannot use as an identifier. They are rejected as generated API names only; a
+    // storage name such as `string("class")` is fine.
     private val KOTLIN_HARD_KEYWORDS: Set<String> = setOf(
       "as", "break", "class", "continue", "do", "else", "false",
       "for", "fun", "if", "in", "interface", "is", "null",
@@ -95,14 +70,8 @@ abstract class EntSchema(
     }
 
     /**
-     * Validate a name that becomes a generated Kotlin identifier
-     * verbatim, as opposed to [validateName], which validates a
-     * storage string.
-     *
-     * Rejecting here is louder than discovering the failure in
-     * user-visible generated source: entkt performs no inflection
-     * or normalization on these names, so whatever is supplied is
-     * exactly what codegen emits.
+     * Rejects a name that cannot be a generated Kotlin identifier. Generated code uses the name as
+     * written, so a bad one would otherwise fail in the generated source.
      */
     internal fun validateApiName(name: String, kind: String) {
       require(VALID_API_NAME.matches(name)) {
@@ -183,26 +152,12 @@ abstract class EntSchema(
   protected fun bytes(name: String): BytesFieldBuilder = registerField(BytesFieldBuilder(name))
 
   /**
-   * Declare an enum-typed field backed by Kotlin enum class [E].
+   * Declares a field of the enum class [E]. The value is stored as the constant's name in a `text`
+   * column.
    *
-   * Values are persisted as the constant's [Enum.name] string in a plain
-   * `text` column (no native DB enum, no `CHECK` constraint) and read back
-   * with `valueOf(name)`.
-   *
-   * **Renaming a constant is a data-affecting change, not a free
-   * refactor.** Renaming the enum *class* is safe (the persisted value is
-   * the constant name, unchanged), but renaming a *constant* (e.g.
-   * `MEDIUM` → `NORMAL`):
-   * - changes the persisted contract — existing rows still hold the old
-   *   string, and `valueOf("MEDIUM")` throws when those rows are read;
-   * - if the constant is used as a `.default(...)`, the migration differ
-   *   emits only a metadata-only `ALTER COLUMN … SET DEFAULT 'NORMAL'` — it
-   *   does **not** rewrite existing rows, and nothing in the DB or tooling
-   *   flags the stale values.
-   *
-   * Treat a constant rename like any value migration: add the new constant,
-   * backfill existing rows (`UPDATE … SET col = 'NORMAL' WHERE col =
-   * 'MEDIUM'`) in a hand-written migration, then retire the old name.
+   * Renaming a constant changes what is stored: existing rows keep the old name and fail to load.
+   * Add the new constant, update the rows in a hand-written migration, then remove the old one.
+   * Renaming the enum class is safe.
    */
   protected inline fun <reified E : Enum<E>> enum(name: String): EnumFieldBuilder<E> =
     enum(name, E::class)
@@ -217,26 +172,12 @@ abstract class EntSchema(
     }
 
   /**
-   * Declare a typed JSON column backed by the Kotlin class [klass]. The
-   * class is exposed at the generated API boundary; values are stored as
-   * Postgres `jsonb` and encoded/decoded through the configured JSON
-   * mapper. With the default kotlinx mapper the class must be
-   * `@Serializable` — generated code references `klass.serializer()`, so a
-   * non-serializable class fails at compile time; other mappers (e.g.
-   * Jackson, selected via the codegen `jsonMapper` setting) resolve
-   * (de)serialization reflectively from the captured type instead.
+   * Declares a typed JSON column of the class [klass], stored as `jsonb`. With the default kotlinx
+   * mapper the class must be `@Serializable`. [klass] cannot have type parameters; use the reified
+   * overload for a type such as `List<HighlightRect>`.
    *
-   * [klass] must not have type parameters — a `KClass` cannot carry type
-   * arguments, so `json("rects", List::class)` could only produce a raw
-   * `List`. Declare generic shapes with the reified overload, which captures
-   * the full type: `json<List<HighlightRect>>("rects")`.
-   *
-   * Common field modifiers apply; `.uniqueIndex()` and defaults are not exposed.
-   * Primary keys and JSON indexes are rejected. Equality/membership/ordering
-   * predicates are out of scope in V1 — the generated column ref exposes null checks only.
-   *
-   * Registering a JSON field with a driver that does not support typed JSON
-   * fails at `register()`.
+   * A JSON field cannot be unique, have a default, be a primary key or be indexed, and its column
+   * offers null checks only.
    */
   protected fun <T : Any> json(name: String, klass: KClass<T>): JsonFieldBuilder<T> {
     require(klass.typeParameters.isEmpty()) {
@@ -248,18 +189,9 @@ abstract class EntSchema(
   }
 
   /**
-   * Reified convenience for [json] — `json<PetMetadata>("pet_metadata")`.
-   *
-   * Unlike the `KClass` overload this captures the **full type**, so generic
-   * shapes work directly: `json<List<HighlightRect>>("rects")` generates a
-   * `List<HighlightRect>` property and serializes the element type (no
-   * wrapper class needed). Under the default kotlinx mapper, every class in
-   * the type must have a kotlinx serializer: `@Serializable` classes
-   * (including `@Serializable` enums), primitives/`String`, and
-   * `List`/`Set`/`Map`/`Pair`/`Triple`, and Kotlin array types; other mappers
-   * resolve their own (de)serialization from the captured type. EntKt emits
-   * any opt-ins required by kotlinx array serializer factories in generated
-   * source, so applications do not need to enable them globally.
+   * Declares a typed JSON column of the type [T], as in `json<List<HighlightRect>>("rects")`. Unlike
+   * the `KClass` overload it keeps type arguments. With the default kotlinx mapper every class in the
+   * type needs a serializer.
    */
   protected inline fun <reified T : Any> json(name: String): JsonFieldBuilder<T> =
     registerJson(name, typeOf<T>())
@@ -275,13 +207,8 @@ abstract class EntSchema(
     }
 
   /**
-   * Reject JSON types codegen cannot faithfully emit or serialize. Every
-   * classifier in the tree must be a concrete class (a bare `T` that leaked
-   * from a generic context has no serializer), projections must be concrete
-   * and invariant (`List<*>` and `List<out Foo>` have no stable element
-   * serializer), and top-level nullability belongs to `.nullable()`, not the
-   * type. Failing here beats failing inside generated code the user has to
-   * reverse-engineer.
+   * Rejects a JSON type that generated code could not serialize: a type parameter, a star or `out`
+   * projection, or a nullable top-level type, which `.nullable()` expresses.
    */
   private fun validateJsonType(name: String, type: KType) {
     require(!type.isMarkedNullable) {
@@ -308,14 +235,7 @@ abstract class EntSchema(
     walk(type)
   }
 
-  /**
-   * Registration hook for the `entkt.postgres.vector.postgresVector(name,
-   * dimensions)` extension. Mirrors
-   * [enum]: validates the dimension and name, attaches the native storage,
-   * and registers the field — so the public, import-gated `postgresVector`
-   * extension can build a native field without reaching the private
-   * `registerField` or the internal `FieldBuilder` ctor.
-   */
+  /** Registers a `pgvector` field. The public `postgresVector` extension calls it. */
   @PublishedApi
   internal fun registerPostgresVector(name: String, dimensions: Int): PgVectorFieldBuilder {
     // pgvector's `vector` type allows up to 16000 dimensions. (HNSW/IVFFlat
@@ -487,18 +407,8 @@ abstract class EntSchema(
   }
 
   /**
-   * Apply the same binding rules to a mixin's own declarations that
-   * [findDeclarationBindingProblems] applies to the schema's.
-   *
-   * This has to run here rather than with the schema's own checks:
-   * entkt does not retain mixin instances, and a `by lazy` declaration
-   * never registers a builder at all, so by then there is nothing
-   * left to notice. Checking while the instance is in hand is what
-   * makes the RFC's wrapper-delegate rejection real for mixins instead
-   * of silently dropping the column.
-   *
-   * Scoped by [FieldBuilder.declarationMixinClass] so a nested
-   * `include(...)` is validated against its own class, not its host's.
+   * Checks a mixin's own declarations the way [findDeclarationBindingProblems] checks the schema's.
+   * It runs while the mixin is included, since the mixin instance is not kept.
    */
   private fun validateMixinBindings(mixin: EntMixin) {
     val mixinClass: KClass<*> = mixin::class
@@ -560,19 +470,9 @@ abstract class EntSchema(
       findVectorIndexAccessMethodProblems()
 
   /**
-   * True when a property's declared type can only have come from a
-   * schema builder, so a property of that type which never bound is a
-   * dropped declaration rather than an unrelated member.
-   *
-   * Checking the concrete builder classes alone is not enough: the
-   * builders' public supertypes are the *handle* interfaces, and
-   * `val x: FieldHandle<String> by lazy { string("col") }` declares a
-   * field whose property type mentions no builder at all.
-   *
-   * [IndexableColumn] is included even though `belongsTo(...).fk` and
-   * the schema's [id] are legitimately of that type without being
-   * declarations. Those cases are separated by value rather than by
-   * type — see [holdsColumnReference].
+   * Whether a property of this type can only be a schema declaration, so that one that never bound
+   * is a dropped declaration. [IndexableColumn] counts, although a foreign key handle and the id
+   * have that type without being declarations; [holdsColumnReference] tells those apart.
    */
   private fun isDeclarationType(type: KClass<*>): Boolean =
     type.isSubclassOf(FieldBuilder::class) ||
@@ -585,21 +485,9 @@ abstract class EntSchema(
       type == ManyToManyHandle::class
 
   /**
-   * True when [prop] holds a reference to a column that another
-   * declaration already provides: an FK column handle
-   * (`belongsTo(...).fk`) or an [EntId]. Both are [IndexableColumn]s
-   * but not declarations — they exist to be passed to `index(...)`.
-   *
-   * Distinguishing them by *value* rather than by type is what lets the
-   * unbound-declaration check cover `val x: IndexableColumn by lazy {
-   * string("col") }` — which silently drops a column — while still
-   * accepting `val ownerFk = writer.fk` and `val pk: IndexableColumn = id`.
-   *
-   * Reads the Java backing field, never a getter, so inspecting a
-   * property cannot register a declaration as a side effect. A
-   * delegated or computed property has no backing field, so it returns
-   * false and stays subject to the unbound check — which is exactly
-   * the `by lazy` case.
+   * Whether [prop] holds a foreign key handle (`belongsTo(...).fk`) or an [EntId], which are passed to
+   * `index(...)` and are not declarations. It reads the backing field, never the getter, so looking
+   * cannot register a declaration.
    */
   private fun holdsColumnReference(prop: kotlin.reflect.KProperty1<*, *>): Boolean {
     val javaField = prop.javaField ?: return false

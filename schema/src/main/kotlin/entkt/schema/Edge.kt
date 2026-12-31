@@ -8,16 +8,8 @@ data class Edge(
   val ref: String? = null,
   val comment: String? = null,
   /**
-   * Kotlin `val` name of the delegated schema property that declared
-   * this edge — the name every generated edge API and internal lookup uses.
-   * Physical FK columns live in [EdgeKind.BelongsTo.column], independently
-   * of this name.
-   *
-   * Bound by the edge builder's `provideDelegate` during schema
-   * construction. Nullable only for a builder that was registered but
-   * never bound, which [EntSchema.findDeclarationProblems] reports.
-   *
-   * See `docs/02-schema.md#names`.
+   * The name of the `val` that declared the edge, which every generated edge API uses. Null only for
+   * a builder that was never bound, which [EntSchema.findDeclarationProblems] reports.
    */
   val declarationName: String? = null,
 )

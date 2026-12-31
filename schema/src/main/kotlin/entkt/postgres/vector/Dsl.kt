@@ -6,15 +6,8 @@ import entkt.schema.IndexableColumn
 import entkt.schema.PgVectorFieldBuilder
 
 /**
- * Declare a Postgres `pgvector` column.
- * Import-gated (`import entkt.postgres.vector.*`) so it does not appear on the
- * base schema DSL — a Postgres-native field looks Postgres-native at the call
- * site. `dimensions` must be 1..16000 (the `vector` column cap; HNSW/IVFFlat
- * indexes further require <= 2000, enforced at `postgresVectorIndex`).
- *
- * `inline` so the user-module call site can reach the `@PublishedApi internal`
- * [EntSchema.registerPostgresVector] hook without exposing the private
- * registration internals.
+ * Declares a Postgres `pgvector` column of 1 to 16000 dimensions. It is available only with
+ * `import entkt.postgres.vector.*`, so a Postgres-only field looks like one where it is declared.
  */
 inline fun EntSchema.postgresVector(name: String, dimensions: Int): PgVectorFieldBuilder =
   registerPostgresVector(name, dimensions)

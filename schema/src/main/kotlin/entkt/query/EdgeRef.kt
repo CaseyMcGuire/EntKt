@@ -4,52 +4,19 @@
 package entkt.query
 
 /**
- * A typed reference to an edge declared on a generated entity. Lets
- * callers express edge predicates that the runtime later lowers into
- * EXISTS subqueries or joins.
- *
- * Emitted on the entity companion alongside column refs:
+ * A typed reference to an edge of a generated entity, such as `User.posts`. It builds predicates
+ * about related rows:
  *
  * ```
- * data class User(...) {
- *     companion object {
- *         val active: Column<User, Boolean> = ...
- *         val posts: EdgeRef<User, Post, PostQueryScope> =
- *             EdgeRef("posts") { PostQueryScope(NoopDriver) }
- *     }
- * }
- * ```
- *
- * Usage:
- *
- * ```
- * // "users who have any post"
+ * // users who have any post
  * client.users.query { where(User.posts.exists()) }
  *
- * // "users with at least one published post"
- * client.users.query {
- *     where(User.posts.has { where(Post.published eq true) })
- * }
+ * // users with at least one published post
+ * client.users.query { where(User.posts.has { where(Post.published eq true) }) }
  * ```
  *
- * Type parameters:
- *  - [Source]: the source entity the predicate is scoped to. `has` /
- *    `exists` return `Predicate<Source>`, matching the source query's
- *    expected predicate scope.
- *  - [Target]: the target entity reached across [name]. Threaded into
- *    `Predicate.HasEdgeWith<Source, Target>` so the generated walker can
- *    recover the target type from the edge name via an edge-name-
- *    validated unchecked cast.
- *  - [Q]: the target's generated configuration scope. Constrained to both
- *    `EdgeQuery<Target>` (so [has] can fold the block's wheres into
- *    a `Predicate<Target>` via `combinedPredicate()`) AND
- *    `EdgePredicateScope<Target>` (the narrow lambda receiver type
- *    that hides the target's wider DSL from inside `has { ... }`).
- *
- * The primary constructor is marked `@EntktInternal` so application
- * code cannot fabricate an `EdgeRef` with arbitrary source/target type
- * arguments — only generated entity-companion code (which carries
- * `@file:OptIn(EntktInternal::class)`) instantiates `EdgeRef`.
+ * `Source` is the entity the predicate filters, `Target` the entity across the edge, and `Q` the
+ * target's query scope. Only generated code creates one.
  */
 class EdgeRef<Source : Any, Target : Any, Q> @EntktInternal constructor(
   val name: String,
@@ -59,21 +26,8 @@ class EdgeRef<Source : Any, Target : Any, Q> @EntktInternal constructor(
   fun exists(): Predicate<Source> = Predicate.HasEdge(name)
 
   /**
-   * Predicate: this row has at least one row across [name] matching
-   * the wheres added in [block]. An empty block degenerates to
-   * [exists].
-   *
-   * The block receiver is the narrow [EdgePredicateScope] rather
-   * than the concrete configuration scope, so only `where(Predicate<Target>)`
-   * is in scope. The target's wider DSL (`orderBy`, `limit`,
-   * `offset`, traversal `queryX()`, eager loaders, terminal
-   * operations) is unreachable inside the block — those don't
-   * lower into the runtime's `HasEdgeWith` EXISTS subquery and
-   * previously would have either silently been dropped or thrown
-   * via `NoopDriver` at terminal-call time. Nested edge predicates
-   * still work because they go through `Edge.has { ... }` /
-   * `Edge.exists()`, which return `Predicate<E>` and pass the
-   * receiver check.
+   * This row has at least one row across the edge that matches the `where` calls of [block]. An empty
+   * block is the same as [exists]. Inside the block only `where` is available.
    */
   fun has(block: EdgePredicateScope<Target>.() -> Unit): Predicate<Source> {
     val q = newQuery()

@@ -3,12 +3,8 @@ package entkt.schema
 import kotlin.reflect.KClass
 
 /**
- * Host-bound declaration bundle for reusable schema fields and indexes.
- *
- * Mixins are not schemas: they do not have a table name or id strategy.
- * Declarations created inside a mixin register directly on the including
- * schema through the provided [Scope]. Mixins intentionally support local
- * columns and indexes only; relationship edges stay on the host schema.
+ * A reusable set of fields and indexes that a schema includes. Its declarations register on the
+ * including schema. A mixin has no table and no id, and cannot declare edges.
  */
 abstract class EntMixin protected constructor(
   scope: Scope,

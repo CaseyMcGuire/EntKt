@@ -3,35 +3,18 @@
 package entkt.query
 
 /**
- * A typed reference to a column in a generated entity. Exposes the
- * predicates that are valid for *every* column kind (equality and set
- * membership).
+ * A typed reference to a column of a generated entity, such as `User.email`. It offers the
+ * predicates every column has: equality and membership. `E` is the entity, so a `Column<User, T>`
+ * cannot filter a query of posts; `T` is the value type.
  *
- * Type parameters:
- *  - [E]: the entity scope the column belongs to — a `Column<User, T>`
- *    cannot be used to build a predicate for a `PostQuery`.
- *  - [T]: the column's value type.
- *
- * Column refs are emitted on the generated entity's companion object,
- * e.g. `User.active`, `User.age`, `User.email`.
- *
- * Ordering helpers (`asc()` / `desc()`) deliberately do NOT live on the
- * base `Column`. They live on [OrderedColumn] / [EnumColumn] so that a
- * column with no order (notably a `Column<E, Bytes>` for
- * `FieldType.BYTES`) rejects `orderBy(col.asc())` at compile time.
+ * Ordering is on [OrderedColumn] and [EnumColumn], so that ordering by a column with no order,
+ * such as bytes, does not compile.
  */
 open class Column<E : Any, T>(override val name: String) : ColumnReference<E> {
   open infix fun eq(value: T): Predicate<E> = Predicate.Leaf(name, Op.EQ, value)
   open infix fun neq(value: T): Predicate<E> = Predicate.Leaf(name, Op.NEQ, value)
 
-  // Deliberately NO eager copy of the collection: operands are
-  // semantically snapshotted at terminal entry, AFTER the driver's
-  // bind-capacity check has consulted the collection's O(1) size —
-  // so an over-budget operand is rejected without ever being
-  // materialized, and the DSL behaves exactly like raw
-  // `Predicate.Leaf` construction (mutations between construction
-  // and the terminal are observed at chain entry, as everywhere
-  // else).
+  // The collection is not copied here, so a driver can reject one that is too long without building it.
   open infix fun `in`(values: Collection<T>): Predicate<E> =
     Predicate.Leaf(name, Op.IN, values)
   open infix fun notIn(values: Collection<T>): Predicate<E> =

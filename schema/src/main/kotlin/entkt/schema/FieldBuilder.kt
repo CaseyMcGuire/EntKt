@@ -12,46 +12,20 @@ abstract class FieldBuilder<Self : FieldBuilder<Self, V>, V> internal constructo
   @PublishedApi internal var declarationOwner: EntSchema? = null
 
   /**
-   * Kotlin `val` name of the schema property this builder is
-   * delegated to — the name every generated field API uses.
-   *
-   * Set by [provideDelegate] while the property is constructed, so a
-   * builder declared with `by` carries its declaration name from that
-   * moment on. Null for a builder that was registered but never bound
-   * to a qualifying property (`val x = string(...)`), which
-   * [EntSchema.findDeclarationProblems] reports.
-   *
-   * Propagated into [Field.declarationName] by [build].
-   *
-   * See `docs/02-schema.md#names`.
+   * The name of the `val` this builder is delegated to. [provideDelegate] sets it. Null for a builder
+   * that was never bound, which [EntSchema.findDeclarationProblems] reports.
    */
   internal var declarationName: String? = null
 
-  /**
-   * The concrete [EntMixin] class this builder was bound inside, or
-   * null when it bound directly on the schema class.
-   *
-   * Mixin fields register on the host schema but have no property of
-   * that name on the host, so the declaration checks exempt them from the
-   * "declared directly on the concrete schema class" check. Recording
-   * the class rather than a flag lets `include(...)` verify each
-   * mixin's own declarations without seeing a nested mixin's.
-   */
+  /** The [EntMixin] class this builder was bound inside, or null when it was bound on the schema. */
   internal var declarationMixinClass: kotlin.reflect.KClass<*>? = null
 
   /** True when this builder was bound inside an [EntMixin]. */
   internal val declarationFromMixin: Boolean get() = declarationMixinClass != null
 
   /**
-   * Bind this builder to the Kotlin property declaring it, and hand
-   * the property the builder itself as its delegate.
-   *
-   * Declared on the self-typed base so **one** operator pair covers
-   * every field builder subclass while preserving each one's concrete
-   * static type: `val title by string("t")` has type
-   * [StringFieldBuilder], so `.default("Untitled")` still resolves, and a
-   * handle passed to `index(...)`, `.field(...)`, or an inverse
-   * reference keeps its exact type.
+   * Binds this builder to the property that declares it and returns the builder as the delegate, with
+   * its own type, so that `val title by string("t")` is a [StringFieldBuilder].
    */
   operator fun provideDelegate(thisRef: Any?, property: KProperty<*>): Self {
     declarationName = bindDeclarationName(

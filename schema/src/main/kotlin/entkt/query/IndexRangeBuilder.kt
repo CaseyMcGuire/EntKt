@@ -1,8 +1,7 @@
 package entkt.query
 
 /**
- * Accumulates a range constraint for one indexed column inside an
- * `indexes...{ }` range block, e.g.
+ * The receiver of a range block on a generated index helper:
  *
  * ```kotlin
  * client.posts.indexes
@@ -11,17 +10,8 @@ package entkt.query
  *     .query()
  * ```
  *
- * Generated index-helper stages construct one builder per range block,
- * run the caller's block against it, and fold [build]'s predicates into
- * the query (seeded before the caller's own `query { ... }` DSL) so the
- * range narrows the indexed seek the same way an explicit
- * `where(col gte since); where(col lt until)` pair would.
- *
- * A range block must add **at least one** bound and may include **at most
- * one** lower bound (`gt` or `gte`) and **at most one** upper bound (`lt`
- * or `lte`). An empty block or a duplicate same-side bound throws
- * [IllegalArgumentException] with a clear message rather than silently
- * producing an ambiguous query.
+ * A block needs at least one bound, and at most one lower (`gt` or `gte`) and one upper (`lt` or
+ * `lte`). Anything else throws [IllegalArgumentException].
  */
 class IndexRangeBuilder<E : Any, T>(
   private val column: OrderedColumn<E, T>,

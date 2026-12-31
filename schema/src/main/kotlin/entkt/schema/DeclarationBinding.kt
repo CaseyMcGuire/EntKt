@@ -4,20 +4,8 @@ import kotlin.reflect.KProperty
 import kotlin.reflect.KVisibility
 
 /**
- * Shared `provideDelegate` binding logic for field, edge, and index builders.
- *
- * Field builders ([FieldBuilder]), edge builders ([EdgeBuilderBase]), and [IndexBuilder]
- * are separate hierarchies with no common supertype, but they bind a
- * declaration name identically, so the rules live here once rather than
- * being restated in five places.
- *
- * Kotlin calls `provideDelegate` while *constructing* a delegated
- * property and hands it the property's metadata. That is what lets entkt
- * learn the Kotlin name without a reflective scan after construction,
- * without a repeated API-name string, and without an annotation
- * processor or compiler plugin.
- *
- * See `docs/02-schema.md#names`.
+ * Binds a field, edge or index builder to the Kotlin property it is delegated to, which gives entkt
+ * the property's name. The three kinds of builder share no supertype, so the rules are here once.
  */
 internal fun bindDeclarationName(
   property: KProperty<*>,
