@@ -42,9 +42,8 @@ sealed interface MigrationOp {
     is MigrationOp.DropIndex -> {
       val cols = columns.joinToString(", ")
       val u = if (unique) " unique" else ""
-      val name = if (name != null) " [${name}]" else ""
       val reason = if (reason != null) " — ${reason}" else ""
-      "DropIndex: ${table} ($cols)$u$name$reason"
+      "DropIndex: ${table} ($cols)$u [$name]$reason"
     }
     is MigrationOp.DropForeignKey -> {
       val name = if (constraintName != null) " [${constraintName}]" else ""
@@ -117,7 +116,7 @@ sealed interface MigrationOp {
     val table: String,
     val columns: List<String>,
     val unique: Boolean,
-    val name: String?,
+    val name: String,
     val where: String? = null,
     /**
      * Why the differ wants this index gone, when the rendered

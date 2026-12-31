@@ -10,4 +10,8 @@ data class ColumnUniqueIndex(
       EntSchema.validateName(name, "Index")
     }
   }
+
+  /** The index's name on [tableName].[columnName]: the declared [name], or the default. */
+  fun resolveName(tableName: String, columnName: String): String =
+    name ?: "idx_${tableName}_${columnName}_unique"
 }

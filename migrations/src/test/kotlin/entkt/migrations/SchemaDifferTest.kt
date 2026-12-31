@@ -33,7 +33,7 @@ class SchemaDifferTest {
   private fun idx(
     columns: List<String>,
     unique: Boolean = false,
-    name: String? = null,
+    name: String = "idx_users_${columns.joinToString("_")}",
     where: String? = null,
   ) = DatabaseIndex(columns, unique, name, where)
 
@@ -627,32 +627,6 @@ class SchemaDifferTest {
   }
 
   @Test
-  fun `unnamed index gaining explicit name emits rename`() {
-    val current = schema(
-      table(
-        "users",
-        columns = listOf(col("id", "serial", primaryKey = true), col("email")),
-        indexes = listOf(idx(listOf("email"), unique = true, name = null)),
-      ),
-    )
-    val desired = schema(
-      table(
-        "users",
-        columns = listOf(col("id", "serial", primaryKey = true), col("email")),
-        indexes = listOf(idx(listOf("email"), unique = true, name = "custom_email_idx")),
-      ),
-    )
-    val result = differ.diff(desired, current)
-
-    val dropIdxs = result.manual.filterIsInstance<MigrationOp.DropIndex>()
-    assertEquals(1, dropIdxs.size)
-    assertNull(dropIdxs[0].name, "Drop should reference the old derived name")
-    val addIdxs = result.ops.filterIsInstance<MigrationOp.AddIndex>()
-    assertEquals(1, addIdxs.size)
-    assertEquals("custom_email_idx", addIdxs[0].index.name)
-  }
-
-  @Test
   fun `ordering - CreateTable before AddIndex before AddFK`() {
     val desired = schema(
       table(
@@ -765,9 +739,6 @@ class SchemaDifferTest {
     val withKey = MigrationOp.DropIndex("users", listOf("email"), unique = true, name = "legacy_idx").describe()
     assertTrue(withKey.contains("[legacy_idx]"), "Should include name in brackets")
     assertTrue(withKey.contains("email"))
-
-    val withoutKey = MigrationOp.DropIndex("users", listOf("email"), unique = true, name = null).describe()
-    assertFalse(withoutKey.contains("["), "Should not have brackets when name is null")
   }
 
   @Test

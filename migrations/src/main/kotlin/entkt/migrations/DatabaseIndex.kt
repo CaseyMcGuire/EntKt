@@ -7,8 +7,8 @@ package entkt.migrations
 data class DatabaseIndex(
   val columns: List<String>,
   val unique: Boolean,
-  /** The declared or live name, or null when the name is derived. */
-  val name: String?,
+  /** The name the schema resolves to, or the name the database reports. */
+  val name: String,
   /** The predicate of a partial index, or null. */
   val where: String? = null,
   /** The access method, such as `hnsw` or `ivfflat`. Null means btree. */

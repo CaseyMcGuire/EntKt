@@ -29,6 +29,18 @@ above it.
 
 ## Unreleased
 
+- **An unnamed `.uniqueIndex()` means the default index name** (`migrations`, `postgres`)
+  The name of a column's unique index is now chosen in one place,
+  `ColumnUniqueIndex.resolveName`: the declared name, or
+  `idx_<table>_<column>_unique`. The migration diff used to accept an
+  existing unique index on the column under any name when the schema
+  declared none. It now compares the name, as it does for `index(...)` and
+  for foreign keys. `DatabaseIndex.name` and `MigrationOp.DropIndex.name` are
+  no longer nullable.
+  _Migration:_ If the database has the index under another name, declare
+  that name, `.uniqueIndex("users_email_key")`. Otherwise the diff adds the
+  default-named index and lists dropping the old one as a manual step.
+
 - **A column's unique index is a `ColumnUniqueIndex`, not a boolean** (`schema`, `runtime`)
   `.uniqueIndex()` now takes an optional index name, so the unique index of
   one column is described by a small class that holds the name. `Field.unique`

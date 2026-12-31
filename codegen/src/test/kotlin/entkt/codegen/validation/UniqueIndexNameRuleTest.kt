@@ -15,10 +15,16 @@ class UniqueIndexNameRuleTest {
     val byEmail = index("idx_users_email", email)
   }
 
-  /** A unique field makes the driver create `idx_members_email_unique`, which no index here declares. */
+  /** A unique field has the index `idx_members_email_unique`, which no index here declares. */
   private class Member : EntSchema("members", clientName = "members") {
     override val id = EntId.int()
     val email by string("email").uniqueIndex()
+  }
+
+  /** A unique field whose index takes the name a test gives it. */
+  private class Guest(emailIndexName: String) : EntSchema("guests", clientName = "guests") {
+    override val id = EntId.int()
+    val email by string("email").uniqueIndex(emailIndexName)
   }
 
   /** A schema whose one index takes the name a test gives it. */
@@ -78,14 +84,32 @@ class UniqueIndexNameRuleTest {
   }
 
   @Test
-  fun `an index named like a synthesized unique index is reported`() {
+  fun `an index named like a column's default unique index name is reported`() {
     val result = UniqueIndexNameRule.validate(listOf(Member(), Org("idx_members_email_unique")))
 
     assertIs<SchemaValidationResult.Invalid>(result)
     assertContains(
       result.reasons.single(),
       "Index name 'idx_members_email_unique' on schema 'Org' collides with " +
-        "synthesized unique index 'idx_members_email_unique' on 'Member'",
+        "unique index 'idx_members_email_unique' on 'Member'",
     )
+  }
+
+  @Test
+  fun `a column's declared unique index name that another index has is reported`() {
+    val result = UniqueIndexNameRule.validate(listOf(Org("idx_shared"), Guest("idx_shared")))
+
+    assertIs<SchemaValidationResult.Invalid>(result)
+    assertContains(
+      result.reasons.single(),
+      "Unique index 'idx_shared' for column 'email' on schema 'Guest' collides with index 'idx_shared' on 'Org'",
+    )
+  }
+
+  @Test
+  fun `a column's declared unique index name frees the default name for another index`() {
+    val result = UniqueIndexNameRule.validate(listOf(Guest("guests_email_key"), Org("idx_guests_email_unique")))
+
+    assertEquals(SchemaValidationResult.Valid, result)
   }
 }

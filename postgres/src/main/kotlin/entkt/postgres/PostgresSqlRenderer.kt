@@ -51,7 +51,7 @@ class PostgresSqlRenderer(
     // guidance instead.
     is MigrationOp.AlterPrimaryKey -> emptyList()
     is MigrationOp.DropIndex -> listOf(
-      "DROP INDEX ${quote(truncateIdentifier(op.name ?: deriveIndexName(op.table, op.columns, op.unique, op.where)))}",
+      "DROP INDEX ${quote(truncateIdentifier(op.name))}",
     )
     is MigrationOp.DropForeignKey -> listOf(
       "ALTER TABLE ${quote(op.table)} DROP CONSTRAINT " +
@@ -90,7 +90,7 @@ class PostgresSqlRenderer(
     table: String,
     index: entkt.migrations.DatabaseIndex,
   ): List<String> {
-    val name = truncateIdentifier(index.name ?: deriveIndexName(table, index.columns, index.unique, index.where))
+    val name = truncateIdentifier(index.name)
     val keyword = if (index.unique) "CREATE UNIQUE INDEX" else "CREATE INDEX"
     // Native (pgvector) index: USING <method> (col opclass[, ...]) WITH (...).
     val cols = if (index.using != null) {
@@ -131,24 +131,6 @@ class PostgresSqlRenderer(
         "FOREIGN KEY ($cols) REFERENCES ${quote(fk.targetTable)} ($targetCols) " +
         "ON DELETE $onDelete$onUpdate$timing",
     )
-  }
-
-  /**
-   * The name of an index, cut to the 63 bytes PostgreSQL keeps, so that it equals the name the
-   * database stores. An index with a [where] predicate gets a short hash suffix, so that two indexes
-   * over the same columns with different predicates have different names.
-   */
-  private fun deriveIndexName(table: String, columns: List<String>, unique: Boolean, where: String? = null): String {
-    val full = buildString {
-      append("idx_$table")
-      for (col in columns) append("_$col")
-      if (unique) append("_unique")
-      if (where != null) {
-        append("_w")
-        append(where.hashCode().toUInt().toString(16).take(8))
-      }
-    }
-    return truncateIdentifier(full)
   }
 
   private fun truncateIdentifier(name: String): String =

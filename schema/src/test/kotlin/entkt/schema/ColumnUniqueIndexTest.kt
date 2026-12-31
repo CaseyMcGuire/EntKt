@@ -44,6 +44,12 @@ class ColumnUniqueIndexTest {
   }
 
   @Test
+  fun `resolveName gives the declared name, or the default built from the table and column`() {
+    assertEquals("accounts_email_key", ColumnUniqueIndex("accounts_email_key").resolveName("accounts", "email"))
+    assertEquals("idx_accounts_email_unique", ColumnUniqueIndex().resolveName("accounts", "email"))
+  }
+
+  @Test
   fun `uniqueIndex rejects a name that index() would reject`() {
     for (name in listOf("", "Accounts_Email", "accounts-email", "_accounts_email")) {
       val failure = assertFailsWith<IllegalArgumentException>(name) {

@@ -159,6 +159,36 @@ class DatabaseSchemaTest {
   }
 
   @Test
+  fun `a column's unique index has its declared name, or the default when no name is declared`() {
+    val schema = EntitySchema(
+      tableName = "users",
+      idColumnName = "id",
+      idStrategy = IdStrategy.AUTO_INT,
+      columns = listOf(
+        ColumnMetadata("id", FieldType.INT, isNullable = false, isPrimaryKey = true),
+        ColumnMetadata(
+          "email",
+          FieldType.STRING,
+          isNullable = false,
+          uniqueIndex = ColumnUniqueIndex("users_email_key"),
+        ),
+        ColumnMetadata("handle", FieldType.STRING, isNullable = false, uniqueIndex = ColumnUniqueIndex()),
+      ),
+      edgeNameToEdgeMetadata = emptyMap(),
+    )
+
+    val table = DatabaseSchema.fromEntitySchemas(listOf(schema), dialect).tables.getValue("users")
+
+    assertEquals(
+      listOf(
+        DatabaseIndex(columns = listOf("email"), unique = true, name = "users_email_key"),
+        DatabaseIndex(columns = listOf("handle"), unique = true, name = "idx_users_handle_unique"),
+      ),
+      table.indexes,
+    )
+  }
+
+  @Test
   fun `composite indexes are preserved`() {
     val schema = EntitySchema(
       tableName = "users",

@@ -1,6 +1,7 @@
 package entkt.postgres
 
 import entkt.migrations.DatabaseSchema
+import entkt.migrations.MigrationOp
 import entkt.migrations.SchemaDiffer
 import entkt.runtime.driver.ColumnMetadata
 import entkt.runtime.driver.EntitySchema
@@ -62,6 +63,18 @@ class TableCreatorPostgresTest {
     }
   }
 
+  private fun creatorAccounts(emailIndexName: String?): EntitySchema =
+    EntitySchema(
+      tableName = "creator_accounts",
+      idColumnName = "id",
+      idStrategy = IdStrategy.AUTO_LONG,
+      columns = listOf(
+        ColumnMetadata("id", FieldType.LONG, isNullable = false, isPrimaryKey = true),
+        ColumnMetadata("email", FieldType.STRING, isNullable = false, uniqueIndex = ColumnUniqueIndex(emailIndexName)),
+      ),
+      edgeNameToEdgeMetadata = emptyMap(),
+    )
+
   private fun dropTables() {
     execute("DROP TABLE IF EXISTS creator_posts, creator_users CASCADE")
   }
@@ -83,6 +96,58 @@ class TableCreatorPostgresTest {
     val user = driver.insert("creator_users", mapOf("email" to "a@example.com"))
     val post = driver.insert("creator_posts", mapOf("author_id" to user["id"]))
     assertNotNull(post["id"])
+  }
+
+  @Test
+  fun `a column's unique index is created under its declared name, and any other name is a change`() {
+    execute("DROP TABLE IF EXISTS creator_accounts CASCADE")
+    val dialect = PostgresDialect()
+    PostgresTables.create(dataSource, listOf(creatorAccounts(emailIndexName = "creator_accounts_email_key")))
+
+    val indexNames = dataSource.connection.use { connection ->
+      connection.createStatement().use { statement ->
+        statement.executeQuery("SELECT indexname FROM pg_indexes WHERE tablename = 'creator_accounts'").use { rows ->
+          buildList {
+            while (rows.next()) {
+              add(rows.getString(1))
+            }
+          }
+        }
+      }
+    }
+    assertEquals(setOf("creator_accounts_pkey", "creator_accounts_email_key"), indexNames.toSet())
+
+    val current = PostgresIntrospector(dataSource, dialect).introspect(setOf("creator_accounts"))
+    val sameName = DatabaseSchema.fromEntitySchemas(
+      listOf(creatorAccounts(emailIndexName = "creator_accounts_email_key")),
+      dialect,
+    )
+    val unnamed = DatabaseSchema.fromEntitySchemas(listOf(creatorAccounts(emailIndexName = null)), dialect)
+    val otherName = DatabaseSchema.fromEntitySchemas(
+      listOf(creatorAccounts(emailIndexName = "accounts_email")),
+      dialect,
+    )
+    val sameNameDiff = SchemaDiffer().diff(sameName, current)
+    val unnamedDiff = SchemaDiffer().diff(unnamed, current)
+    val otherNameDiff = SchemaDiffer().diff(otherName, current)
+
+    assertEquals(emptyList(), sameNameDiff.ops + sameNameDiff.manual)
+    assertEquals(
+      listOf("idx_creator_accounts_email_unique"),
+      unnamedDiff.ops.filterIsInstance<MigrationOp.AddIndex>().map { it.index.name },
+    )
+    assertEquals(
+      listOf("creator_accounts_email_key"),
+      unnamedDiff.manual.filterIsInstance<MigrationOp.DropIndex>().map { it.name },
+    )
+    assertEquals(
+      listOf("accounts_email"),
+      otherNameDiff.ops.filterIsInstance<MigrationOp.AddIndex>().map { it.index.name },
+    )
+    assertEquals(
+      listOf("creator_accounts_email_key"),
+      otherNameDiff.manual.filterIsInstance<MigrationOp.DropIndex>().map { it.name },
+    )
   }
 
   @Test

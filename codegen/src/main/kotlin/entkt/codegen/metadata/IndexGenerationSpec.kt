@@ -34,12 +34,13 @@ internal data class IndexGenerationSpec(
 
       val table = schema.tableName
       for (col in ColumnDescriptor.allOf(schema)) {
-        if (col.uniqueIndex == null || col.primaryKey) continue
+        val uniqueIndex = col.uniqueIndex
+        if (uniqueIndex == null || col.primaryKey) continue
         val rc = cols[col.name] ?: continue
         if (!rc.equalityEligible) continue
         val key = listOf(rc.columnName) to true
         if (seen.add(key)) {
-          result.add(IndexGenerationSpec("idx_${table}_${col.name}_unique", listOf(rc), true))
+          result.add(IndexGenerationSpec(uniqueIndex.resolveName(table, col.name), listOf(rc), true))
         }
       }
 

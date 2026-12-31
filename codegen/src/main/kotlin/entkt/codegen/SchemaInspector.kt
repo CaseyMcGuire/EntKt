@@ -258,15 +258,16 @@ object SchemaInspector {
       )
     }
 
-    // The Postgres driver emits CREATE UNIQUE INDEX idx_<table>_<col>_unique
-    // for every non-PK unique column. Include these so the explain output
-    // shows all indexes that will actually be emitted.
+    // Every unique column that is not the primary key has an index of its own. Include these so
+    // the explain output shows all indexes that will actually be emitted.
     val table = schema.tableName
     val columns = ColumnDescriptor.allOf(schema)
     val synthesized = columns
-      .filter { it.uniqueIndex != null && !it.primaryKey }
-      .map { col ->
-        val rawName = "idx_${table}_${col.name}_unique"
+      .filter { !it.primaryKey }
+      .mapNotNull { col ->
+        val uniqueIndex = col.uniqueIndex ?: return@mapNotNull null
+        val rawName = uniqueIndex.resolveName(table, col.name)
+
         ExplainedIndex(
           name = normalizeIdentifier(rawName),
           columns = listOf(col.name),

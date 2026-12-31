@@ -266,12 +266,11 @@ class SchemaDiffer {
         }
         continue
       }
-      val named = if (idx.name != null) group.find { it.name == idx.name } else null
-      if (idx.name != null && named == null) {
-        // Desired has an explicit name that none of the live
-        // definitions carry — manual drop of every live twin +
-        // auto add under the declared name. Dropping the whole
-        // group is what keeps the CREATE collision-free.
+      val named = group.find { it.name == idx.name }
+      if (named == null) {
+        // None of the live definitions has the schema's name — manual drop of every live twin +
+        // auto add under that name. Dropping the whole group is what keeps the CREATE
+        // collision-free.
         for (currentIdx in group) {
           manualOps.add(
             MigrationOp.DropIndex(
@@ -282,14 +281,10 @@ class SchemaDiffer {
         }
         autoOps.add(MigrationOp.AddIndex(table, idx))
       } else {
-        // One live index satisfies the declaration; any twins on
-        // the same definition are undeclared duplicates. Survivor
-        // choice is by name (introspection order is unspecified):
-        // the declared name when there is one, else the first by
-        // name for determinism.
-        val keep = named ?: group.minByOrNull { it.name ?: "" }!!
+        // The live index with the schema's name satisfies the declaration; any twins on the same
+        // definition are undeclared duplicates.
         for (currentIdx in group) {
-          if (currentIdx !== keep) {
+          if (currentIdx !== named) {
             manualOps.add(
               MigrationOp.DropIndex(
                 table, key.columns, key.unique, currentIdx.name, currentIdx.where,

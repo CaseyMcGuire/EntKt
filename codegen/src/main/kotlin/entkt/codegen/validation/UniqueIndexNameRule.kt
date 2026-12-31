@@ -28,15 +28,15 @@ internal object UniqueIndexNameRule : SchemaValidationRule.AcrossSchemas {
           )
         }
       }
-      // The Postgres driver creates idx_<table>_<col>_unique for every unique column that is
-      // not the primary key.
+      // Every unique column that is not the primary key has an index of its own.
       for (col in columns) {
-        if (col.uniqueIndex == null || col.primaryKey) continue
-        val synth = "idx_${table}_${col.name}_unique"
-        val prev = relationOwners.put(synth, "synthesized unique index '$synth' on '${schema.entityName}'")
+        val uniqueIndex = col.uniqueIndex
+        if (uniqueIndex == null || col.primaryKey) continue
+        val indexName = uniqueIndex.resolveName(table, col.name)
+        val prev = relationOwners.put(indexName, "unique index '$indexName' on '${schema.entityName}'")
         if (prev != null) {
           reasons.add(
-            "Synthesized unique index '$synth' for column '${col.name}' on " +
+            "Unique index '$indexName' for column '${col.name}' on " +
               "schema '${schema.entityName}' collides with $prev — " +
               "relation names must be globally unique",
           )
