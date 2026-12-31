@@ -5,7 +5,6 @@ package entkt.runtime.entity
 import entkt.runtime.driver.EntitySchema
 import entkt.runtime.driver.IdStrategy
 import entkt.runtime.query.EdgeMapping
-import entkt.runtime.query.EdgeTraversal
 import kotlin.reflect.KClass
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -36,15 +35,13 @@ class EntityDescriptorTest {
       Widget(row.getValue("widget_id") as Long)
   }
 
-  private object FriendsEdge : EdgeMapping<Widget, Widget> {
-    override val name: String = "friends"
-    override val storageName: String = "friends"
-    override val source: EntityMapping<Widget>
-      get() = WidgetDescriptor
-    override val target: EntityMapping<Widget>
-      get() = WidgetDescriptor
-    override val traversal: EdgeTraversal<Widget>? = null
-  }
+  private object FriendsEdge : EdgeMapping<Widget, Widget>(
+    name = "friends",
+    storageName = "friends",
+    source = WidgetDescriptor,
+    target = WidgetDescriptor,
+    traversal = null,
+  )
 
   @Test
   fun `derives storage identity from schema and resolves typed edges`() {

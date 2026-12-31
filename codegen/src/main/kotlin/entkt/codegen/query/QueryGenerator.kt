@@ -86,9 +86,9 @@ internal class QueryGenerator(
       }
       for (edge in entitySpec.edges) {
         val traversal = if (edge.isManyToMany) {
-          buildM2MTraversal(edge)
+          buildM2MTraversal(entitySpec, edge)
         } else {
-          buildTraversal(edge)
+          buildTraversal(entitySpec, edge)
         }
         if (traversal != null) addFunction(traversal)
       }
@@ -103,22 +103,23 @@ internal class QueryGenerator(
    * Generate a many-to-many traversal by capturing the immutable source query and
    * assigning it as the target query's relational origin.
    */
-  private fun buildM2MTraversal(edge: EdgeGenerationSpec): FunSpec = buildTraversalMethod(edge)
+  private fun buildM2MTraversal(entitySpec: EntityGenerationSpec, edge: EdgeGenerationSpec): FunSpec =
+    buildTraversalMethod(entitySpec, edge)
 
   /**
    * Generate a direct traversal by capturing the immutable source query and
    * assigning it as the target query's relational origin.
    */
-  private fun buildTraversal(edge: EdgeGenerationSpec): FunSpec? {
+  private fun buildTraversal(entitySpec: EntityGenerationSpec, edge: EdgeGenerationSpec): FunSpec? {
     if (edge.inverse == null || edge.join == null) {
       return null
     }
-    return buildTraversalMethod(edge)
+    return buildTraversalMethod(entitySpec, edge)
   }
 
-  private fun buildTraversalMethod(edge: EdgeGenerationSpec): FunSpec {
+  private fun buildTraversalMethod(entitySpec: EntityGenerationSpec, edge: EdgeGenerationSpec): FunSpec {
     val targetQueryClass = classNames.query(edge.targetName)
-    val edgeDescriptorClass = classNames.edgeDescriptor(edge)
+    val descriptorClass = classNames.descriptor(entitySpec.entityName)
     val block = LambdaTypeName.get(
       receiver = classNames.queryScope(edge.targetName),
       returnType = UNIT,
@@ -129,9 +130,10 @@ internal class QueryGenerator(
         defaultValue("{}")
       }
       statement(
-        "return %T(driver, client, traversalQuery(%T, %S)).configure(block)",
+        "return %T(driver, client, traversalQuery(%T.%L, %S)).configure(block)",
         targetQueryClass,
-        edgeDescriptorClass,
+        descriptorClass,
+        edge.descriptorPropertyName,
         "${edge.queryMethodName}()",
       )
     }

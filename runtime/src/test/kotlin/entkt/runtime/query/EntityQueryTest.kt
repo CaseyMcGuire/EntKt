@@ -47,25 +47,24 @@ class EntityQueryTest {
     )
   }
 
-  private object ChildrenEdge : ToManyEdgeMapping<Parent, Child> {
-    override val name: String = "children"
-    override val storageName: String = "children"
-    override val source: EntityMapping<Parent> = ParentMapping
-    override val target: EntityMapping<Child> = ChildMapping
-    override val traversal: EdgeTraversal<Parent> = EdgeTraversal.Direct(
-      inverseStorageName = "parent",
-      selectedColumn = "id",
-    )
-    override val storageStrategy: EdgeStorage<Parent, Child> =
-      EdgeStorage.ForeignKeyOnTarget<Parent, Child, Long>(
+  private companion object {
+    val childrenEdge = ToManyEdgeMapping<Parent, Child>(
+      name = "children",
+      storageName = "children",
+      source = ParentMapping,
+      target = ChildMapping,
+      traversal = EdgeTraversal.Direct(
+        inverseStorageName = "parent",
+        selectedColumn = "id",
+      ),
+      storageStrategy = EdgeStorage.ForeignKeyOnTarget<Parent, Child, Long>(
         sourceColumn = "id",
         targetColumn = "parent_id",
         sourceKey = Parent::id,
         targetForeignKey = Child::parentId,
-      )
-
-    override fun attach(source: Parent, targets: List<Child>): Parent =
-      source.copy(children = targets)
+      ),
+      attachTargets = { source, targets -> source.copy(children = targets) },
+    )
   }
 
   @Test
@@ -79,7 +78,7 @@ class EntityQueryTest {
     )
     val childQuery = childQuery()
     val selectedChildren = EdgeSelection(
-      edge = ChildrenEdge,
+      edge = childrenEdge,
       target = childQuery,
       visibility = EdgeVisibility.FILTER_INVISIBLE,
     )
@@ -195,7 +194,7 @@ class EntityQueryTest {
       edges = emptyList(),
     )
     val selections = mutableListOf<EdgeSelection<Parent, *>>(
-      EdgeSelection(ChildrenEdge, selectedTarget, EdgeVisibility.REQUIRE_VISIBLE),
+      EdgeSelection(childrenEdge, selectedTarget, EdgeVisibility.REQUIRE_VISIBLE),
     )
     fun capture(): EntityQuery<Parent> = EntityQuery(
       entity = ParentMapping,
@@ -211,7 +210,7 @@ class EntityQueryTest {
     childIds += 8L
     childPredicates.clear()
     selections[0] = EdgeSelection(
-      ChildrenEdge,
+      childrenEdge,
       childQuery(),
       EdgeVisibility.FILTER_INVISIBLE,
     )
@@ -245,7 +244,7 @@ class EntityQueryTest {
       offset = 2,
       edges = emptyList(),
     )
-    val traversal = QuerySource.Traversal(source, ChildrenEdge)
+    val traversal = QuerySource.Traversal(source, childrenEdge)
     val target = EntityQuery(
       entity = ChildMapping,
       source = traversal,
@@ -278,7 +277,7 @@ class EntityQueryTest {
       limit = null,
       offset = null,
       edges = listOf(
-        EdgeSelection(ChildrenEdge, childQuery(), EdgeVisibility.REQUIRE_VISIBLE),
+        EdgeSelection(childrenEdge, childQuery(), EdgeVisibility.REQUIRE_VISIBLE),
       ),
       structuralPredicates = listOf(Predicate.Leaf("id", Op.LT, 10L)),
     )
@@ -308,7 +307,7 @@ class EntityQueryTest {
       offset = null,
       edges = emptyList(),
     )
-    val traversal = QuerySource.Traversal(source, ChildrenEdge)
+    val traversal = QuerySource.Traversal(source, childrenEdge)
 
     val target = EntityQuery(
       entity = ChildMapping,
@@ -322,7 +321,7 @@ class EntityQueryTest {
 
     assertSame(traversal, target.source)
     assertSame(source, traversal.source)
-    assertSame(ChildrenEdge, traversal.edge)
+    assertSame(childrenEdge, traversal.edge)
   }
 
   @Test
@@ -331,7 +330,7 @@ class EntityQueryTest {
 
     val failure = assertFailsWith<IllegalArgumentException> {
       EdgeSelection(
-        edge = ChildrenEdge,
+        edge = childrenEdge,
         target = mismatchedTarget,
         visibility = EdgeVisibility.REQUIRE_VISIBLE,
       )
@@ -346,13 +345,13 @@ class EntityQueryTest {
   @Test
   fun `edge adapter provides typed correlation and immutable attachment`() {
     val storage = assertIs<EdgeStorage.ForeignKeyOnTarget<Parent, Child, Long>>(
-      ChildrenEdge.storageStrategy,
+      childrenEdge.storageStrategy,
     )
     val child = Child(id = 7L, parentId = 3L)
     val parent = Parent(id = 3L)
 
     assertEquals(3L, storage.targetForeignKey(child))
-    assertEquals(listOf(child), ChildrenEdge.attach(parent, listOf(child)).children)
+    assertEquals(listOf(child), childrenEdge.attach(parent, listOf(child)).children)
     assertEquals(emptyList(), parent.children)
   }
 

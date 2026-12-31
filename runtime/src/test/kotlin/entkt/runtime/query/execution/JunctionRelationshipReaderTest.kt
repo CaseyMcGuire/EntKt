@@ -16,7 +16,6 @@ import entkt.runtime.query.EdgeMapping
 import entkt.runtime.query.EdgeSelection
 import entkt.runtime.query.EdgeStep
 import entkt.runtime.query.EdgeStorage
-import entkt.runtime.query.EdgeTraversal
 import entkt.runtime.query.EdgeVisibility
 import entkt.runtime.query.EntInterceptorsConfig
 import entkt.runtime.query.EntityQuery
@@ -64,13 +63,8 @@ class JunctionRelationshipReaderTest {
     override fun decode(row: Map<String, Any?>): Membership = Membership(row.getValue("id") as Long)
   }
 
-  private object TargetsEdge : ToManyEdgeMapping<Source, Target> {
-    override val name = "targets"
-    override val storageName = "targets"
-    override val source = SourceMapping
-    override val target = TargetMapping
-    override val traversal: EdgeTraversal<Source>? = null
-    override val storageStrategy = EdgeStorage.Junction(
+  private companion object {
+    val targetsStorage = EdgeStorage.Junction(
       table = "memberships",
       sourceColumn = "source_id",
       targetColumn = "target_id",
@@ -79,7 +73,15 @@ class JunctionRelationshipReaderTest {
       targetKey = Target::id,
     )
 
-    override fun attach(source: Source, targets: List<Target>): Source = source.copy(targets = targets)
+    val targetsEdge = ToManyEdgeMapping<Source, Target>(
+      name = "targets",
+      storageName = "targets",
+      source = SourceMapping,
+      target = TargetMapping,
+      traversal = null,
+      storageStrategy = targetsStorage,
+      attachTargets = { source, targets -> source.copy(targets = targets) },
+    )
   }
 
   private class RowsDriver(
@@ -170,12 +172,12 @@ class JunctionRelationshipReaderTest {
     val reader = reader(driver, contexts)
     val relationship = reader.loadRelationship(
       selection = EdgeSelection(
-        TargetsEdge,
+        targetsEdge,
         targetQuery(limit = 1, offset = 1),
         EdgeVisibility.REQUIRE_VISIBLE,
       ),
       sources = listOf(Source(10), Source(20)),
-      storage = TargetsEdge.storageStrategy,
+      storage = targetsStorage,
       context = relationshipContext,
     )
 
@@ -206,12 +208,12 @@ class JunctionRelationshipReaderTest {
 
     val relationship = reader.loadRelationship(
       selection = EdgeSelection(
-        TargetsEdge,
+        targetsEdge,
         targetQuery(),
         EdgeVisibility.REQUIRE_VISIBLE,
       ),
       sources = emptyList(),
-      storage = TargetsEdge.storageStrategy,
+      storage = targetsStorage,
       context = relationshipContext,
     )
 

@@ -4,6 +4,7 @@ import entkt.codegen.fixtures.Car
 import entkt.codegen.fixtures.Ticket
 import entkt.codegen.fixtures.User
 import entkt.codegen.metadata.EntityGenerationSpec
+import entkt.codegen.query.EntityDescriptorGenerator
 import entkt.codegen.query.QueryGenerator
 import entkt.codegen.query.QueryScopeGenerator
 import entkt.schema.EntSchema
@@ -159,7 +160,7 @@ class QueryGeneratorTest {
 
     assert(output.contains("EntityQueryScope<User, UserQueryScope>")) { output }
     assert(output.contains("initialQuery = query, edgeOrder = UserDescriptor.edgesByStorageName.values")) { output }
-    assert(output.contains("loadEdge(UserCarsEdgeDescriptor, CarQueryScope(driver), block)")) { output }
+    assert(output.contains("loadEdge(UserDescriptor.carsEdge, CarQueryScope(driver), block)")) { output }
     for (algorithm in listOf("buildList", "EdgeSelection(", "override fun captureEntityQuery", "if (", "try {")) {
       assert(!output.contains(algorithm)) { output }
     }
@@ -170,7 +171,8 @@ class QueryGeneratorTest {
     val car = Car()
     val user = User()
     EntSchema.resolveEdges(listOf(car, user))
-    val output = generateDescriptorFileSpecs(EntityGenerationSpec.from(user)).joinToString("\n")
+    val output = EntityDescriptorGenerator("com.example.ent")
+      .generateFileSpec(EntityGenerationSpec.from(user)).toString()
       .replace("\\s+".toRegex(), " ")
 
     assert(output.contains("internal object UserDescriptor : EntityDescriptor<User, UUID>")) {
@@ -181,7 +183,7 @@ class QueryGeneratorTest {
     }
     assert(
       output.contains(
-        "internal object UserCarsEdgeDescriptor : ToManyEdgeMapping<User, Car>",
+        "val carsEdge: ToManyEdgeMapping<User, Car> by lazy { ToManyEdgeMapping<User, Car>(",
       ),
     ) {
       "hasMany should generate a typed to-many mapping\n$output"
@@ -197,8 +199,8 @@ class QueryGeneratorTest {
     }
     assert(
       output.contains(
-        "override fun attach(source: User, targets: List<Car>): User = " +
-          "source.copy(edges = source.edges.copy(cars = EdgeState.Loaded(targets)))",
+        "attachTargets = { source, targets -> " +
+          "source.copy(edges = source.edges.copy(cars = EdgeState.Loaded(targets))) }",
       ),
     ) {
       "edge descriptor should own immutable attachment to the generated entity shape\n$output"
@@ -215,7 +217,7 @@ class QueryGeneratorTest {
       .replace("\\s+".toRegex(), " ")
 
     assert(output.contains("queryCars(block: CarQueryScope.() -> Unit")) { output }
-    assert(output.contains("traversalQuery(UserCarsEdgeDescriptor, \"queryCars()\")")) { output }
+    assert(output.contains("traversalQuery(UserDescriptor.carsEdge, \"queryCars()\")")) { output }
     assert(output.contains(".configure(block)")) { output }
     assert(!output.contains("setEntityQuerySource")) { output }
     assert(!output.contains("snapshotForTraversal")) { output }
@@ -242,12 +244,13 @@ class QueryGeneratorTest {
     val pet = Pet()
     val owner = Owner()
     EntSchema.resolveEdges(listOf(team, member, pet, owner))
-    val output = generateDescriptorFileSpecs(EntityGenerationSpec.from(team)).joinToString("\n")
+    val output = EntityDescriptorGenerator("com.example.ent")
+      .generateFileSpec(EntityGenerationSpec.from(team)).toString()
       .replace("\\s+".toRegex(), " ")
 
     assert(
       output.contains(
-        "internal object TeamMembersEdgeDescriptor : ToManyEdgeMapping<Team, Pet>",
+        "val membersEdge: ToManyEdgeMapping<Team, Pet> by lazy { ToManyEdgeMapping<Team, Pet>(",
       ),
     ) {
       "many-to-many should generate a typed to-many mapping\n$output"
@@ -283,7 +286,7 @@ class QueryGeneratorTest {
     val output = generator.generateFileSpec(EntityGenerationSpec.from(car))
       .toString().replace("\\s+".toRegex(), " ")
 
-    assert(output.contains("traversalQuery(CarUserEdgeDescriptor, \"queryUser()\")")) { output }
+    assert(output.contains("traversalQuery(CarDescriptor.userEdge, \"queryUser()\")")) { output }
     assert(!output.contains("requireNoSelectedEdges")) { output }
   }
 

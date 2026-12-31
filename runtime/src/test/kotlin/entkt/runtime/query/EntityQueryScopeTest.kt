@@ -27,30 +27,33 @@ class EntityQueryScopeTest {
     override val table = "nodes"
     override fun decode(row: Map<String, Any?>) = Node(row.getValue("id") as Long)
     override fun edgeByStorageName(storageName: String): EdgeMapping<Node, *>? =
-      listOf(Children, Friends).firstOrNull { it.storageName == storageName }
+      listOf(childrenEdge, friendsEdge).firstOrNull { it.storageName == storageName }
   }
 
-  private open class NodeEdge(override val name: String) : ToManyEdgeMapping<Node, Node> {
-    override val storageName = name
-    override val source = Mapping
-    override val target = Mapping
-    override val traversal = EdgeTraversal.Direct<Node>("parent", "id")
-    override val storageStrategy = EdgeStorage.ForeignKeyOnTarget<Node, Node, Long>(
-      sourceColumn = "id", targetColumn = "parent_id", sourceKey = Node::id, targetForeignKey = Node::id,
+  private companion object {
+    val childrenEdge = buildNodeEdge("children")
+    val friendsEdge = buildNodeEdge("friends")
+
+    private fun buildNodeEdge(name: String) = ToManyEdgeMapping<Node, Node>(
+      name = name,
+      storageName = name,
+      source = Mapping,
+      target = Mapping,
+      traversal = EdgeTraversal.Direct("parent", "id"),
+      storageStrategy = EdgeStorage.ForeignKeyOnTarget<Node, Node, Long>(
+        sourceColumn = "id", targetColumn = "parent_id", sourceKey = Node::id, targetForeignKey = Node::id,
+      ),
+      attachTargets = { source, _ -> source },
     )
-    override fun attach(source: Node, targets: List<Node>): Node = source
   }
-
-  private object Children : NodeEdge("children")
-  private object Friends : NodeEdge("friends")
 
   private class Scope(
     driver: DatabaseDriver = NoopDriver,
     query: EntityQuery<Node> = EntityQuery(Mapping),
-  ) : EntityQueryScope<Node, Scope>(driver, query, listOf(Children, Friends)) {
+  ) : EntityQueryScope<Node, Scope>(driver, query, listOf(childrenEdge, friendsEdge)) {
     override val self: Scope get() = this
-    fun loadChildren(block: Scope.() -> Unit = {}): EdgeLoad<Scope> = loadEdge(Children, Scope(driver), block)
-    fun loadFriends(block: Scope.() -> Unit = {}): EdgeLoad<Scope> = loadEdge(Friends, Scope(driver), block)
+    fun loadChildren(block: Scope.() -> Unit = {}): EdgeLoad<Scope> = loadEdge(childrenEdge, Scope(driver), block)
+    fun loadFriends(block: Scope.() -> Unit = {}): EdgeLoad<Scope> = loadEdge(friendsEdge, Scope(driver), block)
   }
 
   @Test
@@ -91,7 +94,7 @@ class EntityQueryScopeTest {
     val selected = built.edges.single()
     assertEquals(EdgeVisibility.REQUIRE_VISIBLE, selected.visibility)
     assertEquals(3, selected.target.limit)
-    assertSame(Friends, selected.target.edges.single().edge)
+    assertSame(friendsEdge, selected.target.edges.single().edge)
     assertEquals(EdgeVisibility.FILTER_INVISIBLE, selected.target.edges.single().visibility)
     assertEquals(EdgeVisibility.FILTER_INVISIBLE, scope.buildForInternalUse().edges.single().visibility)
   }
@@ -103,7 +106,7 @@ class EntityQueryScopeTest {
     scope.loadChildren()
 
     val edges = scope.buildForInternalUse().edges
-    assertEquals(listOf(Children, Friends), edges.map { it.edge })
+    assertEquals(listOf(childrenEdge, friendsEdge), edges.map { it.edge })
     assertEquals(
       listOf(EdgeVisibility.REQUIRE_VISIBLE, EdgeVisibility.FILTER_INVISIBLE),
       edges.map { it.visibility },

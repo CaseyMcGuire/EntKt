@@ -79,7 +79,7 @@ class EntGeneratorTest {
     )
     val files = generator.generateFileSpecs(schemas)
 
-    // Per schema: entity, descriptor, one descriptor per edge, three
+    // Per schema: entity, descriptor, three
     // hook-state files, create draft, create/delete callbacks, update draft, update callbacks,
     // query, query scope, repo, read repo, write candidate, update patch, pending edge ops,
     // edge changes view, privacy scope, policy scope, validation scope,
@@ -88,18 +88,18 @@ class EntGeneratorTest {
     // public client DSL/facades.
     // User additionally gets an index-helper file; Car has no eligible
     // indexes and therefore has no corresponding file.
-    assertEquals(23 * schemas.size + 8 + 1 + 2, files.size)
+    assertEquals(23 * schemas.size + 8 + 1, files.size)
     val names = files.map { it.name }.toSet()
     assertEquals(
       setOf(
-        "Car", "CarDescriptor", "CarUserEdgeDescriptor",
+        "Car", "CarDescriptor",
         "CarBeforeSaveState", "CarBeforeCreateState", "CarBeforeUpdateState",
         "CarCreateDraft", "CarUpdateDraft", "CarQuery", "CarQueryScope", "CarRepo",
         "CarWriteCandidate", "CarUpdatePatch", "CarPendingEdgeOps", "CarEdgeChangesView",
         "CarPrivacyScope", "CarPolicyScope", "CarValidationScope",
         "CarCreateCallbacks", "CarDeleteCallbacks", "CarUpdateCallbacks",
         "CarUpdateRuleInput", "CarDeleteRuleInput", "CarReadRepo",
-        "User", "UserDescriptor", "UserCarsEdgeDescriptor",
+        "User", "UserDescriptor",
         "UserBeforeSaveState", "UserBeforeCreateState", "UserBeforeUpdateState",
         "UserCreateDraft", "UserUpdateDraft", "UserQuery", "UserQueryScope", "UserRepo",
         "UserWriteCandidate", "UserUpdatePatch", "UserPendingEdgeOps", "UserEdgeChangesView",

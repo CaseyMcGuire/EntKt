@@ -51,22 +51,24 @@ class ForUpdateQueryTest {
     override val table = "items"
     override fun decode(row: Map<String, Any?>) = Item(row.getValue("id") as Long, row["parent_id"] as Long?)
     override fun edgeByStorageName(storageName: String): EdgeMapping<Item, *>? =
-      Parent.takeIf { storageName == "parent" }
+      parentEdge.takeIf { storageName == "parent" }
   }
 
-  private object Parent : ToOneEdgeMapping<Item, Item> {
-    override val name = "parent"
-    override val storageName = "parent"
-    override val source = Items
-    override val target = Items
-    override val traversal = EdgeTraversal.Direct<Item>("children", "parent_id")
-    override val storageStrategy = EdgeStorage.ForeignKeyOnSource(
-      sourceColumn = "parent_id",
-      targetColumn = "id",
-      sourceForeignKey = Item::parentId,
-      targetKey = Item::id,
+  private companion object {
+    val parentEdge = ToOneEdgeMapping<Item, Item>(
+      name = "parent",
+      storageName = "parent",
+      source = Items,
+      target = Items,
+      traversal = EdgeTraversal.Direct<Item>("children", "parent_id"),
+      storageStrategy = EdgeStorage.ForeignKeyOnSource(
+        sourceColumn = "parent_id",
+        targetColumn = "id",
+        sourceForeignKey = Item::parentId,
+        targetKey = Item::id,
+      ),
+      attachTarget = { source, target -> source.copy(parent = target) },
     )
-    override fun attach(source: Item, target: Item?): Item = source.copy(parent = target)
   }
 
   private data class Call(
@@ -262,9 +264,9 @@ class ForUpdateQueryTest {
     }
     val query = EntityQuery(
       Items,
-      source = QuerySource.Traversal(EntityQuery(Items), Parent),
+      source = QuerySource.Traversal(EntityQuery(Items), parentEdge),
       predicates = listOf(Predicate.HasEdge("parent")),
-      edges = listOf(EdgeSelection(Parent, EntityQuery(Items), EdgeVisibility.REQUIRE_VISIBLE)),
+      edges = listOf(EdgeSelection(parentEdge, EntityQuery(Items), EdgeVisibility.REQUIRE_VISIBLE)),
     )
     val result = fixture.locking(query).skipLocked().all(fixture.viewer)
     val denial = assertIs<EntPrivacyDeniedException>(assertIs<ReadCollectionResult.Failed>(result).exception)
@@ -328,7 +330,7 @@ class ForUpdateQueryTest {
     val fixture = Fixture()
     val query = EntityQuery(
       Items,
-      source = QuerySource.Traversal(EntityQuery(Items, limit = 3, offset = 1), Parent),
+      source = QuerySource.Traversal(EntityQuery(Items, limit = 3, offset = 1), parentEdge),
       predicates = listOf(Predicate.HasEdge("parent")),
     )
     fixture.locking(query).all(fixture.viewer).getOrThrow()
@@ -348,7 +350,7 @@ class ForUpdateQueryTest {
       denied = setOf(2L)
     }
     val query = EntityQuery(Items, edges = listOf(
-      EdgeSelection(Parent, EntityQuery(Items), EdgeVisibility.REQUIRE_VISIBLE),
+      EdgeSelection(parentEdge, EntityQuery(Items), EdgeVisibility.REQUIRE_VISIBLE),
     ))
     val result = fixture.locking(query).firstOrNull(fixture.viewer)
     val failure = assertIs<EntPrivacyDeniedException>(assertIs<ReadResult.Failed>(result).exception)

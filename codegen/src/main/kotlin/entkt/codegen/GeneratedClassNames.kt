@@ -1,7 +1,6 @@
 package entkt.codegen
 
 import com.squareup.kotlinpoet.ClassName
-import entkt.codegen.metadata.EdgeGenerationSpec
 
 /**
  * The names of the classes generated into one package. A generator asks here for a class's name,
@@ -21,8 +20,6 @@ internal class GeneratedClassNames(private val packageName: String) {
   fun entity(entityName: String): ClassName = ClassName(packageName, entityName)
 
   fun descriptor(entityName: String): ClassName = buildEntityClassName(entityName, "Descriptor")
-
-  fun edgeDescriptor(edge: EdgeGenerationSpec): ClassName = ClassName(packageName, edge.descriptorClassName)
 
   fun query(entityName: String): ClassName = buildEntityClassName(entityName, "Query")
 

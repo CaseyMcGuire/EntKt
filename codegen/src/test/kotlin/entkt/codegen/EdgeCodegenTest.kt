@@ -967,12 +967,9 @@ class EdgeCodegenTest {
     assert(output.contains("fun queryPets(block: PetQueryScope.() -> Unit = {}): PetQuery")) {
       "Should generate traversal queryPets(block: PetQueryScope.() -> Unit = {})\n$output"
     }
-    assert(output.contains("traversalQuery(OwnerPetsEdgeDescriptor,")) {
-      "Traversal should capture the complete immutable source query\n$output"
-    }
     assert(
       output.contains(
-        "traversalQuery(OwnerPetsEdgeDescriptor, \"queryPets()\")",
+        "traversalQuery(OwnerDescriptor.petsEdge, \"queryPets()\")",
       ),
     ) {
       "Traversal should pass its typed edge and source tree to runtime\n$output"
@@ -993,7 +990,7 @@ class EdgeCodegenTest {
     }
     assert(
       output.contains(
-        "traversalQuery(PetOwnerEdgeDescriptor, \"queryOwner()\")",
+        "traversalQuery(PetDescriptor.ownerEdge, \"queryOwner()\")",
       ),
     ) {
       "from-side traversal should pass its typed recursive source to runtime\n$output"
@@ -1079,7 +1076,7 @@ class EdgeCodegenTest {
     }
     assert(
       output.contains(
-        "traversalQuery(TeamMembersEdgeDescriptor, \"queryMembers()\")",
+        "traversalQuery(TeamDescriptor.membersEdge, \"queryMembers()\")",
       ),
     ) {
       "M2M traversal should preserve its typed source relationship for runtime lowering\n$output"
@@ -1157,7 +1154,8 @@ class EdgeCodegenTest {
         "load$edge(block: ${target}QueryScope.() -> Unit = {}): EdgeLoad<${schema}QueryScope>",
       )) { output }
       assert(output.contains(
-        "loadEdge(${schema}${edge}EdgeDescriptor, ${target}QueryScope(driver), block)",
+        "loadEdge(${schema}Descriptor.${edge.replaceFirstChar(Char::lowercase)}Edge, " +
+          "${target}QueryScope(driver), block)",
       )) { output }
       assert(output.contains("@JvmOverloads public fun load$edge(")) { output }
       for (algorithm in listOf("eager", "if (", "try {", "return object", "fun all(", "fun firstOrNull(")) {

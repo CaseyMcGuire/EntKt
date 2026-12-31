@@ -110,7 +110,13 @@ class ReadQueryExecutorRootTest {
         "interceptors:${context.operation}"
       }
     }
-    val childrenEdge: EdgeMapping<Item, Item> = ItemEdge(this)
+    val childrenEdge: EdgeMapping<Item, Item> = EdgeMapping(
+      name = "children",
+      storageName = "children_storage",
+      source = this,
+      target = this,
+      traversal = EdgeTraversal.Direct(inverseStorageName = "parent_storage", selectedColumn = "id"),
+    )
     val interceptors = EntInterceptorsConfig<TestViewer>().apply {
       addEntity<Item>("items", "trace") { scope, context ->
         preparationFailure?.let { throw it }
@@ -134,19 +140,6 @@ class ReadQueryExecutorRootTest {
     override fun edgeByStorageName(storageName: String): EdgeMapping<Item, *>? =
       childrenEdge.takeIf { storageName == it.storageName }
 
-  }
-
-  private class ItemEdge(
-    private val mapping: EntityMapping<Item>,
-  ) : EdgeMapping<Item, Item> {
-    override val name: String = "children"
-    override val storageName: String = "children_storage"
-    override val source: EntityMapping<Item> = mapping
-    override val target: EntityMapping<Item> = mapping
-    override val traversal: EdgeTraversal<Item> = EdgeTraversal.Direct(
-      inverseStorageName = "parent_storage",
-      selectedColumn = "id",
-    )
   }
 
   private fun rootQuery(adapter: Adapter): EntityQuery<Item> = EntityQuery(

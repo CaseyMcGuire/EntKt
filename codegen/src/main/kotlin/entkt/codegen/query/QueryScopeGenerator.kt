@@ -52,7 +52,7 @@ internal class QueryScopeGenerator(private val packageName: String) {
         getter { statement("return this") }
       }
       for (edge in entitySpec.edges) {
-        if (edge.join != null) addFunction(buildEdgeLoadMethod(edge, scopeClass))
+        if (edge.join != null) addFunction(buildEdgeLoadMethod(entitySpec, edge, scopeClass))
       }
     }
     return kotlinFile(packageName, scopeClass.simpleName) {
@@ -63,11 +63,12 @@ internal class QueryScopeGenerator(private val packageName: String) {
 
   /** Supply schema-specific types to the runtime's edge-selection implementation. */
   private fun buildEdgeLoadMethod(
+    entitySpec: EntityGenerationSpec,
     edge: EdgeGenerationSpec,
     scopeClass: ClassName,
   ): FunSpec {
     val targetScope = classNames.queryScope(edge.targetName)
-    val edgeDescriptorClass = classNames.edgeDescriptor(edge)
+    val descriptorClass = classNames.descriptor(entitySpec.entityName)
 
     return function(
       edge.loadMethodName,
@@ -78,8 +79,9 @@ internal class QueryScopeGenerator(private val packageName: String) {
         defaultValue("{}")
       }
       statement(
-        "return loadEdge(%T, %T(driver), block)",
-        edgeDescriptorClass,
+        "return loadEdge(%T.%L, %T(driver), block)",
+        descriptorClass,
+        edge.descriptorPropertyName,
         targetScope,
       )
     }

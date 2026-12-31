@@ -93,70 +93,68 @@ class DatabaseGraphStorageTest {
     override fun decode(row: Map<String, Any?>): Membership = Membership(row.getValue("id") as Long)
   }
 
-  private object ChildrenEdge : ToManyEdgeMapping<Parent, Child> {
-    override val name = "children"
-    override val storageName = "children"
-    override val source = ParentMapping
-    override val target = ChildMapping
-    override val traversal: EdgeTraversal<Parent>? = null
-    override val storageStrategy = EdgeStorage.ForeignKeyOnTarget(
-      sourceColumn = "id",
-      targetColumn = "parent_id",
-      sourceKey = Parent::id,
-      targetForeignKey = Child::parentId,
+  private companion object {
+    val childrenEdge = ToManyEdgeMapping<Parent, Child>(
+      name = "children",
+      storageName = "children",
+      source = ParentMapping,
+      target = ChildMapping,
+      traversal = null,
+      storageStrategy = EdgeStorage.ForeignKeyOnTarget(
+        sourceColumn = "id",
+        targetColumn = "parent_id",
+        sourceKey = Parent::id,
+        targetForeignKey = Child::parentId,
+      ),
+      attachTargets = { source, targets -> source.copy(children = targets) },
     )
 
-    override fun attach(source: Parent, targets: List<Child>): Parent = source.copy(children = targets)
-  }
-
-  private object ProfileEdge : ToOneEdgeMapping<Parent, Profile> {
-    override val name = "profile"
-    override val storageName = "profile"
-    override val source = ParentMapping
-    override val target = ProfileMapping
-    override val traversal: EdgeTraversal<Parent>? = null
-    override val storageStrategy = EdgeStorage.ForeignKeyOnTarget(
-      sourceColumn = "id",
-      targetColumn = "parent_id",
-      sourceKey = Parent::id,
-      targetForeignKey = Profile::parentId,
+    val profileEdge = ToOneEdgeMapping<Parent, Profile>(
+      name = "profile",
+      storageName = "profile",
+      source = ParentMapping,
+      target = ProfileMapping,
+      traversal = null,
+      storageStrategy = EdgeStorage.ForeignKeyOnTarget(
+        sourceColumn = "id",
+        targetColumn = "parent_id",
+        sourceKey = Parent::id,
+        targetForeignKey = Profile::parentId,
+      ),
+      attachTarget = { source, target -> source.copy(profile = target) },
     )
 
-    override fun attach(source: Parent, target: Profile?): Parent = source.copy(profile = target)
-  }
-
-  private object FavoriteEdge : ToOneEdgeMapping<Parent, Favorite> {
-    override val name = "favorite"
-    override val storageName = "favorite"
-    override val source = ParentMapping
-    override val target = FavoriteMapping
-    override val traversal: EdgeTraversal<Parent>? = null
-    override val storageStrategy = EdgeStorage.ForeignKeyOnSource(
-      sourceColumn = "favorite_id",
-      targetColumn = "id",
-      sourceForeignKey = Parent::favoriteId,
-      targetKey = Favorite::id,
+    val favoriteEdge = ToOneEdgeMapping<Parent, Favorite>(
+      name = "favorite",
+      storageName = "favorite",
+      source = ParentMapping,
+      target = FavoriteMapping,
+      traversal = null,
+      storageStrategy = EdgeStorage.ForeignKeyOnSource(
+        sourceColumn = "favorite_id",
+        targetColumn = "id",
+        sourceForeignKey = Parent::favoriteId,
+        targetKey = Favorite::id,
+      ),
+      attachTarget = { source, target -> source.copy(favorite = target) },
     )
 
-    override fun attach(source: Parent, target: Favorite?): Parent = source.copy(favorite = target)
-  }
-
-  private object TagsEdge : ToManyEdgeMapping<Parent, Tag> {
-    override val name = "tags"
-    override val storageName = "tags"
-    override val source = ParentMapping
-    override val target = TagMapping
-    override val traversal: EdgeTraversal<Parent>? = null
-    override val storageStrategy = EdgeStorage.Junction(
-      table = "memberships",
-      sourceColumn = "parent_id",
-      targetColumn = "tag_id",
-      junctionEntity = MembershipMapping,
-      sourceKey = Parent::id,
-      targetKey = Tag::id,
+    val tagsEdge = ToManyEdgeMapping<Parent, Tag>(
+      name = "tags",
+      storageName = "tags",
+      source = ParentMapping,
+      target = TagMapping,
+      traversal = null,
+      storageStrategy = EdgeStorage.Junction(
+        table = "memberships",
+        sourceColumn = "parent_id",
+        targetColumn = "tag_id",
+        junctionEntity = MembershipMapping,
+        sourceKey = Parent::id,
+        targetKey = Tag::id,
+      ),
+      attachTargets = { source, targets -> source.copy(tags = targets) },
     )
-
-    override fun attach(source: Parent, targets: List<Tag>): Parent = source.copy(tags = targets)
   }
 
   private class RowsDriver(
@@ -255,7 +253,7 @@ class DatabaseGraphStorageTest {
 
     val conflict = assertFailsWith<EntDatabaseConflictException> {
       storage(driver).loadRelationship(
-        EdgeSelection(FavoriteEdge, query(FavoriteMapping), EdgeVisibility.REQUIRE_VISIBLE),
+        EdgeSelection(favoriteEdge, query(FavoriteMapping), EdgeVisibility.REQUIRE_VISIBLE),
         sources = listOf(Parent(1L, 7L)),
         context = relationshipContext(EdgeStep(Parent::class, "favorite", Favorite::class)),
       )
@@ -273,7 +271,7 @@ class DatabaseGraphStorageTest {
 
       val conflict = assertFailsWith<EntDatabaseConflictException> {
         storage(driver).loadRelationship(
-          EdgeSelection(ChildrenEdge, query(ChildMapping), EdgeVisibility.REQUIRE_VISIBLE),
+          EdgeSelection(childrenEdge, query(ChildMapping), EdgeVisibility.REQUIRE_VISIBLE),
           sources = listOf(Parent(1L, null)),
           context = relationshipContext(EdgeStep(Parent::class, "children", Child::class)),
         )
@@ -294,7 +292,7 @@ class DatabaseGraphStorageTest {
 
       val conflict = assertFailsWith<EntDatabaseConflictException> {
         storage(driver).loadRelationship(
-          EdgeSelection(TagsEdge, query(TagMapping), EdgeVisibility.REQUIRE_VISIBLE),
+          EdgeSelection(tagsEdge, query(TagMapping), EdgeVisibility.REQUIRE_VISIBLE),
           sources = listOf(Parent(1L, null)),
           context = relationshipContext(EdgeStep(Parent::class, "tags", Tag::class)),
         )
@@ -354,7 +352,7 @@ class DatabaseGraphStorageTest {
     }
     val relationship = storage(driver, interceptors).loadRelationship(
       selection = EdgeSelection(
-        ChildrenEdge,
+        childrenEdge,
         query(
           mapping = ChildMapping,
           orderBy = listOf(OrderField("id", OrderDirection.ASC)),
@@ -392,7 +390,7 @@ class DatabaseGraphStorageTest {
     )
     val relationship = storage(driver).loadRelationship(
       selection = EdgeSelection(
-        ChildrenEdge,
+        childrenEdge,
         query(
           mapping = ChildMapping,
           orderBy = listOf(OrderField("id", OrderDirection.ASC)),
@@ -437,7 +435,7 @@ class DatabaseGraphStorageTest {
 
     val profiles = storage.loadRelationship(
       selection = EdgeSelection(
-        ProfileEdge,
+        profileEdge,
         query(ProfileMapping),
         EdgeVisibility.REQUIRE_VISIBLE,
       ),
@@ -450,7 +448,7 @@ class DatabaseGraphStorageTest {
 
     val favorites = storage.loadRelationship(
       selection = EdgeSelection(
-        FavoriteEdge,
+        favoriteEdge,
         query(FavoriteMapping),
         EdgeVisibility.REQUIRE_VISIBLE,
       ),
@@ -463,7 +461,7 @@ class DatabaseGraphStorageTest {
 
     val tags = storage.loadRelationship(
       EdgeSelection(
-        TagsEdge,
+        tagsEdge,
         query(TagMapping, orderBy = listOf(OrderField("id", OrderDirection.ASC))),
         EdgeVisibility.REQUIRE_VISIBLE,
       ),

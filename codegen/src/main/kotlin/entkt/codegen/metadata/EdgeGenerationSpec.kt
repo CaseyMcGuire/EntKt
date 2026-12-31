@@ -16,8 +16,8 @@ internal class EdgeGenerationSpec private constructor(
   val edge: Edge,
   /** The target schema's entity name. */
   val targetName: String,
-  /** The simple name of the edge's generated descriptor, such as `UserPostsEdgeDescriptor`. */
-  val descriptorClassName: String,
+  /** The name of the edge's property on the entity's generated descriptor, such as `postsEdge`. */
+  val descriptorPropertyName: String,
   /** The edge-load entry point, `loadX`. */
   val loadMethodName: String,
   /** The edge-traversal entry point, `queryX`. */
@@ -57,7 +57,7 @@ internal class EdgeGenerationSpec private constructor(
       return EdgeGenerationSpec(
         edge = edge,
         targetName = edge.target.entityName,
-        descriptorClassName = "${source.entityName}${stem}EdgeDescriptor",
+        descriptorPropertyName = "${edge.apiName}Edge",
         loadMethodName = "load$stem",
         queryMethodName = "query$stem",
         join = join,

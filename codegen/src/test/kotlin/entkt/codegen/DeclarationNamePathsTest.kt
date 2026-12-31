@@ -2,6 +2,7 @@ package entkt.codegen
 
 import entkt.codegen.entity.EntityGenerator
 import entkt.codegen.metadata.EntityGenerationSpec
+import entkt.codegen.query.EntityDescriptorGenerator
 import entkt.codegen.query.QueryGenerator
 import entkt.schema.EntId
 import entkt.schema.EntSchema
@@ -50,8 +51,10 @@ class DeclarationNamePathsTest {
         QueryGenerator("com.example.ent", TEST_VIEWER)
           .generateFileSpec(EntityGenerationSpec.from(dir)),
       )
-      generateDescriptorFileSpecs(EntityGenerationSpec.from(dir))
-        .forEach(::append)
+      append(
+        EntityDescriptorGenerator("com.example.ent")
+          .generateFileSpec(EntityGenerationSpec.from(dir)),
+      )
     }
   }
 
@@ -63,15 +66,15 @@ class DeclarationNamePathsTest {
     // Runtime paths derive their caller-facing EdgeStep from the
     // typed mapping's declaration name.
     assertTrue(
-      """override val name: String = "curator""" in query,
+      """( name = "curator",""" in query,
       "the captured edge mapping must use the declaration name\n$query",
     )
     assertTrue(
-      "traversalQuery(PathDirectoryCuratorEdgeDescriptor, \"queryCurator()\")" in query,
+      "traversalQuery(PathDirectoryDescriptor.curatorEdge, \"queryCurator()\")" in query,
       "traversal must retain the declaration-derived typed mapping\n$query",
     )
     assertFalse(
-      """override val name: String = "legacy_owner_id""" in query,
+      """( name = "legacy_owner_id",""" in query,
       "storage edge name must not become the caller-facing mapping name\n$query",
     )
   }
@@ -99,7 +102,7 @@ class DeclarationNamePathsTest {
     val query = generatedQueryAndDescriptors(user, dir).replace("\\s+".toRegex(), " ")
 
     assertTrue(
-      """"curator" to PathDirectoryCuratorEdgeDescriptor""" in query,
+      """"curator" to curatorEdge""" in query,
       "edge-predicate dispatch must key on the relationship name\n$query",
     )
     assertTrue(
@@ -107,7 +110,7 @@ class DeclarationNamePathsTest {
       "joins must retain the literal FK column\n$query",
     )
     assertTrue(
-      """override val name: String = "curator""" in query,
+      """( name = "curator",""" in query,
       "runtime paths should read the declaration name from the mapping\n$query",
     )
   }

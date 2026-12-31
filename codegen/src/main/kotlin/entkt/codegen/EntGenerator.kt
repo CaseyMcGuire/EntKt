@@ -33,7 +33,6 @@ import entkt.codegen.mutation.UpdatePatchGenerator
 import entkt.codegen.mutation.UpdateRuleInputGenerator
 import entkt.codegen.mutation.ValidationScopeGenerator
 import entkt.codegen.mutation.WriteCandidateGenerator
-import entkt.codegen.query.EdgeDescriptorGenerator
 import entkt.codegen.query.EntityDescriptorGenerator
 import entkt.codegen.query.IndexHelperGenerator
 import entkt.codegen.query.QueryGenerator
@@ -80,7 +79,6 @@ class EntGenerator(
   private val updateDraftGenerator = UpdateDraftGenerator(packageName)
   private val updateCallbacksGenerator = UpdateCallbacksGenerator(packageName, viewer)
   private val entityDescriptorGenerator = EntityDescriptorGenerator(packageName)
-  private val edgeDescriptorGenerator = EdgeDescriptorGenerator(packageName)
   private val queryGenerator = QueryGenerator(packageName, viewer)
   private val queryScopeGenerator = QueryScopeGenerator(packageName)
   private val repoGenerator = RepoGenerator(packageName, viewer)
@@ -128,7 +126,6 @@ class EntGenerator(
       add(updateDraftGenerator.generateFileSpec(entitySpec))
       add(updateCallbacksGenerator.generateFileSpec(entitySpec))
       add(entityDescriptorGenerator.generateFileSpec(entitySpec))
-      addAll(edgeDescriptorGenerator.generateFileSpecs(entitySpec))
       add(queryGenerator.generateFileSpec(entitySpec))
       add(queryScopeGenerator.generateFileSpec(entitySpec))
       add(repoGenerator.generateFileSpec(entitySpec))
@@ -225,7 +222,7 @@ class EntGenerator(
           fileCollisions.keys.joinToString("\n") { (_, name) ->
             "  - more than one artifact generates '$name.kt' — a schema name " +
               "collides with a derived artifact name (<Schema>Descriptor/" +
-              "<Schema><Edge>EdgeDescriptor/CreateDraft/CreateCallbacks/DeleteCallbacks/UpdateDraft/" +
+              "CreateDraft/CreateCallbacks/DeleteCallbacks/UpdateDraft/" +
               "UpdateCallbacks/Query/QueryScope/Repo/ReadRepo/" +
               "WriteCandidate/UpdatePatch/PendingEdgeOps/EdgeChangesView/PrivacyScope/PolicyScope/" +
               "ValidationScope/UpdateRuleInput/" +

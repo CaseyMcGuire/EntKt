@@ -12,7 +12,7 @@ import entkt.runtime.privacy.TestViewer
 import entkt.runtime.query.EdgeMapping
 import entkt.runtime.query.EdgeSelection
 import entkt.runtime.query.EdgeStep
-import entkt.runtime.query.EdgeTraversal
+import entkt.runtime.query.EdgeStorage
 import entkt.runtime.query.EdgeVisibility
 import entkt.runtime.query.EntityQuery
 import entkt.runtime.query.QuerySource
@@ -45,20 +45,18 @@ class EntityGraphLoaderTest {
     override fun edgeByStorageName(storageName: String): EdgeMapping<Item, *>? = null
   }
 
-  private class ItemEdge(
-    override val name: String,
-  ) : ToManyEdgeMapping<Item, Item> {
-    override val storageName = name
-    override val source = ItemMapping
-    override val target = ItemMapping
-    override val traversal: EdgeTraversal<Item>? = null
-    override val storageStrategy: Nothing
-      get() = error("Fake graph storage does not inspect edge storage")
-
-    override fun attach(source: Item, targets: List<Item>): Item = source.copy(
-      relationships = source.relationships + (name to targets),
-    )
-  }
+  // The fake graph storage does not read the edge's storage strategy.
+  private fun buildItemEdge(name: String) = ToManyEdgeMapping<Item, Item>(
+    name = name,
+    storageName = name,
+    source = ItemMapping,
+    target = ItemMapping,
+    traversal = null,
+    storageStrategy = EdgeStorage.ForeignKeyOnTarget<Item, Item, Long>(
+      sourceColumn = "id", targetColumn = "parent_id", sourceKey = Item::id, targetForeignKey = { null },
+    ),
+    attachTargets = { source, targets -> source.copy(relationships = source.relationships + (name to targets)) },
+  )
 
   private class RecordingGraphStorage(
     private val rootEntities: List<Item>,
@@ -144,9 +142,9 @@ class EntityGraphLoaderTest {
       storage = storage,
       loadPrivacyDispatcher = RecordingPrivacy(events),
     )
-    val notes = ItemEdge("notes")
-    val children = ItemEdge("children")
-    val peers = ItemEdge("peers")
+    val notes = buildItemEdge("notes")
+    val children = buildItemEdge("children")
+    val peers = buildItemEdge("peers")
     val childQuery = query(
       EdgeSelection(notes, query(), EdgeVisibility.REQUIRE_VISIBLE),
     )
@@ -199,7 +197,7 @@ class EntityGraphLoaderTest {
       loadPrivacyDispatcher = RecordingPrivacy(events, deniedIds = setOf(1L, 2L)),
     )
     val query = query(
-      EdgeSelection(ItemEdge("children"), query(), EdgeVisibility.REQUIRE_VISIBLE),
+      EdgeSelection(buildItemEdge("children"), query(), EdgeVisibility.REQUIRE_VISIBLE),
     )
 
     val entries = loader.loadMany(query, viewerContext)
@@ -224,7 +222,7 @@ class EntityGraphLoaderTest {
       events = events,
     )
     val loader = EntityGraphLoader(storage, RecordingPrivacy(events, deniedIds = setOf(2L)))
-    val query = query(EdgeSelection(ItemEdge("children"), query(), EdgeVisibility.REQUIRE_VISIBLE))
+    val query = query(EdgeSelection(buildItemEdge("children"), query(), EdgeVisibility.REQUIRE_VISIBLE))
 
     val entries = loader.loadMany(query, viewerContext)
     val firstLoaded = assertIs<ReadResult.Success<Item>>(entries[0]).value
@@ -258,7 +256,7 @@ class EntityGraphLoaderTest {
       loadPrivacyDispatcher = RecordingPrivacy(events, deniedIds = setOf(2L)),
     )
     val query = query(
-      EdgeSelection(ItemEdge("children"), query(), EdgeVisibility.FILTER_INVISIBLE),
+      EdgeSelection(buildItemEdge("children"), query(), EdgeVisibility.FILTER_INVISIBLE),
     )
 
     val loaded = loader.loadMany(query, viewerContext).map { it.getOrThrow() }
@@ -287,9 +285,9 @@ class EntityGraphLoaderTest {
     )
     val query = query(
       EdgeSelection(
-        ItemEdge("children"),
+        buildItemEdge("children"),
         query(
-          EdgeSelection(ItemEdge("notes"), query(), EdgeVisibility.REQUIRE_VISIBLE),
+          EdgeSelection(buildItemEdge("notes"), query(), EdgeVisibility.REQUIRE_VISIBLE),
         ),
         EdgeVisibility.REQUIRE_VISIBLE,
       ),
@@ -332,7 +330,7 @@ class EntityGraphLoaderTest {
       loadPrivacyDispatcher = RecordingPrivacy(events),
     )
     val query = query(
-      EdgeSelection(ItemEdge("children"), query(), EdgeVisibility.REQUIRE_VISIBLE),
+      EdgeSelection(buildItemEdge("children"), query(), EdgeVisibility.REQUIRE_VISIBLE),
     )
 
     val loaded = loader.loadMany(query, viewerContext).map { it.getOrThrow() }
@@ -353,7 +351,7 @@ class EntityGraphLoaderTest {
       events = events,
     )
     val loader = EntityGraphLoader(storage, RecordingPrivacy(events, deniedIds = setOf(2L, 4L)))
-    val query = query(EdgeSelection(ItemEdge("children"), query(), EdgeVisibility.FILTER_INVISIBLE))
+    val query = query(EdgeSelection(buildItemEdge("children"), query(), EdgeVisibility.FILTER_INVISIBLE))
 
     val loaded = loader.loadOne(query, ReadOperation.FIRST, viewerContext)
 
@@ -375,7 +373,7 @@ class EntityGraphLoaderTest {
       events = events,
     )
     val loader = EntityGraphLoader(storage, RecordingPrivacy(events, deniedIds = setOf(1L)))
-    val query = query(EdgeSelection(ItemEdge("children"), query(), EdgeVisibility.REQUIRE_VISIBLE))
+    val query = query(EdgeSelection(buildItemEdge("children"), query(), EdgeVisibility.REQUIRE_VISIBLE))
 
     val failure = assertFailsWith<EntPrivacyDeniedException> {
       loader.loadOne(query, ReadOperation.FIRST, viewerContext)
@@ -396,7 +394,7 @@ class EntityGraphLoaderTest {
       events = events,
     )
     val loader = EntityGraphLoader(storage, RecordingPrivacy(events))
-    val query = query(EdgeSelection(ItemEdge("children"), query(), EdgeVisibility.REQUIRE_VISIBLE))
+    val query = query(EdgeSelection(buildItemEdge("children"), query(), EdgeVisibility.REQUIRE_VISIBLE))
 
     val loaded = loader.loadOne(query, ReadOperation.FIRST, viewerContext)
 
