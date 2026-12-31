@@ -15,14 +15,9 @@ internal fun quote(identifier: String): String =
   "\"${identifier.replace("\"", "\"\"")}\""
 
 /**
- * PostgreSQL's extended-query protocol carries the bind-parameter count
- * as an Int16, so a statement can bind at most 65,535 parameters.
- * Enforced in three places: [PredicateSqlBuilder.lowerInList] pre-checks
- * an `IN` list's projected total before expanding anything (the only
- * caller-unbounded amplification point), the data-dependent operations
- * in [PostgresOperations] check the final rendered count before
- * preparing, and ID-returning bulk deletes reserve the predicate
- * parameters and chunk only the ID portion.
+ * The most parameters one PostgreSQL statement can bind. [PredicateSqlBuilder.lowerInList] checks
+ * an `IN` list against it before expanding the list, [PostgresOperations] checks finished
+ * statements, and bulk deletes by id split their statements to stay under it.
  */
 internal const val POSTGRES_BIND_PARAMETER_LIMIT = 65_535
 
@@ -46,17 +41,8 @@ internal fun requirePostgresBindCapacity(minimumParameters: Long, table: String)
 }
 
 /**
- * AND together a list of erased predicates into a single erased
- * predicate, or null when the list is empty. Used by the SQL builders
- * to combine the driver-call's `List<Predicate<*>>` into a single
- * predicate tree for [PredicateSqlBuilder.lower].
- *
- * The runtime representation of `Predicate.And<E>(left, right)` is a
- * plain wrapper that doesn't inspect E, so combining two erased
- * predicates into an erased And is sound — drivers consume predicates
- * structurally (field/op/value/edge name/source table) and don't
- * introspect the phantom type. The unchecked cast localizes the
- * "phantom doesn't matter at the driver" invariant to one place.
+ * The predicates of a driver call combined with AND into one, or null for an empty list. The cast
+ * is safe because the driver reads a predicate's structure and never its entity type.
  */
 @Suppress("UNCHECKED_CAST")
 internal fun List<Predicate<*>>.andTogether(): Predicate<*>? =

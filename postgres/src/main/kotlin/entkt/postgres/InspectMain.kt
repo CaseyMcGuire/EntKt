@@ -11,15 +11,13 @@ import entkt.schema.EntSchema
 import java.io.File
 
 /**
- * Entry point for `validateEntSchemas` and `explainEntSchemas`. Scans
- * the runtime classpath for EntSchema classes, then delegates to
- * [SchemaInspector], which validates them inside its own error handling.
+ * Entry point of the `validateEntSchemas` and `explainEntSchemas` tasks. It finds the schema
+ * classes on the classpath and hands them to [SchemaInspector].
  *
- * Args:
- * - `validate` — run validation, print diagnostics
- * - `explain [--format=text|json|sql]` — print explained output
+ * - `validate` prints the validation results.
+ * - `explain [--format=text|json|sql]` prints the explained schemas.
  *
- * Exit code 0 = success, 1 = validation errors or no schemas found.
+ * It exits with 1 on a validation error or when it finds no schema.
  */
 fun main(args: Array<String>) {
   val mode = args.firstOrNull() ?: "validate"
@@ -88,13 +86,9 @@ fun main(args: Array<String>) {
 }
 
 /**
- * Render the explained graph as DDL. Operations are ordered so that all
- * CREATE TABLEs precede indexes, which precede FK constraints — ensuring
- * parent tables exist before children reference them.
- *
- * When [filtered] is true, the output is a partial excerpt that may
- * reference tables not included in the output. A warning header is
- * printed so the user knows the DDL is not directly runnable.
+ * The explained schemas as DDL: every table first, then the indexes, then the foreign keys, so
+ * that a table exists before another refers to it. When [filtered] is true the output can refer
+ * to tables it leaves out, and starts with a warning that it cannot be run as it is.
  */
 private fun renderSql(graph: ExplainedSchemaGraph, schemas: List<EntSchema>, filtered: Boolean) {
   if (filtered) {

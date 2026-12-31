@@ -134,13 +134,9 @@ class PostgresSqlRenderer(
   }
 
   /**
-   * Derive an index name and truncate to 63 bytes (Postgres
-   * NAMEDATALEN - 1). Postgres silently truncates identifiers at this
-   * limit, so the derived name must match what the DB actually stores.
-   *
-   * When [where] is non-null, a short hash suffix is appended so that
-   * indexes on the same columns with different predicates (or a full
-   * index plus a partial one) get distinct names.
+   * The name of an index, cut to the 63 bytes PostgreSQL keeps, so that it equals the name the
+   * database stores. An index with a [where] predicate gets a short hash suffix, so that two indexes
+   * over the same columns with different predicates have different names.
    */
   private fun deriveIndexName(table: String, columns: List<String>, unique: Boolean, where: String? = null): String {
     val full = buildString {

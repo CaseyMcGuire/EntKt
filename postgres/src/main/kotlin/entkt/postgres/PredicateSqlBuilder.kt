@@ -11,19 +11,10 @@ import entkt.schema.ColumnStorage
 import entkt.schema.FieldType
 
 /**
- * Lowers a [Predicate] tree to a parameterized SQL fragment, accumulating
- * parameter bindings as the tree is walked. Each placeholder in the produced
- * SQL corresponds to one entry in [params], in order, so binding is just
- * `bind(stmt, i+1, p.type, p.value)`.
- *
- * One instance per statement: [params] is also appended to by the SELECT
- * builder for pgvector distance-ordering operands, so the placeholder order
- * stays aligned with the SQL text. Leaves become `"col" op ?`; edge
- * predicates become `EXISTS (...)` subqueries walking the registered
- * [entkt.runtime.driver.EdgeMetadata] — which is why the builder needs the
- * driver's whole schema [registry], not just the base table's schema. No
- * string concatenation of user values ever happens — only of column and
- * table identifiers (which originate in generated code, never user input).
+ * Turns a [Predicate] tree into SQL with placeholders, and collects the value for each placeholder
+ * in [params], in order. Use one instance per statement. A leaf becomes `"col" op ?`, and an edge
+ * predicate an `EXISTS (...)` subquery built from the [registry]. A value never goes into the SQL
+ * text; only table and column names do.
  */
 internal class PredicateSqlBuilder(
   private val registry: Map<String, EntitySchema>,
@@ -63,15 +54,9 @@ internal class PredicateSqlBuilder(
       val dir = if (of.direction == OrderDirection.ASC) "ASC" else "DESC"
       val distance = of.distance
       if (distance != null) {
-        // pgvector distance ordering: `col <op> ?`, operand bound
-        // as a vector parameter (never inlined). Appended to
-        // params at render time so the placeholder order matches
-        // the SQL text.
-        //
-        // Validate the operand dimension against the column's
-        // declared dimensions here — bind() only sees FieldType,
-        // so without this a wrong-size query vector would surface
-        // as an opaque Postgres error instead of a field-named one.
+        // Vector distance ordering: `col <op> ?`, with the operand as a parameter. Its dimension is
+        // checked against the column's here, so that a wrong size fails with an error that names the
+        // field.
         val operand = distance.operand
         val native = schema.nativeStorage(of.field)
         checkVectorDimensions(native, operand, "orderBy distance on '${schema.tableName}.${of.field}'")
@@ -104,16 +89,8 @@ internal class PredicateSqlBuilder(
     if (combined != null) {
       sql.append(" WHERE ").append(lower(combined, sourceSchema, sAlias))
     }
-    // Rendered whenever the source query carries an ordering,
-    // even though without limit/offset the ORDER BY cannot change
-    // which rows the subquery selects. Skipping it when bounds
-    // are absent would let a malformed hand-built order field
-    // (unknown column, wrong-dimension or non-vector distance
-    // operand) silently succeed until someone adds a limit —
-    // whereas the same source query run standalone renders its
-    // ORDER BY unconditionally (buildSelectSql) and fails loudly.
-    // Traversal follows the source query as written, failure
-    // modes included: query validity must not depend on bounds.
+    // The order is written even without a limit or offset, where it cannot change the result, so
+    // that an invalid order term fails here as it would when the source query runs by itself.
     if (shape.orderBy.isNotEmpty()) {
       sql.append(" ORDER BY ").append(orderBySql(shape.orderBy, sourceSchema, sAlias))
     }
@@ -123,15 +100,9 @@ internal class PredicateSqlBuilder(
   }
 
   /**
-   * Lower [Predicate.HasEdgeFromShape] into
-   * `candidate.<joinColumn> IN (<shaped source subquery>)`.
-   * [predicate.edge] names the edge on the candidate that points
-   * back at the traversal source, so the candidate-side join
-   * column is that edge's `sourceColumnName` and the subquery selects
-   * the shape's `selectedColumn` (= the edge's `targetColumnName`)
-   * from the source table. `IN` is a filter on candidate rows —
-   * it cannot duplicate them — and preserves exactly the source
-   * rows the shape's predicates/order/limit/offset select.
+   * Writes [Predicate.HasEdgeFromShape] as `candidate.<joinColumn> IN (<source subquery>)`. The
+   * edge is the candidate's edge back to the source, and the subquery keeps the source query's
+   * predicates, order, limit and offset.
    */
   private fun lowerEdgeFromShape(
     predicate: Predicate.HasEdgeFromShape<*, *>,
@@ -144,14 +115,8 @@ internal class PredicateSqlBuilder(
   }
 
   /**
-   * Lower [Predicate.HasM2MEdgeFromShape] into a junction walk fed
-   * by the shaped source subquery:
-   * `candidate.id IN (SELECT j.targetCol FROM junction j WHERE
-   * j.sourceCol IN (<shaped source subquery>))`. Like
-   * [lowerInverseM2M], the junction is resolved from the *source*
-   * schema's forward-edge metadata; the outer `IN` keeps the
-   * candidate row set duplicate-free regardless of junction
-   * fan-out.
+   * Writes [Predicate.HasM2MEdgeFromShape] as `candidate.id IN (SELECT j.targetCol FROM junction j
+   * WHERE j.sourceCol IN (<source subquery>))`. The junction comes from the source schema's edge.
    */
   private fun lowerM2MEdgeFromShape(
     predicate: Predicate.HasM2MEdgeFromShape<*, *>,
@@ -237,17 +202,8 @@ internal class PredicateSqlBuilder(
   }
 
   /**
-   * Escape `%`, `_`, and `\` in [value] so it can be safely
-   * spliced into a `LIKE` pattern. Used by CONTAINS / HAS_PREFIX
-   * / HAS_SUFFIX lowering, paired with `LIKE ? ESCAPE '\\'`.
-   *
-   * Without this, raw caller input flowing into the pattern lets
-   * a value like `%` match almost everything (LIKE wildcard
-   * injection) instead of the intended literal-substring
-   * semantics.
-   *
-   * The escape char `\` is escaped first so the inserted escapes
-   * in the next steps aren't double-escaped.
+   * Escapes `%`, `_` and `\` in [value], so that it matches literally in `LIKE ? ESCAPE '\\'`. The
+   * backslash is escaped first, so that the escapes added next are not escaped again.
    */
   private fun escapeLikePattern(value: String): String {
     val sb = StringBuilder(value.length + 8)
@@ -273,14 +229,8 @@ internal class PredicateSqlBuilder(
       // Empty IN: matches nothing. Empty NOT IN: matches everything.
       return if (negated) "TRUE" else "FALSE"
     }
-    // Pre-check the projected bind total BEFORE expanding anything:
-    // an IN list is the one caller-unbounded amplification point,
-    // and `Collection.size` is O(1), so an absurdly oversized list
-    // is rejected here without copying it, building its
-    // placeholders, or allocating its parameters — the
-    // post-render operation check would fire far too late to help
-    // with memory. Long arithmetic: params.size + collection.size
-    // can overflow Int.
+    // Check the parameter total before expanding the list, so that a list that is too long is
+    // rejected without being copied. The sum can exceed an Int.
     val projected = params.size.toLong() + collection.size.toLong()
     if (projected > POSTGRES_BIND_PARAMETER_LIMIT) {
       throw PostgresBindLimitException(

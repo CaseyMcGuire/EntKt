@@ -19,30 +19,10 @@ import java.sql.Connection
 import java.sql.ResultSet
 
 /**
- * Reject a rendered statement whose FINAL bind-parameter count exceeds
- * PostgreSQL's protocol limit — deterministically, before the statement
- * is prepared or any I/O happens — instead of surfacing the JDBC
- * driver's opaque protocol error ("Tried to send an out-of-range
- * integer as a 2-byte value").
- *
- * Called by every operation whose parameter count is data-dependent:
- * `query` (which serves eager relationship loads — their `IN (...)`
- * lists grow with the parent set and are not yet chunked), `count`,
- * `exists`, `aggregate`, `updateMany`, and `deleteMany`. The count is
- * the statement's complete parameter list: relationship IDs, caller and
- * interceptor predicates, and ordering operands all consume binds.
- * An oversized `IN` list — the one caller-unbounded amplification
- * point — is rejected earlier still, by
- * [PredicateSqlBuilder.lowerInList]'s projected-size pre-check, before
- * any placeholder or parameter is allocated; this post-render check
- * covers everything else (combined SET-plus-predicate counts, many
- * small predicates, ordering operands).
- *
- * Deliberately NOT called by: `insertMany` and `deleteManyByIds`, which
- * chunk physical statements under the limit by construction; the
- * single-row operations (`insert`, `update`, `byId`, `delete`, row
- * locks), whose parameter count is bounded by the schema's column count
- * (PostgreSQL caps tables at 1,600 columns).
+ * Fails when a finished statement has more parameters than PostgreSQL accepts, before it is
+ * prepared. Operations whose parameter count depends on the data call it: `query`, `count`,
+ * `exists`, `aggregate`, `updateMany` and `deleteMany`. `insertMany` and `deleteManyByIds` split
+ * their statements instead, and a single-row operation cannot reach the limit.
  */
 private fun checkBindLimit(paramCount: Int, operation: String, table: String) {
   if (paramCount > POSTGRES_BIND_PARAMETER_LIMIT) {
@@ -58,15 +38,9 @@ private fun checkBindLimit(paramCount: Int, operation: String, table: String) {
 }
 
 /**
- * The Postgres driver's operation core: every read/write/lock operation as a
- * function of an explicit JDBC [Connection]. Both facades delegate here —
- * [PostgresDriver] borrows a pooled connection per call, and
- * [PostgresTransactionalDriver] pins one connection for a whole transaction —
- * so each operation is implemented exactly once.
- *
- * Holds no connection state of its own: [registry] is the driver's live
- * schema registry (populated by `register`), and all value conversion goes
- * through [codec].
+ * Every read, write and lock of the driver, as a function of a JDBC [Connection]. [PostgresDriver]
+ * calls it with a pooled connection per call, and [PostgresTransactionalDriver] with the one
+ * connection of its transaction. It holds no connection of its own.
  */
 internal class PostgresOperations(
   private val registry: Map<String, EntitySchema>,
@@ -134,17 +108,9 @@ internal class PostgresOperations(
   }
 
   /**
-   * Idempotent insert: `INSERT ... ON CONFLICT (conflictColumns) DO
-   * NOTHING RETURNING *`. Returns the inserted row, or `null` when the
-   * insert was skipped because a row already matched [conflictColumns].
-   *
-   * Mirrors [insert], with two differences: the targeted
-   * `ON CONFLICT` clause, and — critically — it does NOT assert a row
-   * came back. `DO NOTHING` produces zero result rows on a conflict, and
-   * that skip is the whole point (re-adding an existing junction pair is
-   * a no-op), so `rs.next() == false` maps to `null` rather than an error.
-   * The conflict target is scoped to [conflictColumns]; any *other*
-   * constraint violation still propagates as a thrown exception.
+   * `INSERT ... ON CONFLICT (conflictColumns) DO NOTHING RETURNING *`. Returns the inserted row, or
+   * null when a row with the same [conflictColumns] exists. A violation of any other constraint
+   * still throws.
    */
   fun insertIgnore(
     conn: Connection,
@@ -286,30 +252,13 @@ internal class PostgresOperations(
   }
 
   /**
-   * The native direct to-many lowering: one statement whose
-   * relationship constraint travels as a single typed PostgreSQL
-   * array (`fk = ANY(?)`) instead of one scalar bind per parent,
-   * with any finite per-parent window applied in storage through
-   * `ROW_NUMBER() OVER (PARTITION BY fk ORDER BY <effective order>)`.
+   * Reads the related rows of many parents in one statement. The parent keys go as one array
+   * parameter (`fk = ANY(?)`), and a limit or offset per parent is applied with
+   * `ROW_NUMBER() OVER (PARTITION BY fk ORDER BY ...)`. Without one, the ranking is left out.
    *
-   * The window-less shape omits `ROW_NUMBER()` but keeps the
-   * typed-array relationship predicate — parent cardinality never
-   * consumes scalar binds on this path. Window-bound arithmetic is
-   * evaluated in `Long` and bound as BIGINT parameters, so extreme
-   * `offset`/`limit` values cannot overflow. One statement ⇒ one
-   * database snapshot, per the RFC's consistency requirement.
-   *
-   * The ranking alias is allocated to dodge every registered
-   * storage column (a collision would make the derived table's
-   * column names ambiguous), and the outer SELECT lists exactly the
-   * registered columns, so the synthetic column never crosses into
-   * the decoded row maps — which [PostgresValueCodec.decodeRow]
-   * additionally guarantees by decoding registered names only.
-   *
-   * The caller (the runtime's `executeDirectToMany`) gates empty
-   * parent sets and `limit(0)` windows; this method mirrors those
-   * gates defensively so a direct low-level call can never reach
-   * PostgreSQL with a read that returns nothing by construction.
+   * The window bounds are computed as `Long`. The ranking column is named so that it matches no
+   * registered column, and it is not returned. No parent keys, or a limit of zero, returns nothing
+   * without a database call.
    */
   fun queryDirectToMany(conn: Connection, query: DirectToManyQuery): RelatedRows {
     val schema = schemaFor(query.targetTable)
@@ -353,13 +302,8 @@ internal class PostgresOperations(
   }
 
   /**
-   * Render the native direct to-many statement without executing
-   * it, [buildSelectSql]-style: the returned SQL and positional
-   * params are exactly what [queryDirectToMany] prepares, so tests
-   * pin the storage-window shape itself — a lowering that stopped
-   * windowing in storage (or dropped the typed-array transport)
-   * changes this text, not just runtime row counts. The parent-key
-   * array rides the param list as a [PgTypedArray]-valued [Param].
+   * The statement and parameters that [queryDirectToMany] runs, without running them, so that a
+   * test can check the SQL. The parent keys are one [PgTypedArray] parameter.
    */
   fun buildDirectToManySql(query: DirectToManyQuery): PreparedSql {
     val schema = schemaFor(query.targetTable)
@@ -432,14 +376,8 @@ internal class PostgresOperations(
         Param(FieldType.LONG, lowerBound),
         upperBound?.let { Param(FieldType.LONG, it) },
       )
-      // Both select lists enumerate the REGISTERED columns.
-      // `t0.*` would also drag unregistered physical columns
-      // into the derived table (registration is metadata-only),
-      // and a hand-managed column that
-      // happened to share the rank alias's name would make the
-      // outer rank reference ambiguous — with the explicit
-      // list, probing the alias against registered names is
-      // sufficient by construction.
+      // Both select lists name the registered columns. `t0.*` would also bring in columns the table
+      // has but the schema does not, and one of those could have the ranking column's name.
       val innerColumns = schema.columns.joinToString(", ") { "t0.${quote(it.name)}" }
       val outerColumns = schema.columns.joinToString(", ") { "t1.${quote(it.name)}" }
       sql = buildString {
@@ -463,15 +401,8 @@ internal class PostgresOperations(
   }
 
   /**
-   * Pick a ranking alias no registered storage column uses. DSL
-   * storage names can never start with an underscore, but the raw
-   * driver API accepts hand-built schemas with arbitrary column
-   * names, so the allocator probes rather than trusting the prefix.
-   * Probing registered names suffices because the ranked query's
-   * select lists enumerate registered columns explicitly — an
-   * unregistered physical column on the live table (legal under
-   * metadata-only registration) never enters the derived table and
-   * so can never make the alias ambiguous.
+   * A name for the ranking column that no registered column has. A schema built by hand can use
+   * any column name, so the name is checked instead of assumed.
    */
   private fun allocateRankAlias(schema: EntitySchema): String {
     var candidate = "__entkt_rank"
@@ -727,14 +658,9 @@ internal class PostgresOperations(
           continue
         }
 
-        // PostgreSQL documents no ordering for RETURNING output
-        // (and RETURNING accepts no ORDER BY), so a multi-row
-        // statement must not pair returned rows with inputs
-        // positionally. Every multi-row statement instead carries
-        // an id per input row — caller-supplied, or reserved up
-        // front from the id sequence — and returned rows are
-        // matched back by id. Single-row statements return
-        // exactly one row and need no correlation.
+        // PostgreSQL does not promise an order for RETURNING rows, so a statement of several rows
+        // gives every row an id, the caller's or one reserved from the sequence, and matches the
+        // returned rows to the inputs by id.
         val allocated = if (rows.size > 1 && skipId) {
           preallocateSequenceIds(conn, schema, rows.size)
         } else null
@@ -747,15 +673,8 @@ internal class PostgresOperations(
         }
 
         if (rows.size > 1 && correlationIds == null) {
-          // No possible correlation key: ids come from an
-          // opaque database default (no serial/identity
-          // sequence to pre-allocate from). A multi-row
-          // statement would have to trust RETURNING order, so
-          // fall back to per-row statements — one row in, one
-          // row out, nothing to mis-pair. This shape is rare
-          // (multi-row batch on a hand-created default-id
-          // table), so the lost batching is a fair price for
-          // keeping the input-order contract unconditional.
+          // The ids come from a database default that is not a sequence, so there is nothing to match
+          // returned rows by. Insert one row per statement instead.
           for (ir in indexedRows) {
             results[ir.index] = insert(conn, table, ir.row)
           }
@@ -843,26 +762,14 @@ internal class PostgresOperations(
   )
 
   /**
-   * Reserve [n] ids from [schema]'s backing id sequence in one round
-   * trip, so a multi-row insert can bind explicit ids and correlate
-   * its RETURNING rows by id. Returns null when the id column has no
-   * serial/identity sequence (`nextval` over a null regclass), letting
-   * the caller fall back to one-row statements with unambiguous pairing.
+   * Reserves [n] ids from the id column's sequence in one round trip, so that a multi-row insert
+   * can bind them and match its returned rows by id. Returns null when the column has no sequence.
+   * It also reports whether the column is `GENERATED ALWAYS AS IDENTITY`, where the insert needs
+   * `OVERRIDING SYSTEM VALUE`.
    *
-   * Also reports whether the id column is `GENERATED ALWAYS AS
-   * IDENTITY` — binding explicit values into one requires
-   * `OVERRIDING SYSTEM VALUE` on the insert. The table name is passed
-   * to `pg_get_serial_sequence` / `to_regclass` in quoted form because
-   * both parse their argument under SQL identifier rules.
-   *
-   * `nextval` is non-transactional, so reserved ids are burned on
-   * rollback — exactly as serial defaults already behave for failed
-   * inserts. Reserving the complete batch first and then binding those ids
-   * explicitly bypasses the normal id default. Another default or trigger
-   * that reads row-local `currval()` / `lastval()` progression can therefore
-   * observe the final reserved value for every row; that sequence-sensitive
-   * shape is outside the optimized insertMany contract documented for
-   * Postgres.
+   * Reserved ids are not given back when the transaction rolls back. Because the whole batch is
+   * reserved first, a trigger or default that reads `currval()` sees the last reserved value for
+   * every row.
    */
   private fun preallocateSequenceIds(conn: Connection, schema: EntitySchema, n: Int): PreallocatedIds? {
     val quotedTable = "\"" + schema.tableName.replace("\"", "\"\"") + "\""
@@ -1060,19 +967,10 @@ internal class PostgresOperations(
   }
 
   /**
-   * Take a transaction-scoped advisory lock keyed by `(table, id)`,
-   * then read the row. The advisory lock serializes other callers
-   * using the same discipline against this `(table, id)` pair, but
-   * does not block ordinary `UPDATE`/`DELETE` from outside the
-   * discipline. Returns `null` if no row exists.
-   *
-   * The lock key binds the table name's `hashCode` and the id's
-   * `hashCode` as the two `int4` arguments of the
-   * `pg_advisory_xact_lock(int4, int4)` overload (matching
-   * [serializeRelationship]). Postgres advisory locks are released
-   * automatically at transaction end, so the duration requirement from
-   * transaction locking ("held until the enclosing transaction commits or
-   * rolls back") is automatic.
+   * Takes an advisory lock for `(table, id)` that lasts until the transaction ends, then reads the
+   * row, or returns null when there is none. It makes callers of this method wait for each other;
+   * it does not block an ordinary `UPDATE` or `DELETE`. The lock key is the hash codes of the table
+   * name and of the id.
    */
   fun serializeOwnerEdgeAndRead(conn: Connection, table: String, id: Any): Map<String, Any?>? {
     schemaFor(table) // fail fast on an unregistered table, matching the other ops
@@ -1095,20 +993,10 @@ internal class PostgresOperations(
   }
 
   /**
-   * Take a transaction-scoped advisory lock keyed by a canonical
-   * [RelationshipLockKey][entkt.runtime.mutation.RelationshipLockKey] (junction
-   * table + sorted FK pair), reading no row. Both orientations of the
-   * same link table produce an equal key — `fkColumns` is canonically
-   * sorted by the key factory — so they serialize against each other.
-   *
-   * The lock key folds the junction-table name's `hashCode` and the
-   * (order-independent, because sorted) `fkColumns` list `hashCode` into
-   * the two `int4` arguments of `pg_advisory_xact_lock`. Collisions only
-   * over-serialize (false sharing), never under-serialize. The lock
-   * releases automatically at transaction end.
-   *
-   * Distinct from [serializeOwnerEdgeAndRead], whose key is a single
-   * owner row and so cannot coordinate the two orientations.
+   * Takes an advisory lock for a relationship key that lasts until the transaction ends, and reads
+   * nothing. Both sides of a link table produce the same key, so they wait for each other. The lock
+   * key is the hash codes of the table name and of the sorted foreign-key columns; two keys with the same
+   * hashes wait for each other needlessly, which is safe.
    */
   fun serializeRelationship(conn: Connection, key: entkt.runtime.mutation.RelationshipLockKey) {
     val junctionKey = key.junctionTable.hashCode()
@@ -1125,15 +1013,9 @@ internal class PostgresOperations(
   }
 
   /**
-   * Run [block] inside a transaction on [conn]. If autocommit is already
-   * off (we're inside a transaction), just run the block directly.
-   *
-   * Unwinds under the same rules as [PostgresDriver.withTransaction] —
-   * see [rollbackAttributingFailure] and [restoreAutoCommit] for why a
-   * failing rollback must not replace the exception that caused it, and
-   * why autocommit is restored only once the transaction has resolved.
-   * This helper does not close [conn]; the caller borrowed it and owns
-   * its release.
+   * Runs [block] in a transaction on [conn], or directly when one is already open. A failure is
+   * unwound as in [PostgresDriver.withTransaction]; see [rollbackAttributingFailure] and
+   * [restoreAutoCommit]. It does not close [conn].
    */
   private fun <T> inTransaction(conn: Connection, block: () -> T): T {
     if (!conn.autoCommit) return block()

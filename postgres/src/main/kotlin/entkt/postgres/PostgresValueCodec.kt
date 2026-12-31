@@ -46,12 +46,8 @@ internal class PostgresValueCodec(
   }
 
   /**
-   * Bind a column value, first validating any native-storage constraint the
-   * generic [bind] can't enforce (it sees only [FieldType], not the column's
-   * [ColumnStorage]). This keeps a raw `driver.insert/update` with a
-   * wrong-dimension vector from relying on Postgres' `vector(n)` to reject it
-   * — the caller gets a field-named entkt error, matching generated writes
-   * and distance queries.
+   * Binds a column's value. It first checks what the plain [bind] cannot see, such as the dimension
+   * of a vector, so that a wrong value fails with an error that names the field.
    */
   fun bindColumn(stmt: PreparedStatement, idx: Int, schema: EntitySchema, col: String, value: Any?) {
     val column = schema.columns.firstOrNull { it.name == col }
@@ -64,12 +60,8 @@ internal class PostgresValueCodec(
   }
 
   /**
-   * Encode a typed JSON value to a `jsonb` parameter through the configured
-   * [jsonCodec]. A null value binds SQL NULL without reaching the codec.
-   * Missing metadata (a raw write without registered schema info) and a
-   * wrong runtime type both fail with a field-named entkt error rather than
-   * reaching Postgres; the (erased) type check stays here because it is
-   * codec-independent.
+   * Binds a typed JSON value as `jsonb` through [jsonCodec]. Null binds SQL NULL. A column without
+   * JSON metadata, or a value of the wrong type, fails with an error that names the field.
    */
   private fun bindJson(
     stmt: PreparedStatement,

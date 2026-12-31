@@ -1,20 +1,9 @@
 package entkt.postgres.vector
 
 /**
- * A Postgres `pgvector` value: a fixed-length list of 32-bit floats with
- * **content** equality.
- *
- * The backing array is never shared — [of] copies on the way in and
- * [toFloatArray] copies on the way out (with read-only [get] / [dimensions]
- * for the common case) — so a caller mutating their array, before or after
- * construction, can never silently change a `PgVector`'s identity. This is a
- * regular class (not `FloatArray` exposed directly, not a `@JvmInline value
- * class` over `FloatArray`, both of which inherit referential array equality
- * that is surprising inside generated `data class` entities).
- *
- * Carries no fixed dimension itself: the column's declared `dimensions` is the
- * source of truth, checked at the generated write boundary and at the
- * distance-query boundary, with the `vector(n)` column as the DB-side backstop.
+ * A `pgvector` value: a list of 32-bit floats, equal to another with the same contents. [of] and
+ * [toFloatArray] copy, so a caller's array never changes a `PgVector`. It has no fixed dimension;
+ * the column's declared dimension is checked when it is written or used in a distance query.
  */
 class PgVector private constructor(private val values: FloatArray) {
   init {
