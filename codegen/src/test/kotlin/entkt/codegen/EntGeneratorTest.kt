@@ -88,7 +88,7 @@ class EntGeneratorTest {
     // public client DSL/facades.
     // User additionally gets an index-helper file; Car has no eligible
     // indexes and therefore has no corresponding file.
-    assertEquals(23 * schemas.size + 8 + 1, files.size)
+    assertEquals(23 * schemas.size + 7 + 1, files.size)
     val names = files.map { it.name }.toSet()
     assertEquals(
       setOf(
@@ -113,7 +113,6 @@ class EntGeneratorTest {
         "EntClientInterceptors",
         "EntClientConfig",
         "ReadWriteEntClient",
-        "EntTransactionClient",
         "EntClient",
       ),
       names,

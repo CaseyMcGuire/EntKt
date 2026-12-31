@@ -118,9 +118,8 @@ internal class RepoGenerator(
         addModifiers(KModifier.PRIVATE)
         initializer("driver")
       }
-      // Private so a repository exposed through EntTransactionClient
-      // cannot leak its hidden full EntClient and restore the nested
-      // transaction entry point.
+      // Private so a repository reached through ReadWriteEntClient cannot hand out the full
+      // EntClient and its transaction entry point.
       property("client", clientClass) {
         addModifiers(KModifier.PRIVATE)
         initializer("client")

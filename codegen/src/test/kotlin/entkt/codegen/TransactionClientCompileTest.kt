@@ -29,7 +29,7 @@ class TransactionClientCompileTest {
     compileSources(generatedSources() + snippet)
 
   @Test
-  fun `transaction blocks receive a contextless transaction client`() {
+  fun `transaction blocks receive a contextless read-write client`() {
     val result = compile(
       SourceFile.kotlin(
         "TransactionClientSnippet.kt",
@@ -37,7 +37,7 @@ class TransactionClientCompileTest {
         package com.example.app
 
         import com.example.ent.EntClient
-        import com.example.ent.EntTransactionClient
+        import com.example.ent.ReadWriteEntClient
         import entkt.runtime.driver.IsolationLevel
         import entkt.runtime.privacy.ViewerContext
         import com.example.auth.AppViewer
@@ -45,13 +45,13 @@ class TransactionClientCompileTest {
         fun useTransactionClient(client: EntClient) {
             val viewerContext = ViewerContext.AsViewer(AppViewer(userId = null))
             client.withTransaction { tx ->
-                val typed: EntTransactionClient = tx
+                val typed: ReadWriteEntClient = tx
                 typed.cars.query { }.all(viewerContext)
                 typed.users.query { }.all(viewerContext)
             }
             for (isolation in IsolationLevel.entries) {
                 client.withTransaction(isolation = isolation) { tx ->
-                    val typed: EntTransactionClient = tx
+                    val typed: ReadWriteEntClient = tx
                     typed.cars.query().forUpdate().all(viewerContext)
                 }
             }
@@ -164,7 +164,7 @@ class TransactionClientCompileTest {
     assertTrue(
       result.messages.contains("withTransaction") &&
         (result.messages.contains("Unresolved reference") || result.messages.contains("unresolved reference")),
-      "Expected withTransaction to be absent from EntTransactionClient, got:\n${result.messages}",
+      "Expected withTransaction to be absent from the transaction's client, got:\n${result.messages}",
     )
   }
 

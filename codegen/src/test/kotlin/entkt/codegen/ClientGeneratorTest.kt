@@ -6,7 +6,6 @@ import entkt.codegen.client.EntClientConfigGenerator
 import entkt.codegen.client.EntClientHooksGenerator
 import entkt.codegen.client.EntClientInterceptorsGenerator
 import entkt.codegen.client.EntClientPoliciesGenerator
-import entkt.codegen.client.EntTransactionClientGenerator
 import entkt.codegen.client.ReadWriteEntClientGenerator
 import entkt.codegen.fixtures.Car
 import entkt.codegen.fixtures.User
@@ -39,7 +38,6 @@ class ClientGeneratorTest {
       EntClientInterceptorsGenerator("com.example.ent", TEST_VIEWER).generateFileSpec(entitySpecs),
       EntClientConfigGenerator("com.example.ent").generateFileSpec(),
       ReadWriteEntClientGenerator("com.example.ent").generateFileSpec(entitySpecsInDependencyOrder),
-      EntTransactionClientGenerator("com.example.ent").generateFileSpec(),
       ClientGenerator("com.example.ent", TEST_VIEWER).generateFileSpec(entitySpecsInDependencyOrder),
     )
   }
@@ -50,27 +48,26 @@ class ClientGeneratorTest {
     val output = generateClientFileSpecs(schemas).toString()
 
     assert(output.contains("class EntClient")) { "Should generate EntClient\n$output" }
-    assert(output.contains("class EntTransactionClient")) {
-      "Should generate the transaction-scoped facade\n$output"
-    }
     assert(output.contains("interface ReadWriteEntClient")) {
       "Should generate the shared repository capability\n$output"
     }
   }
 
   @Test
-  fun `root and transaction clients share the read-write client interface`() {
+  fun `the read-write client interface has repos but no viewer scoping or transaction entry point`() {
     val output = generateClientFileSpecs(buildSchemas()).toString().replace("\\s+".toRegex(), " ")
 
     val interfaceStart = output.indexOf("interface ReadWriteEntClient")
-    val interfaceEnd = output.indexOf("class EntTransactionClient", interfaceStart)
+    val interfaceEnd = output.indexOf("}", interfaceStart)
     val readWriteClient = output.substring(interfaceStart, interfaceEnd)
     assert(readWriteClient.contains("val cars: CarRepo") && readWriteClient.contains("val users: UserRepo") &&
       !readWriteClient.contains("ViewerContext")) {
       "ReadWriteEntClient should expose repositories without ambient viewer state\n$output"
     }
-    assert(output.contains("class EntTransactionClient") && output.contains(": ReadWriteEntClient by client")) {
-      "EntTransactionClient should delegate ReadWriteEntClient\n$output"
+    assert(!readWriteClient.contains("withViewerContext"))
+    assert(!readWriteClient.contains("bypassPrivacy_DANGEROUS"))
+    assert(!readWriteClient.contains("fun <T> withTransaction(")) {
+      "A transaction block receives this interface, so it must not offer a nested transaction\n$readWriteClient"
     }
   }
 
@@ -255,7 +252,6 @@ class ClientGeneratorTest {
         "EntClientInterceptors",
         "EntClientConfig",
         "ReadWriteEntClient",
-        "EntTransactionClient",
         "EntClient",
       ),
       files.map { it.name }.toSet(),
@@ -271,15 +267,14 @@ class ClientGeneratorTest {
     assert(
       output.contains(
         "public fun <T> withTransaction(isolation: IsolationLevel? = null, " +
-          "block: TransactionScope.(EntTransactionClient) -> T): " +
+          "block: TransactionScope.(ReadWriteEntClient) -> T): " +
           "TransactionResult<T> {"
       )
     ) {
       "withTransaction should return TransactionResult<T>\n$output"
     }
-    assert(output.contains("EntTransactionClient(EntClient(txDriver, configuration, txBinding))")) {
-      "the transaction's client should get the client's configuration and the transaction's binding, " +
-        "and be exposed only through the facade\n$output"
+    assert(output.contains("-> EntClient(txDriver, configuration, txBinding) }")) {
+      "the transaction's client should get the client's configuration and the transaction's binding\n$output"
     }
     assert(
       output.contains(
@@ -299,29 +294,6 @@ class ClientGeneratorTest {
     }
     assert(!output.contains("visibleOverfetchLimit")) {
       "visibleOverfetchLimit should be gone from the client and config\n$output"
-    }
-  }
-
-  @Test
-  fun `EntTransactionClient exposes repos but no context scoping or nested transaction entry point`() {
-    val output = generateClientFileSpecs(buildSchemas()).toString().replace("\\s+".toRegex(), " ")
-    val start = output.indexOf("class EntTransactionClient")
-    val end = output.indexOf("class EntClient private constructor(", start)
-    assert(start >= 0 && end > start) { "Could not isolate EntTransactionClient\n$output" }
-    val transactionClient = output.substring(start, end)
-
-    assert(transactionClient.contains(": ReadWriteEntClient by client")) {
-      "Transaction facade should delegate the repository capability\n$transactionClient"
-    }
-    assert(!transactionClient.contains("override val cars:"))
-    assert(!transactionClient.contains("withViewerContext"))
-    assert(!transactionClient.contains("bypassPrivacy_DANGEROUS"))
-    assert(!transactionClient.contains("fun <T> withTransaction(")) {
-      "Nested transactions must be absent from the transaction facade\n$transactionClient"
-    }
-    assert(transactionClient.contains("client: EntClient") &&
-      !transactionClient.contains("val client: EntClient")) {
-      "The delegated EntClient must remain a constructor parameter, not an exposed property\n$transactionClient"
     }
   }
 

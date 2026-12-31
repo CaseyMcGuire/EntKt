@@ -78,7 +78,6 @@ internal class ClientGenerator(
   fun generateFileSpec(entitySpecsInDependencyOrder: List<EntityGenerationSpec>): FileSpec {
     val clientClass = classNames.entClient
     val readWriteClientClass = classNames.readWriteEntClient
-    val transactionClientClass = classNames.entTransactionClient
     val configClass = classNames.entClientConfig
     val t = TypeVariableName("T")
     val configLambda = LambdaTypeName.get(
@@ -161,7 +160,7 @@ internal class ClientGenerator(
         statement("transactionBinding.checkClientOperation()")
       }
       addFunction(buildEvaluateLoadPrivacy(entitySpecsInDependencyOrder))
-      addFunction(buildWithTransaction(clientClass, transactionClientClass, t))
+      addFunction(buildWithTransaction(clientClass, readWriteClientClass, t))
       addType(buildCompanionObject(entitySpecsInDependencyOrder))
     }
 
@@ -173,21 +172,21 @@ internal class ClientGenerator(
 
   private fun buildWithTransaction(
     clientClass: ClassName,
-    transactionClientClass: ClassName,
+    readWriteClientClass: ClassName,
     t: TypeVariableName,
   ): FunSpec {
     val transactionScope = ClassName("entkt.runtime.result", "TransactionScope")
     val transactionResult = ClassName("entkt.runtime.result", "TransactionResult")
-    // The binding runs the transaction. This adapter only builds the transaction's EntClient and
-    // returns the facade over it: EntTransactionClient has no withTransaction, so a nested
-    // client transaction cannot be written through the supported API.
+    // The binding runs the transaction. This adapter only builds the transaction's EntClient. The
+    // block receives it as a ReadWriteEntClient, which has no withTransaction, so a nested client
+    // transaction does not compile.
     val body = codeBlock {
       beginControlFlow(
         "val buildTransactionClient = { txDriver: %T, txBinding: %T ->",
         DRIVER,
         CLIENT_TRANSACTION_BINDING,
       )
-      statement("%T(%T(txDriver, configuration, txBinding))", transactionClientClass, clientClass)
+      statement("%T(txDriver, configuration, txBinding)", clientClass)
       endControlFlow()
       statement("return transactionBinding.runTransaction(driver, isolation, buildTransactionClient, block)")
     }
@@ -201,7 +200,7 @@ internal class ClientGenerator(
         "block",
         LambdaTypeName.get(
           receiver = transactionScope,
-          parameters = listOf(ParameterSpec.unnamed(transactionClientClass)),
+          parameters = listOf(ParameterSpec.unnamed(readWriteClientClass)),
           returnType = t,
         ),
       )

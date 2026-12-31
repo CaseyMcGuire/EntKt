@@ -113,7 +113,7 @@ Possible helper:
 
 ```kotlin
 fun <T> EntClient.actionTransaction(
-    block: TransactionScope.(EntTransactionClient) -> T,
+    block: TransactionScope.(ReadWriteEntClient) -> T,
 ): TransactionResult<T>
 ```
 

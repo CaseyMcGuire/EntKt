@@ -7,7 +7,6 @@ import entkt.codegen.client.EntClientConfigGenerator
 import entkt.codegen.client.EntClientHooksGenerator
 import entkt.codegen.client.EntClientInterceptorsGenerator
 import entkt.codegen.client.EntClientPoliciesGenerator
-import entkt.codegen.client.EntTransactionClientGenerator
 import entkt.codegen.client.ReadClientGenerator
 import entkt.codegen.client.ReadRepoGenerator
 import entkt.codegen.client.ReadWriteEntClientGenerator
@@ -99,7 +98,6 @@ class EntGenerator(
   private val entClientInterceptorsGenerator = EntClientInterceptorsGenerator(packageName, viewer)
   private val entClientConfigGenerator = EntClientConfigGenerator(packageName)
   private val readWriteEntClientGenerator = ReadWriteEntClientGenerator(packageName)
-  private val entTransactionClientGenerator = EntTransactionClientGenerator(packageName)
   private val clientGenerator = ClientGenerator(packageName, viewer)
 
   fun generateFileSpecs(schemas: List<EntSchema>): List<FileSpec> {
@@ -156,7 +154,6 @@ class EntGenerator(
       entClientInterceptorsGenerator.generateFileSpec(entitySpecs),
       entClientConfigGenerator.generateFileSpec(),
       readWriteEntClientGenerator.generateFileSpec(entitySpecsInDependencyOrder),
-      entTransactionClientGenerator.generateFileSpec(),
       clientGenerator.generateFileSpec(entitySpecsInDependencyOrder),
     )
   }

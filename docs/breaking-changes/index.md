@@ -29,6 +29,15 @@ above it.
 
 ## Unreleased
 
+- **`EntTransactionClient` is removed** (`codegen`)
+  It had the same members as `ReadWriteEntClient`. A `withTransaction` block
+  now receives a `ReadWriteEntClient`, which has no `withTransaction`, so a
+  nested transaction still does not compile. A helper that took an
+  `EntTransactionClient` could only be called inside a transaction; one that
+  takes a `ReadWriteEntClient` can also be called with the root client. A
+  schema class may now be named `EntTransactionClient`.
+  _Migration:_ replace `EntTransactionClient` with `ReadWriteEntClient`.
+
 - **An entity's edges are properties of its descriptor** (`runtime`, `codegen`)
   The generated `${Entity}${Edge}EdgeDescriptor` objects are replaced by
   `${edge}Edge` properties on `${Entity}Descriptor`. `EdgeMapping`,

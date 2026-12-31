@@ -129,8 +129,9 @@ Read pending values directly from the state's `FieldPatch` properties.
 ## Hook Client Access
 
 `beforeCreate` and `beforeUpdate` states expose `client: ReadWriteEntClient`.
-This is the generated repository surface shared by `EntClient` and
-`EntTransactionClient`, so helpers accepting it work in either context:
+This is the generated repository surface that `EntClient` implements and
+that a transaction block receives, so helpers accepting it work in either
+context:
 
 ```kotlin
 fun emailIsTaken(

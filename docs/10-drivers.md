@@ -512,11 +512,11 @@ For `NotCommitted`, including a confirmed rollback or recognized definitive comm
 rejection, `.getOrThrow()` rethrows the stored exception directly; an unknown outcome
 throws
 `EntTransactionOutcomeUnknownException` instead.
-The generated `tx` is an `EntTransactionClient`, which has no
+The generated `tx` is a `ReadWriteEntClient`, which has no
 `withTransaction` member, so client-level nesting does not compile.
-Both it and the root `EntClient` implement `ReadWriteEntClient`; shared
-repository helpers should accept that interface. Hook states also expose
-their client as `ReadWriteEntClient`, which has no `withTransaction` member.
+The root `EntClient` implements the same interface; shared repository
+helpers should accept it. Hook states also expose their client as
+`ReadWriteEntClient`.
 Do not capture and use the root `client` inside the block. EntKt rejects
 same-root reads and mutations before privacy-context providers, hooks,
 privacy, validation, interceptors, or database I/O; calling the captured

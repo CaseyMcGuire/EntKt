@@ -1093,7 +1093,7 @@ There is no `FOR SHARE`, `NOWAIT`, automatic transaction creation, or automatic 
 
 Queries participate in transactions automatically when using a
 transaction-scoped client. `withTransaction` runs its block with a
-`TransactionScope` receiver and an `EntTransactionClient` parameter,
+`TransactionScope` receiver and a `ReadWriteEntClient` parameter,
 then returns the exhaustive `TransactionResult<T>`:
 
 ```kotlin
@@ -1127,16 +1127,16 @@ If EntKt cannot establish whether the transaction committed, it instead throws
 `EntTransactionOutcomeUnknownException` with the stored exception as
 its cause. Callers needing the complete state without throwing can
 inspect `TransactionResult.Failed` directly.
-`EntTransactionClient` exposes repositories but has no `withTransaction`
-member, so nested client transactions do not
+The block's client is a `ReadWriteEntClient`, which exposes repositories but
+has no `withTransaction` member, so nested client transactions do not
 compile. At the lower-level driver API, an already-transactional driver
 still throws `NestedTransactionUnsupportedException` before the nested
 block runs.
 
-`EntClient` and `EntTransactionClient` both implement the generated
-`ReadWriteEntClient` interface, which contains repositories but no transaction
-entry point or configuration APIs. Helpers that should operate with either client can
-accept this interface instead of overloading on the two concrete types.
+`EntClient` implements the generated `ReadWriteEntClient` interface, which
+contains repositories but no transaction entry point or configuration APIs.
+A helper that accepts this interface works with the root client and inside a
+transaction block.
 `beforeCreate` and `beforeUpdate` hook contexts expose the same narrow type,
 plus the operation's `ctx.viewerContext`, so nested repository operations can
 pass the exact context explicitly without making nested client transactions

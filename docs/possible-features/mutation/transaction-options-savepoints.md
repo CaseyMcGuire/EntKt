@@ -20,7 +20,7 @@ savepoint support.
 
 The current contract is intentionally simple: root `withTransaction` starts a
 transaction, commits on success, and rolls back on failure. Its block receives
-an `EntTransactionClient` with no `withTransaction` member, while direct nested
+a `ReadWriteEntClient` with no `withTransaction` member, while direct nested
 driver calls fail before entering the nested block. This RFC would add an
 explicit nested-transaction surface alongside named isolation, read-only,
 retry, and savepoint options when the driver supports them.
