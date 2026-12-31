@@ -2,7 +2,6 @@ package entkt.explorer.spring
 
 import entkt.explorer.EntExplorer
 import entkt.explorer.EntExplorerRequest
-import jakarta.servlet.http.HttpServletRequest
 import org.springframework.boot.autoconfigure.AutoConfiguration
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
@@ -14,22 +13,6 @@ import org.springframework.web.servlet.function.RequestPredicates
 import org.springframework.web.servlet.function.RouterFunction
 import org.springframework.web.servlet.function.RouterFunctions
 import org.springframework.web.servlet.function.ServerResponse
-
-/**
- * Resolves the application identity handed to the explorer's `authorize` and
- * `viewerContext` callbacks as [EntExplorerRequest.principal]. The default
- * uses the servlet's `userPrincipal` (populated by Spring Security);
- * applications with custom auth declare their own bean:
- *
- * ```kotlin
- * @Bean
- * fun entExplorerPrincipalResolver(auth: AuthContext) =
- *     EntExplorerPrincipalResolver { auth.userId }
- * ```
- */
-fun interface EntExplorerPrincipalResolver {
-  fun resolve(request: HttpServletRequest): Any?
-}
 
 /**
  * Auto-configuration that mounts an application-declared [EntExplorer] bean at
