@@ -17,17 +17,6 @@ private class ExplorerUser : EntSchema("explorer_users", clientName = "explorerU
   val posts by hasMany<ExplorerPost>()
 }
 
-/**
- * Deliberately long entity name. The generated repository property and
- * adapter names derive from the class, so exercising the long-name
- * formatting path needs a real class rather than a caller-supplied
- * override.
- */
-private class ConversationAsset : EntSchema("conversation_assets", clientName = "conversationAssets") {
-  override val id = EntId.long()
-  val name by string("name")
-}
-
 private class ExplorerPost : EntSchema("explorer_posts", clientName = "explorerPosts") {
   override val id = EntId.long()
   val title by string("title")
@@ -38,12 +27,11 @@ class EntExplorerCodegenTest {
 
   private fun gen(
     generateEntExplorer: Boolean,
-    extra: EntSchema? = null,
     normalizeWhitespace: Boolean = true,
   ): Map<String, String> {
     val user = ExplorerUser()
     val post = ExplorerPost()
-    val all = listOfNotNull<EntSchema>(user, post, extra)
+    val all = listOf<EntSchema>(user, post)
     EntSchema.resolveEdges(all)
     return EntGenerator("com.example.ent", TEST_VIEWER_TYPE, generateEntExplorer = generateEntExplorer)
       .generateFileSpecs(all)
@@ -107,47 +95,20 @@ class EntExplorerCodegenTest {
   }
 
   @Test
-  fun `reads go through the generated repo terminals`() {
+  fun `adapter extends the repository-backed base class and supplies the repository and id parser`() {
     val adapter = gen(generateEntExplorer = true).getValue("ExplorerUserExplorerEntity")
-    assertTrue("client.explorerUsers.query" in adapter, adapter)
-    // list: strict projection of all() over an overfetch-by-one page.
-    assertTrue(".all(viewerContext)" in adapter, adapter)
-    assertTrue("val fetchLimit = request.pageSize + 1" in adapter, adapter)
-    assertTrue("result.getOrThrow()" in adapter, adapter)
-    // A Root LOAD denial renders as an empty privacy-filtered page
-    // (hasNext unknown); any other read failure propagates.
     assertTrue(
-      "if (e.origin is LoadDenialOrigin.Root) " +
-        "{ return EntExplorerListResult(emptyList(), hasNext = null, privacyFiltered = true) } throw e" in adapter,
+      "public object ExplorerUserExplorerEntity : RepositoryEntExplorerEntity<" in adapter,
       adapter,
     )
-    assertTrue("hasNext = rows.size > request.pageSize" in adapter, adapter)
-    // get: findById + visibleOrNull — an individually denied row
-    // reads as absent (null), not as an error.
-    assertTrue(
-      "client.explorerUsers.findById(viewerContext, parsed).visibleOrNull().getOrThrow() ?: return null" in adapter,
-      adapter,
-    )
-    // Removed legacy surface: no visible* scanning terminals, no
-    // overfetch cap machinery.
-    assertFalse("visibleAllOrError" in adapter, adapter)
-    assertFalse("visibleByIdOrNull" in adapter, adapter)
-    assertFalse("visibleOverfetchLimit" in adapter, adapter)
-    assertFalse("OverfetchCapExceeded" in adapter, adapter)
+    assertTrue("= client.explorerUsers" in adapter, adapter)
+    assertTrue("override fun parseId(id: String)" in adapter, adapter)
+    assertTrue("override fun toRow(entity: ExplorerUser): EntExplorerRow" in adapter, adapter)
+    // Listing and reading by id belong to the base class.
+    assertFalse("override fun list(" in adapter, adapter)
+    assertFalse("override fun `get`(" in adapter, adapter)
     assertFalse("client.driver" in adapter, "must not touch the raw driver: $adapter")
     assertFalse("DatabaseDriver.query" in adapter, "must not touch the raw driver: $adapter")
-  }
-
-  @Test
-  fun `long repository names keep return null on one logical line`() {
-    val adapter = gen(
-      generateEntExplorer = true,
-      extra = ConversationAsset(),
-      normalizeWhitespace = false,
-    ).getValue("ConversationAssetExplorerEntity")
-
-    assertTrue("?: return null" in adapter, adapter)
-    assertFalse(Regex("return\\s*\\n\\s*null").containsMatchIn(adapter), adapter)
   }
 
   @Test

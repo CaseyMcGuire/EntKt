@@ -9,6 +9,7 @@ import com.squareup.kotlinpoet.FunSpec
 import com.squareup.kotlinpoet.KModifier
 import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
 import com.squareup.kotlinpoet.PropertySpec
+import com.squareup.kotlinpoet.TypeName
 import com.squareup.kotlinpoet.asTypeName
 import entkt.codegen.columnName
 import entkt.codegen.kotlinpoet.codeBlock
@@ -21,7 +22,7 @@ import entkt.codegen.kotlinpoet.statement
 import entkt.codegen.metadata.ColumnDescriptor
 import entkt.codegen.metadata.EntityGenerationSpec
 import entkt.codegen.metadata.FIELD_TYPE
-import entkt.codegen.metadata.viewerContextType
+import entkt.codegen.metadata.toTypeName
 import entkt.schema.EdgeKind
 import entkt.schema.EntSchema
 import entkt.schema.FieldType
@@ -36,26 +37,15 @@ internal class ExplorerEntityGenerator(
   private val viewer: ClassName,
 ) {
   companion object {
-    private val EXPLORER_ENTITY = ClassName("entkt.explorer", "EntExplorerEntity")
+    private val REPOSITORY_EXPLORER_ENTITY = ClassName("entkt.explorer", "RepositoryEntExplorerEntity")
+    private val ENTITY_READ_REPOSITORY = ClassName("entkt.runtime.repository", "EntityReadRepository")
     private val EXPLORER_COLUMN = ClassName("entkt.explorer", "EntExplorerColumn")
     private val EXPLORER_EDGE = ClassName("entkt.explorer", "EntExplorerEdge")
     private val EXPLORER_ROW = ClassName("entkt.explorer", "EntExplorerRow")
     private val EXPLORER_VALUE = ClassName("entkt.explorer", "EntExplorerValue")
-    private val EXPLORER_LIST_REQUEST = ClassName("entkt.explorer", "EntExplorerListRequest")
-    private val EXPLORER_LIST_RESULT = ClassName("entkt.explorer", "EntExplorerListResult")
-    private val EXPLORER_FILTER = ClassName("entkt.explorer", "EntExplorerFilter")
-    private val EXPLORER_FILTERS = ClassName("entkt.explorer", "EntExplorerFilters")
-    private val EXPLORER_BAD_REQUEST = ClassName("entkt.explorer", "EntExplorerBadRequestException")
-    private val PREDICATE = ClassName("entkt.query", "Predicate")
-    private val ORDER_FIELD = ClassName("entkt.query", "OrderField")
-    private val ORDER_DIRECTION = ClassName("entkt.query", "OrderDirection")
-    private val ENT_PRIVACY_DENIED = ClassName("entkt.runtime.result", "EntPrivacyDeniedException")
-    private val LOAD_DENIAL_ORIGIN = ClassName("entkt.runtime.result", "LoadDenialOrigin")
-    private val VISIBLE_OR_NULL = com.squareup.kotlinpoet.MemberName("entkt.runtime.result", "visibleOrNull")
   }
 
   private val classNames = GeneratedClassNames(packageName)
-  private val viewerContext = viewerContextType(viewer)
 
   fun generateFileSpec(entitySpec: EntityGenerationSpec): FileSpec {
     val schema = entitySpec.schema
@@ -63,12 +53,16 @@ internal class ExplorerEntityGenerator(
     val entityClass = classNames.entity(entityName)
     val clientClass = classNames.entClient
     val objectName = classNames.explorerEntity(entityName).simpleName
-    val repoProp = entitySpec.clientName
+    val idType = schema.id.type.toTypeName()
+    val queryClass = classNames.query(entityName)
+    val readRepositoryType = ENTITY_READ_REPOSITORY.parameterizedBy(viewer, entityClass, idType, queryClass)
 
     val columns = entitySpec.columns
 
     val type = objectType(objectName) {
-      addSuperinterface(EXPLORER_ENTITY.parameterizedBy(viewer, clientClass))
+      superclass(
+        REPOSITORY_EXPLORER_ENTITY.parameterizedBy(viewer, clientClass, entityClass, idType, queryClass),
+      )
       property("schema", ClassName("entkt.runtime.driver", "EntitySchema")) {
         addModifiers(KModifier.OVERRIDE)
         initializer("%T.SCHEMA", entityClass)
@@ -84,20 +78,10 @@ internal class ExplorerEntityGenerator(
       }
       addProperty(buildColumnsProperty(columns, schema))
       addProperty(buildEdgesProperty(entitySpec))
-        property(
-        "columnsByName",
-        ClassName("kotlin.collections", "Map").parameterizedBy(
-          ClassName("kotlin", "String"), EXPLORER_COLUMN,
-        ),
-      ) {
-        addModifiers(KModifier.PRIVATE)
-        initializer("columns.associateBy { it.name }")
-      }
       addProperty(buildEnumNamesProperty(schema))
-      addFunction(buildListFunction(clientClass, entityClass, repoProp))
-      addFunction(buildGetFunction(schema, clientClass, repoProp))
+      addFunction(buildReadRepositoryFunction(clientClass, readRepositoryType, entitySpec.clientName))
+      addFunction(buildParseIdFunction(schema, idType))
       addFunction(buildToRowFunction(entitySpec, entityClass))
-      addFunction(buildPredicateFunction(entityClass))
     }
 
     return kotlinFile(packageName, objectName) { addType(type) }
@@ -202,101 +186,43 @@ internal class ExplorerEntityGenerator(
       }
     }
     return property(
-      "enumNames",
+      "enumColumnNameToConstantNames",
       ClassName("kotlin.collections", "Map").parameterizedBy(
         ClassName("kotlin", "String"),
         ClassName("kotlin.collections", "Set").parameterizedBy(ClassName("kotlin", "String")),
       ),
     ) {
-      addModifiers(KModifier.PRIVATE)
+      addModifiers(KModifier.OVERRIDE)
       initializer(initializer)
     }
   }
 
-  private fun buildListFunction(
+  private fun buildReadRepositoryFunction(
     clientClass: ClassName,
-    entityClass: ClassName,
-    repoProp: String,
-  ): FunSpec {
-    // Fetch one row more than the page size to know whether a next page exists. A row that a
-    // privacy rule denies fails the whole read, and the explorer then shows an empty page marked as
-    // filtered. To list every row, run the explorer with a client that bypasses privacy.
-    val body = codeBlock {
-      statement("val fetchLimit = request.pageSize + 1")
-      beginControlFlow("val result = client.%L.query", repoProp)
-      statement("for (filter in request.filters) `where`(predicateFor(filter))")
-      statement("val order = request.order")
-      beginControlFlow("if (order != null)")
-      statement(
-        "val column = columnsByName[order.column] ?: throw %T(%P)",
-        EXPLORER_BAD_REQUEST, "Unknown order column '\${order.column}'.",
-      )
-      statement(
-        "if (!column.orderable) throw %T(%P)",
-        EXPLORER_BAD_REQUEST, "Column '\${column.name}' is not orderable.",
-      )
-      statement(
-        "orderBy(%T(order.column, if (order.descending) %T.DESC else %T.ASC))",
-        ORDER_FIELD.parameterizedBy(entityClass), ORDER_DIRECTION, ORDER_DIRECTION,
-      )
-      endControlFlow()
-      statement("limit(fetchLimit)")
-      statement("offset(request.offset)")
-      endControlFlow()
-      statement(".all(viewerContext)")
-      beginControlFlow("val rows = try")
-      statement("result.getOrThrow()")
-      nextControlFlow("catch (e: %T)", ENT_PRIVACY_DENIED)
-      beginControlFlow("if (e.origin is %T.Root)", LOAD_DENIAL_ORIGIN)
-      statement(
-        "return %T(emptyList(), hasNext = null, privacyFiltered = true)",
-        EXPLORER_LIST_RESULT,
-      )
-      endControlFlow()
-      statement("throw e")
-      endControlFlow()
-      statement(
-        "return %T(rows.take(request.pageSize).map { toRow(it) }, hasNext = rows.size > request.pageSize)",
-        EXPLORER_LIST_RESULT,
-      )
-    }
-    return function("list", EXPLORER_LIST_RESULT) {
+    readRepositoryType: TypeName,
+    clientPropertyName: String,
+  ): FunSpec =
+    function("readRepository", readRepositoryType) {
       addModifiers(KModifier.OVERRIDE)
       parameter("client", clientClass)
-      parameter("viewerContext", viewerContext)
-      parameter("request", EXPLORER_LIST_REQUEST)
-      addCode(body)
+      statement("return client.%L", clientPropertyName)
     }
-  }
 
-  private fun buildGetFunction(
-    schema: EntSchema,
-    clientClass: ClassName,
-    repoProp: String,
-  ): FunSpec {
-    val idParse = when (schema.id.type) {
-      FieldType.INT -> CodeBlock.of("id.toIntOrNull() ?: return null")
-      FieldType.LONG -> CodeBlock.of("id.toLongOrNull() ?: return null")
+  private fun buildParseIdFunction(schema: EntSchema, idType: TypeName): FunSpec {
+    val parsedId = when (schema.id.type) {
+      FieldType.INT -> CodeBlock.of("id.toIntOrNull()")
+      FieldType.LONG -> CodeBlock.of("id.toLongOrNull()")
       FieldType.UUID -> CodeBlock.of(
-        "try { %T.fromString(id) } catch (_: %T) { return null }",
+        "try { %T.fromString(id) } catch (_: %T) { null }",
         ClassName("java.util", "UUID"), ClassName("kotlin", "IllegalArgumentException"),
       )
       else -> CodeBlock.of("id")
     }
-    return function("get", EXPLORER_ROW.copy(nullable = true)) {
+
+    return function("parseId", idType.copy(nullable = true)) {
       addModifiers(KModifier.OVERRIDE)
-      parameter("client", clientClass)
-      parameter("viewerContext", viewerContext)
       parameter("id", String::class.asTypeName())
-      addCode(codeBlock {
-        // Unparseable id, missing row, and privacy-denied row all return null.
-        statement("val parsed = %L", idParse)
-        statement(
-            "val entity = client.%L.findById(viewerContext, parsed).%M().getOrThrow() ?: return·null",
-            repoProp, VISIBLE_OR_NULL,
-          )
-        statement("return toRow(entity)")
-      })
+      statement("return %L", parsedId)
     }
   }
 
@@ -340,7 +266,7 @@ internal class ExplorerEntityGenerator(
     }
 
     return function("toRow", EXPLORER_ROW) {
-      addModifiers(KModifier.PRIVATE)
+      addModifiers(KModifier.OVERRIDE)
       parameter("entity", entityClass)
       addCode(codeBlock {
         add("return %T(\n  id = entity.id.toString(),\n  values = ", EXPLORER_ROW)
@@ -349,19 +275,6 @@ internal class ExplorerEntityGenerator(
       })
     }
   }
-
-  private fun buildPredicateFunction(entityClass: ClassName): FunSpec =
-    function("predicateFor", PREDICATE.parameterizedBy(entityClass)) {
-      addModifiers(KModifier.PRIVATE)
-      parameter("filter", EXPLORER_FILTER)
-      addCode(codeBlock {
-        statement(
-            "val column = columnsByName[filter.column] ?: throw %T(%P)",
-            EXPLORER_BAD_REQUEST, "Unknown filter column '\${filter.column}'.",
-          )
-        statement("return %T.predicate(column, filter, enumNames[column.name])", EXPLORER_FILTERS)
-      })
-    }
 }
 
 private fun List<CodeBlock>.joinToCodeList(): CodeBlock {
