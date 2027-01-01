@@ -7,7 +7,6 @@ import com.squareup.kotlinpoet.FunSpec
 import com.squareup.kotlinpoet.KModifier
 import com.squareup.kotlinpoet.LambdaTypeName
 import com.squareup.kotlinpoet.NameAllocator
-import com.squareup.kotlinpoet.ParameterSpec
 import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
 import com.squareup.kotlinpoet.PropertySpec
 import com.squareup.kotlinpoet.STAR
@@ -55,13 +54,8 @@ internal class ClientGenerator(
 ) {
   companion object {
     private val DRIVER = ClassName("entkt.runtime.driver", "DatabaseDriver")
-    private val MUTATION_EXECUTOR = ClassName("entkt.runtime.mutation.execution", "MutationExecutor")
-    private val UPDATE_CONSISTENCY = ClassName("entkt.runtime.mutation", "UpdateConsistency")
-    private val RELATIONSHIP_LOCKING = ClassName("entkt.runtime.mutation", "RelationshipLocking")
     private val CLIENT_TRANSACTION_BINDING = ClassName("entkt.runtime.result", "ClientTransactionBinding")
-    private val ENT_INTERCEPTORS_CONFIG = ClassName("entkt.runtime.query", "EntInterceptorsConfig")
-    private val READ_QUERY_EXECUTION_HOST =
-      ClassName("entkt.runtime.query.execution", "ReadQueryExecutionHost")
+    private val ABSTRACT_ENT_CLIENT = ClassName("entkt.runtime.repository", "AbstractEntClient")
     private val PRIVACY_EVALUATION = ClassName("entkt.runtime.privacy", "PrivacyEvaluation")
     private val ENT_ENTITY = ClassName("entkt.runtime.entity", "EntEntity")
     private val ENTITY_MAPPING = ClassName("entkt.runtime.entity", "EntityMapping")
@@ -79,18 +73,27 @@ internal class ClientGenerator(
     val clientClass = classNames.entClient
     val readWriteClientClass = classNames.readWriteEntClient
     val configClass = classNames.entClientConfig
-    val t = TypeVariableName("T")
     val configLambda = LambdaTypeName.get(
       receiver = configClass,
       returnType = UNIT,
     )
 
-    // The file opts in to `EntktInternal` because the client reads its own `entityInterceptors`
-    // property, which is marked with it.
+    // The file opts in to `EntktInternal` because the client calls the base class's constructor,
+    // which is marked with it.
     val typeSpec = classType(classNames.entClient) {
       addAnnotation(MUST_USE_RETURN_VALUES)
-      // The client hosts the reads of its own queries, query scopes and index helpers.
-      addSuperinterface(READ_QUERY_EXECUTION_HOST.parameterizedBy(viewer))
+      // The base class hosts the reads of the client's queries, query scopes and index helpers. It
+      // registers every schema while it is constructed, before any repository here registers its own.
+      superclass(ABSTRACT_ENT_CLIENT.parameterizedBy(viewer, readWriteClientClass))
+      addSuperclassConstructorParameter(
+        "\n  driver = driver,\n" +
+          "  schemas = SCHEMAS,\n" +
+          "  transactionRequirement = configuration.transactionRequirement,\n" +
+          "  transactionBinding = transactionBinding,\n" +
+          "  defaultUpdateConsistency = configuration.defaultUpdateConsistency,\n" +
+          "  defaultRelationshipLocking = configuration.defaultRelationshipLocking,\n" +
+          "  entityInterceptors = configuration.interceptorsConfig.config,\n",
+      )
       addSuperinterface(readWriteClientClass)
       primaryConstructor {
         addModifiers(KModifier.PRIVATE)
@@ -107,60 +110,13 @@ internal class ClientGenerator(
           CodeBlock.of("%T.forRootClient(driver)", CLIENT_TRANSACTION_BINDING),
         )
       })
-      // Register every schema at once while the driver property is initialized, before any
-      // repository registers its own. The repositories' own calls then find the schema registered.
-      property("driver", DRIVER) {
-        addModifiers(KModifier.PRIVATE)
-        initializer("driver.also { it.registerAll(SCHEMAS) }")
-      }
       property("configuration", configClass) {
         addModifiers(KModifier.PRIVATE)
         initializer("configuration")
       }
-      // The transaction this client runs in, if any. A root client has none.
-      property("transactionBinding", CLIENT_TRANSACTION_BINDING) {
-        addModifiers(KModifier.PRIVATE)
-        initializer("transactionBinding")
-      }
-      // The one executor that every repository of this client runs its mutations through.
-      property("mutationExecutor", MUTATION_EXECUTOR) {
-        addModifiers(KModifier.INTERNAL)
-        initializer(
-          "%T(driver, configuration.transactionRequirement, transactionBinding)",
-          MUTATION_EXECUTOR,
-        )
-      }
-      property("defaultUpdateConsistency", UPDATE_CONSISTENCY) {
-        addModifiers(KModifier.INTERNAL)
-        initializer("configuration.defaultUpdateConsistency")
-      }
-        // Client-wide default RelationshipLocking for symmetric
-        // link-table M2M writes. The per-save
-        // `relationshipLocking = ...` argument on `update(...)`
-        // always overrides this default. OwnerOnly = the existing
-        // always-on owner-edge serialization only.
-      property("defaultRelationshipLocking", RELATIONSHIP_LOCKING) {
-        addModifiers(KModifier.INTERNAL)
-        initializer("configuration.defaultRelationshipLocking")
-      }
-      // The interceptor registrations, copied when the client is built and shared with transaction
-      // clients. Marked `@EntktInternal` so that application code cannot register an interceptor for
-      // the wrong entity through the raw configuration.
-      property(
-          "entityInterceptors",
-          ENT_INTERCEPTORS_CONFIG.parameterizedBy(viewer),
-        ) {
-        addAnnotation(ClassName("entkt.query", "EntktInternal"))
-        addModifiers(KModifier.OVERRIDE)
-        initializer("configuration.interceptorsConfig.config")
-      }
       addProperties(entitySpecsInDependencyOrder.map { buildRepoProperty(it) })
-      function("checkReadExecution") {
-        addModifiers(KModifier.OVERRIDE)
-        statement("transactionBinding.checkClientOperation()")
-      }
       addFunction(buildEvaluateLoadPrivacy(entitySpecsInDependencyOrder))
-      addFunction(buildWithTransaction(clientClass, readWriteClientClass, t))
+      addFunction(buildBuildTransactionClient(clientClass, readWriteClientClass))
       addType(buildCompanionObject(entitySpecsInDependencyOrder))
     }
 
@@ -170,43 +126,16 @@ internal class ClientGenerator(
     }
   }
 
-  private fun buildWithTransaction(
-    clientClass: ClassName,
-    readWriteClientClass: ClassName,
-    t: TypeVariableName,
-  ): FunSpec {
-    val transactionScope = ClassName("entkt.runtime.result", "TransactionScope")
-    val transactionResult = ClassName("entkt.runtime.result", "TransactionResult")
-    // The binding runs the transaction. This adapter only builds the transaction's EntClient. The
-    // block receives it as a ReadWriteEntClient, which has no withTransaction, so a nested client
-    // transaction does not compile.
-    val body = codeBlock {
-      beginControlFlow(
-        "val buildTransactionClient = { txDriver: %T, txBinding: %T ->",
-        DRIVER,
-        CLIENT_TRANSACTION_BINDING,
-      )
-      statement("%T(txDriver, configuration, txBinding)", clientClass)
-      endControlFlow()
-      statement("return transactionBinding.runTransaction(driver, isolation, buildTransactionClient, block)")
+  /** The factory the base class's `withTransaction` calls for the client of one transaction. */
+  private fun buildBuildTransactionClient(clientClass: ClassName, readWriteClientClass: ClassName): FunSpec =
+    function("buildTransactionClient", readWriteClientClass) {
+      // The marker on the override keeps application code from building a transaction's client.
+      addAnnotation(ENTKT_INTERNAL)
+      addModifiers(KModifier.PROTECTED, KModifier.OVERRIDE)
+      parameter("transactionDriver", DRIVER)
+      parameter("transactionBinding", CLIENT_TRANSACTION_BINDING)
+      statement("return %T(transactionDriver, configuration, transactionBinding)", clientClass)
     }
-
-    return function("withTransaction", transactionResult.parameterizedBy(t)) {
-      addTypeVariable(t)
-      parameter("isolation", ClassName("entkt.runtime.driver", "IsolationLevel").copy(nullable = true)) {
-        defaultValue("null")
-      }
-      parameter(
-        "block",
-        LambdaTypeName.get(
-          receiver = transactionScope,
-          parameters = listOf(ParameterSpec.unnamed(readWriteClientClass)),
-          returnType = t,
-        ),
-      )
-      addCode(body)
-    }
-  }
 
   private fun buildCompanionObject(entitySpecs: List<EntityGenerationSpec>): TypeSpec {
     val listType = ClassName("kotlin.collections", "List")

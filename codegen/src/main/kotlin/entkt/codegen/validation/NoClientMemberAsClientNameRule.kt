@@ -10,10 +10,11 @@ import entkt.schema.EntSchema
 internal object NoClientMemberAsClientNameRule : SchemaValidationRule.PerSchema {
   /**
    * Members that `EntClient`, `EntClientConfig`, `EntClientHooks`, `EntClientPolicies` and
-   * `EntClientInterceptors` always declare. A test compares this list with the generated classes.
+   * `EntClientInterceptors` always declare, or that `EntClient` inherits from the runtime's
+   * `AbstractEntClient`. A test compares this list with those classes.
    */
   private val FIXED_CLIENT_MEMBERS: Set<String> = setOf(
-    "checkReadExecution", "config", "configuration", "deepCopy",
+    "buildTransactionClient", "checkReadExecution", "config", "configuration", "deepCopy",
     "defaultRelationshipLocking", "defaultUpdateConsistency",
     "driver", "entityInterceptors", "evaluate", "global",
     "hooks", "hooksConfig", "interceptors", "interceptorsConfig", "mutationExecutor", "policies",

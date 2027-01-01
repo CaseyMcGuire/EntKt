@@ -72,26 +72,24 @@ class ClientGeneratorTest {
   }
 
   @Test
-  fun `EntClient batch-registers the whole schema set before building repos`() {
-    val output = generateClientFileSpecs(buildSchemas()).toString()
+  fun `EntClient hands its driver, schema set and configured defaults to the runtime base class`() {
+    val output = generateClientFileSpecs(buildSchemas()).toString().replace("\\s+".toRegex(), " ")
 
-    // Drivers that materialize storage need the complete set at
-    // once: foreign keys between mutually-referencing entities have
-    // no valid one-schema-at-a-time creation order.
-    assert(output.contains("driver.also { it.registerAll(SCHEMAS) }")) {
-      "driver property should batch-register the schema set\n$output"
-    }
-
-    // Ordering is the load-bearing part. Each repo registers its own
-    // schema from its property initializer, and property initializers
-    // run in declaration order — so the batch call has to live on the
-    // `driver` property declared before every repository.
-    val clientStart = output.indexOf("public class EntClient private constructor(")
-    val driverProp = output.indexOf("registerAll(SCHEMAS)", clientStart)
-    val firstRepo = output.indexOf("override val cars:", clientStart)
-    assert(driverProp in 0 until firstRepo) {
-      "registerAll must be wired before the first repo property\n$output"
-    }
+    // The base class registers the whole schema set while it is constructed, which is before any
+    // repository property of the generated client is initialized.
+    assert(
+      output.contains(
+        ") : AbstractEntClient<AppViewer, ReadWriteEntClient>( driver = driver, schemas = SCHEMAS, " +
+          "transactionRequirement = configuration.transactionRequirement, " +
+          "transactionBinding = transactionBinding, " +
+          "defaultUpdateConsistency = configuration.defaultUpdateConsistency, " +
+          "defaultRelationshipLocking = configuration.defaultRelationshipLocking, " +
+          "entityInterceptors = configuration.interceptorsConfig.config, ), ReadWriteEntClient {",
+      ),
+    ) { output }
+    assert(!output.contains("registerAll")) { output }
+    assert(!output.contains("MutationExecutor")) { output }
+    assert(!output.contains("checkReadExecution")) { output }
   }
 
   @Test
@@ -119,13 +117,13 @@ class ClientGeneratorTest {
     }
     assert(
       output.contains(
-        "defaultRelationshipLocking: RelationshipLocking = configuration.defaultRelationshipLocking",
+        "defaultRelationshipLocking = configuration.defaultRelationshipLocking,",
       ),
     ) {
       "The client must initialize its default from configuration\n$output"
     }
     // Transaction clients reuse the client's copied configuration.
-    assert(output.contains("EntClient(txDriver, configuration, txBinding)")) {
+    assert(output.contains("EntClient(transactionDriver, configuration, transactionBinding)")) {
       "withTransaction must reuse the client's configuration\n$output"
     }
     assert(!output.contains("tx.defaultRelationshipLocking ="))
@@ -191,7 +189,6 @@ class ClientGeneratorTest {
   fun `EntClient is itself the read-only client that rules are given`() {
     val output = generateClientFileSpecs(buildSchemas()).toString().replace("\\s+".toRegex(), " ")
 
-    assert(output.contains(": ReadQueryExecutionHost<AppViewer>, ReadWriteEntClient {")) { output }
     assert(output.contains("public interface ReadWriteEntClient : ReadOnlyEntClient {")) { output }
     assert(!output.contains("readOnlyClient") && !output.contains("ReadOnlyEntClientImpl")) { output }
     assert(!output.contains("CreateMutationOperation"))
@@ -260,32 +257,22 @@ class ClientGeneratorTest {
   }
 
   @Test
-  fun `EntClient runs withTransaction through its transaction binding`() {
+  fun `EntClient builds the client of a transaction for the base class's withTransaction`() {
     val schemas = buildSchemas()
     val output = generateClientFileSpecs(schemas).toString().replace("\\s+".toRegex(), " ")
 
+    // The runtime base class declares withTransaction. The generated client only builds the client
+    // of one transaction, from its own configuration and the transaction's driver and binding.
+    assert(output.contains(") : AbstractEntClient<AppViewer, ReadWriteEntClient>(")) { output }
     assert(
       output.contains(
-        "public fun <T> withTransaction(isolation: IsolationLevel? = null, " +
-          "block: TransactionScope.(ReadWriteEntClient) -> T): " +
-          "TransactionResult<T> {"
-      )
-    ) {
-      "withTransaction should return TransactionResult<T>\n$output"
-    }
-    assert(output.contains("-> EntClient(txDriver, configuration, txBinding) }")) {
-      "the transaction's client should get the client's configuration and the transaction's binding\n$output"
-    }
-    assert(
-      output.contains(
-        "return transactionBinding.runTransaction(driver, isolation, buildTransactionClient, block)"
-      )
-    ) {
-      "withTransaction should forward isolation unchanged and run through the binding\n$output"
-    }
-    assert(output.contains("override fun checkReadExecution() { transactionBinding.checkClientOperation() }")) {
-      "reads should reject captured-root operations\n$output"
-    }
+        "protected override fun buildTransactionClient(transactionDriver: DatabaseDriver, " +
+          "transactionBinding: ClientTransactionBinding): ReadWriteEntClient = " +
+          "EntClient(transactionDriver, configuration, transactionBinding)",
+      ),
+    ) { output }
+    assert(!output.contains("fun <T> withTransaction(")) { output }
+    assert(!output.contains("runTransaction")) { output }
 
     // No throwing/OrError transaction variant survives, and the
     // visible-scan overfetch cap is gone with the visible* family.
@@ -302,7 +289,7 @@ class ClientGeneratorTest {
     val schemas = buildSchemas()
     val output = generateClientFileSpecs(schemas).toString()
 
-    assert(output.contains("EntClient(txDriver, configuration, txBinding)")) {
+    assert(output.contains("EntClient(transactionDriver, configuration, transactionBinding)")) {
       "Transactional repositories should be constructed from the client's configuration\n$output"
     }
     assert(!output.contains("copyHooksFrom"))
@@ -432,7 +419,7 @@ class ClientGeneratorTest {
     val output = generateClientFileSpecs(schemas).toString()
 
     assert(!output.contains("viewerContextProvider"))
-    assert(output.contains("EntClient(txDriver, configuration, txBinding)")) {
+    assert(output.contains("EntClient(transactionDriver, configuration, transactionBinding)")) {
       "withTransaction should rebuild repos from the resolved policy configuration\n$output"
     }
     assert(!output.contains("copyPrivacyFrom") && !output.contains("copyValidationFrom"))

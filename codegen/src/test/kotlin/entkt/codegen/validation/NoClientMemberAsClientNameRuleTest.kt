@@ -3,8 +3,10 @@ package entkt.codegen.validation
 import com.squareup.kotlinpoet.TypeSpec
 import entkt.codegen.EntGenerator
 import entkt.codegen.TEST_VIEWER_TYPE
+import entkt.runtime.repository.AbstractEntClient
 import entkt.schema.EntId
 import entkt.schema.EntSchema
+import kotlin.reflect.full.declaredMembers
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -45,10 +47,12 @@ class NoClientMemberAsClientNameRuleTest {
       .generateFileSpecs(schemas)
       .filter { it.name in clientClassNames }
       .map { it.members.filterIsInstance<TypeSpec>().single() }
-    val fixedMemberNames = clientTypes
+    val generatedMemberNames = clientTypes
       .flatMap { type -> type.propertySpecs.map { it.name } + type.funSpecs.map { it.name } }
       .filter { !it.startsWith("vehicles") && !it.startsWith("constructor") }
-      .toSortedSet()
+    // EntClient inherits the rest of its members from the runtime base class.
+    val inheritedMemberNames = AbstractEntClient::class.declaredMembers.map { it.name }
+    val fixedMemberNames = (generatedMemberNames + inheritedMemberNames).toSortedSet()
 
     val unreported = fixedMemberNames.filter { name ->
       NoClientMemberAsClientNameRule.validate(Vehicle(clientName = name)) == SchemaValidationResult.Valid
