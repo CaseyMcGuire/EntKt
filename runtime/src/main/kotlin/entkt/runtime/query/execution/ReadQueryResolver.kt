@@ -326,21 +326,22 @@ class ReadQueryResolver<Viewer : Any>(
     query: StorageQuerySpec<Entity>,
     context: QueryContext<Viewer>,
   ): StorageQuerySpec<Entity> {
-    val edgeAnnotations = linkedMapOf<String, String>()
     val structuralRange = query.callerPredicateCount until
       (query.callerPredicateCount + query.structuralPredicateCount)
-    val predicates = query.predicates.mapIndexed { index, predicate ->
+    val predicates = mutableListOf<Predicate<Entity>>()
+    var edgeAnnotations = emptyMap<String, String>()
+
+    for ((index, predicate) in query.predicates.withIndex()) {
       if (index in structuralRange) {
-        predicate
-      } else {
-        applyEdgePredicateInterceptors(
-          entity,
-          predicate,
-          context,
-          edgeAnnotations,
-        )
+        predicates.add(predicate)
+        continue
       }
+
+      val intercepted = applyEdgePredicateInterceptors(entity, predicate, context)
+      predicates.add(intercepted.predicate)
+      edgeAnnotations = edgeAnnotations + intercepted.annotations
     }
+
     return query.copy(
       predicates = predicates,
       annotations = edgeAnnotations + query.annotations,
@@ -351,33 +352,26 @@ class ReadQueryResolver<Viewer : Any>(
     entity: EntityMapping<Source>,
     predicate: Predicate<Source>,
     context: QueryContext<Viewer>,
-    edgeAnnotations: MutableMap<String, String>,
-  ): Predicate<Source> = when (predicate) {
-    is Predicate.And -> Predicate.And(
-      applyEdgePredicateInterceptors(entity, predicate.left, context, edgeAnnotations),
-      applyEdgePredicateInterceptors(entity, predicate.right, context, edgeAnnotations),
-    )
+  ): InterceptedPredicate<Source> = when (predicate) {
+    is Predicate.And -> {
+      val left = applyEdgePredicateInterceptors(entity, predicate.left, context)
+      val right = applyEdgePredicateInterceptors(entity, predicate.right, context)
 
-    is Predicate.Or -> Predicate.Or(
-      applyEdgePredicateInterceptors(entity, predicate.left, context, edgeAnnotations),
-      applyEdgePredicateInterceptors(entity, predicate.right, context, edgeAnnotations),
-    )
+      InterceptedPredicate(Predicate.And(left.predicate, right.predicate), left.annotations + right.annotations)
+    }
 
-    is Predicate.HasEdgeWith<Source, *> -> evaluateEdgePredicate(
-      entity,
-      predicate,
-      context,
-      edgeAnnotations,
-    )
+    is Predicate.Or -> {
+      val left = applyEdgePredicateInterceptors(entity, predicate.left, context)
+      val right = applyEdgePredicateInterceptors(entity, predicate.right, context)
 
-    is Predicate.HasEdge -> evaluateEdgePredicate(
-      entity,
-      predicate,
-      context,
-      edgeAnnotations,
-    )
+      InterceptedPredicate(Predicate.Or(left.predicate, right.predicate), left.annotations + right.annotations)
+    }
 
-    else -> predicate
+    is Predicate.HasEdgeWith<Source, *> -> evaluateEdgePredicate(entity, predicate, context)
+
+    is Predicate.HasEdge -> evaluateEdgePredicate(entity, predicate, context)
+
+    else -> InterceptedPredicate(predicate, emptyMap())
   }
 
   @Suppress("UNCHECKED_CAST")
@@ -385,21 +379,20 @@ class ReadQueryResolver<Viewer : Any>(
     entity: EntityMapping<Source>,
     predicate: Predicate.HasEdgeWith<Source, *>,
     context: QueryContext<Viewer>,
-    edgeAnnotations: MutableMap<String, String>,
-  ): Predicate<Source> {
+  ): InterceptedPredicate<Source> {
     val edge = entity.edgeByStorageName(predicate.edge)
       as? EdgeMapping<Source, EntEntity<*>>
-      ?: return predicate
+      ?: return InterceptedPredicate(predicate, emptyMap())
     val inner = predicate.inner as Predicate<EntEntity<*>>
     val targetQuery = resolveEdgePredicateTarget(
       edge,
       listOf(inner),
       context,
     )
-    edgeAnnotations.putAll(targetQuery.annotations)
     val combined = targetQuery.predicates.reduceOrNull(Predicate<EntEntity<*>>::and)
       ?: inner
-    return Predicate.HasEdgeWith(predicate.edge, combined)
+
+    return InterceptedPredicate(Predicate.HasEdgeWith(predicate.edge, combined), targetQuery.annotations)
   }
 
   @Suppress("UNCHECKED_CAST")
@@ -407,19 +400,19 @@ class ReadQueryResolver<Viewer : Any>(
     entity: EntityMapping<Source>,
     predicate: Predicate.HasEdge<Source>,
     context: QueryContext<Viewer>,
-    edgeAnnotations: MutableMap<String, String>,
-  ): Predicate<Source> {
+  ): InterceptedPredicate<Source> {
     val edge = entity.edgeByStorageName(predicate.edge)
       as? EdgeMapping<Source, EntEntity<*>>
-      ?: return predicate
+      ?: return InterceptedPredicate(predicate, emptyMap())
     val targetQuery = resolveEdgePredicateTarget(edge, emptyList(), context)
-    edgeAnnotations.putAll(targetQuery.annotations)
     val combined = targetQuery.predicates.reduceOrNull(Predicate<EntEntity<*>>::and)
-    return if (combined == null) {
+    val interceptedPredicate = if (combined == null) {
       predicate
     } else {
       Predicate.HasEdgeWith(predicate.edge, combined)
     }
+
+    return InterceptedPredicate(interceptedPredicate, targetQuery.annotations)
   }
 
   private fun <Source : EntEntity<*>, Target : EntEntity<*>> resolveEdgePredicateTarget(
@@ -466,6 +459,12 @@ class ReadQueryResolver<Viewer : Any>(
 
   private fun immutablePath(path: List<EdgeStep>): List<EdgeStep> =
     Collections.unmodifiableList(path.toList())
+
+  /** A predicate after the interceptors of the edges it names have run, with the annotations they added. */
+  private data class InterceptedPredicate<Entity : EntEntity<*>>(
+    val predicate: Predicate<Entity>,
+    val annotations: Map<String, String>,
+  )
 
   private data class ResolvedTraversal<Entity : EntEntity<*>>(
     val bridge: Predicate<Entity>,

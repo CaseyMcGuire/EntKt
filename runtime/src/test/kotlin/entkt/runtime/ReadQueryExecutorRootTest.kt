@@ -26,6 +26,7 @@ import entkt.runtime.query.QuerySource
 import entkt.runtime.query.ReadOperation
 import entkt.runtime.query.execution.ReadQueryExecutionHost
 import entkt.runtime.query.execution.ReadQueryExecutor
+import entkt.runtime.query.execution.ReadQueryResolver
 import entkt.runtime.result.EntPrivacyDeniedException
 import entkt.runtime.result.EntDatabaseConflictException
 import entkt.runtime.result.EntityKey
@@ -453,6 +454,44 @@ class ReadQueryExecutorRootTest {
     assertEquals(
       listOf(EdgeStep(Item::class, "children", Item::class)),
       targetContext.path,
+    )
+  }
+
+  @Test
+  fun `annotations from every edge predicate's target reach the query, and the query's own win`() {
+    val adapter = Adapter(mutableListOf())
+    var edgePredicateCount = 0
+    adapter.interceptorBehavior = { scope, context ->
+      if (context.operation == ReadOperation.EDGE_PREDICATE) {
+        edgePredicateCount++
+        scope.addAnnotation("edge-$edgePredicateCount", "seen")
+        scope.addAnnotation("scope", "edge")
+      } else {
+        scope.addAnnotation("scope", "root")
+      }
+    }
+    val query = EntityQuery(
+      entity = adapter,
+      source = QuerySource.Root(),
+      predicates = listOf(
+        Predicate.And(
+          Predicate.HasEdgeWith<Item, Item>("children_storage", Predicate.Leaf("published", Op.EQ, true)),
+          Predicate.HasEdge("children_storage"),
+        ),
+        Predicate.HasEdge("children_storage"),
+      ),
+      orderBy = emptyList(),
+      limit = null,
+      offset = null,
+      edges = emptyList(),
+    )
+    val queryResolver = ReadQueryResolver(NoopDriver, adapter.interceptors)
+
+    val resolved = queryResolver.resolve(query, ReadOperation.ALL, adapter.viewerContext)
+
+    assertEquals(
+      mapOf("edge-1" to "seen", "edge-2" to "seen", "edge-3" to "seen", "scope" to "root"),
+      resolved.annotations,
     )
   }
 
