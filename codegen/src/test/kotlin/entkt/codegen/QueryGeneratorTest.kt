@@ -65,14 +65,13 @@ class QueryGeneratorTest {
   }
 
   @Test
-  fun `forUpdate hands the captured query and its executor to the runtime's locking query`() {
+  fun `forUpdate is inherited from the runtime query builder, not generated`() {
     val car = Car()
     EntSchema.resolveEdges(listOf(car, User()))
     val output = generator.generateFileSpec(EntityGenerationSpec.from(car)).toString()
-      .replace("\\s+".toRegex(), " ")
 
-    assert(output.contains("fun forUpdate(): ForUpdateQuery<AppViewer, Car>")) { output }
-    assert(output.contains("ForUpdateQuery(entityQuery, readQueryExecutor)")) { output }
+    assert(!output.contains("forUpdate")) { output }
+    assert(!output.contains("ForUpdateQuery")) { output }
   }
 
   @Test

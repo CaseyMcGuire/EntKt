@@ -31,7 +31,6 @@ internal class QueryGenerator(
     private val DRIVER = ClassName("entkt.runtime.driver", "DatabaseDriver")
     private val ENTITY_QUERY_BUILDER = ClassName("entkt.runtime.query", "EntityQueryBuilder")
     private val ENTITY_QUERY = ClassName("entkt.runtime.query", "EntityQuery")
-    private val FOR_UPDATE_QUERY = ClassName("entkt.runtime.query", "ForUpdateQuery")
     private val READ_QUERY_EXECUTION_HOST =
       ClassName("entkt.runtime.query.execution", "ReadQueryExecutionHost")
   }
@@ -80,9 +79,6 @@ internal class QueryGenerator(
       function("configure", queryClass) {
         parameter("block", LambdaTypeName.get(receiver = scopeClass, returnType = UNIT))
         statement("return configureQuery(%T(driver, entityQuery), block)", scopeClass)
-      }
-      function("forUpdate", FOR_UPDATE_QUERY.parameterizedBy(viewer, entityClass)) {
-        statement("return %T(entityQuery, readQueryExecutor)", FOR_UPDATE_QUERY)
       }
       for (edge in entitySpec.edges) {
         val traversal = if (edge.isManyToMany) {

@@ -41,7 +41,7 @@ abstract class EntityQueryBuilder<
   /** Caller-authored row offset, or `null` when absent. */
   val queryOffset: Int? get() = entityQuery.offset
 
-  protected val readQueryExecutor: ReadQueryExecutor<Viewer, Entity>? by lazy(LazyThreadSafetyMode.NONE) {
+  private val readQueryExecutor: ReadQueryExecutor<Viewer, Entity>? by lazy(LazyThreadSafetyMode.NONE) {
     executionHost?.let { host ->
       ReadQueryExecutor(
         driver = driver,
@@ -75,6 +75,9 @@ abstract class EntityQueryBuilder<
     require(n >= 0) { "offset must be non-negative; was $n" }
     return newQuery(entityQuery.configured(offset = n))
   }
+
+  /** Returns this query in a form whose terminals lock the rows they read until the transaction ends. */
+  fun forUpdate(): ForUpdateQuery<Viewer, Entity> = ForUpdateQuery(entityQuery, readQueryExecutor)
 
   /** Return the owned description, adding detached framework constraints when required. */
   @EntktInternal

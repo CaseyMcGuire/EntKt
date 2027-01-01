@@ -22,7 +22,6 @@ internal object GeneratedClassMemberManifestBuilder {
     "client",
     "driver",
     "entityQuery",
-    "readQueryExecutor",
     "queryLimit",
     "queryOffset",
   )

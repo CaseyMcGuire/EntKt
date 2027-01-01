@@ -84,7 +84,6 @@ class GeneratedClassMemberManifestBuilderTest {
         "client" to GeneratedClassMemberKind.PROPERTY,
         "driver" to GeneratedClassMemberKind.PROPERTY,
         "entityQuery" to GeneratedClassMemberKind.PROPERTY,
-        "readQueryExecutor" to GeneratedClassMemberKind.PROPERTY,
         "queryLimit" to GeneratedClassMemberKind.PROPERTY,
         "queryOffset" to GeneratedClassMemberKind.PROPERTY,
         "all" to GeneratedClassMemberKind.FUNCTION,
