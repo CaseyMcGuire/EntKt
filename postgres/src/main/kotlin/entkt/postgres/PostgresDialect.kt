@@ -14,8 +14,6 @@ class PostgresDialect : DatabaseDialect {
   companion object {
     /** Postgres NAMEDATALEN - 1. */
     const val MAX_IDENTIFIER_BYTES = 63
-    /** underscore + 8 hex chars. */
-    const val HASH_SUFFIX_LEN = 9
   }
 
   override fun sqlTypeFor(
@@ -60,21 +58,8 @@ class PostgresDialect : DatabaseDialect {
     }
   }
 
-  /**
-   * Postgres truncates identifiers to NAMEDATALEN - 1 (63 bytes).
-   * When truncation is needed, the tail is replaced with a hash of
-   * the full name to avoid collisions.
-   */
-  override fun normalizeIdentifier(name: String): String {
-    val bytes = name.toByteArray(Charsets.UTF_8)
-    if (bytes.size <= MAX_IDENTIFIER_BYTES) return name
-    // Walk backwards to avoid splitting a multibyte UTF-8 character
-    var prefixLen = MAX_IDENTIFIER_BYTES - HASH_SUFFIX_LEN
-    while (prefixLen > 0 && (bytes[prefixLen].toInt() and 0xC0) == 0x80) prefixLen--
-    val prefix = String(bytes, 0, prefixLen, Charsets.UTF_8)
-    val hash = name.hashCode().toUInt().toString(16).padStart(8, '0')
-    return "${prefix}_$hash"
-  }
+  /** Shortens a name the way code generation does, so both report the same index and constraint names. */
+  override fun normalizeIdentifier(name: String): String = entkt.codegen.normalizeIdentifier(name)
 
   override fun canonicalize(rawSqlType: String): String = when (rawSqlType.lowercase()) {
     "int4", "int", "integer" -> "integer"
