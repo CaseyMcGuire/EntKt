@@ -217,14 +217,9 @@ class EntGenerator(
       error(
         "Generated file collisions detected:\n" +
           fileCollisions.keys.joinToString("\n") { (_, name) ->
-            "  - more than one artifact generates '$name.kt' — a schema name " +
-              "collides with a derived artifact name (<Schema>Descriptor/" +
-              "CreateDraft/CreateCallbacks/DeleteCallbacks/UpdateDraft/" +
-              "UpdateCallbacks/Query/QueryScope/Repo/ReadRepo/" +
-              "WriteCandidate/UpdatePatch/PendingEdgeOps/EdgeChangesView/PrivacyScope/PolicyScope/" +
-              "ValidationScope/UpdateRuleInput/" +
-              "DeleteRuleInput/Indexes/Hooks) or a " +
-              "generated client-support file"
+            "  - more than one schema generates '$name.kt' — a schema class is named like a type " +
+              "generated for another schema, such as <Schema>Query or <Schema>CreateDraft. " +
+              "Rename one of the schema classes."
           },
       )
     }

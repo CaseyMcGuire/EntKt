@@ -245,7 +245,7 @@ class EntGeneratorTest {
 
     assertContains(error.message!!, "Schema validation failed")
     assertContains(error.message!!, "all declare clientName = 'records'")
-    assertContains(error.message!!, "reserved generated client capability type")
+    assertContains(error.message!!, "is the name of a generated client type")
   }
 
   @Test
