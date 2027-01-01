@@ -162,6 +162,39 @@ class PostgresIntrospectionFidelityTest {
     assertFalse(index.valid, "failed concurrent build must not read as a live index")
   }
 
+  // ---------- names that need care ----------
+
+  @Test
+  fun `an index reads its own operator classes, not those of a same-named index in another schema`() {
+    exec(
+      "DROP SCHEMA IF EXISTS fidelity_other CASCADE",
+      "DROP TABLE IF EXISTS fidelity_hash CASCADE",
+      "CREATE SCHEMA fidelity_other",
+      "CREATE TABLE fidelity_other.fidelity_hash (id serial PRIMARY KEY, code integer NOT NULL)",
+      "CREATE INDEX fidelity_same_name ON fidelity_other.fidelity_hash USING hash (code)",
+      "CREATE TABLE fidelity_hash (id serial PRIMARY KEY, code text NOT NULL)",
+      "CREATE INDEX fidelity_same_name ON fidelity_hash USING hash (code)",
+    )
+
+    val index = introspect("fidelity_hash").indexes.single()
+
+    assertEquals(listOf("text_ops"), index.opclasses)
+  }
+
+  @Test
+  fun `a foreign key to a table whose name is a reserved word reads the plain table name`() {
+    exec(
+      "DROP TABLE IF EXISTS fidelity_session, \"user\" CASCADE",
+      "CREATE TABLE \"user\" (id serial PRIMARY KEY)",
+      "CREATE TABLE fidelity_session (id serial PRIMARY KEY, " +
+        "user_id integer NOT NULL REFERENCES \"user\" (id))",
+    )
+
+    val foreignKey = introspect("fidelity_session").foreignKeys.single()
+
+    assertEquals("user", foreignKey.targetTable)
+  }
+
   // ---------- NO ACTION vs RESTRICT ----------
 
   // ---------- UNIQUE NULLS NOT DISTINCT fidelity ----------

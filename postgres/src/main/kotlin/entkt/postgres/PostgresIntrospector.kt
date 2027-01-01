@@ -288,10 +288,12 @@ class PostgresIntrospector(
       SELECT opc.opcname
       FROM pg_index ix
       JOIN pg_class i ON i.oid = ix.indexrelid
+      JOIN pg_namespace n ON n.oid = i.relnamespace
       CROSS JOIN LATERAL unnest(string_to_array(ix.indclass::text, ' ')::oid[])
           WITH ORDINALITY AS u(oid, ord)
       JOIN pg_opclass opc ON opc.oid = u.oid
-      WHERE i.relname = ?
+      WHERE n.nspname = current_schema()
+        AND i.relname = ?
       ORDER BY u.ord
       """.trimIndent(),
     ).use { stmt ->
@@ -333,7 +335,7 @@ class PostgresIntrospector(
     conn.prepareStatement(
       """
       SELECT c.conname AS constraint_name,
-             c.confrelid::regclass::text AS target_table,
+             target.relname AS target_table,
              c.confdeltype AS delete_code,
              c.confupdtype AS update_code,
              c.confmatchtype AS match_code,
@@ -348,6 +350,7 @@ class PostgresIntrospector(
                 JOIN pg_attribute a ON a.attrelid = c.confrelid AND a.attnum = k.attnum) AS target_columns
       FROM pg_constraint c
       JOIN pg_class t ON t.oid = c.conrelid
+      JOIN pg_class target ON target.oid = c.confrelid
       JOIN pg_namespace n ON n.oid = t.relnamespace
       WHERE n.nspname = current_schema()
         AND t.relname = ?
