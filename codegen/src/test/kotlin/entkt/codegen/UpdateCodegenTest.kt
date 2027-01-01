@@ -612,9 +612,6 @@ class UpdateCodegenTest {
     assert(Regex(Regex.escape("M2MPostUpdateRuleInput(")).findAll(output).count() == 2) {
       "The rule input should only be built by preparation\n$output"
     }
-    assert(!output.contains("snapshotEdgeChangesForInternalUse(edgeChanges")) {
-      "UPDATE rules should not recopy prepared edge changes\n$output"
-    }
   }
 
   @Test

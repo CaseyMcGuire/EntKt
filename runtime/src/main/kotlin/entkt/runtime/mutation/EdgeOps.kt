@@ -12,17 +12,6 @@ import java.util.Collections
 public fun <T> immutableSetSnapshotForInternalUse(values: Iterable<T>): Set<T> =
   Collections.unmodifiableSet(LinkedHashSet<T>().apply { addAll(values) })
 
-/** Detach every set exposed by one lifecycle-rule edge-change snapshot. */
-@EntktInternal
-public fun <ID> snapshotEdgeChangesForInternalUse(changes: EdgeChanges<ID>): EdgeChanges<ID> =
-  EdgeChanges(
-    requestedSet = changes.requestedSet?.let(::immutableSetSnapshotForInternalUse),
-    requestedAdds = immutableSetSnapshotForInternalUse(changes.requestedAdds),
-    requestedRemoves = immutableSetSnapshotForInternalUse(changes.requestedRemoves),
-    added = immutableSetSnapshotForInternalUse(changes.added),
-    removed = immutableSetSnapshotForInternalUse(changes.removed),
-  )
-
 /**
  * Works out what one save does to a link-table edge, from what the caller asked for ([pending])
  * and the target ids linked now ([current]).

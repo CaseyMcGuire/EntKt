@@ -29,6 +29,15 @@ above it.
 
 ## Unreleased
 
+- **Four unused runtime types are removed** (`runtime`)
+  `PrivacyDeniedException`, `ValidationException`, `InterceptorConfig` and
+  `AggregateBucket` were public but nothing in entkt created, threw or
+  returned them. A denied or invalid operation is reported as before, with
+  `EntPrivacyDeniedException`, `EntMutationPrivacyDeniedException` and
+  `EntValidationException`.
+  _Migration:_ Remove any reference to the four types. Code that catches
+  `PrivacyDeniedException` or `ValidationException` never ran.
+
 - **The generated `EntClient` extends the runtime `AbstractEntClient`** (`runtime`, `codegen`)
   The members every `EntClient` declared the same way are now declared once
   in the runtime: schema registration, `mutationExecutor`,

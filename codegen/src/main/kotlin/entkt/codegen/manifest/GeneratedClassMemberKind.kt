@@ -7,6 +7,4 @@ internal enum class GeneratedClassMemberKind {
   /** A `var`, kept apart from [PROPERTY] because two of them can also clash on their JVM setter. */
   MUTABLE_PROPERTY,
   FUNCTION,
-  NESTED_TYPE,
-  CONSTRUCTOR_PARAMETER,
 }

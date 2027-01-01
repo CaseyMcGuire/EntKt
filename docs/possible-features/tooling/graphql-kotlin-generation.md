@@ -233,7 +233,7 @@ the existing generated query API, so read interceptors, soft-delete behavior,
 JSON decoding, native types, and load privacy remain in one path.
 
 GraphQL error mapping should remain application-owned in the first version.
-For example, applications can decide whether `PrivacyDeniedException` becomes:
+For example, applications can decide whether `EntPrivacyDeniedException` becomes:
 
 - a GraphQL error
 - `null`
@@ -401,7 +401,7 @@ A follow-up should add request-scoped batching/DataLoader support:
 
 - Should raw IDs be exposed as `Long`/`UUID`, or should the generator support
   GraphQL `ID` wrappers?
-- How should `PrivacyDeniedException` map to GraphQL responses?
+- How should `EntPrivacyDeniedException` map to GraphQL responses?
 - Should schema descriptions or annotations customize GraphQL names and field
   descriptions?
 - Should V1 emit DTO data classes, wrapper classes, or different shapes per

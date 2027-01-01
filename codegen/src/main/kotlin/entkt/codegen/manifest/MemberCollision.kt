@@ -54,7 +54,5 @@ internal data class MemberCollision(
     GeneratedClassMemberKind.PROPERTY -> "property"
     GeneratedClassMemberKind.MUTABLE_PROPERTY -> "property"
     GeneratedClassMemberKind.FUNCTION -> "method"
-    GeneratedClassMemberKind.NESTED_TYPE -> "nested type"
-    GeneratedClassMemberKind.CONSTRUCTOR_PARAMETER -> "constructor parameter"
   }
 }
