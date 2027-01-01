@@ -7,10 +7,11 @@ also needs their email. Both should be able to read the same entity, and
 the same LOAD policy should be able to distinguish those requests.
 
 Choose the result type with `select(...)` **before** configuring the query.
-Pass the fields that will be returned to the existing LOAD rules. A rule
-can skip an expensive email check when the caller only wants a name and
-age. EntKt still hydrates the full entity for those rules in v1. Existing
-queries and policies require no changes to retain their current behavior.
+Declare the columns explicitly, either inline or in a reusable projection.
+Existing LOAD rules see those columns in `context.requestedFields` and can
+skip an expensive email check when the caller only wants a name and age.
+EntKt still hydrates the full entity for those rules in v1. Existing
+queries and policies retain their current behavior.
 
 ## Two ways to request the same fields
 
@@ -40,15 +41,21 @@ val (name, age) = row
 val (nameAgain, ageAgain, email) = row  // Compile error. Row2 has no component3().
 ```
 
-### Application-defined data class
+### Reusable projection
+
+Declare the columns once alongside the result type. The companion object
+holds the projection, so callers can pass `UserSummary` directly.
 
 ```kotlin
 data class UserSummary(
   val name: String,
   val age: Int?,
-)
+) {
+  companion object : Projection<User, UserSummary> by
+    projectionOf(User.name, User.age, ::UserSummary)
+}
 
-val summaries: List<UserSummary> = client.users.select(UserSummary::class).query {
+val summaries: List<UserSummary> = client.users.select(UserSummary).query {
   where(User.active eq true)
   orderBy(User.name.asc())
   limit(20)
@@ -56,8 +63,9 @@ val summaries: List<UserSummary> = client.users.select(UserSummary::class).query
 ```
 
 Both reads request exactly `User.name` and `User.age`. The predicate on
-`User.active` does not add it to the fields returned to the caller.
-A privacy rule sees the same field set for either form.
+`User.active` adds nothing to that set. EntKt never infers columns from
+properties on a data transfer object (DTO). Adding a property to
+`UserSummary` cannot silently request another field.
 
 ## Query contract
 
@@ -90,7 +98,7 @@ EntKt knew it had nowhere to return the loaded entities. There is no
 `select` on an already configured query. The projected builder also cannot
 switch back to an entity scope through `configure` or a chained operation.
 
-### Inline typing
+### Typed rows and selectors
 
 Define `Row1` through `Row10` once in `entkt.runtime.query`. Each is a
 regular Kotlin class in its own file with read-only properties named
@@ -117,7 +125,9 @@ interface ProjectionSelector<Viewer : Any, Entity : Any> {
     second: SelectableColumn<Entity, B>,
   ): ProjectionSelection<Viewer, Entity, Row2<A, B>>
 
-  fun <R : Any> select(type: KClass<R>): ProjectionSelection<Viewer, Entity, R>
+  fun <R : Any> select(
+    projection: Projection<Entity, R>,
+  ): ProjectionSelection<Viewer, Entity, R>
 }
 ```
 
@@ -126,8 +136,10 @@ interface ProjectionSelector<Viewer : Any, Entity : Any> {
 | `select(User.name)` | `Row1<String>` |
 | `select(User.age, User.name)` | `Row2<Int?, String>` |
 | `select(Post.id, Post.title, Post.authorId)` | `Row3<Long, String, UUID>` |
+| `client.users.select(UserSummary)` | `UserSummary` |
+| `client.posts.select(UserSummary)` | Compile error |
 | `client.users.select(User.name, Post.title)` | Compile error |
-| Zero or more than ten inline arguments | Compile error |
+| Zero or more than ten columns in `select` or `projectionOf` | Compile error |
 
 The type of each position includes nullability. For a single nullable
 column, a `Row1` whose `first` is `null` represents a matching row. A
@@ -135,35 +147,34 @@ successful `firstOrNull` returning `null` means there was no matching row.
 
 In positional destructuring, Kotlin permits fewer variables and arbitrary
 variable names. It rejects a binding that requires a missing `componentN()`.
-Use a data class when similar types make positions easy to confuse or when
-more than ten fields are needed. Repeated inline columns retain their
-positions and contribute one entry to the requested field set.
+Repeated columns retain their positions and contribute one entry to the
+requested field set.
 
-### Data class binding
+### Defining a projection
 
-At `select(Dto::class)`, resolve the primary constructor against generated
-metadata for the selected entity. Cache successful bindings by entity
-mapping and DTO class. The cache holds only the binding, never a viewer,
-an entity, a query result or a privacy decision.
+`projectionOf` accepts one to ten columns from one entity followed by a
+function that constructs a non-null result. For two columns of types
+`A` and `B`, the function has type `(A, B) -> R`. The result is a reusable
+`Projection<Entity, R>`. A companion object is optional. Applications can
+also store the projection in a `val`.
 
-- Match each constructor parameter by its Kotlin property name and exact
-  Kotlin type, including nullability and generic arguments. For example,
-  `authorId` binds to `Post.authorId` even when the SQL column is `author_id`.
-- Bind every parameter, including ones with defaults. Properties declared
-  outside the primary constructor do not request additional fields.
-- Support IDs, declared fields and generated foreign keys. A typed JSON
-  field is one value even when its Kotlin type is a data class or a list.
-  EntKt never follows a relationship to satisfy a constructor argument.
-- Require a data class with an accessible primary constructor and fully
-  resolved types. Reject unknown fields, mismatched types, unbound types and
-  nested edge requests with `EntQueryConfigurationException` before I/O.
-  Identify the DTO, parameter and expected type without printing row values.
+Kotlin checks the column references and whether the function can accept
+their values. Removing `User.name` breaks the declaration when the app
+recompiles. Passing `User.age` of type `Int?` to a constructor requiring
+`Int` also fails to compile. No DTO reflection, source processor or
+separate validation task is required.
 
-A Kotlin field rename can leave a DTO compiling but break its binding.
-An inline reference to the old generated column fails at compile time.
-Use the **same resolved binding** to derive the requested fields and to
-construct the result. The caller cannot supply a separate field list or a
-mapper that receives the unrestricted entity.
+Arguments are positional. A DTO property may have a different name, and
+swapping two `String` columns can still compile. When order is easy to
+confuse, use a lambda with named constructor arguments.
+
+`Projection` exposes a single immutable definition created by
+`projectionOf`. It pairs the ordered columns with the construction
+function. `select` reads that definition once, so the same columns
+determine what LOAD sees and which values the function receives. EntKt
+never passes the hydrated entity to application mapping code. IDs,
+generated foreign keys and typed JSON fields are selectable. An edge
+cannot be a column.
 
 ## Privacy behavior
 
@@ -193,7 +204,7 @@ privacy {
 | Read | Requested fields | Owner | Other viewer |
 | --- | --- | --- | --- |
 | `select(User.name, User.age)` | `name`, `age` | Allow | Allow |
-| `select(UserSummary::class)` | `name`, `age` | Allow | Allow |
+| `select(UserSummary)` | `name`, `age` | Allow | Allow |
 | `select(User.name, User.email)` | `name`, `email` | Allow | Deny |
 | Full `User` read | All fields, including `email` | Allow | Deny |
 
@@ -216,15 +227,13 @@ if (User.email !in context.requestedFields) {
 
 This proposal gives application rules the information to make the decision.
 EntKt does not infer which rules to skip, run a second field policy phase,
-replace selected values or return part of a denied row. The dedicated
-[field-level privacy proposal](https://github.com/CaseyMcGuire/EntKt/pull/3)
-remains a possible extension if applications need independently enforced
-field policies.
+replace selected values or return part of a denied row.
 
 ### What counts as requested
 
-- An explicit column or a bound DTO parameter counts even when its value
-  is null. An ID or foreign key counts only when included in the output.
+- Every column passed to `select` or `projectionOf` counts, even when its
+  value is null or the construction function ignores it. Selecting email
+  and discarding it still requires permission to read email.
 - Filtering, sorting, joining, internal decoding and reading a property
   inside a rule never add to the output field set.
 - A full entity read requests every mapped field, including a full entity
@@ -235,18 +244,19 @@ field policies.
   even when it reuses the same `ViewerContext`. CREATE, UPDATE and DELETE
   checks retain their existing mutation inputs.
 - `ViewerContext.privacyBypass_DANGEROUS(reason)` continues to skip privacy.
-  Interceptors, DTO validation and the selected output shape still apply.
+  Interceptors, the selected output shape and row redaction still apply.
 
 The current context is parameterized by viewer and client. It has no entity
 type parameter. Preserve that API and validate column ownership at runtime
 on a membership check. Reject a foreign or unregistered handle
 as a programming error, even if it has the same column name. Silently
-returning `false` could skip a mandatory check. Inline `select` itself
-checks the entity type at compile time.
+returning `false` could skip a mandatory check. Both forms of `select`
+check the entity type at compile time.
 
 ### Limits of the guarantee
 
-`requestedFields` records direct disclosure. A caller who can choose
+`requestedFields` records the columns available to the caller or the
+projection's construction function. A caller who can choose
 `where(User.email eq guess)` and request only `User.id` can still infer a
 match. Ordering and edge predicates can reveal information too. Applications
 exposing user-controlled filters or ordering must restrict those inputs
@@ -265,7 +275,7 @@ For example, if `User.email` is marked `.sensitive()`, an allowed
 `Row2(first=Ada, second=<redacted by EntKt>)`. Reading `row.second` or
 destructuring the row still returns the actual email.
 
-1. At binding time, build an immutable mask from the **ordered columns**.
+1. At selection time, build an immutable mask from the **ordered columns**.
    Set bit `i` when [`ColumnMetadata.isSensitive`](../../../runtime/src/main/kotlin/entkt/runtime/driver/ColumnMetadata.kt)
    is true for the column at zero-based position `i`. Selecting email
    twice must redact both slots even though `requestedFields` lists it once.
@@ -320,16 +330,17 @@ batched projection when they need both sides.
 
 ## Execution and failure handling
 
-1. Bind the ordered selection and derive its immutable field set. Reusing
-   the selection reuses metadata only.
+1. Resolve the ordered columns and derive the immutable field set.
+   EntKt never caches viewers, results or decisions on a projection.
 2. At the terminal, resolve the existing entity query with the supplied
    viewer, interceptors, predicates, ordering and bounds. Fetch and decode
    full entities so arbitrary LOAD rules can inspect every field.
 3. Evaluate LOAD once per existing evaluation batch with the requested
    field set. Preserve the order of rows and the existing rule order.
-4. Construct a row or DTO only for an allowed entity. Return the existing
-   [read results](../../04-queries.md#basic-usage). Never expose the
-   hydrated entity through a projection result.
+4. For each allowed entity, read the selected values in declaration order.
+   Construct the inline row or call the projection function with those
+   values. Denied rows never invoke the function. Return the existing
+   [read results](../../04-queries.md#basic-usage).
 
 A collection keeps one success or root denial per selected row. A denial
 does not refill the window. `getOrThrow()` remains strict and
@@ -338,7 +349,7 @@ exist. A singular denial is a failure until the caller explicitly opts into
 `visibleOrNull()`. See [application boundary handling](../../06-privacy.md#application-boundary-handling).
 
 An interceptor rejection, driver failure, rule exception or exception
-constructing an allowed DTO fails the whole read. Keep cancellation
+from the projection function fails the whole read. Keep cancellation
 propagation unchanged. Never convert these failures into denied fields,
 missing rows or partial results.
 
@@ -350,10 +361,11 @@ missing rows or partial results.
   inherits operations on `Int`, while its selected value must be `Int?`.
   Model that distinction explicitly. A column cannot inherit both
   `SelectableColumn<User, Int>` and `SelectableColumn<User, Int?>`.
-  Generate only the field identities, Kotlin types, accessors and
-  traversal adapters specific to each schema.
-- **Runtime.** Share the row classes, overloads, restricted scope, binding
-  and result mapping across entities. Reuse
+  Generate only the field identities, accessors and traversal adapters
+  specific to each schema. Application DTOs require no generated code.
+- **Runtime.** Share the row classes and the typed `select` and
+  `projectionOf` overloads across entities. Both forms use the same
+  restricted scope and read path. Reuse
   [`EntityQueryScope`](../../../runtime/src/main/kotlin/entkt/runtime/query/EntityQueryScope.kt)
   for query configuration and
   [`ReadQueryExecutor`](../../../runtime/src/main/kotlin/entkt/runtime/query/execution/ReadQueryExecutor.kt)
@@ -367,11 +379,27 @@ missing rows or partial results.
 
 ## Alternatives and follow-ups
 
+For one-off DTOs, callers can use ordinary Kotlin `List.map` on the
+authorized rows from the [inline example](#inline-selection).
+
+```kotlin
+val summaries = users.map { (name, age) -> UserSummary(name, age) }
+```
+
+Both approaches use explicit, compiler-checked column references and give
+LOAD the same field set. With `map`, the caller chooses the columns at
+the read site. Strict `getOrThrow()` throws on any denial before `map` runs,
+and mapping exceptions occur outside EntKt. With `projectionOf`, the
+declaration owns the columns and the terminal returns
+`ReadCollectionResult<UserSummary>` or `ReadResult<UserSummary?>` directly.
+Callers can inspect individual denials or preserve denied slots as nulls.
+
 | Approach | Decision |
 | --- | --- |
 | `vararg` of columns | Loses the static type of each position and the number of positions. |
 | `Pair`, `Triple` or chained `zip` | Chaining nests pairs. Numbered rows keep destructuring flat for all supported widths. |
-| Data classes only | Useful across API boundaries. Inline rows also cover one-off reads with compile-time column checks. |
+| Automatic DTO selection by property name | Excluded. A stale name can compile and fail on first use. Checking those names earlier would require additional tooling. |
+| Inline selection followed by `map` | Works for one-off conversions. Use `projectionOf` to share a field list and return the DTO inside EntKt's read results. |
 | A separate `field { ... }` DSL or `whenRequested` wrapper | Defer. Existing rules can inspect the request and return `Continue` when a check does not apply. |
 | Partial entities or automatic null masking | Would confuse omitted fields, denied fields and stored nulls. |
 | Generating every column combination | Shared runtime overloads keep generated code independent of the number of combinations. |
@@ -387,11 +415,8 @@ Counts and aggregates need their own authorization contract.
 ### Decisions to review
 
 - **Traversal syntax.** Confirm the named `projection` argument above.
-  A shared selector receiver can reuse the inline and DTO bindings with
+  A shared selector receiver can accept inline and reusable projections with
   one generic overload per traversable edge.
-- **DTO reflection.** Using Kotlin primary constructor metadata would
-  require `kotlin-reflect` on the runtime classpath. Decide whether to
-  make that dependency optional for applications that only use inline rows.
 - **Context outside LOAD.** Prefer a clear error when a write rule accesses
   `requestedFields`. An empty set could make an invalid check silently pass.
 
@@ -401,11 +426,11 @@ Counts and aggregates need their own authorization contract.
 | --- | --- |
 | Kotlin API | Compile selections of widths 1–10, including nullable values, IDs, FKs, enums and typed JSON. Reject extra bindings, wrong-entity columns, edges and unsupported widths. |
 | Scope | Accept edge predicates. Reject eager loads in the projected scope, including after a chained `where`, and reject `select` after `query`. |
-| Binding | Match a renamed SQL column by its Kotlin name. Reject mismatched nullability, unknown fields and nested edges before any driver call. Never invoke a denied row's constructor. |
-| Requested fields | Equivalent inline and DTO reads give scalar, context-only and batch rules the same set. Duplicate selections preserve order. A full read includes all mapped fields. |
+| Reusable projections | Compile a companion and a standalone projection. Reject class tokens, stale column references, incompatible argument types, unsafe nullability and projections for another entity. Verify positional mapping with different DTO property names. |
+| Requested fields | Equivalent inline and reusable projections give scalar, context-only and batch rules the same set. Include ignored inputs. Duplicate columns preserve order and count once. A full read includes all mapped fields. |
 | Authorization | Exercise owner and stranger reads, two simultaneous restrictions, empty policies and explicit bypass. A skipped batch check issues no secondary reads. |
 | Isolation | Nested reads and repeated execution under different viewers keep independent field sets and decisions. A wrong-entity handle in a rule fails loudly. |
 | Row display | For widths 1–10, check row and list output with mixed, reordered, repeated and null sensitive slots. Include a sensitive object whose `toString()` throws. Check privacy bypass, public values and unmodified destructuring. |
-| Results | Distinguish no row, a `Row1` holding null, root denial and whole-query failure. Verify strict unwrapping, explicit null slots, constructor failures and no window refill. |
+| Results | Distinguish no row, a `Row1` holding null, root denial and whole-query failure. Verify strict unwrapping, explicit null slots and no window refill. Skip the projection function on denial and fail the whole read if it throws. |
 | Traversal | Preserve source bounds, interceptor coverage and target ordering. Run target LOAD with only the projected fields and never attach an eager graph. |
 | Regression | Existing full reads, eager targets, write-returned entities, transaction clients and rule clients keep their privacy semantics. |
