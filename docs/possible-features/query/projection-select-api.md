@@ -93,16 +93,23 @@ switch back to an entity scope through `configure` or a chained operation.
 ### Inline typing
 
 Define `Row1` through `Row10` once in `entkt.runtime.query`. Each is a
-Kotlin data class in its own file with read-only positional properties
-named `first` through `tenth`. The runtime supplies one `select` overload
-per arity, shared across schemas. The following signatures show the
-two-column case and the data class overload.
+regular Kotlin class in its own file with read-only properties named
+`first` through `tenth`. Explicit `componentN()` operators expose exactly
+the selected values. The [redaction mask](#redacting-sensitive-row-values)
+stays private and there is no generated `copy()`. The runtime shares one
+`select` overload per arity across schemas.
 
 ```kotlin
-data class Row2<out A, out B>(
+class Row2<out A, out B> internal constructor(
   val first: A,
   val second: B,
-)
+  private val redactionMask: Int,
+) {
+  operator fun component1(): A = first
+  operator fun component2(): B = second
+
+  override fun toString(): String = RowRenderer.render(redactionMask, first, second)
+}
 
 interface ProjectionSelector<Viewer : Any, Entity : Any> {
   fun <A, B> select(
@@ -123,8 +130,8 @@ interface ProjectionSelector<Viewer : Any, Entity : Any> {
 | Zero or more than ten inline arguments | Compile error |
 
 The type of each position includes nullability. For a single nullable
-column, `Row1(null)` means a row exists with a null value. A successful
-`firstOrNull` returning `null` means there was no matching row.
+column, a `Row1` whose `first` is `null` represents a matching row. A
+successful `firstOrNull` returning `null` means there was no matching row.
 
 In positional destructuring, Kotlin permits fewer variables and arbitrary
 variable names. It rejects a binding that requires a missing `componentN()`.
@@ -209,7 +216,7 @@ if (User.email !in context.requestedFields) {
 
 This proposal gives application rules the information to make the decision.
 EntKt does not infer which rules to skip, run a second field policy phase,
-mask individual values or return part of a denied row. The dedicated
+replace selected values or return part of a denied row. The dedicated
 [field-level privacy proposal](https://github.com/CaseyMcGuire/EntKt/pull/3)
 remains a possible extension if applications need independently enforced
 field policies.
@@ -245,10 +252,33 @@ match. Ordering and edge predicates can reveal information too. Applications
 exposing user-controlled filters or ordering must restrict those inputs
 separately. See [Privacy Limitations](../../08-privacy-limitations.md).
 
-A projected result can contain sensitive values. Schema `.sensitive()`
-affects display, while LOAD rules control access. Avoid printing values in
-framework row diagnostics. Application-owned DTOs control their own
-`toString()` and serialization.
+### Redacting sensitive row values
+
+EntKt owns `Row1` through `Row10`. Kotlin's default data class `toString()`
+would print every selected value when a caller logs a row or a list of
+rows. Each row must override `toString()` and follow the same
+[display contract](../../02-schema.md#common-modifiers) as entities,
+write candidates and update patches.
+
+For example, if `User.email` is marked `.sensitive()`, an allowed
+`select(User.name, User.email)` result renders as
+`Row2(first=Ada, second=<redacted by EntKt>)`. Reading `row.second` or
+destructuring the row still returns the actual email.
+
+1. At binding time, build an immutable mask from the **ordered columns**.
+   Set bit `i` when [`ColumnMetadata.isSensitive`](../../../runtime/src/main/kotlin/entkt/runtime/driver/ColumnMetadata.kt)
+   is true for the column at zero-based position `i`. Selecting email
+   twice must redact both slots even though `requestedFields` lists it once.
+2. Pass the mask to every inline row, including traversal results and
+   reads that bypass privacy. LOAD decides access. The mask controls display.
+3. The shared `RowRenderer` checks each bit **before** formatting that
+   value. For a sensitive slot, emit `ColumnMetadata.REDACTED_VALUE` even
+   for null. Never call the sensitive value's `toString()`. Render public
+   slots normally. Framework diagnostics must respect the same mask.
+
+Applications control their DTOs' `toString()` and serialization. A Kotlin
+data class that includes email will print it by default. Logging an
+extracted value or serializing row properties also exposes the value.
 
 ## Relationships
 
@@ -375,6 +405,7 @@ Counts and aggregates need their own authorization contract.
 | Requested fields | Equivalent inline and DTO reads give scalar, context-only and batch rules the same set. Duplicate selections preserve order. A full read includes all mapped fields. |
 | Authorization | Exercise owner and stranger reads, two simultaneous restrictions, empty policies and explicit bypass. A skipped batch check issues no secondary reads. |
 | Isolation | Nested reads and repeated execution under different viewers keep independent field sets and decisions. A wrong-entity handle in a rule fails loudly. |
-| Results | Distinguish no row, `Row1(null)`, root denial and whole-query failure. Verify strict unwrapping, explicit null slots, constructor failures and no window refill. |
+| Row display | For widths 1–10, check row and list output with mixed, reordered, repeated and null sensitive slots. Include a sensitive object whose `toString()` throws. Check privacy bypass, public values and unmodified destructuring. |
+| Results | Distinguish no row, a `Row1` holding null, root denial and whole-query failure. Verify strict unwrapping, explicit null slots, constructor failures and no window refill. |
 | Traversal | Preserve source bounds, interceptor coverage and target ordering. Run target LOAD with only the projected fields and never attach an eager graph. |
 | Regression | Existing full reads, eager targets, write-returned entities, transaction clients and rule clients keep their privacy semantics. |
