@@ -1,5 +1,8 @@
 package entkt.codegen.validation
 
+import com.squareup.kotlinpoet.TypeSpec
+import entkt.codegen.EntGenerator
+import entkt.codegen.TEST_VIEWER_TYPE
 import entkt.schema.EntId
 import entkt.schema.EntSchema
 import kotlin.test.Test
@@ -30,5 +33,28 @@ class NoClientMemberAsClientNameRuleTest {
       result.reasons.single(),
       "Schema 'Vehicle': clientName = 'driver' collides with a fixed member of the generated client",
     )
+  }
+
+  @Test
+  fun `every member the generated client classes declare besides the client names is reported`() {
+    val schemas = listOf(Vehicle(clientName = "vehicles"))
+    EntSchema.resolveEdges(schemas)
+    val clientClassNames =
+      setOf("EntClient", "EntClientConfig", "EntClientHooks", "EntClientPolicies", "EntClientInterceptors")
+    val clientTypes = EntGenerator("com.example.ent", TEST_VIEWER_TYPE)
+      .generateFileSpecs(schemas)
+      .filter { it.name in clientClassNames }
+      .map { it.members.filterIsInstance<TypeSpec>().single() }
+    val fixedMemberNames = clientTypes
+      .flatMap { type -> type.propertySpecs.map { it.name } + type.funSpecs.map { it.name } }
+      .filter { !it.startsWith("vehicles") && !it.startsWith("constructor") }
+      .toSortedSet()
+
+    val unreported = fixedMemberNames.filter { name ->
+      NoClientMemberAsClientNameRule.validate(Vehicle(clientName = name)) == SchemaValidationResult.Valid
+    }
+
+    assertEquals(clientClassNames.size, clientTypes.size)
+    assertEquals(emptyList(), unreported, "members: $fixedMemberNames")
   }
 }

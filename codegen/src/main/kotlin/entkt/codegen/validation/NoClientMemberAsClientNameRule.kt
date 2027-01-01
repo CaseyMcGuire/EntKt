@@ -3,14 +3,20 @@ package entkt.codegen.validation
 import entkt.codegen.entityName
 import entkt.schema.EntSchema
 
-/** A schema's `clientName` becomes a property on the generated client, so it cannot be one the client already has. */
+/**
+ * A schema's `clientName` becomes a member of the generated client and of its hooks, policies and
+ * interceptors classes, so it cannot be a name one of those classes already declares.
+ */
 internal object NoClientMemberAsClientNameRule : SchemaValidationRule.PerSchema {
-  /** Members the generated clients always declare. Kept in step with the client generators by hand. */
+  /**
+   * Members that `EntClient`, `EntClientConfig`, `EntClientHooks`, `EntClientPolicies` and
+   * `EntClientInterceptors` always declare. A test compares this list with the generated classes.
+   */
   private val FIXED_CLIENT_MEMBERS: Set<String> = setOf(
-    "SCHEMAS", "checkReadExecution", "config",
+    "checkReadExecution", "config", "configuration", "deepCopy",
     "defaultRelationshipLocking", "defaultUpdateConsistency",
-    "delegate", "driver", "entityInterceptors", "global",
-    "hooks", "hooksConfig", "interceptors", "interceptorsConfig", "mutationExecutor", "mutations", "policies",
+    "driver", "entityInterceptors", "evaluate", "global",
+    "hooks", "hooksConfig", "interceptors", "interceptorsConfig", "mutationExecutor", "policies",
     "policiesConfig", "transactionBinding", "transactionRequirement",
     "withTransaction",
   )
