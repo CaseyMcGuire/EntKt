@@ -131,6 +131,11 @@ private class InspCascadeChild : EntSchema("cascade_children", clientName = "ins
 
 // ── Tests ───────────────────────────────────────────────────────────
 
+private class InspNamedUniqueAccount : EntSchema("accounts", clientName = "inspNamedUniqueAccounts") {
+  override val id = EntId.long()
+  val email by string("email").uniqueIndex("accounts_email_key")
+}
+
 class SchemaInspectorTest {
 
   // ── validate ────────────────────────────────────────────────────
@@ -533,6 +538,18 @@ class SchemaInspectorTest {
     val synthIdx = profile.indexes.first { it.name == "idx_profiles_user_id_unique" }
     assertEquals(listOf("user_id"), synthIdx.columns)
     assertTrue(synthIdx.unique)
+  }
+
+  @Test
+  fun `explain lists a column's unique index under its declared name, with its helper`() {
+    val graph = SchemaInspector.explain(listOf(InspNamedUniqueAccount()))
+    val account = graph.schemas.single()
+
+    val index = account.indexes.single()
+    assertEquals("accounts_email_key", index.name)
+    assertEquals(listOf("email"), index.columns)
+    assertTrue(index.unique)
+    assertEquals(1, index.helpers.size, index.helpers.toString())
   }
 
   @Test

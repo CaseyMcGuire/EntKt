@@ -225,13 +225,24 @@ These are available on all field types:
 
 | Modifier | Supported field types | Effect |
 |----------|-----------------------|--------|
-| `.uniqueIndex()` | Scalar and enum fields; not JSON or pgvector | Adds a unique index |
+| `.uniqueIndex(name)` | Scalar and enum fields; not JSON or pgvector | Adds a unique index. `name` is optional |
 | `.default(value)` | String, boolean, numeric, date, and enum fields | Type-safe default value for creates |
 | `.defaultNow()` | Instant fields | Set to `Instant.now()` on create |
 | `.updateDefaultNow()` | Instant fields | Default for an unassigned timestamp during an update |
 
 JSON and pgvector fields do not expose `.uniqueIndex()` or default modifiers,
 including after chained common modifiers. Unsupported calls fail at compile time.
+
+`.uniqueIndex()` names the index `idx_<table>_<column>_unique`. Pass a name to use
+another one, for example to match an index that already exists:
+
+```kotlin
+val email by string("email").uniqueIndex("users_email_key")
+```
+
+The name follows the same rule as the name in `index(name, ...)`. Migrations compare
+the name: a database that has the index under a different name gets the schema's index
+added, and dropping the old one is listed as a manual step.
 
 ### Calendar Dates
 
@@ -406,7 +417,7 @@ class Post : EntSchema("posts", clientName = "posts") {
 |----------|--------|
 | `.inverse(Target::edge)` | Links to the inverse edge on the target schema |
 | `.nullable()` | FK column is nullable (default is NOT NULL) |
-| `.uniqueIndex()` | Adds a unique index on the FK column (for 1:1 relationships) |
+| `.uniqueIndex(name)` | Adds a unique index on the FK column (for 1:1 relationships). `name` is optional, as for a field |
 | `.field(handle)` | Reuse an existing field declaration as the FK column |
 | `.onDelete(action)` | Set the FK `ON DELETE` action (see below) |
 | `.onUpdate(action)` | Set the FK `ON UPDATE` action (see below) |

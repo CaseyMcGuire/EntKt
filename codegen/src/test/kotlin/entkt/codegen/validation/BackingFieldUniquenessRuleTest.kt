@@ -58,6 +58,37 @@ class BackingFieldUniquenessRuleTest {
     )
   }
 
+  @Test
+  fun `a unique edge and a unique backing field that name the index differently are reported`() {
+    val differentDeclarations = listOf<Pair<String?, String?>>(
+      "pets_owner_key" to "pets_owner_id_key",
+      "pets_owner_key" to null,
+      null to "pets_owner_id_key",
+    )
+
+    for ((edgeIndexName, fieldIndexName) in differentDeclarations) {
+      val result = validate(
+        Pet(modifyOwnerId = { it.uniqueIndex(fieldIndexName) }, modifyOwner = { it.uniqueIndex(edgeIndexName) }),
+      )
+
+      assertIs<SchemaValidationResult.Invalid>(result, "$edgeIndexName and $fieldIndexName")
+      assertContains(
+        result.reasons.single(),
+        "Schema 'Pet': edge 'owner' (storage 'owner') and its backing field 'ownerId' (column 'owner_id') " +
+          "declare different unique indexes",
+      )
+    }
+  }
+
+  @Test
+  fun `a unique edge and a unique backing field that name the index the same are valid`() {
+    val result = validate(
+      Pet(modifyOwnerId = { it.uniqueIndex("pets_owner_key") }, modifyOwner = { it.uniqueIndex("pets_owner_key") }),
+    )
+
+    assertEquals(SchemaValidationResult.Valid, result)
+  }
+
   private fun validate(pet: Pet): SchemaValidationResult {
     EntSchema.resolveEdges(listOf(Owner(), pet))
 
