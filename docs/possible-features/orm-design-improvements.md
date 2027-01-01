@@ -64,10 +64,10 @@ Detailed note: [Structured Mutation Pipeline](mutation/structured-mutation-pipel
 
 ### 4. Typed Projections And Stable Pages
 
-Add column projections so callers do not hydrate large unused fields. Add
-cursor pages with deterministic ordering and a primary-key tie-breaker. Keep
-offset windows as a simple storage primitive rather than the preferred API for
-changing feeds.
+Let callers select typed rows or application data classes. V1 hydrates the
+full entity for LOAD rules and passes them the requested fields. Selecting
+fewer SQL columns is a later optimization. Add cursor pages with deterministic
+ordering and a primary-key tie-breaker for changing feeds.
 
 Detailed notes:
 
@@ -129,8 +129,9 @@ Detailed notes:
 
 Some directions should be designed together:
 
-- Query-time visibility should precede privacy-correct projection, counts, and
-  public cursor pagination.
+- Projections can run existing LOAD rules on full entities independently of
+  query-time visibility. Counts and public cursor pages still need a clear
+  definition of which rows can participate in the query.
 - Set-based edge loading should use the modular driver capability model for
   native per-parent windows and deterministic physical chunking, while keeping
   emulated support explicit in plans and diagnostics.

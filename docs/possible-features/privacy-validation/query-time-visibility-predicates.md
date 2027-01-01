@@ -133,13 +133,18 @@ policy path rather than recursing indefinitely.
 
 ## Counts, Existence, And Projections
 
+The [Projection / Select API](../query/projection-select-api.md) can ship
+before query visibility. In v1, `client.posts.select(Post.id, Post.title).query()`
+hydrates full posts at execution and supplies the requested fields to LOAD
+rules. A visibility predicate could later narrow those reads before ordering
+and pagination. Skipping full hydration needs a separate authorization contract.
+
 Once a query has a predicate-shaped visibility boundary, it can support
 visibility-aware set operations without materializing every entity:
 
 ```kotlin
 client.posts.query { where(Post.published eq true) }.count()
 client.posts.query { where(Post.slug eq slug) }.exists()
-client.posts.query().select(Post.id, Post.title)
 ```
 
 These operations prove only query visibility. If an entity also has arbitrary
