@@ -64,11 +64,11 @@ Detailed note: [Structured Mutation Pipeline](mutation/structured-mutation-pipel
 
 ### 4. Typed Projections And Stable Pages
 
-Let callers list columns inline or declare them once in a reusable
-projection with `projectionOf`. V1 hydrates the full entity for LOAD rules
-and passes them the requested fields. Selecting fewer SQL columns is a
-later optimization. Add cursor pages with deterministic ordering and a
-primary-key tie-breaker for changing feeds.
+Let callers select one to ten columns and receive a typed row for each
+allowed entity. V1 hydrates the full entity for LOAD rules and passes
+them the requested fields. Selecting fewer SQL columns is a later
+optimization. Add cursor pages with deterministic ordering and a primary-key
+tie-breaker for changing feeds.
 
 Detailed notes:
 
