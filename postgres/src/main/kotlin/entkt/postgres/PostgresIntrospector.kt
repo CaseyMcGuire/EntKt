@@ -31,7 +31,7 @@ class PostgresIntrospector(
       val placeholders = managedTableNames.joinToString(", ") { "?" }
       conn.prepareStatement(
         "SELECT table_name FROM information_schema.tables " +
-          "WHERE table_schema = 'public' AND table_name IN ($placeholders)",
+          "WHERE table_schema = current_schema() AND table_name IN ($placeholders)",
       ).use { stmt ->
         var i = 1
         for (name in managedTableNames) stmt.setString(i++, name)
@@ -67,7 +67,6 @@ class PostgresIntrospector(
   private fun introspectColumns(
     conn: java.sql.Connection,
     tableName: String,
-    schemaName: String = "public",
   ): List<DatabaseColumn> {
     val columns = mutableListOf<DatabaseColumn>()
     conn.prepareStatement(
@@ -82,12 +81,11 @@ class PostgresIntrospector(
       JOIN pg_class cl ON cl.relname = c.table_name
       JOIN pg_namespace ns ON ns.oid = cl.relnamespace AND ns.nspname = c.table_schema
       JOIN pg_attribute a ON a.attrelid = cl.oid AND a.attname = c.column_name AND NOT a.attisdropped
-      WHERE c.table_schema = ? AND c.table_name = ?
+      WHERE c.table_schema = current_schema() AND c.table_name = ?
       ORDER BY c.ordinal_position
       """.trimIndent(),
     ).use { stmt ->
-      stmt.setString(1, schemaName)
-      stmt.setString(2, tableName)
+      stmt.setString(1, tableName)
       stmt.executeQuery().use { rs ->
         while (rs.next()) {
           val colName = rs.getString("column_name")
@@ -150,7 +148,6 @@ class PostgresIntrospector(
   private fun introspectPrimaryKeys(
     conn: java.sql.Connection,
     tableName: String,
-    schemaName: String = "public",
   ): Set<String> {
     val pks = mutableSetOf<String>()
     conn.prepareStatement(
@@ -161,13 +158,12 @@ class PostgresIntrospector(
         ON tc.constraint_name = kcu.constraint_name
         AND tc.table_schema = kcu.table_schema
         AND tc.table_name = kcu.table_name
-      WHERE tc.table_schema = ?
+      WHERE tc.table_schema = current_schema()
         AND tc.table_name = ?
         AND tc.constraint_type = 'PRIMARY KEY'
       """.trimIndent(),
     ).use { stmt ->
-      stmt.setString(1, schemaName)
-      stmt.setString(2, tableName)
+      stmt.setString(1, tableName)
       stmt.executeQuery().use { rs ->
         while (rs.next()) pks.add(rs.getString("column_name"))
       }
@@ -220,7 +216,7 @@ class PostgresIntrospector(
       JOIN pg_am am ON am.oid = i.relam
       JOIN pg_namespace n ON n.oid = t.relnamespace
       JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum = ANY(ix.indkey)
-      WHERE n.nspname = 'public'
+      WHERE n.nspname = current_schema()
         AND t.relname = ?
         AND NOT ix.indisprimary
       GROUP BY i.relname, ix.indisunique, ix.indisvalid, $nullsNotDistinctExpr, ix.indnkeyatts, am.amname, ix.indpred, ix.indrelid, i.reloptions
@@ -353,7 +349,7 @@ class PostgresIntrospector(
       FROM pg_constraint c
       JOIN pg_class t ON t.oid = c.conrelid
       JOIN pg_namespace n ON n.oid = t.relnamespace
-      WHERE n.nspname = 'public'
+      WHERE n.nspname = current_schema()
         AND t.relname = ?
         AND c.contype = 'f'
       ORDER BY c.conname

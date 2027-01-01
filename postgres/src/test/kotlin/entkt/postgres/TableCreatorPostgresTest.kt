@@ -10,6 +10,7 @@ import entkt.runtime.driver.IdStrategy
 import entkt.schema.ColumnUniqueIndex
 import entkt.schema.FieldType
 import entkt.schema.OnDelete
+import org.postgresql.ds.PGSimpleDataSource
 import org.postgresql.util.PSQLException
 import javax.sql.DataSource
 import kotlin.test.Test
@@ -148,6 +149,31 @@ class TableCreatorPostgresTest {
       listOf("creator_accounts_email_key"),
       otherNameDiff.manual.filterIsInstance<MigrationOp.DropIndex>().map { it.name },
     )
+  }
+
+  @Test
+  fun `tables are created and read back in the connection's schema when it is not public`() {
+    dropTables()
+    execute("DROP SCHEMA IF EXISTS creator_tenant CASCADE")
+    execute("CREATE SCHEMA creator_tenant")
+    val sharedDataSource = dataSource as PGSimpleDataSource
+    val tenantDataSource = PGSimpleDataSource().apply {
+      setURL(sharedDataSource.getURL())
+      user = sharedDataSource.user
+      password = sharedDataSource.password
+      currentSchema = "creator_tenant"
+    }
+
+    PostgresTables.create(tenantDataSource, schemas)
+    PostgresTables.create(tenantDataSource, schemas)
+
+    val dialect = PostgresDialect()
+    val desired = DatabaseSchema.fromEntitySchemas(schemas, dialect)
+    val tenantTables = PostgresIntrospector(tenantDataSource, dialect).introspect(desired.tables.keys)
+    val publicTables = PostgresIntrospector(dataSource, dialect).introspect(desired.tables.keys)
+    val diff = SchemaDiffer().diff(desired, tenantTables)
+    assertEquals(emptyList(), diff.ops + diff.manual)
+    assertEquals(emptySet(), publicTables.tables.keys)
   }
 
   @Test

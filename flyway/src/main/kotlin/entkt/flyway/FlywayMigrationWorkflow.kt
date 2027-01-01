@@ -223,7 +223,7 @@ class FlywayMigrationWorkflow(
   /**
    * Build the managed table set from the shadow database:
    *
-   * 1. Query all base tables in the `public` schema
+   * 1. Query all base tables in the connection's current schema
    * 2. Remove the Flyway history table
    * 3. Remove any [excludeTables]
    */
@@ -233,7 +233,7 @@ class FlywayMigrationWorkflow(
       conn.prepareStatement(
         """
         SELECT table_name FROM information_schema.tables
-        WHERE table_schema = 'public'
+        WHERE table_schema = current_schema()
           AND table_type = 'BASE TABLE'
           AND table_name != 'flyway_schema_history'
         """.trimIndent(),
