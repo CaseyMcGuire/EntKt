@@ -218,6 +218,15 @@ Both operations include sensitive values and ignore the source entity,
 column handles and redaction mask. Equal rows can therefore have different
 `toString()` output. Each row retains its own mask.
 
+Raw Kotlin arrays in JSON slots, such as `IntArray` or `Array<String>`,
+use reference equality and the array object's `hashCode()`. Two reads
+that decode distinct arrays with identical contents can print alike and
+still occupy two entries in a `HashSet`. Rows that share the same array
+reference compare equal when their other components match. For JSON
+sequences that should compare by value, prefer `List<T>` when the elements
+implement value equality. EntKt's `Bytes` and `PgVector` already compare
+by content.
+
 ## Privacy behavior
 
 Add a read-only `requestedFields: RequestedFields` property to
@@ -225,6 +234,23 @@ Add a read-only `requestedFields: RequestedFields` property to
 Existing context-only, scalar and batch LOAD rules keep their signatures,
 ordering and decision semantics. A rule that ignores the property behaves
 as it does today.
+
+### Access outside LOAD
+
+Only LOAD rules can read `context.requestedFields`. During CREATE, UPDATE
+or DELETE, the getter throws `IllegalStateException` immediately. Its
+message must name the entity and operation, for example
+`User UPDATE privacy cannot access requestedFields outside LOAD`.
+Returning an empty selection could silently skip a required check.
+
+If the exception escapes the write rule, the mutation fails before
+persistence. The terminal returns `MutationResult.Failed` with an
+`EntUnexpectedMutationException`, the original exception as its cause
+and `MutationWriteState.NotPersisted`.
+
+The rule's operation determines access. For example, an update followed
+by `saveAndLoad()` runs UPDATE rules before writing and LOAD rules on the
+returned entity. Only the latter receive the full field selection.
 
 ### Example policy
 
@@ -277,9 +303,10 @@ replace selected values or return part of a denied row.
   still requires permission to read email.
 - Filtering, sorting, joining, internal decoding and reading a property
   inside a rule never add to the output field set.
-- A full entity read requests every mapped field, including a full entity
-  returned by an eager load, `findById`, `saveAndLoad` or `createMany`.
-  Existing writes that return no entity acquire no extra LOAD check.
+- A full entity read requests every mapped field, including IDs, foreign
+  keys and fields left unchanged by a write. This covers `findById`,
+  eager targets, create and update `saveAndLoad()`, and `createMany()`.
+  Writes that return no entity acquire no extra LOAD check.
 - The field set belongs to one LOAD evaluation. All rules for that batch
   share it. A nested read through `context.client` derives its own set,
   even when it reuses the same `ViewerContext`. CREATE, UPDATE and DELETE
@@ -300,8 +327,14 @@ interface RequestedFields {
 }
 ```
 
+Expose the column registry and an immutable `allRequestedFields: RequestedFields`
+through [`EntityMapping`](../../../runtime/src/main/kotlin/entkt/runtime/entity/EntityMapping.kt).
 Each generated [`EntityDescriptor`](../../../runtime/src/main/kotlin/entkt/runtime/entity/EntityDescriptor.kt)
-registers the exact column instances from its entity's companion object.
+implements that contract using the exact column instances from its
+entity's companion object. Derive both the full and projected selections
+from this registry. Even the full selection must validate a handle before
+returning `true`.
+
 Each entry pairs a handle with its field identity, value accessor and
 sensitivity metadata. Resolve handles by reference identity (`===`).
 SQL names and Kotlin type arguments cannot establish ownership at runtime.
@@ -324,12 +357,13 @@ Use the same registry at both boundaries.
   [`EntQueryConfigurationException`](../../../runtime/src/main/kotlin/entkt/runtime/result/EntQueryConfigurationException.kt)
   synchronously for an unregistered handle, before any terminal or I/O.
   Validation still runs for reads that bypass privacy.
-- **Evaluating LOAD.** Validate membership against the current descriptor
+- **Evaluating LOAD.** Validate membership against the current entity mapping
   before testing whether a field was requested, including on full reads.
   A foreign or unregistered handle throws `IllegalArgumentException`
-  inside the rule. If it escapes, the read fails as a whole through
-  `ReadResult.Failed` or `ReadCollectionResult.Failed`. Returning `false`
-  could silently skip a mandatory restriction.
+  inside the rule. If it escapes a root or eager LOAD check, the whole read
+  fails through `ReadResult.Failed` or `ReadCollectionResult.Failed`.
+  For a mutation returning an entity, preserve the
+  [write state at the time of failure](#passing-requested-fields-to-load).
 
 ### Limits of the guarantee
 
@@ -360,17 +394,25 @@ destructuring the row still returns the actual email.
    reads that bypass privacy. LOAD decides access. The mask controls display.
 3. The shared `RowRenderer` checks each bit **before** formatting that
    value. For a sensitive slot, emit `ColumnMetadata.REDACTED_VALUE` even
-   for null. Never call the sensitive value's `toString()`. Render public
-   slots normally. Framework diagnostics must respect the same mask.
+   for null. Never call a sensitive value's `toString()` or inspect the
+   elements of a sensitive array. Framework diagnostics must respect the
+   same mask.
+4. Render public nulls as `null`. For a public top-level primitive array
+   or `Array<*>`, use `contentToString()` as in
+   [`SensitiveFieldRedaction.kt`](../../../codegen/src/main/kotlin/entkt/codegen/entity/SensitiveFieldRedaction.kt).
+   For example, `intArrayOf(1, 2)` prints as `[1, 2]`. Format other
+   values normally. This display rule leaves
+   [array equality and hashing](#row-equality-and-hashing) unchanged.
 
 Logging an extracted value or serializing row properties can still expose
 the value. Applications control how they display and serialize those values.
 
 ## Relationships
 
-Keep [traversal](../../04-queries.md#edge-traversal) and edge predicates.
-Defer eager loading within projections. For example, this query returns
-user IDs and names. It never attaches a list of posts.
+V1 supports [edge traversal](../../04-queries.md#edge-traversal) to a
+projected target and edge predicates (`has` and `exists`). Eager loading
+within projections is deferred. For example, this query returns user
+IDs and names. It never attaches a list of posts.
 
 ```kotlin
 val authors = client.users.select(User.id, User.name).query {
@@ -477,15 +519,46 @@ returns the selected row type. Carry that same plan through `skipLocked()`.
 
 Use [`ReadQueryExecutor`](../../../runtime/src/main/kotlin/entkt/runtime/query/execution/ReadQueryExecutor.kt)
 for both paths. Forward `QueryLockMode.None`, `ForUpdate` or
-`ForUpdateSkipLocked` to root storage. Thread the selection through
-root LOAD dispatch to
-[`PrivacyEvaluator`](../../../runtime/src/main/kotlin/entkt/runtime/privacy/PrivacyEvaluator.kt)
-before constructing rows. Calling a full-entity terminal and mapping
-its output would already have checked privacy for every field.
+`ForUpdateSkipLocked` to root storage. Supply the selection to LOAD
+before constructing rows. Calling a full-entity terminal and mapping its
+output would already have checked privacy for every field.
 
 V1 makes no promise to reduce SQL columns, decoded bytes or round trips.
 A rule can save work by skipping its own secondary reads. No driver or
 migration changes are required.
+
+### Passing requested fields to LOAD
+
+Supply an explicit `RequestedFields` to each LOAD evaluation. Build the
+rule context in [`PrivacyEvaluator`](../../../runtime/src/main/kotlin/entkt/runtime/privacy/PrivacyEvaluator.kt)
+for that invocation. Never store a caller's selection on a shared evaluator
+or fall back to an empty selection.
+
+| LOAD path | Source of `requestedFields` |
+| --- | --- |
+| Projected root or projected traversal target | The selection resolved against the returned entity's mapping. |
+| Full query, full traversal target or `findById` | The returned entity's `allRequestedFields`. |
+| Eager target of a full entity query | The target's own `allRequestedFields` at each depth. |
+| Create `saveAndLoad()`, `createMany()` or update `saveAndLoad()` | The returned entity's `allRequestedFields`, regardless of which fields were written. |
+
+For root and eager batches, pass the fields from
+[`EntityGraphLoader`](../../../runtime/src/main/kotlin/entkt/runtime/query/execution/EntityGraphLoader.kt)
+through [`LoadPrivacyDispatcher`](../../../runtime/src/main/kotlin/entkt/runtime/query/execution/LoadPrivacyDispatcher.kt)
+and the generated client to [`EntityRepository.evaluateLoadPrivacy`](../../../runtime/src/main/kotlin/entkt/runtime/repository/EntityRepository.kt).
+
+[`MutationOperationFactories`](../../../runtime/src/main/kotlin/entkt/runtime/mutation/execution/MutationOperationFactories.kt)
+builds separate LOAD evaluators for create and update. Single and bulk
+creates share the same LOAD evaluator. These paths bypass the dispatcher,
+so each must pass `entity.allRequestedFields` directly from `EntityMapping`
+without a downcast.
+
+An invalid handle in a returned entity's LOAD rule throws
+`IllegalArgumentException`. If uncaught, the mutation returns
+`MutationResult.Failed` with an `EntUnexpectedMutationException` that
+retains the original cause. Preserve the
+[`MutationWriteState`](../../../runtime/src/main/kotlin/entkt/runtime/result/MutationWriteState.kt)
+determined by the mutation executor. A write may already be `Committed`
+or `TransactionPending` when this check fails.
 
 ## Alternatives and follow-ups
 
@@ -506,13 +579,11 @@ fields used only for authorization. Future [cursor pagination](cursor-pagination
 must keep internal cursor keys out of `requestedFields` unless selected.
 Counts and aggregates need their own authorization contract.
 
-### Decisions to review
+### Decision to review
 
 - **Traversal syntax.** Confirm the named `projection` argument above.
   A shared selector receiver can reuse the column overloads with one
   generic overload per traversable edge.
-- **Context outside LOAD.** Prefer a clear error when a write rule accesses
-  `requestedFields`. An empty set could make an invalid check silently pass.
 
 ## Acceptance tests
 
@@ -527,12 +598,17 @@ Counts and aggregates need their own authorization contract.
 | Concurrent readers | Use two PostgreSQL transactions. Check waiting, disjoint skip-locked windows, empty and null results when all matches are locked, and release on commit and rollback. Skipped rows never reach LOAD. Denied rows stay locked without refilling the window. |
 | Column ownership | Reject a same-name, unregistered handle at `select` even under bypass. In LOAD, test a valid omitted column, a fresh same-name handle and `Post.id` on a `User` read. Only the omitted column returns `false`. Check both terminal failure types. |
 | Requested fields | Scalar, context-only and batch rules see the same selected columns, including null and ignored components. A repeated column occupies each selected position and has one field identity. A full read includes all mapped fields. |
+| Full and eager LOAD | Check `context.requestedFields` on `findById` and eager targets. Verify all mapped fields, including IDs and foreign keys. At each depth a foreign or unregistered handle fails the entire read. |
+| LOAD after writes | Check all mapped fields in a LOAD rule for create and update `saveAndLoad()` and each entity in `createMany()`. Include an unchanged field on update. On each path a foreign handle must yield `MutationResult.Failed` with the original cause. Verify `Committed` after commit and `TransactionPending` inside a caller transaction. |
+| Write rules | Read `context.requestedFields` in CREATE, UPDATE and DELETE rules. Verify the getter throws `IllegalStateException` naming the entity and operation. If uncaught, verify `MutationResult.Failed` with that cause and `NotPersisted`. No write runs. |
 | Authorization | Exercise owner and stranger reads, two simultaneous restrictions, empty policies and explicit bypass. A skipped batch check issues no secondary reads. |
 | Isolation | Nested reads and repeated execution under different viewers keep independent field selections and decisions. |
 | Row equality | For widths 1–10, read the same values twice into distinct rows, including null components. Verify `assertEquals`, equal hash codes and a single `HashSet` entry. Repeat with equal values from different entities and columns. |
 | Row differences | Verify inequality for different arities, swapped distinct values and a change in any one position, including null to non-null. |
 | Equality and redaction | Equal values with different masks compare equal, hash equally and deduplicate in a `HashSet` while each row renders according to its own mask. Rows that differ only in a redacted value remain distinct even when they print identically. |
 | Row display | For widths 1–10, check row and list output with mixed, reordered, repeated and null sensitive slots. Include a sensitive object whose `toString()` throws. Check privacy bypass, public values and unmodified destructuring. |
+| Array display | Check public primitive and object JSON arrays, including null elements and a null slot. Match `contentToString()` for non-null arrays. Mask sensitive arrays and sensitive nulls without invoking an element's throwing `toString()`. |
+| Array equality | For `IntArray` and `Array<String>`, sharing the same array yields equal rows with equal hashes. Distinct arrays with identical contents print alike and remain separate in a `HashSet`. Verify equal lists, `Bytes` and `PgVector` deduplicate by value. |
 | Results | Distinguish no row, a `Row1` holding null, root denial and whole-query failure. Verify strict unwrapping, explicit null slots and no window refill. Never construct a row for a denied entity. |
-| Traversal | Preserve source bounds, interceptor coverage and target ordering. Validate against the target descriptor. Check that only target rows lock, even without a projected ID. Run target LOAD with only the projected fields. |
+| Projected traversal | Exercise direct and many-to-many traversals. Preserve source bounds, interceptor coverage and target ordering. Only target rows lock, even without a projected ID. Verify LOAD runs on the full target with exactly its selected columns in `requestedFields`. Reject source handles. |
 | Regression | Existing full reads, eager targets, write-returned entities, transaction clients and rule clients keep their privacy semantics. |
