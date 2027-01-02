@@ -8,6 +8,7 @@ the same LOAD policy should be able to distinguish those requests.
 
 Pass one to ten columns to `select(...)` **before** configuring the query.
 V1 returns a typed row with one component per column, in selection order.
+This works for ordinary reads and [locking reads](#locking-reads).
 Existing LOAD rules see those columns in `context.requestedFields` and can
 skip an expensive email check when the caller only wants a name and age.
 EntKt still hydrates the full entity for those rules in v1. Existing
@@ -49,10 +50,29 @@ val (nameAgain, ageAgain, email) = row  // Compile error. Row2 has no component3
 declared fields, generated foreign keys and typed JSON fields are
 selectable. Each JSON field occupies one position.
 
-`select(...)` returns an immutable, reusable selection bound to the read
-repository. `query()` and `query { ... }` configure a fresh query from that
-selection. Only the terminal takes a `ViewerContext` and executes the read.
-The same API is available on the read-only client supplied to rules.
+`select(...)` returns an immutable `ProjectionSelection<Viewer, Entity, R>`
+bound to the repository. `R` is the selected row type. Only a terminal
+takes a `ViewerContext` and executes the read. The read-only client
+supplied to rules exposes the same API.
+
+### Building a projected query
+
+| Receiver | Available operations | Result |
+| --- | --- | --- |
+| `ProjectionSelection<Viewer, Entity, R>` | `query()`, `query { … }` | A fresh `ProjectionQuery<Viewer, Entity, R>` |
+| `ProjectionQueryScope<Entity>` inside a block | `where`, `orderBy`, `limit`, `offset` | Each call updates and returns the temporary scope |
+| `ProjectionQuery<Viewer, Entity, R>` | `where`, `orderBy`, `limit`, `offset`, `configure { … }` | A new projected query with the same type and selection |
+| `ProjectionQuery<Viewer, Entity, R>` | `forUpdate()` | `ForUpdateQuery<Viewer, R>` |
+| `ForUpdateQuery<Viewer, R>` | `skipLocked()` | A new `ForUpdateQuery<Viewer, R>` that skips locked rows |
+
+`query { … }` and `configure { … }` receive the same restricted scope.
+Each `where` adds a predicate, which can include an edge predicate.
+Each `orderBy` adds a sort key. A new limit or offset replaces the
+previous value. Chaining preserves the original query, its client binding
+and the selected column order.
+
+The projected query and its locking wrapper have the same two terminals
+and the same result types.
 
 | Call | Result type for a row `R` |
 | --- | --- |
@@ -61,9 +81,10 @@ The same API is available on the read-only client supplied to rules.
 | `.firstOrNull(viewerContext)` | `ReadResult<R?>` |
 | `.firstOrNull(viewerContext).getOrThrow()` | `R?` |
 
-The projected query block receives `ProjectionQueryScope<Entity>`. It
-offers `where`, `orderBy`, `limit` and `offset`, including predicates on
-edges. The existing generated entity scope continues to offer eager loads.
+After `select`, v1 offers no eager loads, second selection, index helpers
+or further `query{Edge}` traversal. Existing `client.users.indexes` helpers
+continue to return entity queries or entity results. A traversal from an
+entity query can [project its target](#relationships).
 
 ```kotlin
 client.users.query { loadPosts() }                    // Full entities
@@ -72,11 +93,57 @@ client.users.query { loadPosts() }.select(User.name)  // Compile error
 client.users.select(User.posts)                       // Compile error
 ```
 
-Kotlin chooses the receiver before checking the block. Allowing
-`query { ... }.select(...)` would let callers request an eager load before
-EntKt knew it had nowhere to return the loaded entities. There is no
-`select` on an already configured query. The projected builder also cannot
-switch back to an entity scope through `configure` or a chained operation.
+Kotlin chooses the receiver before checking the block. Selecting first
+keeps `loadPosts()` out of scope even inside a later `configure` block.
+
+### Locking reads
+
+V1 supports `forUpdate()` and `forUpdate().skipLocked()`. For example,
+a queue worker can read up to ten available jobs inside a transaction.
+
+```kotlin
+client.withTransaction { tx ->
+  val pending = tx.jobs.select(Job.id, Job.payload)
+    .query()
+    .where(Job.status eq JobStatus.PENDING)
+    .orderBy(Job.id.asc())
+    .configure { limit(10) }
+
+  val waiting = pending.forUpdate()
+  val available = waiting.skipLocked()
+  val jobs: List<Row2<Long, String>> = available.all(viewerContext).orRollback()
+  // Persist the claim for these jobs through tx before committing.
+}.getOrThrow()
+```
+
+Finish configuration before `forUpdate()`. The wrapper exposes only
+`all`, `firstOrNull` and `skipLocked`. Creating it performs no I/O.
+`pending` remains a non-locking query. Calling `waiting.firstOrNull(viewerContext)`
+can still wait for a lock and returns `ReadResult<Row2<Long, String>?>`.
+All three queries request exactly `Job.id` and `Job.payload` for LOAD.
+
+Preserve the existing [locking read](../../04-queries.md#locking-reads)
+and [skip-locked](../../04-queries.md#skipping-locked-rows) contracts.
+
+- **Transaction and driver checks.** The terminal requires an active
+  transaction-bound client and `supportsQueryForUpdate`. Skipping also
+  requires `supportsQuerySkipLocked`. Missing requirements return the
+  terminal's `Failed` variant with `TransactionRequiredException` or
+  `UnsupportedDriverCapabilityException` before interceptors or SQL.
+  A root-client query cannot pick up a transaction implicitly. A
+  transaction-bound query cannot run after that transaction ends.
+  Never fall back to a weaker lock mode or silently disable skipping.
+- **Lock target.** Lock whole root rows before LOAD, even if the selection
+  omits the ID. On a traversal, only the final target rows are eligible
+  for row locks. Source and junction rows stay unlocked. Keep native
+  limit and offset behavior, including PostgreSQL's locks on rows skipped
+  by `OFFSET`.
+- **Skipping and denial.** `skipLocked()` omits rows whose row locks
+  cannot be acquired immediately. Table-level locks can still cause waits.
+  Skipped rows never reach LOAD. If all matches are skipped, `all` returns
+  an empty list and `firstOrNull` returns null on success. A LOAD denial
+  never triggers a replacement read. Acquired locks remain until commit
+  or rollback, even after denial or conversion to null.
 
 ### Typed rows and selectors
 
@@ -117,7 +184,8 @@ interface ProjectionSelector<Viewer : Any, Entity : Any> {
 
 The type of each position includes nullability. For a single nullable
 column, a `Row1` whose `first` is `null` represents a matching row. A
-successful `firstOrNull` returning `null` means there was no matching row.
+successful `firstOrNull` returning `null` means the query returned no row.
+With `skipLocked()`, that can happen even when matching rows exist.
 
 Kotlin checks column references, component types and the maximum number of
 bindings. It permits fewer variables and arbitrary names. Destructuring is
@@ -127,7 +195,7 @@ to the requested field set.
 
 ## Privacy behavior
 
-Add a read-only `requestedFields` property to
+Add a read-only `requestedFields: RequestedFields` property to
 [`PrivacyRuleContext`](../../../runtime/src/main/kotlin/entkt/runtime/privacy/PrivacyRuleContext.kt).
 Existing context-only, scalar and batch LOAD rules keep their signatures,
 ordering and decision semantics. A rule that ignores the property behaves
@@ -194,12 +262,49 @@ replace selected values or return part of a denied row.
 - `ViewerContext.privacyBypass_DANGEROUS(reason)` continues to skip privacy.
   Interceptors, the selected output shape and row redaction still apply.
 
-The current context is parameterized by viewer and client. It has no entity
-type parameter. Preserve that API and validate column ownership at runtime
-on a membership check. Reject a foreign or unregistered handle
-as a programming error, even if it has the same column name. Silently
-returning `false` could skip a mandatory check. The `select` overloads
-check the entity type at compile time.
+### Column identity and membership
+
+`PrivacyRuleContext` is parameterized by viewer and client. It has no
+entity type parameter. Give it a dedicated, immutable membership API
+with no `Set` supertype. Only a valid column of the current entity can
+produce `false`.
+
+```kotlin
+interface RequestedFields {
+  operator fun contains(column: SelectableColumn<*, *>): Boolean
+}
+```
+
+Each generated [`EntityDescriptor`](../../../runtime/src/main/kotlin/entkt/runtime/entity/EntityDescriptor.kt)
+registers the exact column instances from its entity's companion object.
+Each entry pairs a handle with its field identity, value accessor and
+sensitivity metadata. Resolve handles by reference identity (`===`).
+SQL names and Kotlin type arguments cannot establish ownership at runtime.
+This requires no owner argument on column constructors.
+
+For a `User` read selecting only `User.name`, membership behaves as follows.
+
+| Handle passed to `contains` | Outcome |
+| --- | --- |
+| `User.name` | `true` |
+| `User.email` | `false` |
+| `Post.id` | Error, even though both entities have an `id` column |
+| A newly constructed selectable handle named `"name"` | Error, even if its entity and value types match |
+
+Use the same registry at both boundaries.
+
+- **Building the query.** The typed overloads reject wrong-entity
+  columns at compile time. At each `select` call, including a traversal
+  target, validate every handle against the target descriptor. Throw
+  [`EntQueryConfigurationException`](../../../runtime/src/main/kotlin/entkt/runtime/result/EntQueryConfigurationException.kt)
+  synchronously for an unregistered handle, before any terminal or I/O.
+  Validation still runs for reads that bypass privacy.
+- **Evaluating LOAD.** Validate membership against the current descriptor
+  before testing whether a field was requested, including on full reads.
+  A foreign or unregistered handle throws `IllegalArgumentException`
+  inside the rule. If it escapes, the read fails as a whole through
+  `ReadResult.Failed` or `ReadCollectionResult.Failed`. Returning `false`
+  could silently skip a mandatory restriction.
 
 ### Limits of the guarantee
 
@@ -225,7 +330,7 @@ destructuring the row still returns the actual email.
 1. At selection time, build an immutable mask from the **ordered columns**.
    Set bit `i` when [`ColumnMetadata.isSensitive`](../../../runtime/src/main/kotlin/entkt/runtime/driver/ColumnMetadata.kt)
    is true for the column at zero-based position `i`. Selecting email
-   twice must redact both slots even though `requestedFields` lists it once.
+   twice must redact both slots even though it has one field identity.
 2. Pass the mask to every row, including traversal results and
    reads that bypass privacy. LOAD decides access. The mask controls display.
 3. The shared `RowRenderer` checks each bit **before** formatting that
@@ -276,14 +381,16 @@ need both sides.
 
 ## Execution and failure handling
 
-1. Resolve the ordered columns once. Derive the immutable requested field
-   set and redaction mask from that list. EntKt never caches viewers,
+1. At `select`, resolve the ordered columns once. Derive `RequestedFields`
+   and the redaction mask from those entries. EntKt never caches viewers,
    results or decisions on a selection.
-2. At the terminal, resolve the existing entity query with the supplied
-   viewer, interceptors, predicates, ordering and bounds. Fetch and decode
-   full entities so arbitrary LOAD rules can inspect every field.
-3. Evaluate LOAD once per existing evaluation batch with the requested
-   field set. Preserve the order of rows and the existing rule order.
+2. At the terminal, check the client binding and lock requirements, then
+   resolve the query with the viewer, interceptors, predicates, ordering
+   and bounds. Fetch full entities with the requested lock mode in the
+   same root read. No preliminary ID query is needed.
+3. Evaluate LOAD with the captured `RequestedFields` for each root batch
+   returned by storage. Preserve the order of rows and the existing rule
+   order. Rules can inspect the full entities.
 4. For each allowed entity, read the values in selection order and
    construct the corresponding typed row. Return the existing
    [read results](../../04-queries.md#basic-usage) without exposing the
@@ -295,33 +402,65 @@ does not refill the window. `getOrThrow()` remains strict and
 exist. A singular denial is a failure until the caller explicitly opts into
 `visibleOrNull()`. See [application boundary handling](../../06-privacy.md#application-boundary-handling).
 
-An interceptor rejection, driver failure, rule exception or error
-constructing a row fails the whole read. Keep cancellation
-propagation unchanged. Never convert these failures into denied fields,
-missing rows or partial results.
+A configuration error first detected at a terminal returns that
+terminal's `Failed` variant before interceptors or SQL. Interceptor
+rejections, driver failures, rule exceptions and row construction
+exceptions fail the whole read. Preserve typed database conflicts.
+Propagate `CancellationException` and JVM `Error` unchanged.
 
 ## Implementation boundaries
 
-- **Schema and code generation.** Retain the existing column names and
-  predicate operations. A selectable handle carries both the entity and
-  the Kotlin type a reader receives. Today `NullableIntegralColumn<User, Int>`
-  inherits operations on `Int`, while its selected value must be `Int?`.
-  Model that distinction explicitly. A column cannot inherit both
-  `SelectableColumn<User, Int>` and `SelectableColumn<User, Int?>`.
-  Generate only the field identities, accessors and traversal adapters
-  specific to each schema.
-- **Runtime.** Share the row classes, typed `select` overloads and
-  restricted query scope across entities. Reuse
-  [`EntityQueryScope`](../../../runtime/src/main/kotlin/entkt/runtime/query/EntityQueryScope.kt)
-  for query configuration and
-  [`ReadQueryExecutor`](../../../runtime/src/main/kotlin/entkt/runtime/query/execution/ReadQueryExecutor.kt)
-  for reads. Thread the selection through LOAD dispatch to
-  [`PrivacyEvaluator`](../../../runtime/src/main/kotlin/entkt/runtime/privacy/PrivacyEvaluator.kt).
-  Keep the existing full-entity path as the default for existing callers.
-- **Storage.** V1 changes which values the caller receives. It makes no
-  promise to reduce SQL columns, decoded bytes or round trips. An application
-  can save work by skipping a rule's own secondary reads. No driver or
-  migration changes are required.
+### Column types and nullability
+
+Define `SelectableColumn<E : Any, V> : ColumnReference<E>` in `:schema`.
+`V` is the Kotlin value returned to the reader. For example,
+`NullableIntegralColumn<User, Int>` accepts an `Int` in an equality
+predicate and selects an `Int?`. A single class cannot inherit both
+`SelectableColumn<User, Int>` and `SelectableColumn<User, Int?>`.
+
+Keep shared predicate bases free of `SelectableColumn`. Define concrete
+subtypes once per column family in `:schema`. Each implements
+`SelectableColumn` once, with `V = T` for required columns or `V = T?` for
+nullable columns. Have
+[`EntityGenerator`](../../../codegen/src/main/kotlin/entkt/codegen/entity/EntityGenerator.kt)
+expose these concrete types on the companion.
+
+- **Scalars.** Preserve the existing predicate, ordering and grouping
+  capabilities. Keep nullable handles under
+  [`Column<E, *>`](../../../schema/src/main/kotlin/entkt/query/Column.kt)
+  with the `Nullable` marker so `isNull()` and `isNotNull()` still resolve.
+  This includes the `Column` / `NullableColumn` pair for `BYTES` and
+  `PGVECTOR`. Use a required selectable subtype where the generator
+  currently instantiates `Column` directly.
+- **JSON.** Keep `JsonColumn` as a separate base. Preserve the full
+  generic value type on both concrete handles and keep the null checks
+  on [`NullableJsonColumn`](../../../schema/src/main/kotlin/entkt/query/NullableJsonColumn.kt).
+  Neither handle gains scalar equality, membership or ordering operations.
+
+### Query execution
+
+Share the row classes, `select` overloads and restricted scope across
+schemas. Reuse [`EntityQueryScope`](../../../runtime/src/main/kotlin/entkt/runtime/query/EntityQueryScope.kt)
+for configuration. Keep `ProjectionQuery` separate from `EntityQueryBuilder`
+because the latter's terminals return entities.
+
+Generalize [`ForUpdateQuery`](../../../runtime/src/main/kotlin/entkt/runtime/query/ForUpdateQuery.kt)
+to `ForUpdateQuery<Viewer : Any, R : Any>`. Its second parameter represents
+the returned value. Existing entity reads keep `R = Entity`. A projected
+read keeps the underlying entity type inside the execution plan and
+returns the selected row type. Carry that same plan through `skipLocked()`.
+
+Use [`ReadQueryExecutor`](../../../runtime/src/main/kotlin/entkt/runtime/query/execution/ReadQueryExecutor.kt)
+for both paths. Forward `QueryLockMode.None`, `ForUpdate` or
+`ForUpdateSkipLocked` to root storage. Thread the selection through
+root LOAD dispatch to
+[`PrivacyEvaluator`](../../../runtime/src/main/kotlin/entkt/runtime/privacy/PrivacyEvaluator.kt)
+before constructing rows. Calling a full-entity terminal and mapping
+its output would already have checked privacy for every field.
+
+V1 makes no promise to reduce SQL columns, decoded bytes or round trips.
+A rule can save work by skipping its own secondary reads. No driver or
+migration changes are required.
 
 ## Alternatives and follow-ups
 
@@ -355,11 +494,16 @@ Counts and aggregates need their own authorization contract.
 | Area | Behavior to verify |
 | --- | --- |
 | Kotlin API | Compile selections of widths 1–10, including nullable values, IDs, FKs, enums and typed JSON. Reject extra bindings, stale or wrong-entity columns, edges, class tokens, constructor references and unsupported widths. |
-| Scope | Accept edge predicates. Reject eager loads in the projected scope, including after a chained `where`, and reject `select` after `query`. |
-| Requested fields | Scalar, context-only and batch rules see the same selected columns, including null and ignored components. A repeated column occupies each selected position and counts once in the set. A full read includes all mapped fields. |
+| Column types | Verify nullable and required scalars, bytes, vectors and generic JSON. Only nullable handles support null checks. JSON still rejects scalar predicates and ordering. |
+| Scope | Chain `where`, `orderBy`, `limit`, `offset` and `configure` without mutating the original. Accept edge predicates. Reject eager loading, projected index helpers, traversal after projection and selection after `query`. |
+| Locking API | Both locking branches preserve the row type, column order, requested fields and redaction mask for both terminals. Reject `skipLocked` before `forUpdate`, locking inside a block and refinement after locking. |
+| Lock requirements | Verify missing or expired transactions, unsupported locking and unsupported skipping fail before interceptors or SQL. Preserve database conflicts and cancellation. |
+| Concurrent readers | Use two PostgreSQL transactions. Check waiting, disjoint skip-locked windows, empty and null results when all matches are locked, and release on commit and rollback. Skipped rows never reach LOAD. Denied rows stay locked without refilling the window. |
+| Column ownership | Reject a same-name, unregistered handle at `select` even under bypass. In LOAD, test a valid omitted column, a fresh same-name handle and `Post.id` on a `User` read. Only the omitted column returns `false`. Check both terminal failure types. |
+| Requested fields | Scalar, context-only and batch rules see the same selected columns, including null and ignored components. A repeated column occupies each selected position and has one field identity. A full read includes all mapped fields. |
 | Authorization | Exercise owner and stranger reads, two simultaneous restrictions, empty policies and explicit bypass. A skipped batch check issues no secondary reads. |
-| Isolation | Nested reads and repeated execution under different viewers keep independent field sets and decisions. A wrong-entity handle in a rule fails loudly. |
+| Isolation | Nested reads and repeated execution under different viewers keep independent field selections and decisions. |
 | Row display | For widths 1–10, check row and list output with mixed, reordered, repeated and null sensitive slots. Include a sensitive object whose `toString()` throws. Check privacy bypass, public values and unmodified destructuring. |
 | Results | Distinguish no row, a `Row1` holding null, root denial and whole-query failure. Verify strict unwrapping, explicit null slots and no window refill. Never construct a row for a denied entity. |
-| Traversal | Preserve source bounds, interceptor coverage and target ordering. Run target LOAD with only the projected fields and never attach an eager graph. |
+| Traversal | Preserve source bounds, interceptor coverage and target ordering. Validate against the target descriptor. Check that only target rows lock, even without a projected ID. Run target LOAD with only the projected fields. |
 | Regression | Existing full reads, eager targets, write-returned entities, transaction clients and rule clients keep their privacy semantics. |
