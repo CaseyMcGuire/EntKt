@@ -23,7 +23,7 @@ val users = client.users.select(User.name, User.age).query {
   limit(20)
 }.all(viewerContext).getOrThrow()
 
-for ((name, age) in users) {
+for ([name, age] in users) {
   // name is String and age is Int?
 }
 ```
@@ -40,8 +40,8 @@ val row = client.users.select(User.name, User.age).query {
   where(User.id eq userId)
 }.firstOrNull(viewerContext).getOrThrow() ?: return
 
-val (name, age) = row
-val (nameAgain, ageAgain, email) = row  // Compile error. Row2 has no component3().
+val [name, age] = row
+val [nameAgain, ageAgain, email] = row  // Compile error. Row2 has no component3().
 ```
 
 ## Query contract
@@ -197,11 +197,15 @@ column, a `Row1` whose `first` is `null` represents a matching row. A
 successful `firstOrNull` returning `null` means the query returned no row.
 With `skipLocked()`, that can happen even when matching rows exist.
 
+Use square brackets for positional destructuring. Kotlin 2.5.0 supports
+this syntax without a compiler flag. Brackets call `componentN()` in
+selection order even when parentheses use name-based destructuring.
+
 Kotlin checks column references, component types and the maximum number of
-bindings. It permits fewer variables and arbitrary names. Destructuring is
-positional, so swapping two `String` columns can silently swap their
-meaning. Repeated columns retain their positions and contribute one entry
-to the requested field set.
+bindings. Callers can bind fewer components and choose any variable names.
+Swapping two `String` columns can therefore silently swap their meaning.
+Repeated columns retain their positions and contribute one entry to the
+requested field set.
 
 ### Row equality and hashing
 
@@ -514,7 +518,8 @@ Counts and aggregates need their own authorization contract.
 
 | Area | Behavior to verify |
 | --- | --- |
-| Kotlin API | Compile selections of widths 1–10, including nullable values, IDs, FKs, enums and typed JSON. Reject extra bindings, stale or wrong-entity columns, edges, class tokens, constructor references and unsupported widths. |
+| Kotlin API | Compile selections of widths 1–10, including nullable values, IDs, FKs, enums and typed JSON. Reject stale or wrong-entity columns, edges, class tokens, constructor references and unsupported widths. |
+| Positional destructuring | Run `val [name, age] = row` and `for ([name, age] in users)` with Kotlin 2.5.0 defaults and with `-Xname-based-destructuring=complete`. Verify selection order and inferred types in both modes. Reject extra bindings in both modes, including a third binding on `Row2`. |
 | Column types | Verify nullable and required scalars, bytes, vectors and generic JSON. Only nullable handles support null checks. JSON still rejects scalar predicates and ordering. |
 | Scope | Chain `where`, `orderBy`, `limit`, `offset` and `configure` without mutating the original. Accept edge predicates. Reject eager loading, projected index helpers, traversal after projection and selection after `query`. |
 | Locking API | Both locking branches preserve the row type, column order, requested fields and redaction mask for both terminals. Reject `skipLocked` before `forUpdate`, locking inside a block and refinement after locking. |
