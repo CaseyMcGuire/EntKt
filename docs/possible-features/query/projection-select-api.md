@@ -163,6 +163,16 @@ class Row2<out A, out B> internal constructor(
   operator fun component1(): A = first
   operator fun component2(): B = second
 
+  override fun equals(other: Any?): Boolean =
+    other is Row2<*, *> && first == other.first && second == other.second
+
+  override fun hashCode(): Int {
+    var hash = 2 // Start with the row's arity.
+    hash = 31 * hash + first.hashCode()
+    hash = 31 * hash + second.hashCode()
+    return hash
+  }
+
   override fun toString(): String = RowRenderer.render(redactionMask, first, second)
 }
 
@@ -192,6 +202,17 @@ bindings. It permits fewer variables and arbitrary names. Destructuring is
 positional, so swapping two `String` columns can silently swap their
 meaning. Repeated columns retain their positions and contribute one entry
 to the requested field set.
+
+### Row equality and hashing
+
+`Row1` through `Row10` override `equals()` and `hashCode()`. Two rows are
+equal exactly when they have the same arity and corresponding values
+compare equal with Kotlin's `==`. Hash the arity and those same values in
+order, using zero for a null component.
+
+Both operations include sensitive values and ignore the source entity,
+column handles and redaction mask. Equal rows can therefore have different
+`toString()` output. Each row retains its own mask.
 
 ## Privacy behavior
 
@@ -503,6 +524,9 @@ Counts and aggregates need their own authorization contract.
 | Requested fields | Scalar, context-only and batch rules see the same selected columns, including null and ignored components. A repeated column occupies each selected position and has one field identity. A full read includes all mapped fields. |
 | Authorization | Exercise owner and stranger reads, two simultaneous restrictions, empty policies and explicit bypass. A skipped batch check issues no secondary reads. |
 | Isolation | Nested reads and repeated execution under different viewers keep independent field selections and decisions. |
+| Row equality | For widths 1–10, read the same values twice into distinct rows, including null components. Verify `assertEquals`, equal hash codes and a single `HashSet` entry. Repeat with equal values from different entities and columns. |
+| Row differences | Verify inequality for different arities, swapped distinct values and a change in any one position, including null to non-null. |
+| Equality and redaction | Equal values with different masks compare equal, hash equally and deduplicate in a `HashSet` while each row renders according to its own mask. Rows that differ only in a redacted value remain distinct even when they print identically. |
 | Row display | For widths 1–10, check row and list output with mixed, reordered, repeated and null sensitive slots. Include a sensitive object whose `toString()` throws. Check privacy bypass, public values and unmodified destructuring. |
 | Results | Distinguish no row, a `Row1` holding null, root denial and whole-query failure. Verify strict unwrapping, explicit null slots and no window refill. Never construct a row for a denied entity. |
 | Traversal | Preserve source bounds, interceptor coverage and target ordering. Validate against the target descriptor. Check that only target rows lock, even without a projected ID. Run target LOAD with only the projected fields. |
